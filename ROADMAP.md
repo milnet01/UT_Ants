@@ -19833,7 +19833,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender.
 
-- 🚧 [UTA-0053] **urender: the cheap post-processing set -- bloom, colour grading, anti-aliasing and sharpening.**
+- ✅ [UTA-0053] **urender: the cheap post-processing set -- bloom, colour grading, anti-aliasing and sharpening.**
   Four effects that together do most of the visual modernisation and cost
   under a millisecond between them on the development card.
 
@@ -19905,6 +19905,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   few numbers (contrast, saturation, warmth and the like), not a lookup
   table; sharpening counts as done through FSR 1's RCAS. Claimed
   2026-11-28 for colour grading, main checkout.
+  2026-11-28: colour grading built (c114f72). Recipe version 9's [grade]
+  (contrast, saturation, warmth) bakes into the new GRAD section, format
+  40 and baker revision 83; a map without one draws SHARED_GRADE, a tenth
+  more contrast and saturation. DM-Deck16][, five views, High at
+  3840x2160 scale 2/3, RX 6600, A/B twice in one job: post 1.35 ms
+  before, 1.39 after. Every map must be re-baked. Shipped green on the
+  matrix: GitHub run 46158049368 after the local gate passed.
   **Layman:** The cheap finishing touches: glowing things glow, each map gets its own colour treatment, edges stop looking jagged, and the picture stays sharp.
   Kind: implement.
   Source: user-request-2026-09-04.
