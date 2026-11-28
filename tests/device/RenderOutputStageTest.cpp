@@ -15,6 +15,9 @@
 //
 // The colours are PF_Unlit, so no light model reaches them: this grades
 // EXPOSURE and the tone map alone, and is unaffected by DISPLAY_LIGHT_POWER.
+// The bundle carries a neutral UTA-0053 grade for the same reason; the grade's
+// own cases below take theirs from golden.py in
+// Scratchpad/UT_Ants/uta0053-grade/, which reproduces these at neutral.
 // Every channel is odd, which bc7Solid requires.
 //
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
@@ -25,6 +28,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <optional>
 #include <vector>
 
 using namespace uta::test::render;
@@ -67,6 +71,7 @@ uta::ubundle::Bundle fourColours() {
         addSquare(geometry, 100, CASES[i].y, 0, 30, "colour" + std::to_string(i), PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
     for (std::size_t i = 0; i < CASES.size(); ++i) addSolidMaterial(bundle, "colour" + std::to_string(i), CASES[i].stored);
+    bundle.grade = uta::ubundle::Grade{}; // neutral: see the file's header
     return bundle;
 }
 
@@ -192,4 +197,37 @@ TEST_CASE("UTA-0053: an anti-aliased frame upscales", "[device]") {
     if (!pixels.has_value()) FAIL(pixels.error().message());
     CHECK(near(pixelAt(*pixels, WIDTH, WIDTH / 2, HEIGHT / 2), {254, 254, 254, 255}, 2));
     CHECK(near(pixelAt(*pixels, WIDTH, 2, 2), {0, 0, 0, 255}));
+}
+
+TEST_CASE("UTA-0053: the output stage applies the map's grade or else the shared one", "[device]") {
+    struct Graded {
+        const char* what;
+        std::optional<uta::ubundle::Grade> grade;
+        std::size_t square; ///< which of CASES
+        Rgba expected;      ///< golden.py's
+    };
+    const std::array<Graded, 6> graded = {{
+        {"no grade: the shared look's contrast", std::nullopt, 1, {248, 248, 248, 255}},
+        {"no grade: the shared look's saturation", std::nullopt, 2, {255, 184, 138, 255}},
+        {"contrast 1.5", uta::ubundle::Grade{.contrast = 1.5f}, 1, {253, 253, 253, 255}},
+        {"contrast 1.5 on colour", uta::ubundle::Grade{.contrast = 1.5f}, 2, {255, 200, 149, 255}},
+        {"saturation 0", uta::ubundle::Grade{.saturation = 0}, 2, {198, 198, 198, 255}},
+        {"warmth 1", uta::ubundle::Grade{.warmth = 1}, 0, {138, 132, 126, 255}},
+    }};
+    removeDisplay();
+    Config config;
+    config.width = WIDTH;
+    config.height = HEIGHT;
+    auto renderer = requireRenderer(config);
+    for (const Graded& g : graded) {
+        INFO(g.what);
+        uta::ubundle::Bundle bundle = fourColours();
+        bundle.grade = g.grade;
+        requireOk(renderer.draw(bundle, Camera{}));
+        const auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        const Rgba got = pixelAt(*pixels, WIDTH, columnOf(CASES[g.square].y), HEIGHT / 2);
+        CAPTURE(int{got.r}, int{got.g}, int{got.b});
+        CHECK(near(got, g.expected));
+    }
 }

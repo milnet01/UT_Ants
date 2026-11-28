@@ -918,7 +918,10 @@ curve's knee is not delicate; the toe's absence is what matters. The score is
 luma, so it cannot see hue: the toe exists upstream to protect dark-tone
 saturation, and dropping it may move dark hues in a way nothing here measured.
 
-`UTA-0053` owns any later grading.
+**`UTA-0053`'s colour grade follows the tone map**, before the view tint
+below: contrast, saturation and warmth, from the bundle's `GRAD`, else the
+look every map shares (`SHARED_GRADE` in `urender/Frame.cpp`). It is skipped
+under `linearOutput` and `lightTerms`, so INV-10 is untouched.
 
 **Amended by `UTA-0215`, recording what was built.** With the camera's zone
 water, this stage also applies UT99's view tint to the display value, and

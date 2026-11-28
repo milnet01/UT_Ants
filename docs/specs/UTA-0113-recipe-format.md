@@ -302,6 +302,12 @@ Each is seen failing before the code it locks exists.
 - Added lamps and a sun — version 2's `[lamp]` is UTA-0256 § 4.1's, and
   version 3's `[sun]` is UTA-0338 § 4.1's.
 - Hidden brushes — version 8's `[hide]` is UTA-0109 § 4.6's.
+- A colour grade — version 9's `[grade]` is UTA-0053's: at most one,
+  needing no `sha256`, with `contrast` (50 to 200), `saturation` (0 to 200)
+  and `warmth` (-100 to 100), each optional and defaulting to no change. The
+  bake stores them as factors in the bundle's `GRAD`; a map without one draws
+  the look every map shares. `src/urecipe/Recipe.h` holds the bounds and
+  `bakeDigest`'s byte order.
 - Per-map atmosphere such as the haze scale — deferred; not yet queued
   (§ 14 question 3).
 - Replacement textures — tracked by UTA-0106 and UTA-0181.

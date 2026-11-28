@@ -241,3 +241,15 @@ TEST_CASE("UTA-0387 INV-2: a probe's sky share counts only rays that meet the sk
     CHECK(seen[probeIndex(open.bundle, {0, 0, 1})] > 0.1f);
     CHECK(seen[probeIndex(open.bundle, {0, 0, 0})] == 0.0f);
 }
+
+TEST_CASE("UTA-0053: the recipe's grade bakes as factors and none bakes as none", "[ubake][grade]") {
+    Recipe graded = skyRecipe({std::string(SKY)}, false);
+    CHECK_FALSE(bakedOk(&graded).bundle.grade.has_value());
+    CHECK_FALSE(bakedOk(nullptr).bundle.grade.has_value());
+    graded.grade = uta::urecipe::Grade{.contrast = 125, .saturation = 50, .warmth = -20};
+    const BakeResult baked = bakedOk(&graded);
+    REQUIRE(baked.bundle.grade.has_value());
+    CHECK(baked.bundle.grade->contrast == 1.25f);
+    CHECK(baked.bundle.grade->saturation == 0.5f);
+    CHECK(baked.bundle.grade->warmth == -0.2f);
+}

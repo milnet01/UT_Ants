@@ -215,6 +215,35 @@ Result<void> setSkyKey(Recipe& recipe, std::string_view key, const std::string& 
     return {};
 }
 
+/// UTA-0053: `contrast` 50 to 200 and `saturation` 0 to 200, in percent of
+/// the picture's own; `warmth` -100 to 100, 0 for none. Each defaults to no
+/// change.
+Result<void> setGradeKey(Recipe& recipe, std::string_view key, const std::string& value,
+                         std::uint32_t /*version*/, std::size_t line) {
+    Grade& grade = *recipe.grade;
+    if (key == "contrast") {
+        UTA_TRY(const std::uint32_t number, numberOf(value, GRADE_CONTRAST_MAX, line));
+        if (number < GRADE_CONTRAST_MIN)
+            return refuse(line, std::format("contrast {} is below {}", number, GRADE_CONTRAST_MIN));
+        grade.contrast = static_cast<std::uint8_t>(number);
+    } else if (key == "saturation") {
+        UTA_TRY(const std::uint32_t number, numberOf(value, GRADE_SATURATION_MAX, line));
+        grade.saturation = static_cast<std::uint8_t>(number);
+    } else if (key == "warmth") {
+        // Signed, unlike every other number here. from_chars: no locale.
+        int number = 0;
+        const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
+        if (error != std::errc{} || end != value.data() + value.size() || number < -GRADE_WARMTH_LIMIT
+            || number > GRADE_WARMTH_LIMIT)
+            return refuse(line, std::format("'{}' is not a warmth from -{} to {}", value, GRADE_WARMTH_LIMIT,
+                                            GRADE_WARMTH_LIMIT));
+        grade.warmth = static_cast<std::int8_t>(number);
+    } else {
+        return refuse(line, std::format("[grade] has no key '{}'", key));
+    }
+    return {};
+}
+
 /// UTA-0109 SS 4.6: `brush`, an actor's name; `cover`, an actor's name and
 /// a polygon number.
 Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string& value, std::uint32_t /*version*/,
@@ -235,13 +264,15 @@ Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string&
     return {};
 }
 
-/// The lowest version that holds `recipe`: 8 with a hidden brush (UTA-0109
+/// The lowest version that holds `recipe`: 9 with a grade (UTA-0053), 8 with
+/// a hidden brush (UTA-0109
 /// SS 4.6), 7 with a sky's haze other than the
 /// default (UTA-0391), 6 with a lamp's mesh (UTA-0256 SS 4.1), 5 with a sky
 /// (UTA-0350 SS 4.1),
 /// 4 with a switched-off light or a lamp with no fitting (UTA-0256 SS 4.6),
 /// 3 with a sun, 2 with a lamp, else 1.
 std::uint32_t versionOf(const Recipe& recipe) {
+    if (recipe.grade) return 9;
     if (!recipe.hidden.empty()) return 8;
     if (recipe.sky && recipe.sky->haze != SKY_HAZE_DEFAULT) return 7;
     if (std::ranges::any_of(recipe.lamps, [](const AddedLamp& lamp) { return !lamp.mesh.empty(); })) return 6;
@@ -320,6 +351,11 @@ Result<std::string> openSky(Recipe& recipe, std::string_view, std::span<const st
     return std::string();
 }
 
+Result<std::string> openGrade(Recipe& recipe, std::string_view, std::span<const std::size_t>, std::size_t) {
+    recipe.grade.emplace();
+    return std::string();
+}
+
 Result<std::string> openMaterial(Recipe& recipe, std::string_view name, std::span<const std::size_t>,
                                  std::size_t line) {
     UTA_TRY(std::string texture, textureOf(name, line));
@@ -387,7 +423,7 @@ constexpr RequiredKey HIDE_KEYS[] = {{"brush"}, {"cover"}};
 // at its header, parse and write. Rows needing the map's digest are refused
 // in this order when it is missing. [map]'s `file` is not a required key:
 // it is checked once the whole recipe is read.
-constexpr std::array<Kind, 7> KINDS{{
+constexpr std::array<Kind, 8> KINDS{{
     {"map", 1, false, {}, {}, openNothing, setMapKey},
     {"material", 1, true, {}, {}, openMaterial, setMaterialKey},
     {"lamp", 2, true, LAMP_KEYS, "actor names and places mean", openLamp, setLampKey},
@@ -395,6 +431,8 @@ constexpr std::array<Kind, 7> KINDS{{
     {"switch-off", 4, false, SWITCH_OFF_KEYS, "actor names mean", openNothing, setSwitchOffKey},
     {"sky", 5, false, SKY_KEYS, "which textures paint the sky means", openSky, setSkyKey},
     {"hide", 8, true, HIDE_KEYS, "actor names mean", openHide, setHideKey},
+    // UTA-0053: a look means the same in any file, so it needs no digest.
+    {"grade", 9, false, {}, {}, openGrade, setGradeKey},
 }};
 constexpr std::size_t MAP = 0;
 static_assert(KINDS[MAP].keyword == "map");
@@ -531,6 +569,9 @@ std::string write(const Recipe& recipe) {
     for (const HiddenBrush& hide : recipe.hidden)
         out += std::format("\n[hide {}]\nbrush = {}\ncover = {} {}\n", hide.name, hide.brush, hide.coverBrush,
                            hide.coverPolygon);
+    if (recipe.grade)
+        out += std::format("\n[grade]\ncontrast = {}\nsaturation = {}\nwarmth = {}\n", recipe.grade->contrast,
+                           recipe.grade->saturation, recipe.grade->warmth);
     return out;
 }
 
@@ -628,6 +669,13 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
             addText("\n");
         }
         addWord(hide.coverPolygon);
+    }
+    // UTA-0053: the grade, its three numbers as one byte each.
+    if (recipe.grade) {
+        addText("grade\n");
+        addByte(recipe.grade->contrast);
+        addByte(recipe.grade->saturation);
+        addByte(static_cast<std::uint8_t>(recipe.grade->warmth));
     }
     return hasher.finish();
 }

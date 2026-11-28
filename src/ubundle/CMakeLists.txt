@@ -29,6 +29,7 @@ add_library(uta_ubundle STATIC
     LampSection.cpp
     SunSection.cpp
     PaintedSkySection.cpp
+    GradeSection.cpp
     GrassSection.cpp
     PropSection.cpp
     SoundSection.cpp

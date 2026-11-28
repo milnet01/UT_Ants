@@ -126,7 +126,7 @@ Bytes texsPayload(const std::vector<TextureSpec>& textures) {
 std::vector<std::byte> fileWithTexsPayload(const Bytes& payload) {
     Bytes out;
     out.id("UTAB");
-    out.u32(39); // formatVersion -- 39 since UTA-0512 gave TEXS levels a codec
+    out.u32(40); // formatVersion -- 40 since UTA-0053 added GRAD
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -406,7 +406,7 @@ TEST_CASE("the golden texture bytes decode field by field to the values they enc
     REQUIRE(result.has_value());
     const Bundle& bundle = *result;
 
-    CHECK(bundle.header.formatVersion == 39);
+    CHECK(bundle.header.formatVersion == 40);
     CHECK(bundle.header.origin == Origin::Authored);
     CHECK(bundle.header.kind == BundleKind::Map);
 

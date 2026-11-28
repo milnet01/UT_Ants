@@ -1637,6 +1637,11 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     result.bundle.lamps = std::move(lamps);
     result.bundle.sun = sun;
     result.bundle.paintedSky = painted;
+    // UTA-0053: the recipe's percentages as the factors the renderer applies.
+    if (recipe != nullptr && recipe->grade)
+        result.bundle.grade = ubundle::Grade{.contrast = static_cast<float>(recipe->grade->contrast) / 100.0f,
+                                             .saturation = static_cast<float>(recipe->grade->saturation) / 100.0f,
+                                             .warmth = static_cast<float>(recipe->grade->warmth) / 100.0f};
     // UTA-0349: which baker made it, so the launcher keeps a current bake it
     // holds no record of.
     result.bundle.baker = bakerVersion();

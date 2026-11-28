@@ -87,7 +87,8 @@ struct Descriptor {
 /// dispatch in `read` and the order in `write`.
 constexpr std::array KNOWN_IDS = {ID_ROOM, ID_NAVG, ID_WIRG, ID_TEXS, ID_MATS, ID_GEOM, ID_PLAC,
                                   ID_LITE, ID_MOVR, ID_COLL, ID_LPRB, ID_ZONE, ID_AOCC, ID_FLAM,
-                                  ID_SMSK, ID_LAMP, ID_SUN,  ID_PSKY, ID_VEGE, ID_PROP, ID_SNDS, ID_BAKR};
+                                  ID_SMSK, ID_LAMP, ID_SUN,  ID_PSKY, ID_VEGE, ID_PROP, ID_SNDS, ID_BAKR,
+                                  ID_GRAD};
 
 [[nodiscard]] bool knownId(const SectionId& id) noexcept {
     return std::ranges::find(KNOWN_IDS, id) != KNOWN_IDS.end();
@@ -285,6 +286,9 @@ Result<Bundle> read(std::span<const std::byte> bytes) {
         } else if (descriptor.id == ID_SNDS) {
             UTA_TRY(bundle.sounds, readSounds(payload));
             UTA_CHECK(validateSounds(*bundle.sounds, ErrorCode::MalformedData));
+        } else if (descriptor.id == ID_GRAD) {
+            UTA_TRY(bundle.grade, readGrade(payload));
+            UTA_CHECK(validateGrade(*bundle.grade, ErrorCode::MalformedData));
         } else if (descriptor.id == ID_BAKR) {
             UTA_TRY(bundle.baker, readBakerSection(payload));
             UTA_CHECK(validateBaker(*bundle.baker, ErrorCode::MalformedData));
@@ -383,11 +387,12 @@ Result<std::vector<std::byte>> write(const Bundle& bundle) {
     UTA_CHECK(validateSun(bundle, ErrorCode::InvalidArgument));
     UTA_CHECK(validateGrass(bundle, ErrorCode::InvalidArgument));
     if (bundle.paintedSky) UTA_CHECK(validatePaintedSky(*bundle.paintedSky, ErrorCode::InvalidArgument));
+    if (bundle.grade) UTA_CHECK(validateGrade(*bundle.grade, ErrorCode::InvalidArgument));
     if (bundle.props) UTA_CHECK(validateProps(*bundle.props, ErrorCode::InvalidArgument));
     if (bundle.sounds) UTA_CHECK(validateSounds(*bundle.sounds, ErrorCode::InvalidArgument));
     if (bundle.baker) UTA_CHECK(validateBaker(*bundle.baker, ErrorCode::InvalidArgument));
 
-    // The fixed order BAKR, ROOM, NAVG, WIRG, TEXS, MATS, GEOM, PLAC, LITE, MOVR, COLL, LPRB, ZONE, AOCC, FLAM, SMSK, LAMP, SUN, PSKY, VEGE, PROP, SNDS. Fixed rather than incidental because
+    // The fixed order BAKR, ROOM, NAVG, WIRG, TEXS, MATS, GEOM, PLAC, LITE, MOVR, COLL, LPRB, ZONE, AOCC, FLAM, SMSK, LAMP, SUN, PSKY, VEGE, PROP, SNDS, GRAD. Fixed rather than incidental because
     // docs/design.md SS Close calls names a bundle written by any tool other
     // than ubake by the hash of its own contents, and a hash over an
     // incidentally-ordered file names one world two things.
@@ -456,6 +461,8 @@ Result<std::vector<std::byte>> write(const Bundle& bundle) {
     if (bundle.props) encoded(ID_PROP, encodeGeometry(*bundle.props));
     // SNDS is appended after PROP -- UTA-0478 SS 4.1.
     if (bundle.sounds) encoded(ID_SNDS, encodeSounds(*bundle.sounds));
+    // GRAD is appended after SNDS -- UTA-0053.
+    if (bundle.grade) encoded(ID_GRAD, encodeGrade(*bundle.grade));
 
     {
         std::vector<SectionId> ids;

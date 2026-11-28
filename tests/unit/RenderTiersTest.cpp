@@ -159,6 +159,12 @@ TEST_CASE("UTA-0053: anti-aliasing draws at every tier", "[render]") {
     CHECK(uta::urender::enabled(Feature::AntiAliasing, Tier::Low));
 }
 
+TEST_CASE("UTA-0053: colour grading draws at every tier", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::ColourGrading) == Tier::Low);
+    CHECK(uta::urender::enabled(Feature::ColourGrading, Tier::Low));
+}
+
 TEST_CASE("UTA-0215: water motes start at Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::WaterMotes) == Tier::Medium);

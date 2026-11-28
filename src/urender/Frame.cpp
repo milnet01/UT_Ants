@@ -169,6 +169,12 @@ constexpr std::size_t BLOOM_LEVELS = 5;
 constexpr float BLOOM_RADIUS = 0.005f;
 constexpr float BLOOM_STRENGTH = 0.04f;
 
+/// UTA-0053: the look every map without its own grade shares -- a tenth more
+/// contrast and saturation, and no warmth. That maps share one look is the
+/// user's decision (2026-11-28); these values are UTA-0053's pick, gentle on
+/// purpose because they apply to maps nobody has looked at under them.
+constexpr ubundle::Grade SHARED_GRADE{.contrast = 1.1f, .saturation = 1.1f, .warmth = 0.0f};
+
 /// UTA-0053: how many texels past the drawn region FSR 1's EASU reads. Its
 /// twelve taps reach two past the texel under the output pixel
 /// (third_party/fsr1/ffx_fsr1.h, FsrEasuF), and that texel is at most the
@@ -777,6 +783,11 @@ struct Renderer::Impl {
     /// tier; never under linearOutput, whose texels are compared exactly
     /// (INV-10), nor lightTerms, whose output is data rather than a picture.
     bool antiAliasing = false;
+    /// UTA-0053: the grade the output pass applies -- the bundle's, else
+    /// SHARED_GRADE -- as PostConstants::grade; zero where the tier has no
+    /// ColourGrading, and under linearOutput or lightTerms as FXAA is. Set by
+    /// each drawView.
+    std::array<float, 4> grade{};
     /// UTA-0051 SS 4.4: the scale dynamic resolution draws the next frame at,
     /// the scale the last frame was drawn at, and the averaged frame time the
     /// controller reads -- which is where its smoothing lives (INV-5).
@@ -2149,7 +2160,8 @@ void Renderer::Impl::recordFullTargetPass(VkCommandBuffer commands, Image& targe
                                        viewZone.water != 0
                                            ? std::array<float, 4>{viewZone.viewFog[0], viewZone.viewFog[1],
                                                                   viewZone.viewFog[2], 1.0f}
-                                           : std::array<float, 4>{}};
+                                           : std::array<float, 4>{},
+                                       grade};
     vkCmdPushConstants(commands, pipelines->postLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants),
                        &constants);
     vkCmdDraw(commands, 3, 1, 0, 0);
@@ -2295,6 +2307,12 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     // the targets it covers.
     const TierSettings settings = settingsOf(tier);
     const double scale = scaleFor(skyFace.has_value(), settings);
+    if (enabled(Feature::ColourGrading, tier) && !config.linearOutput && !config.lightTerms) {
+        const ubundle::Grade look = bundle.grade.value_or(SHARED_GRADE);
+        grade = {look.contrast, look.saturation, look.warmth, 1.0f};
+    } else {
+        grade = {};
+    }
     const auto regionOf = [scale](std::uint32_t full) {
         const auto scaled = static_cast<std::uint32_t>(std::ceil(scale * full));
         return std::clamp<std::uint32_t>(scaled, 1, full);

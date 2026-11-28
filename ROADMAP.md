@@ -19833,7 +19833,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender.
 
-- 📋 [UTA-0053] **urender: the cheap post-processing set -- bloom, colour grading, anti-aliasing and sharpening.**
+- 🚧 [UTA-0053] **urender: the cheap post-processing set -- bloom, colour grading, anti-aliasing and sharpening.**
   Four effects that together do most of the visual modernisation and cost
   under a millisecond between them on the development card.
 
@@ -19900,6 +19900,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   1.39 after; frame medians within 0.02 ms. Sharpening: FSR 1's RCAS
   (UTA-0154) already sharpens every frame drawn below native, which was
   this item's reason for it. Left: colour grading.
+  User decisions (2026-11-28): colour grading is one gentle shared look on
+  every map, which a map's recipe may replace with its own; stored as a
+  few numbers (contrast, saturation, warmth and the like), not a lookup
+  table; sharpening counts as done through FSR 1's RCAS. Claimed
+  2026-11-28 for colour grading, main checkout.
   **Layman:** The cheap finishing touches: glowing things glow, each map gets its own colour treatment, edges stop looking jagged, and the picture stays sharp.
   Kind: implement.
   Source: user-request-2026-09-04.

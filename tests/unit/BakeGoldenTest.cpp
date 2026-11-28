@@ -194,9 +194,10 @@ namespace {
 // corona light, so BAKR's revision alone moved it.
 // 82: UTA-0512 stores each texture level with its own codec, LZ4 where that
 // saves 5%, and bumped the format to 39, so the digest moved.
-constexpr std::uint32_t RECORDED_UNDER = 82;
+// 83: UTA-0053 added GRAD and bumped the format to 40, so the digest moved.
+constexpr std::uint32_t RECORDED_UNDER = 83;
 constexpr std::string_view GOLDEN =
-    "a10f3df175f3dd1c052698ec35d6e2072e003a7633df78080a867f08a098a18b";
+    "036300afbca61e1db795f61c234f690e286f5dbd9a99b2bbf711c912c093ebc0";
 
 } // namespace
 

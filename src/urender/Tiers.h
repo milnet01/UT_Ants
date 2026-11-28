@@ -55,6 +55,7 @@ enum class Feature : std::uint8_t {
     Specular,          ///< UTA-0298's highlights on lit surfaces
     Coronas,           ///< UTA-0321's glow about bCorona lights
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
+    ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
 };
 
 /// The lowest tier that switches `feature` on: one case per enumerator, and no
@@ -109,6 +110,8 @@ enum class Feature : std::uint8_t {
     // UTA-0053: one full-size pass of a few texel reads a pixel. Lower tiers
     // draw fewer pixels, so their edges are the most jagged.
     case Feature::AntiAliasing: return Tier::Low;
+    // UTA-0053: a few sums a pixel inside the output pass, so every tier.
+    case Feature::ColourGrading: return Tier::Low;
     }
     return Tier::Low; // unreachable
 }

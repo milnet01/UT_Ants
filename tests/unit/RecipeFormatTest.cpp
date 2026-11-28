@@ -206,10 +206,11 @@ TEST_CASE("INV-2: every refusal names its line", "[urecipe][format]") {
 }
 
 TEST_CASE("INV-2: a newer recipe names both versions", "[urecipe][format]") {
-    const auto result = urecipe::parse("ut-ants recipe 9\n");
+    const std::string newer = std::to_string(urecipe::RECIPE_VERSION + 1);
+    const auto result = urecipe::parse("ut-ants recipe " + newer + "\n");
     REQUIRE_FALSE(result.has_value());
     const std::string message(result.error().message());
-    CHECK(message.find("version 9") != std::string::npos);
+    CHECK(message.find("version " + newer) != std::string::npos);
     CHECK(message.find("version " + std::to_string(urecipe::RECIPE_VERSION)) != std::string::npos);
 }
 
@@ -924,6 +925,87 @@ TEST_CASE("UTA-0396: a version-7 digest is unchanged and each hidden field moves
     changed[2].hidden[0].coverBrush = "Brush1";
     changed[3].hidden[0].coverPolygon = 6;
     std::swap(changed[4].hidden[0], changed[4].hidden[1]);
+    for (std::size_t i = 0; i < changed.size(); ++i) {
+        INFO("change " << i);
+        CHECK(urecipe::bakeDigest(changed[i]) != digest);
+    }
+}
+
+// UTA-0053: the map's own colour grade, version 9.
+
+namespace {
+
+Recipe withGrade() {
+    Recipe recipe = withHide();
+    recipe.grade = uta::urecipe::Grade{.contrast = 120, .saturation = 80, .warmth = -15};
+    return recipe;
+}
+
+const std::string V9_HEAD = "ut-ants recipe 9\n[map]\nfile = dm-x\n\n";
+
+} // namespace
+
+TEST_CASE("UTA-0053: a grade round-trips as version 9, and needs no digest", "[urecipe][format][grade]") {
+    const Recipe recipe = withGrade();
+    const std::string text = urecipe::write(recipe);
+    CHECK(text.starts_with("ut-ants recipe 9\n"));
+    CHECK(text.ends_with("\n[grade]\ncontrast = 120\nsaturation = 80\nwarmth = -15\n"));
+    CHECK(parsed(text) == recipe);
+    // No [grade] stays below version 9.
+    CHECK(urecipe::write(withHide()).starts_with("ut-ants recipe 8\n"));
+    // A key left out changes nothing; a look means the same in any map file.
+    const Recipe read = parsed(V9_HEAD + "[grade]\nwarmth = 100\n");
+    REQUIRE(read.grade);
+    CHECK(*read.grade == uta::urecipe::Grade{.contrast = 100, .saturation = 100, .warmth = 100});
+    CHECK(*parsed(V9_HEAD + "[grade]\ncontrast = 50\nsaturation = 0\nwarmth = -100\n").grade
+          == uta::urecipe::Grade{.contrast = 50, .saturation = 0, .warmth = -100});
+    CHECK(parsed(V9_HEAD + "[grade]\ncontrast = 200\nsaturation = 200\n").grade->contrast == 200);
+}
+
+TEST_CASE("UTA-0053: every [grade] refusal names its line", "[urecipe][format][grade]") {
+    struct Refusal {
+        const char* what;
+        std::string text;
+        std::size_t line;
+    };
+    // Lines 1 to 4; a [grade] opens on line 5 and its first key is line 6.
+    const std::string v8 = "ut-ants recipe 8\n[map]\nfile = dm-x\n\n";
+    const std::vector<Refusal> refusals = {
+        {"a [grade] in a version-8 recipe", v8 + "[grade]\n", 5},
+        {"a second [grade]", V9_HEAD + "[grade]\n[grade]\n", 6},
+        {"a contrast of 49", V9_HEAD + "[grade]\ncontrast = 49\n", 6},
+        {"a contrast of 201", V9_HEAD + "[grade]\ncontrast = 201\n", 6},
+        {"a saturation of 201", V9_HEAD + "[grade]\nsaturation = 201\n", 6},
+        {"a warmth of 101", V9_HEAD + "[grade]\nwarmth = 101\n", 6},
+        {"a warmth of -101", V9_HEAD + "[grade]\nwarmth = -101\n", 6},
+        {"a warmth that is not a number", V9_HEAD + "[grade]\nwarmth = warm\n", 6},
+        {"a warmth with a tail", V9_HEAD + "[grade]\nwarmth = 5x\n", 6},
+        {"a key [grade] lacks", V9_HEAD + "[grade]\ntint = 5\n", 6},
+        {"a key given twice", V9_HEAD + "[grade]\nwarmth = 5\nwarmth = 6\n", 7},
+    };
+    for (const Refusal& refusal : refusals) {
+        DYNAMIC_SECTION(refusal.what) {
+            const auto result = urecipe::parse(refusal.text);
+            REQUIRE_FALSE(result.has_value());
+            CHECK(result.error().code() == ErrorCode::MalformedData);
+            const std::string message(result.error().message());
+            INFO("message: " << message);
+            CHECK(message.starts_with("recipe line " + std::to_string(refusal.line) + ": "));
+        }
+    }
+}
+
+TEST_CASE("UTA-0053: a version-8 digest is unchanged and each grade field moves it", "[urecipe][format][grade]") {
+    // This text's digest under the version-8 code, recorded before version 9 existed.
+    const std::string v8 = V8_HEAD + "[sky]\ntextures = a.b\nhaze = 40\n[hide pit]\nbrush = Brush12\ncover = Brush2 5\n";
+    CHECK(urecipe::bakeDigest(parsed(v8))
+          == digestFromHex("1ad1eadb48b56a4d71eb7c3dd5c01d21625bc9634a0b3b32aa6cc0351bcb612f"));
+    const auto digest = urecipe::bakeDigest(withGrade());
+    CHECK(digest != urecipe::bakeDigest(withHide()));
+    std::vector<Recipe> changed(3, withGrade());
+    changed[0].grade->contrast = 121;
+    changed[1].grade->saturation = 81;
+    changed[2].grade->warmth = 15;
     for (std::size_t i = 0; i < changed.size(); ++i) {
         INFO("change " << i);
         CHECK(urecipe::bakeDigest(changed[i]) != digest);

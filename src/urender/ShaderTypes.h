@@ -520,8 +520,11 @@ struct PostConstants {
     float wobbleSeconds;
     /// UTA-0215 SS 4.2: xyz the zone's ViewFog, which sets the view's veil; w nonzero under water.
     std::array<float, 4> viewFog;
+    /// UTA-0053: x contrast, y saturation, z warmth, as ubundle::Grade has
+    /// them; w nonzero applies them.
+    std::array<float, 4> grade;
 };
-static_assert(sizeof(PostConstants) == 48);
+static_assert(sizeof(PostConstants) == 64);
 static_assert(offsetof(PostConstants, exposure) == 0);
 static_assert(offsetof(PostConstants, linearOutput) == 4);
 static_assert(offsetof(PostConstants, regionSize) == 8);
@@ -530,6 +533,7 @@ static_assert(offsetof(PostConstants, bloomStrength) == 20);
 static_assert(offsetof(PostConstants, reserved) == 24);
 static_assert(offsetof(PostConstants, wobbleSeconds) == 28);
 static_assert(offsetof(PostConstants, viewFog) == 32);
+static_assert(offsetof(PostConstants, grade) == 48);
 
 /// UTA-0053: which step of the bloom chain bloom.frag draws.
 inline constexpr std::uint32_t BLOOM_DOWNSAMPLE_FIRST = 0; ///< from the emission target, Karis-weighted

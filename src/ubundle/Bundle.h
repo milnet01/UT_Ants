@@ -84,7 +84,8 @@ namespace uta::ubundle {
 /// 37 since UTA-0478 added SNDS and the Sounds kind.
 /// 38 since UTA-0493 SS 4.2 gave each ZONE entry its pain flag and damage.
 /// 39 since UTA-0512 stored each TEXS level with its own codec and length.
-inline constexpr std::uint32_t FORMAT_VERSION = 39;
+/// 40 since UTA-0053 added GRAD, the map's colour grade.
+inline constexpr std::uint32_t FORMAT_VERSION = 40;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -688,6 +689,15 @@ struct Sun {
 /// with it and `applySun` appends it, so the two cannot disagree.
 [[nodiscard]] Light lightOfSun(const Sun& sun) noexcept;
 
+/// The map's own colour grade, from its recipe -- UTA-0053. Each a factor on
+/// the picture's own, 1 for no change; a map without one draws the look
+/// every other map shares.
+struct Grade {
+    float contrast = 1;   ///< in [0.5, 2]
+    float saturation = 1; ///< in [0, 2]
+    float warmth = 0;     ///< in [-1, 1]: cold to warm
+};
+
 /// The sky a map only painted on its walls, opened -- UTA-0350 SS 4.3. Each
 /// component is finite and in [0, 1].
 struct PaintedSky {
@@ -789,6 +799,8 @@ struct Bundle {
     std::optional<PaintedSky> paintedSky;
     /// The bake's grass -- UTA-0293 SS 4.3. Absent from a map with none.
     std::optional<Grass> grass;
+    /// The recipe's colour grade -- UTA-0053. Absent when it gives none.
+    std::optional<Grade> grade;
     /// UTA-0341 SS 4.5: every prop the map places as a model, in world space,
     /// under GEOM's rules. Absent from a map with none.
     std::optional<Geometry> props;

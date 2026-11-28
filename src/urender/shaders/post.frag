@@ -21,6 +21,7 @@ layout(push_constant) uniform PostBlock {
     float reserved;      // keeps viewFog on its 16 bytes
     float wobbleSeconds; // UTA-0215 SS 4.4: the light clock, wrapped
     vec4 viewFog;        // UTA-0215: xyz ViewFog; w nonzero under water
+    vec4 grade;          // UTA-0053: contrast, saturation, warmth; w nonzero applies
 } post;
 
 layout(location = 0) out vec4 outColour;
@@ -62,6 +63,29 @@ vec3 toneMap(vec3 colour) {
     return mix(colour, newPeak * vec3(1.0), g);
 }
 
+// UTA-0053: the map's colour grade, on tone-mapped linear colour in [0, 1].
+// Warmth tilts red against blue by up to a tenth, then divides out what that
+// did to the luma, so it moves hue and not brightness. Saturation scales each
+// channel's distance from the luma. Contrast is an S-curve on the value at
+// gamma 2.0, d^k / (d^k + (1 - d)^k): black, the middle and white stay put, and
+// k above 1 steepens the middle as a film grade does. Gamma 2.0 rather than
+// the sRGB encode: a square root and a square cost less than the encode's two
+// powers, and FSR 1's input uses the same.
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722); // Rec. 709, the sRGB primaries
+const float WARMTH_TILT = 0.1;
+
+vec3 graded(vec3 colour, vec3 grade) {
+    vec3 tilt = vec3(1.0 + WARMTH_TILT * grade.z, 1.0, 1.0 - WARMTH_TILT * grade.z);
+    colour *= tilt / dot(tilt, LUMA);
+    float luma = dot(colour, LUMA);
+    colour = max(vec3(luma) + (colour - vec3(luma)) * grade.y, 0.0);
+    vec3 d = sqrt(clamp(colour, 0.0, 1.0));
+    vec3 lifted = pow(d, vec3(grade.x));
+    vec3 lowered = pow(1.0 - d, vec3(grade.x));
+    vec3 curved = lifted / max(lifted + lowered, 1e-6);
+    return curved * curved;
+}
+
 // UTA-0215 SS 4.4: the wobble -- this spec's call, chosen to be faint.
 const float WOBBLE_AMPLITUDE = 0.003; // of the frame
 const float WOBBLE_FREQUENCY = 24.0;
@@ -99,6 +123,8 @@ void main() {
     if (post.bloomStrength > 0.0)
         colour += texture(bloom, (vec2(at) + 0.5) / vec2(textureSize(hdr, 0))).rgb * post.bloomStrength;
     if (post.linearOutput == 0u) colour = toneMap(colour * post.exposure);
+    // UTA-0053: graded as a picture, before the water veil lays its view over it.
+    if (post.grade.w != 0.0) colour = graded(colour, post.grade.xyz);
     // UTA-0215 SS 4.2: the original's view under water, on the display value.
     // It is a view effect, not light, so it applies under linearOutput too.
     if (underwater) {
