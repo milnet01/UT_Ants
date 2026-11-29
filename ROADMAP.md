@@ -24313,6 +24313,16 @@ to.
   [DaV][SLV]GasbagArena(NoBug), sacred_CORRIDORS_X-BP. Rows:
   UT_MonsterHunt analysis/mapcheck-results.jsonl (check monsters,
   check_version 3).
+  2026-11-29, lead (msg 2679). Against the 2026-09-06 no-rescue run, on
+  the 420 maps listing every embedded monster, ut-dump flags 294 the
+  engine reads free; 163 sit on three maps whose monsters store a
+  cylinder 100 uu over the class's (UM-DiscoClubV4 WarLord1: 152/178
+  against 52/78). Rule tried: the class default cylinder times DrawScale
+  over the class's. False alarms 294 to 103; engine-stuck caught 350 to
+  348. The 4 it loses (ValleyOfTheBrave, Password-BP) may stand on
+  movers. Inferred: no script in Engine.u, UnrealShare.u or UnrealI.u
+  resets the size. Asked UT_MonsterHunt for live sizes on named
+  monsters before changing --embedded. Scratch: uta0522/dflt.py.
   **Layman:** The stuck-monster check marks some monsters stuck that the game itself finds free; find out why before anyone trusts it to sort maps.
   Kind: investigate.
   Source: ut-monsterhunt-request-2026-11-27.
