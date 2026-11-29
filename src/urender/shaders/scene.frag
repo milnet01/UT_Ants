@@ -276,6 +276,12 @@ vec3 skyLayersOver(vec3 sky, vec3 d) {
         float texels = max(size.x * length(layer.u.xyz), size.y * length(layer.v.xyz)) * t / abs(facing)
                        * frame.skyPixelAngle;
         vec4 picture = textureLod(textures[nonuniformEXT(base)], uv, log2(max(texels, 1.0)));
+        // UTA-0315: a sheet the sky's eye looks down on -- a lava or water sea,
+        // such as MH-()mG-ValleyOfHellV13's -- has its repeats' patches
+        // flattened, as a floor does. Never a sheet overhead: a cloud layer's
+        // patches are its clouds.
+        if (TILE_VARIATION && materials[layer.material].detile != 0u && d.z < 0.0)
+            picture.rgb *= patchFlattening(base, uv);
         vec3 lit = picture.rgb * light.rgb;
         if (layer.kind == SKY_LAYER_TRANSLUCENT) {
             sky = sky * (1.0 - lit) + lit;

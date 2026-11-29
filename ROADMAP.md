@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=524 -->
+<!-- ants-roadmap-id-high-water: UTA=525 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -20672,8 +20672,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   capped at 2x either way (variation.glsl). Top-down at High: power
   at the repeat's spacing 28% of before, finer detail 97% to 98%.
   Cost there 0.02 to 0.07 ms a still frame, VGPRs unchanged. Rides
-  Feature::TileVariation (Medium up). Open: the liquid half (the lava
-  sea, TheBoat's water), not yet looked at; and TheBoat's plank smear
+  Feature::TileVariation (Medium up). 2026-11-29, the lava sea: it is
+  Flava_2, a plain panning texture
+  in the sky zone, drawn as a UTA-0337 sky layer, which skyLayersOver
+  samples itself. It now takes the same flattening where the sky's eye
+  looks down on the sheet (never a cloud layer overhead). On the
+  texture tiled 8x8: power at the repeat 24% of before, finer detail
+  101%. In the capture view, 84% of changed pixels lava-coloured;
+  opaque pass 1.649 to 1.656 ms either way, VGPRs unchanged.
+  Open: TheBoat's water (a Wet liquid, UTA-0089's untuned two-copy
+  blend, an opaque Wet pool at last); and TheBoat's plank smear
   at grazing angles. Scratch: Scratchpad/UT_Ants/uta0315/ (spec.py
   scores a capture pair).
   Watch for: a picture with a large painted feature in each repeat (a
@@ -22367,6 +22375,20 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: in-session-2026-11-25 UTA-0512.
   Lanes: build.
+
+- 📋 [UTA-0525] **scripts/tile-questions.py cannot read a bundle since textures were LZ4-compressed.**
+  Seen 2026-11-29: base_levels() walks TEXS as raw BC7 levels, but
+  UTA-0512 (90962a6, format 39) put LZ4 over each level, so it reads
+  a compressed size as a level and runs off the end ("unpack_from
+  requires a buffer of at least 144474703 bytes", on
+  MH-()mG-ValleyOfHellV13 at format 40). Python has no lz4 in the
+  standard library; either decode LZ4 block format in the script
+  (small), or have a tool print a texture's base level. A test that
+  runs the reader on a freshly written bundle would have caught it.
+  **Layman:** The helper that shows the user textures the bake could not judge crashes on any map baked today.
+  Kind: fix.
+  Source: in-session-2026-11-29 UTA-0315.
+  Lanes: ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
