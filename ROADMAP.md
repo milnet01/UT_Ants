@@ -20214,7 +20214,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-06.
   Lanes: ugame, ci, uinput.
 
-- 🚧 [UTA-0067] **A developer console that takes typed commands, and a script of them.**
+- ✅ [UTA-0067] **A developer console that takes typed commands, and a script of them.**
   A command surface in the running game: type a command, it happens.
   UT99 has one on the tilde key, so this is an expected shape rather
   than an invention, and players already know to look for it.
@@ -20315,6 +20315,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   in a 0.1.0 item shipped long before the deadline is one nobody is
   reading on the day.
   Spec: docs/specs/UTA-0067-developer-console.md (2026-11-29).
+  Shipped 85712be, green on GitHub's matrix (GCC, Clang, MSVC)
+  2026-11-29.
   **Layman:** The drop-down command box UT99 has on the tilde key. Type a command and something happens -- jump to a spot, show a debug view, take a screenshot, end the match. It is how a test reaches a situation directly instead of playing until it happens.
   Kind: implement.
   Source: user-request-2026-09-06.
