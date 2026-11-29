@@ -123,6 +123,25 @@ void Walker::respawn() {
     zooming_ = false;
 }
 
+bool Walker::standDummy(const uworld::BodyWorld& world) {
+    const std::size_t before = dummies();
+    dropDummy(world);
+    return dummies() > before;
+}
+
+void Walker::placeEye(std::array<double, 3> location, double pitch, double yaw) {
+    ugame::Body& self = game_.bodies[0];
+    // A fresh state: a dodge, a climb or a held jump does not carry over.
+    self.move = uworld::MoveState{.location = {location[0], location[1], location[2] - EYE_HEIGHT},
+                                  .physics = uworld::Physics::Falling};
+    pitch_ = pitch;
+    yaw_ = yaw;
+    previous_ = self.move; // no blend from the old place
+    eyeHeight_ = previousEyeHeight_ = EYE_HEIGHT;
+    zoomLevel_ = 0;
+    zooming_ = false;
+}
+
 void Walker::dropDummy(const uworld::BodyWorld& world) {
     const ugame::Body& self = game_.bodies[0];
     // As far ahead as a body can be pushed, so it never stands in a wall --

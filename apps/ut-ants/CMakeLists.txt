@@ -1,11 +1,16 @@
 # ut-ants, the client -- UTA-0016. A RUNTIME target (docs/design.md § Programs).
 #
-# Cli.cpp, FlyCamera.cpp, FrameRate.cpp, MapList.cpp, Png.cpp, Capture.cpp, StandIns.cpp and Walker.cpp
+# Cli.cpp, Console.cpp, DevCommands.cpp, FlyCamera.cpp, FrameRate.cpp, MapList.cpp, Png.cpp, Capture.cpp, StandIns.cpp and Walker.cpp
 # need no window,
 # and tests/CMakeLists.txt compiles them into the unit tests. main.cpp, Audio.cpp and
 # Launcher.cpp are the SDL half, run by hand: no CI leg has a display.
 add_executable(ut-ants main.cpp Audio.cpp Cli.cpp FlyCamera.cpp FrameRate.cpp Launcher.cpp MapList.cpp MapSounds.cpp WeaponSounds.cpp Png.cpp Capture.cpp
-               StandIns.cpp Walker.cpp)
+               StandIns.cpp Walker.cpp Console.cpp)
+# UTA-0067 SS 4.1: the dev commands are compiled only into a build that has them.
+if(UTA_DEV_CONSOLE)
+    target_sources(ut-ants PRIVATE DevCommands.cpp)
+    target_compile_definitions(ut-ants PRIVATE UTA_DEV_CONSOLE=1)
+endif()
 target_link_libraries(ut-ants PRIVATE uta_urender uta_uui uta_ugame uta_uworld uta_uinput uta_uaudio uta_ubundle uta_urecipe uta_core SDL3::SDL3)
 
 # UTA-0191's capture folder writes PNG, and Png.cpp is the one translation unit

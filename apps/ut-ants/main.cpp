@@ -11,6 +11,7 @@
 #include "Audio.h"
 #include "Capture.h"
 #include "Cli.h"
+#include "Console.h"
 #include "FlyCamera.h"
 #include "FrameRate.h"
 #include "Launcher.h"
@@ -32,6 +33,7 @@
 #include "uui/Platforming.h"
 #include "uui/Wheel.h"
 #include "uworld/BodyCollision.h"
+#include "uworld/Zones.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -39,9 +41,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <expected>
+#include <format>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -317,13 +322,18 @@ struct Viewer {
     StandIns standIns;
     std::string overlayShown; ///< the overlay's text as last set
 
+    // UTA-0067: the typed console, and this build's commands.
+    Console console;
+    Registry commands = buildCommands();
+    bool quitAsked = false; ///< `quit`: end the run after this frame
+
     /// The frame-rate counter, and under it while walking the weapon in hand,
     /// its ammo and the player's health; set only when it changes.
     void showOverlay();
 
     /// UTA-0191: the shown frame, and the same view redrawn linear, written
-    /// to a capture folder.
-    void writeCaptureFolder();
+    /// to a capture folder. The folder, or why none was written.
+    std::expected<std::filesystem::path, std::string> writeCaptureFolder();
 
     /// UTA-0017: from flying to walking at the camera's place, or back to
     /// flying at the walker's eye.
@@ -339,23 +349,14 @@ struct Viewer {
     void act(const uta::uinput::Frame& frame);
 };
 
-void Viewer::writeCaptureFolder() {
-    if (!shownView) {
-        std::cerr << "ut-ants: nothing to capture yet -- no frame has been drawn\n";
-        return;
-    }
-    if (!paths) {
-        std::cerr << "ut-ants: no capture folder: " << paths.error().message() << "\n";
-        return;
-    }
+std::expected<std::filesystem::path, std::string> Viewer::writeCaptureFolder() {
+    if (!shownView) return std::unexpected(std::string("nothing drawn yet"));
+    if (!paths) return std::unexpected(std::format("no capture folder: {}", paths.error().message()));
     // The frame already on screen. readback copies the colour target, which
     // the presenting path blits from, so this is what the player is looking
     // at rather than a redraw of it.
     const auto shown = renderer.readback();
-    if (!shown) {
-        std::cerr << "ut-ants: the frame did not read back: " << shown.error().message() << "\n";
-        return;
-    }
+    if (!shown) return std::unexpected(std::format("the frame did not read back: {}", shown.error().message()));
     const uta::urender::FrameStats stats = renderer.lastFrameStats();
 
     // The same view again with the output stage off, so it can be measured.
@@ -382,10 +383,7 @@ void Viewer::writeCaptureFolder() {
     renderer.setLinearOutput(false);
     renderer.unpinRenderScale();
     renderer.unpinLightSeconds();
-    if (!linear) {
-        std::cerr << "ut-ants: the linear view did not draw: " << linear.error().message() << "\n";
-        return;
-    }
+    if (!linear) return std::unexpected(std::format("the linear view did not draw: {}", linear.error().message()));
 
     int windowWidth = 0, windowHeight = 0;
     SDL_GetWindowSize(window, &windowWidth, &windowHeight);
@@ -406,16 +404,14 @@ void Viewer::writeCaptureFolder() {
     };
     const auto folder = writeCapture(paths->captures, info, *shown, *linear,
                                      std::chrono::system_clock::now());
-    if (!folder) {
-        std::cerr << "ut-ants: the capture did not save: " << uta::sanitised(folder.error().message()) << "\n";
-        return;
-    }
-    std::cerr << "ut-ants: capture written to " << uta::sanitised(folder->string()) << "\n";
+    if (!folder) return std::unexpected(std::format("the capture did not save: {}", folder.error().message()));
+    return *folder;
 }
 
 void Viewer::showOverlay() {
-    std::string text = showFrameRate ? frameRate.text() : std::string();
-    if (walker) {
+    // UTA-0067 SS 4.5: the open console in place of the frame-rate counter.
+    std::string text = console.isOpen() ? console.overlayText() : showFrameRate ? frameRate.text() : std::string();
+    if (walker && !console.isOpen()) {
         if (!text.empty()) text += '\n';
         text += hudText(walker->body(), walker->set(), walker->lastHit());
         // UTA-0020 SS 4.6: the wheel, every frame it is open, since its pointer moves.
@@ -513,13 +509,29 @@ Viewer::After Viewer::handle(const SDL_Event& event) {
     if (event.type == SDL_EVENT_QUIT) {
         return After::Quit;
     } else if (event.type == SDL_EVENT_KEY_DOWN) {
-        input.keyDown(static_cast<uta::uinput::Key>(event.key.scancode), event.key.repeat);
+        // UTA-0067 SS 4.5: the console takes a key first; one it takes
+        // never reaches an action.
+        const auto key = static_cast<uta::uinput::Key>(event.key.scancode);
+        const bool wasOpen = console.isOpen();
+        if (!console.key(key)) input.keyDown(key, event.key.repeat);
+        if (console.isOpen() != wasOpen) {
+            if (console.isOpen())
+                SDL_StartTextInput(window);
+            else
+                SDL_StopTextInput(window);
+        }
+    } else if (event.type == SDL_EVENT_TEXT_INPUT) {
+        console.text(event.text.text);
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button < uta::uinput::PAD_BUTTON_COUNT) {
         input.padButtonDown(static_cast<uta::uinput::PadButton>(event.gbutton.button));
     } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
         gamepads.open(event.gdevice.which);
     } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
         gamepads.close(event.gdevice.which);
+    } else if (console.isOpen() && (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_WHEEL ||
+                                    event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+        // Open, the console holds the view still and fires nothing. A button
+        // let go still reaches Input, so none stays held.
     } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
         input.mouseMoved(event.motion.xrel, event.motion.yrel);
     } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
@@ -567,12 +579,73 @@ void Viewer::act(const uta::uinput::Frame& frame) {
                           << "\n";
         }
     }
-    if (frame.wasPressed(Action::Capture)) writeCaptureFolder(); // UTA-0191
+    if (frame.wasPressed(Action::Capture)) { // UTA-0191
+        if (const auto folder = writeCaptureFolder())
+            std::cerr << "ut-ants: capture written to " << uta::sanitised(folder->string()) << "\n";
+        else
+            std::cerr << "ut-ants: no capture: " << uta::sanitised(folder.error()) << "\n";
+    }
 }
+
+/// UTA-0067 SS 4.4: what the console's commands act on. Not Viewer itself,
+/// which stays an aggregate so run() can build it with designators.
+class ViewerTarget final : public ConsoleTarget {
+public:
+    explicit ViewerTarget(Viewer& viewer) : v_(viewer) {}
+
+    std::expected<std::string, std::string> where() override {
+        // The pose as it stands, not the shown frame P writes: a script's
+        // goto and where can share a frame, and where must see the goto.
+        const uta::urender::Camera view =
+            v_.walker ? v_.walker->view(v_.start.camera.fov(), v_.config.width, v_.config.height)
+                      : v_.start.camera.camera(v_.config.width, v_.config.height);
+        std::string line = poseLine(view, v_.config.width, v_.config.height);
+        const uta::ubundle::Zone* zone = nullptr;
+        if (v_.bundle.rooms && v_.bundle.zones)
+            zone = uta::uworld::ZoneWorld(*v_.bundle.rooms, *v_.bundle.zones)
+                       .zoneAt({view.location[0], view.location[1], view.location[2]});
+        return line + (zone ? std::format(" zone {}", zone - v_.bundle.zones->data()) : std::string(" zone none"));
+    }
+    double setFov(double degrees) override {
+        v_.start.camera.setFov(degrees);
+        return v_.start.camera.fov();
+    }
+    void showFrameRate(bool on) override { v_.showFrameRate = on; }
+    void setFlashlight(bool on) override { v_.flashlight = on; }
+    std::expected<std::filesystem::path, std::string> capture() override { return v_.writeCaptureFolder(); }
+    void quit() override { v_.quitAsked = true; }
+
+    std::expected<void, std::string> goTo(const Pose& pose) override {
+        if (pose.fov) v_.start.camera.setFov(*pose.fov);
+        if (v_.walker) {
+            v_.walker->placeEye(pose.location, pose.pitch, pose.yaw);
+        } else {
+            const double fov = v_.start.camera.fov();
+            v_.start.camera = FlyCamera({static_cast<float>(pose.location[0]), static_cast<float>(pose.location[1]),
+                                         static_cast<float>(pose.location[2])},
+                                        pose.pitch, pose.yaw);
+            v_.start.camera.setFov(fov);
+        }
+        return {};
+    }
+    std::expected<void, std::string> setWalking(bool walking) override {
+        if (v_.walker.has_value() != walking) v_.toggleWalking();
+        if (v_.walker.has_value() != walking) return std::unexpected(std::string("this bundle cannot be walked"));
+        return {};
+    }
+    std::expected<void, std::string> dropDummy() override {
+        if (!v_.walker || !v_.bodies) return std::unexpected(std::string("not walking"));
+        if (!v_.walker->standDummy(*v_.bodies)) return std::unexpected(std::string("no room for a dummy here"));
+        return {};
+    }
+
+private:
+    Viewer& v_;
+};
 
 int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Options& options,
         const std::string& bundleHash, uta::client::Audio& audio, uta::client::MapSounds& mapSounds,
-        const uta::uaudio::SoundBank& sounds) {
+        const uta::uaudio::SoundBank& sounds, std::unique_ptr<LineFeed> commandFeed) {
     uta::urender::Config config;
     Uint32 count = 0;
     const char* const* const names = SDL_Vulkan_GetInstanceExtensions(&count);
@@ -619,6 +692,11 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
     const uta::ubundle::CollisionTree* const level = bundle.collision ? &bundle.collision->level : nullptr;
     if (bundle.collision) (void)viewer.buildBodies();
 
+    // UTA-0067 SS 4.3: the --commands script, if there is one.
+    ViewerTarget target(viewer);
+    std::optional<Script> script;
+    if (commandFeed) script.emplace(std::move(commandFeed));
+
     std::uint64_t drawn = 0;
     Uint64 last = SDL_GetTicksNS();
     for (bool running = true; running;) {
@@ -629,11 +707,22 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
             if (after == Viewer::After::Failed) return EXIT_FAILED;
             if (after == Viewer::After::Quit) running = false;
         }
+        // UTA-0067: the typed line, then the script, before this frame acts.
+        if (const auto typed = viewer.console.takeLine()) {
+            for (const Reply& reply : viewer.commands.run(*typed, target)) {
+                viewer.console.addReply(reply.line());
+                std::cout << reply.line() << '\n';
+            }
+            std::cout.flush();
+        }
+        if (script) script->frame(viewer.commands, target, std::cout);
+
         const Uint64 now = SDL_GetTicksNS();
         const double seconds = static_cast<double>(now - last) / 1e9;
         last = now;
         int keyCount = 0;
-        const bool* const keys = SDL_GetKeyboardState(&keyCount);
+        // SS 4.5: an open console holds every key, so nothing is read as held.
+        const bool* const keys = viewer.console.isOpen() ? nullptr : SDL_GetKeyboardState(&keyCount);
         const uta::uinput::Frame input = viewer.input.frame(
             std::span<const bool>(keys, static_cast<std::size_t>(keyCount)), viewer.gamepads.read(), seconds);
         if (!running || input.wasPressed(uta::uinput::Action::Quit)) break;
@@ -704,6 +793,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
         viewer.shownView = view; // UTA-0191: what a capture redraws
         ++drawn;
         if (options.frames.has_value() && drawn >= *options.frames) break;
+        if (viewer.quitAsked) break; // UTA-0067's quit
     }
 
     if (options.frames.has_value()) {
@@ -714,9 +804,10 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
                   << stats.renderScale << " in " << stats.frameMilliseconds << " ms and had "
                   << stats.overflowedClusters << " overflowed clusters and " << stats.unshadowedLights
                   << " unshadowed lights; " << viewer.gamepads.count() << " gamepads open\n";
-        if (drawn < *options.frames) return EXIT_FAILED;
+        if (drawn < *options.frames && !viewer.quitAsked) return EXIT_FAILED;
     }
-    return EXIT_OK;
+    // UTA-0067 SS 4.3: a script's every error fails the run, however it ended.
+    return script && script->failed() ? EXIT_FAILED : EXIT_OK;
 } // the Renderer, and the surface it owns, go before the window
 
 } // namespace
@@ -775,6 +866,19 @@ int main(int argc, char** argv) {
         return EXIT_FAILED;
     }
 
+    // UTA-0067 SS 6: an unreadable command file is a usage error, before any window.
+    std::unique_ptr<LineFeed> commandFeed;
+    if (options->commands == "-") {
+        commandFeed = streamFeed(std::cin);
+    } else if (!options->commands.empty()) {
+        auto feed = fileFeed(options->commands);
+        if (!feed) {
+            std::cerr << "ut-ants: the commands file did not open: " << uta::sanitised(feed.error()) << "\n";
+            return EXIT_USAGE;
+        }
+        commandFeed = std::move(*feed);
+    }
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cerr << "ut-ants: SDL did not start: " << SDL_GetError() << "\n";
         return EXIT_FAILED;
@@ -808,7 +912,7 @@ int main(int argc, char** argv) {
         // SDL_Quit, so no voice outlives `sounds`. It plays the map's
         // ambient sounds (UTA-0480) and the weapons' (UTA-0467).
         uta::client::Audio audio;
-        status = run(window, *bundle, *options, bundleHash, audio, mapSounds, sounds);
+        status = run(window, *bundle, *options, bundleHash, audio, mapSounds, sounds, std::move(commandFeed));
     }
     SDL_DestroyWindow(window);
     SDL_Quit();

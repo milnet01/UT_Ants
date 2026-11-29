@@ -68,7 +68,7 @@ inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::Cou
 }
 
 /// A key by its USB HID usage, the number SDL calls a scancode. Only the keys
-/// the default bindings use are named.
+/// the default bindings and the console (UTA-0067) use are named.
 enum class Key : std::uint16_t {
     A = 4,
     D = 7,
@@ -91,10 +91,13 @@ enum class Key : std::uint16_t {
     N8 = 37,
     N9 = 38,
     N0 = 39,
+    Return = 40,
     Escape = 41,
+    Backspace = 42,
     Space = 44,
     LeftBracket = 47,
     RightBracket = 48,
+    Grave = 53, ///< left of 1; opens the console, as in UT99
     F12 = 69,
     LeftCtrl = 224,
     LeftShift = 225,

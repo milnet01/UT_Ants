@@ -81,6 +81,9 @@ struct Options {
     /// UTA-0478 SS 4.6: the weapon set's sound bundle, as ut-bake
     /// --weapon-sounds wrote it. Empty: the map's own sounds alone.
     std::filesystem::path sounds;
+    /// UTA-0067 SS 4.3: a file of console commands, or "-" for standard
+    /// input. Empty: none. Not inherited by the launcher's viewer.
+    std::filesystem::path commands;
 };
 
 /// The usage text, for `err`.

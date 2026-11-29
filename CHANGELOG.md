@@ -14,6 +14,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **A console on the key left of 1.** (UTA-0067)
+  Type a command and press Enter: `where` says where you are, `fov`,
+  `fps` and `flashlight` set what their keys do, `capture` saves a capture
+  folder, and `help` lists the rest. `--commands <file>` runs a file of the
+  same commands, and `--commands -` reads them as they are typed into the
+  terminal; each answers with one `ok` or `error` line. Testers' builds also
+  have `goto`, `walk`, `fly` and `dummy`.
+
 - **Big brick and tile floors no longer look like wallpaper.** (UTA-0315)
   From the Medium setting up, the light and dark patch in each repeat of a
   floor or wide wall picture is evened out, so the repeats stop lining up

@@ -168,6 +168,21 @@ TEST_CASE("UTA-0372: an empty --baker-version is refused, so a second is seen", 
     CHECK_FALSE(parse({"--baker-version", "", "/games/UT"}).options.has_value()); // the launcher refuses it
 }
 
+TEST_CASE("UTA-0067: --commands names one script, and needs a bundle", "[client]") {
+    const Parsed parsed = parse({"--commands", "-", "/games/UT", "map.utab"});
+    REQUIRE(parsed.options.has_value());
+    CHECK(parsed.options->commands == std::filesystem::path("-"));
+    CHECK(parse({"/games/UT", "map.utab"}).options->commands.empty());
+    CHECK_FALSE(parse({"/games/UT", "map.utab", "--commands"}).options.has_value());
+    CHECK_FALSE(parse({"--commands", "a", "--commands", "b", "/games/UT", "map.utab"}).options.has_value());
+    const Parsed launcher = parse({"--commands", "a.txt", "/games/UT"});
+    CHECK_FALSE(launcher.options.has_value());
+    CHECK(launcher.err.find("--commands") != std::string::npos);
+    // The launcher's viewer gets its own, not this run's.
+    const std::vector<std::string> inherited = uta::client::inheritedArguments(*parsed.options);
+    CHECK(std::ranges::find(inherited, "--commands") == inherited.end());
+}
+
 TEST_CASE("UTA-0190: the launcher refuses --notes", "[client]") {
     const Parsed parsed = parse({"--notes", "a.txt", "/games/UT"});
     CHECK_FALSE(parsed.options.has_value());

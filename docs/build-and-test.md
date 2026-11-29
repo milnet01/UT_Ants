@@ -163,6 +163,9 @@ The material light file must come from the bake that wrote the bundle;
 every core but two busy. `docs/specs/UTA-0292-reference-path-tracer.md`
 says what each column means.
 
+`-DUTA_DEV_CONSOLE=OFF` builds `ut-ants` and the unit tests without the
+console's dev commands (`UTA-0067`); it is on until 1.0.0.
+
 Two options worth knowing. `-DUTA_SANITIZE=thread` builds under
 ThreadSanitizer, which is how the job system's thread-safety is
 measured; the gate runs it as its own step on the Clang leg only

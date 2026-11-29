@@ -342,6 +342,10 @@ FetchContent_MakeAvailable(lz4)
 # The client, ut-ants (UTA-0016). It needs the tools because docs/design.md
 # rule 16 has it run ut-bake to check an install rather than read one itself.
 option(UTA_BUILD_CLIENT "Build the ut-ants client" ON)
+# UTA-0067: the console's dev commands (apps/ut-ants/DevCommands.cpp). On
+# until 1.0.0 (user, 2026-11-29); off, the build carries none of them, which
+# UTA-0068 proves of the shipped build.
+option(UTA_DEV_CONSOLE "Build the developer console's commands" ON)
 if(UTA_BUILD_CLIENT AND NOT UTA_BUILD_TOOLS)
     message(FATAL_ERROR
         "UTA_BUILD_CLIENT is ON but UTA_BUILD_TOOLS is OFF. docs/design.md rule 16 "

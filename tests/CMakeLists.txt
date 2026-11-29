@@ -90,6 +90,7 @@ add_executable(uta_unit_tests
     unit/ClientCliTest.cpp
     unit/ClientFlyCameraTest.cpp
     unit/ClientWalkerTest.cpp
+    unit/ClientConsoleTest.cpp
     unit/ClientWeaponsTest.cpp
     unit/TeleportersTest.cpp
     unit/InputTest.cpp
@@ -212,7 +213,13 @@ target_sources(uta_unit_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/Capture.cpp"
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/Png.cpp"
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/StandIns.cpp"
-    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Walker.cpp")
+    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Walker.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Console.cpp")
+# UTA-0067: the dev commands where the build has them, as the client does.
+if(UTA_DEV_CONSOLE)
+    target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/apps/ut-ants/DevCommands.cpp")
+    target_compile_definitions(uta_unit_tests PRIVATE UTA_DEV_CONSOLE=1)
+endif()
 target_include_directories(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/apps")
 # UTA-0191: Png.cpp instantiates the vendored encoder, so the tests need the
 # same header the client does. Without this the capture folder's contents could

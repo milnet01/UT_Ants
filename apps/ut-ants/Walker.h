@@ -100,6 +100,14 @@ public:
     [[nodiscard]] const std::optional<Hit>& lastHit() const noexcept { return lastHit_; }
     /// The dummies standing.
     [[nodiscard]] std::size_t dummies() const noexcept;
+    /// UTA-0067's `dummy`: stands one ahead, as T does. False where there is
+    /// no room, or MAX_DUMMIES already stand.
+    bool standDummy(const uworld::BodyWorld& world);
+    /// UTA-0067's `goto`: the body moved so its standing eye is at
+    /// `location`, looking along `pitch` and `yaw` (UT angle units), still
+    /// and falling, its health and weapons kept. The view jumps there, as at
+    /// a teleporter.
+    void placeEye(std::array<double, 3> location, double pitch, double yaw);
     /// The weapon wheel, open while Wheel is held.
     [[nodiscard]] const uui::Wheel& wheel() const noexcept { return wheel_; }
     /// The game seconds the last `update` ran: its wall seconds times the

@@ -125,7 +125,7 @@ implements and the tests fake. The first set:
 | Command | Build | Class | Does |
 |---|---|---|---|
 | `help` | player | local | lists the commands |
-| `where` | player | local | detail is `poseLine` of the shown view, then `zone <n>` from `ZoneWorld::zoneAt`, or `zone none` |
+| `where` | player | local | detail is `poseLine` of the camera or walker's view as it stands, then `zone <n>` from `ZoneWorld::zoneAt`, or `zone none` |
 | `fov <degrees>` | player | local | as the bracket keys, set outright |
 | `fps on\|off` | player | local | as H |
 | `flashlight on\|off` | player | local | as F |

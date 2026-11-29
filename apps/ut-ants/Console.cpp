@@ -1,0 +1,311 @@
+// UTA-0067: the console's parser, registry, sources and typed line, and the
+// player commands. docs/specs/UTA-0067-developer-console.md.
+
+#include "Console.h"
+#include "core/Log.h"
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <mutex>
+#include <thread>
+#include <type_traits>
+#include <utility>
+
+namespace uta::client {
+
+namespace {
+
+[[nodiscard]] std::string lowered(std::string_view text) {
+    std::string out(text);
+    for (char& c : out)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return out;
+}
+
+/// The line's words, split on spaces and tabs.
+[[nodiscard]] std::vector<std::string_view> wordsOf(std::string_view line) {
+    std::vector<std::string_view> words;
+    std::size_t at = 0;
+    while (at < line.size()) {
+        const std::size_t start = line.find_first_not_of(" \t", at);
+        if (start == std::string_view::npos) break;
+        const std::size_t end = std::min(line.find_first_of(" \t", start), line.size());
+        words.push_back(line.substr(start, end - start));
+        at = end;
+    }
+    return words;
+}
+
+template <typename Number>
+[[nodiscard]] std::optional<Number> numberOf(std::string_view word) {
+    Number value{};
+    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), value);
+    if (error != std::errc{} || end != word.data() + word.size()) return std::nullopt;
+    if constexpr (std::is_floating_point_v<Number>)
+        if (!std::isfinite(value)) return std::nullopt;
+    return value;
+}
+
+[[nodiscard]] Outcome failure(std::string reason) { return {.ok = false, .text = std::move(reason)}; }
+
+/// "on" or "off"; nothing otherwise.
+[[nodiscard]] std::optional<bool> switchOf(CommandArgs args) {
+    if (args.size() != 1) return std::nullopt;
+    const std::string word = lowered(args[0]);
+    if (word == "on") return true;
+    if (word == "off") return false;
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<Pose> parsePose(std::span<const std::string_view> words) {
+    if (words.size() != 5 && words.size() != 7) return std::nullopt;
+    Pose pose;
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto value = numberOf<double>(words[i]);
+        if (!value) return std::nullopt;
+        pose.location[i] = *value;
+    }
+    const auto pitch = numberOf<std::int32_t>(words[3]);
+    const auto yaw = numberOf<std::int32_t>(words[4]);
+    if (!pitch || !yaw) return std::nullopt;
+    pose.pitch = *pitch;
+    pose.yaw = *yaw;
+    if (words.size() == 7) {
+        const auto roll = numberOf<std::int32_t>(words[5]);
+        const auto fov = numberOf<double>(words[6]);
+        if (!roll || !fov) return std::nullopt;
+        pose.roll = *roll;
+        pose.fov = *fov;
+    }
+    return pose;
+}
+
+std::string Reply::line() const {
+    return sanitised(std::format("{} {}: {}", ok ? "ok" : "error", name, text));
+}
+
+bool Registry::add(Command command) {
+    if (find(command.name) != nullptr) return false;
+    commands_.push_back(std::move(command));
+    return true;
+}
+
+const Command* Registry::find(std::string_view name) const noexcept {
+    for (const Command& command : commands_)
+        if (command.name == name) return &command;
+    return nullptr;
+}
+
+std::vector<Reply> Registry::run(std::string_view line, ConsoleTarget& target) const {
+    const std::vector<std::string_view> words = wordsOf(line);
+    if (words.empty() || words.front().front() == '#') return {};
+    const std::string name = lowered(words.front());
+    if (line.size() > MAX_COMMAND_LINE) return {{.ok = false, .name = name, .text = "the line is too long"}};
+    const Command* const command = find(name);
+    if (command == nullptr) return {{.ok = false, .name = name, .text = "no such command"}};
+    if (name == "help") {
+        if (words.size() != 1) return {{.ok = false, .name = name, .text = "takes no arguments"}};
+        std::vector<Reply> replies;
+        for (const Command& each : commands_) {
+            std::string text = each.name;
+            if (!each.usage.empty()) text += ' ' + each.usage;
+            text += each.kind == CommandClass::World ? " (world)" : " (local)";
+            replies.push_back({.name = name, .text = std::move(text)});
+        }
+        return replies;
+    }
+    const Outcome outcome = command->run(target, CommandArgs(words).subspan(1));
+    return {{.ok = outcome.ok, .name = name, .text = outcome.text, .waitFrames = outcome.waitFrames}};
+}
+
+Registry playerCommands() {
+    Registry registry;
+    // help is answered by Registry::run, which lists the registry it is in.
+    registry.add({.name = "help", .run = [](ConsoleTarget&, CommandArgs) { return Outcome{}; }});
+    registry.add({.name = "where", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      if (!args.empty()) return failure("takes no arguments");
+                      auto at = target.where();
+                      return at ? Outcome{.text = std::move(*at)} : failure(std::move(at.error()));
+                  }});
+    registry.add({.name = "fov", .usage = "<degrees>", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      const auto degrees = args.size() == 1 ? numberOf<double>(args[0]) : std::nullopt;
+                      if (!degrees) return failure("usage: fov <degrees>");
+                      return Outcome{.text = std::format("{:.2f}", target.setFov(*degrees))};
+                  }});
+    registry.add({.name = "fps", .usage = "on|off", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      const auto on = switchOf(args);
+                      if (!on) return failure("usage: fps on|off");
+                      target.showFrameRate(*on);
+                      return Outcome{.text = *on ? "on" : "off"};
+                  }});
+    registry.add({.name = "flashlight", .usage = "on|off", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      const auto on = switchOf(args);
+                      if (!on) return failure("usage: flashlight on|off");
+                      target.setFlashlight(*on);
+                      return Outcome{.text = *on ? "on" : "off"};
+                  }});
+    registry.add({.name = "capture", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      if (!args.empty()) return failure("takes no arguments");
+                      auto folder = target.capture();
+                      return folder ? Outcome{.text = folder->string()} : failure(std::move(folder.error()));
+                  }});
+    registry.add({.name = "wait", .usage = "<frames>", .run = [](ConsoleTarget&, CommandArgs args) {
+                      const auto frames = args.size() == 1 ? numberOf<std::uint32_t>(args[0]) : std::nullopt;
+                      if (!frames || *frames == 0) return failure("usage: wait <frames>, a whole number above zero");
+                      return Outcome{.text = std::format("{} frames", *frames), .waitFrames = *frames};
+                  }});
+    registry.add({.name = "quit", .run = [](ConsoleTarget& target, CommandArgs args) {
+                      if (!args.empty()) return failure("takes no arguments");
+                      target.quit();
+                      return Outcome{.text = "after this frame"};
+                  }});
+    return registry;
+}
+
+#if !UTA_DEV_CONSOLE
+// SS 4.1: a build without the dev commands compiles none of them.
+void addDevCommands(Registry&) {}
+#endif
+
+Registry buildCommands() {
+    Registry registry = playerCommands();
+    addDevCommands(registry);
+    return registry;
+}
+
+namespace {
+
+class Lines final : public LineFeed {
+public:
+    explicit Lines(std::vector<std::string> lines) : lines_(std::move(lines)) {}
+    std::optional<std::string> next() override {
+        if (at_ >= lines_.size()) return std::nullopt;
+        return std::move(lines_[at_++]);
+    }
+    bool finished() const override { return at_ >= lines_.size(); }
+
+private:
+    std::vector<std::string> lines_;
+    std::size_t at_ = 0;
+};
+
+/// What the reading thread and the frame share. The thread holds it too, so
+/// a feed dropped while the thread blocks leaves it nothing dangling.
+struct StreamState {
+    std::mutex lock;
+    std::deque<std::string> ready;
+    bool ended = false;
+};
+
+class StreamLines final : public LineFeed {
+public:
+    explicit StreamLines(std::istream& in) : state_(std::make_shared<StreamState>()) {
+        std::thread([state = state_, &in] {
+            for (std::string line; std::getline(in, line);) {
+                const std::scoped_lock hold(state->lock);
+                state->ready.push_back(std::move(line));
+            }
+            const std::scoped_lock hold(state->lock);
+            state->ended = true;
+        }).detach();
+    }
+    std::optional<std::string> next() override {
+        const std::scoped_lock hold(state_->lock);
+        if (state_->ready.empty()) return std::nullopt;
+        std::string line = std::move(state_->ready.front());
+        state_->ready.pop_front();
+        return line;
+    }
+    bool finished() const override {
+        const std::scoped_lock hold(state_->lock);
+        return state_->ended && state_->ready.empty();
+    }
+
+private:
+    std::shared_ptr<StreamState> state_;
+};
+
+} // namespace
+
+std::expected<std::unique_ptr<LineFeed>, std::string> fileFeed(const std::filesystem::path& file) {
+    std::ifstream in(file);
+    if (!in) return std::unexpected(std::format("{} cannot be read", file.string()));
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back(); // a file written on Windows
+        lines.push_back(std::move(line));
+    }
+    if (in.bad()) return std::unexpected(std::format("{} did not read to its end", file.string()));
+    return std::make_unique<Lines>(std::move(lines));
+}
+
+std::unique_ptr<LineFeed> linesFeed(std::vector<std::string> lines) {
+    return std::make_unique<Lines>(std::move(lines));
+}
+
+std::unique_ptr<LineFeed> streamFeed(std::istream& in) { return std::make_unique<StreamLines>(in); }
+
+void Script::frame(const Registry& registry, ConsoleTarget& target, std::ostream& out) {
+    if (waiting_ > 0 && --waiting_ > 0) return;
+    while (auto line = feed_->next()) {
+        if (!line->empty() && line->back() == '\r') line->pop_back();
+        std::uint32_t wait = 0;
+        for (const Reply& reply : registry.run(*line, target)) {
+            out << reply.line() << '\n';
+            if (!reply.ok) failed_ = true;
+            wait = std::max(wait, reply.waitFrames);
+        }
+        out.flush();
+        if (wait > 0) {
+            waiting_ = wait;
+            return;
+        }
+    }
+}
+
+bool Console::key(uinput::Key key) {
+    using uinput::Key;
+    if (!open_) {
+        if (key != Key::Grave) return false;
+        open_ = true;
+        line_.clear();
+        return true;
+    }
+    if (key == Key::Grave || key == Key::Escape) {
+        open_ = false;
+        line_.clear();
+    } else if (key == Key::Return) {
+        entered_ = std::exchange(line_, {});
+    } else if (key == Key::Backspace && !line_.empty()) {
+        line_.pop_back();
+    }
+    return true;
+}
+
+void Console::text(std::string_view typed) {
+    if (!open_) return;
+    for (const char c : typed) {
+        if (c < ' ' || c > '~' || c == '`' || c == '~') continue;
+        if (line_.size() >= MAX_COMMAND_LINE) return;
+        line_ += c;
+    }
+}
+
+std::optional<std::string> Console::takeLine() { return std::exchange(entered_, std::nullopt); }
+
+void Console::addReply(std::string line) {
+    scrollback_.push_back(std::move(line));
+    while (scrollback_.size() > SCROLLBACK) scrollback_.pop_front();
+}
+
+std::string Console::overlayText() const {
+    std::string text;
+    for (const std::string& reply : scrollback_) text += reply + '\n';
+    return text + ": " + line_;
+}
+
+} // namespace uta::client

@@ -20,7 +20,8 @@ void usage(std::ostream& err) {
            "               [--no-landing-marker] [--no-take-off-pitch]\n"
            "               [--coyote-time] [--mantle] [--high-step] [--no-gamepad]\n"
            "               [--no-landing-damage]\n"
-           "               [--baker-version <text>] [--sounds <bundle>] <install> <bundle>\n"
+           "               [--baker-version <text>] [--sounds <bundle>] [--commands <file|->]\n"
+           "               <install> <bundle>\n"
            "       ut-ants [--tier <low|medium|high|ultra>] [--validation] [--windowed] [--show-missing]\n"
            "               [--no-added-lamps] [--fov <degrees>] [--no-landing-marker]\n"
            "               [--no-take-off-pitch] [--coyote-time] [--mantle] [--high-step]\n"
@@ -78,6 +79,12 @@ void usage(std::ostream& err) {
            "--sounds loads the weapon set's sounds from the bundle ut-bake\n"
            "--weapon-sounds wrote, beside the map's own; the launcher passes it.\n"
            "--frames draws that many frames and exits 0 if every one drew.\n"
+           "The grave key, left of 1, opens the console: type a command and press\n"
+           "Enter; Escape or grave closes it. help lists the commands.\n"
+           "--commands runs a file of the same commands, one a line, or standard\n"
+           "input's with -; each writes one ok or error line to standard output, and\n"
+           "the run exits 1 if any said error. wait <n> holds the next line for n\n"
+           "frames.\n"
            "--validation asks for the Vulkan validation layer.\n"
            "--show-missing draws a texture the bake could not convert in magenta\n"
            "rather than grey, so it stands out.\n"
@@ -183,6 +190,17 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
                 return std::nullopt;
             }
             options.fov = fov;
+        } else if (arg == "--commands") {
+            // UTA-0067 SS 4.3: one source a run; - is standard input.
+            if (!options.commands.empty()) {
+                err << "ut-ants: --commands is given twice\n";
+                return std::nullopt;
+            }
+            if (i + 1 >= args.size() || args[i + 1].empty()) {
+                err << "ut-ants: --commands needs a file, or - for standard input\n";
+                return std::nullopt;
+            }
+            options.commands = std::filesystem::path(std::string(args[++i]));
         } else if (arg == "--notes") {
             if (!options.notes.empty()) {
                 err << "ut-ants: --notes is given twice\n";
@@ -233,6 +251,10 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
     } else if (options.frames.has_value()) {
         // UTA-0170: the launcher waits for a person, so nothing counts frames.
         err << "ut-ants: --frames needs a bundle; the launcher runs until it is closed\n";
+        return std::nullopt;
+    } else if (!options.commands.empty()) {
+        // UTA-0067 SS 4.3: commands act on an open map.
+        err << "ut-ants: --commands needs a bundle; the launcher opens none until a map is picked\n";
         return std::nullopt;
     } else if (!options.notes.empty()) {
         // UTA-0190: the launcher keeps a notes file per map itself.

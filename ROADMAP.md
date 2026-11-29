@@ -20207,6 +20207,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   advance. That is a reason to keep the driving surface and the check
   surface separate -- a new way to drive should not need a new way to
   report, and a new check should not care how the state was reached.
+  The console's command file and reply lines are this harness's driving
+  surface: docs/specs/UTA-0067-developer-console.md (2026-11-29).
   **Layman:** A way to send a robot player through a level on its own, take pictures along the way, and write down what it found -- so a map can be checked without somebody playing it, and so the answer is something a machine can read rather than a person's impression.
   Kind: test.
   Source: user-request-2026-09-06.
@@ -22604,6 +22606,9 @@ Deathmatch and Team Deathmatch over a LAN with chat. Closes S3.
   is the one worth having; a command that opens the vote window
   directly tests the window and would pass a match that ends without
   ever offering one.
+  Commands arrive through UTA-0067's console; its world commands carry
+  the class unet will route on: docs/specs/UTA-0067-developer-console.md
+  (2026-11-29).
   **Layman:** So a test can jump straight to the interesting moment -- the end of a match, a nearly-empty level, a team one point behind -- instead of playing for twenty minutes to get there. That is how you check something like the map-vote screen actually appears when a match finishes.
   Kind: test.
   Source: user-request-2026-09-06.
