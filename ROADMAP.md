@@ -22387,7 +22387,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-11-25 UTA-0512.
   Lanes: build.
 
-- 📋 [UTA-0525] **scripts/tile-questions.py cannot read a bundle since textures were LZ4-compressed.**
+- ✅ [UTA-0525] **scripts/tile-questions.py cannot read a bundle since textures were LZ4-compressed.**
   Seen 2026-11-29: base_levels() walks TEXS as raw BC7 levels, but
   UTA-0512 (90962a6, format 39) put LZ4 over each level, so it reads
   a compressed size as a level and runs off the end ("unpack_from
@@ -22396,6 +22396,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   standard library; either decode LZ4 block format in the script
   (small), or have a tool print a texture's base level. A test that
   runs the reader on a freshly written bundle would have caught it.
+  Shipped 9adb5c2, green on GitHub's matrix (run 46286256778): the
+  script walks each level's codec and length and decodes LZ4 base levels
+  itself; on one bake all 159 match LZ4_decompress_safe.
   **Layman:** The helper that shows the user textures the bake could not judge crashes on any map baked today.
   Kind: fix.
   Source: in-session-2026-11-29 UTA-0315.
