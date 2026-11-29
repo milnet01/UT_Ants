@@ -75,6 +75,7 @@ inline constexpr float DETILE_MIN_REPEATS = 2.0F;
 /// UTA-0315: the ids of the materials some triangle of the level or of a mover
 /// spans DETILE_MIN_REPEATS of, along u and along v, in one triangle -- a
 /// floor or a wide wall, where the same patch in every repeat reads as a grid.
+/// A Wet liquid's batch is judged whole, across all its triangles.
 [[nodiscard]] std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle);
 
 class MaterialSet {

@@ -452,8 +452,10 @@ void main() {
     // light and dark patch in every repeat, and they read as a grid. Divide the
     // patches out, against the picture's mean, keeping its fine lines; across
     // the surface the picture's brightness then changes only with UTA-0180's
-    // world drift, which never repeats.
-    if (TILE_VARIATION && material.detile != 0u && !shuffled && !liquid && !skyFlat && !cutOutOrBackdrop
+    // world drift, which never repeats. A Wet liquid's picture is flattened
+    // too, under its two-copy blend: the copies move the patches but keep
+    // them.
+    if (TILE_VARIATION && material.detile != 0u && !shuffled && (!liquid || wetPicture) && !skyFlat && !cutOutOrBackdrop
         && material.flame == NONE)
         base.rgb *= patchFlattening(material.base, shadingUv);
     // A Wave has no picture of its own: its colour is the noise's, through its ramp.

@@ -140,3 +140,29 @@ TEST_CASE("UTA-0315: one wide triangle among narrow ones marks its material", "[
     bundle.geometry = std::move(level);
     CHECK(uta::urender::widelyRepeated(bundle).contains("wall"));
 }
+
+TEST_CASE("UTA-0315: a Wet liquid's sheet is judged whole, however finely it is cut", "[urender][materials]") {
+    // Four triangles a quarter of the sheet each: none spans two repeats, the
+    // sheet does, as MH-()mG-TheBoat-V2mini-BP's sea is cut.
+    const auto quarters = [](uta::ubundle::Geometry& geometry, const std::string& material, float size) {
+        const auto first = static_cast<std::uint32_t>(geometry.indices.size());
+        const float h = size / 2;
+        for (const auto& [u, v] : std::array<std::array<float, 2>, 4>{{{0, 0}, {h, 0}, {0, h}, {h, h}}})
+            addTriangle(geometry, material, {{{u, v}, {u + h, v}, {u, v + h}}});
+        geometry.batches.erase(geometry.batches.end() - 4, geometry.batches.end());
+        geometry.batches.push_back({.material = material, .firstIndex = first, .indexCount = 12});
+    };
+    uta::ubundle::Geometry level;
+    quarters(level, "sea", 2.0F);   // Wet, two repeats each way in all
+    quarters(level, "pool", 1.5F);  // Wet, short of two
+    quarters(level, "tiles", 2.0F); // not a liquid: still judged triangle by triangle
+    quarters(level, "lava", 2.0F);  // a Wave liquid: no picture of its own to flatten
+    uta::ubundle::Bundle bundle;
+    bundle.geometry = std::move(level);
+    bundle.materials = std::vector<uta::ubundle::MaterialRecord>{
+        {.id = "sea", .liquid = uta::ubundle::LiquidLook{.kind = uta::ubundle::LiquidKind::Wet}},
+        {.id = "pool", .liquid = uta::ubundle::LiquidLook{.kind = uta::ubundle::LiquidKind::Wet}},
+        {.id = "tiles"},
+        {.id = "lava", .liquid = uta::ubundle::LiquidLook{.kind = uta::ubundle::LiquidKind::Wave}}};
+    CHECK(uta::urender::widelyRepeated(bundle) == std::unordered_set<std::string>{"sea"});
+}

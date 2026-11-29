@@ -166,13 +166,25 @@ Source fireSource(const ubundle::FireLook& look, std::span<const std::byte> pict
 
 std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle) {
     std::unordered_set<std::string> wide;
+    // A Wet liquid's sheet is judged whole: the bake cuts a sea into
+    // triangles far smaller than a repeat (MH-()mG-TheBoat-V2mini-BP's, a
+    // sixteenth), and a liquid is one flat sheet, never a sign or a trim.
+    std::unordered_set<std::string_view> wet;
+    if (bundle.materials)
+        for (const ubundle::MaterialRecord& record : *bundle.materials)
+            if (record.liquid && record.liquid->kind == ubundle::LiquidKind::Wet) wet.insert(record.id);
     const auto scan = [&](const ubundle::Geometry& geometry) {
         for (const ubundle::GeometryBatch& batch : geometry.batches) {
             if (batch.material.empty() || wide.contains(batch.material)) continue;
+            const bool whole = wet.contains(batch.material);
+            std::array<float, 2> low{INFINITY, INFINITY};
+            std::array<float, 2> high{-INFINITY, -INFINITY};
             const std::uint32_t end = batch.firstIndex + batch.indexCount;
             for (std::uint32_t i = batch.firstIndex; i + 3 <= end && i + 3 <= geometry.indices.size(); i += 3) {
-                std::array<float, 2> low{INFINITY, INFINITY};
-                std::array<float, 2> high{-INFINITY, -INFINITY};
+                if (!whole) {
+                    low = {INFINITY, INFINITY};
+                    high = {-INFINITY, -INFINITY};
+                }
                 for (std::uint32_t corner = 0; corner < 3; ++corner) {
                     const std::uint32_t vertex = geometry.indices[i + corner];
                     if (vertex >= geometry.vertices.size()) continue;

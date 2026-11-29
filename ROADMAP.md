@@ -20680,8 +20680,17 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   texture tiled 8x8: power at the repeat 24% of before, finer detail
   101%. In the capture view, 84% of changed pixels lava-coloured;
   opaque pass 1.649 to 1.656 ms either way, VGPRs unchanged.
-  Open: TheBoat's water (a Wet liquid, UTA-0089's untuned two-copy
-  blend, an opaque Wet pool at last); and TheBoat's plank smear
+  2026-11-29, TheBoat's sea (WAT7PROC, Wet): UTA-0089's two-copy blend
+  alone left the repeat's peaks at 57% and 11% of the blend off, from
+  8000 units up. A Wet liquid's picture now takes the flattening too,
+  and its batch is judged whole for widelyRepeated, since the bake cuts
+  the sea to triangles a sixteenth of a repeat. Peaks now 6% and 15%.
+  Opaque pass +0.005 to +0.017 ms, VGPRs unchanged.
+  TheBoat's plank smear, checked 2026-11-29: the material sampler has
+  had 16x anisotropy since UTA-0461, and the streaks look the same at
+  Low (no parallax), Medium and High. They are the map's own mapping,
+  the wood stretched far along the planks; drawn as the map maps it.
+  Was open: TheBoat's plank smear
   at grazing angles. Scratch: Scratchpad/UT_Ants/uta0315/ (spec.py
   scores a capture pair).
   Watch for: a picture with a large painted feature in each repeat (a
