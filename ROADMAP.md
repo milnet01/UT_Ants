@@ -19949,7 +19949,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender, umat.
 
-- 📋 [UTA-0075] **urender: jitter the camera and produce a motion-vector buffer.**
+- ✅ [UTA-0075] **urender: jitter the camera and produce a motion-vector buffer.**
   The prerequisite every temporal upscaler shares, filed separately from the
   integration because it is a constraint on UTA-0014's render graph rather
   than a feature.
@@ -19996,6 +19996,17 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   for sky keeps stale wall over the sky after a turn. Know-how entry
   temporal-upscaler-sky-zero-motion-ghost; read it before a pass
   consumes the velocity target.
+  2026-11-29: shipped with UTA-0014, never flipped. UTA-0014 SS 4.11's
+  three provisions are in the tree: haltonJitter and jittered
+  (src/urender/Placement.cpp) behind Renderer::setJitter, off by
+  default; the R16G16_SFLOAT velocity target the opaque pass writes,
+  jitter excluded; the empty compositeUi seam after the output stage.
+  Tests: RenderCameraTest (Halton, jittered projection),
+  RenderSurfaceFlagsTest (translucent writes none, still camera zero),
+  RenderMoverTest (a moved mover writes motion). Left for the consumer,
+  UTA-0076 or a TAA pass: velocity readback is refused below scale 1
+  (UTA-0051 INV-8), so a consumer at High's 2/3 scale must read the
+  region, and the jitter stays off until one exists.
   **Layman:** Groundwork that lets the game render at a lower resolution and scale it up cleanly later. Cheap to build in now, expensive to retrofit.
   Kind: implement.
   Source: user-request-2026-09-08.
