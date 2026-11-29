@@ -68,15 +68,59 @@ def answered():
     return out
 
 
+def lz4_block(src, size):
+    """One LZ4 block decoded to exactly `size` bytes, as LZ4_decompress_safe
+    does; anything else is a malformed bundle. Python has no LZ4 of its own."""
+    out = bytearray()
+    i = 0
+
+    def length(n):
+        nonlocal i
+        if n == 15:
+            while True:
+                byte = src[i]
+                i += 1
+                n += byte
+                if byte != 255:
+                    break
+        return n
+
+    while i < len(src):
+        token = src[i]
+        i += 1
+        literals = length(token >> 4)
+        out += src[i:i + literals]
+        i += literals
+        if i >= len(src):
+            break  # the last sequence has literals only
+        offset = src[i] | src[i + 1] << 8
+        i += 2
+        if offset == 0 or offset > len(out):
+            raise ValueError("LZ4 match reaches before the start")
+        match = length(token & 15) + 4
+        start = len(out) - offset
+        if match <= offset:
+            out += out[start:start + match]
+        else:  # the match overlaps what it writes
+            for k in range(match):
+                out.append(out[start + k])
+    if len(out) != size:
+        raise ValueError(f"LZ4 level decodes to {len(out)} bytes, not {size}")
+    return bytes(out)
+
+
 def base_levels(bundle):
     """Each texture's base level from the bundle's TEXS section, by name: (width,
-    height, BC7 block bytes). Other formats are not pictures a player names."""
+    height, BC7 block bytes). Other formats are not pictures a player names.
+    Each level is a u8 codec (0 stored, 1 LZ4), a u32 length and its bytes
+    (UTA-0052 SS 4.3)."""
     data = bundle.read_bytes()
     count = struct.unpack_from("<I", data, 12)[0]
     for i in range(count):
         at = 16 + 24 * i
         if data[at:at + 4] == b"TEXS":
-            p = struct.unpack_from("<Q", data, at + 4)[0]
+            p, section = struct.unpack_from("<QQ", data, at + 4)
+            end = p + section
             break
     else:
         sys.exit(f"tile-questions: {bundle} has no TEXS section")
@@ -88,13 +132,22 @@ def base_levels(bundle):
         name = data[p + 4:p + 4 + length].decode()
         p += 4 + length
         fmt, width, height = data[p], *struct.unpack_from("<HH", data, p + 1)
+        mips = data[p + 9]
         p += 1 + 8 + 1  # format, four sides, mip count
-        (size,) = struct.unpack_from("<I", data, p)
-        p += 4
-        if fmt == BC7:
-            level = math.ceil(width / 4) * math.ceil(height / 4) * 16
-            textures[name] = (width, height, data[p:p + level])
-        p += size
+        for level in range(mips):
+            codec, (stored,) = data[p], struct.unpack_from("<I", data, p + 1)
+            p += 5
+            if level == 0 and fmt == BC7:
+                size = math.ceil(width / 4) * math.ceil(height / 4) * 16
+                raw = data[p:p + stored]
+                if codec == 1:
+                    raw = lz4_block(raw, size)
+                elif codec != 0 or stored != size:
+                    sys.exit(f"tile-questions: {bundle}: texture '{name}' has a malformed base level")
+                textures[name] = (width, height, raw)
+            p += stored
+    if p != end:
+        sys.exit(f"tile-questions: {bundle}: TEXS ends at {p}, not {end}; its layout has changed")
     return textures
 
 
