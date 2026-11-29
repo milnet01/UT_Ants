@@ -20646,7 +20646,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Lanes: urender.
   Evidence: ~/.local/state/ut-ants/map-captures/DM-Pyramid-20261006-100420
 
-- 📋 [UTA-0315] **urender: break up the repeat on regular textures such as brick floors, and on large liquid surfaces.**
+- ✅ [UTA-0315] **urender: break up the repeat on regular textures such as brick floors, and on large liquid surfaces.**
   User's two F12 captures on MH-()mG-ValleyOfHellV13, 2026-10-06:
   the brick floor's repeat is plain across the whole courtyard, and the
   lava sea repeats too. UTA-0277 varies natural textures per tile
@@ -20697,6 +20697,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   lamp, a panel), tiled 2 or more both ways on a wall, has that feature
   evened out too, capped at 2x. Not seen yet; check when maps with
   tech-panel walls are next looked at.
+  Shipped 2026-11-29 in f7eb53c, 0a08ddb and a5e2270; GitHub's matrix
+  green on a5e2270 (run 46280062409: GCC, Clang, MSVC).
   **Layman:** On big floors the same brick pattern repeats so often it looks like wallpaper; the lava sea repeats too.
   Kind: enhancement.
   Source: user-request-2026-10-06.
