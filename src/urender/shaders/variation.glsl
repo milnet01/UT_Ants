@@ -36,6 +36,30 @@ float variationAt(vec3 p) {
     return 1.0 + VARIATION_AMPLITUDE * (2.0 * n - 1.0);
 }
 
+// UTA-0315: the patches flattened are those the level this many above the
+// chain's last holds -- 4 by 4 texels a repeat, as umat floors every chain at
+// 1 by 1. MH-()mG-ValleyOfHellV13's courtyard floor, looked down on at High,
+// 2026-11-29, as power against none at three spacings -- a repeat's, the
+// brick courses' (a third to a half of it), and finer:
+//   2 by 2:   57% (the repeat), not scored further
+//   4 by 4:   28%, 97%, 98%
+//   8 by 8:   17%, 65%, 94% -- the courses go too
+//   16 by 16: 14%, 32%, 73%
+const float PATCH_LEVELS_ABOVE_LAST = 2.0;
+// The most a patch is lightened or darkened. A near-black patch, divided
+// out, would multiply its few levels into a bright smear.
+const float PATCH_MOST = 2.0;
+
+// The factor that takes the patch at `uv` of picture `picture` to the
+// picture's mean, by luma, so the colour stays the picture's.
+float patchFlattening(uint picture, vec2 uv) {
+    float last = float(textureQueryLevels(textures[nonuniformEXT(picture)]) - 1);
+    vec3 patchColour = textureLod(textures[nonuniformEXT(picture)], uv, max(last - PATCH_LEVELS_ABOVE_LAST, 0.0)).rgb;
+    vec3 mean = textureLod(textures[nonuniformEXT(picture)], vec2(0.5), last).rgb;
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    return clamp((dot(mean, LUMA) + 1e-3) / (dot(patchColour, LUMA) + 1e-3), 1.0 / PATCH_MOST, PATCH_MOST);
+}
+
 // UTA-0089 SS 4.4's constants, moved here by UTA-0277 when the blend became
 // shared. Water's own fitting record stays in water.glsl.
 const float TILE_VARIATION_REPEATS = 4.0; // repeats of the picture across one noise cell

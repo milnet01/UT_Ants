@@ -20663,6 +20663,23 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   worth checking against texture filtering when this is picked up.
   Captures in ~/.local/state/ut-ants/map-captures/reviewed/, stamped
   20261007-131945 to -132125.
+  2026-11-29, regular textures done. UTA-0180's drift alone could not
+  hide the repeat: the ValleyOfHell courtyard texture carries a light
+  and a dark patch in every repeat, and a finer drift layer moved the
+  repeat's power by 1%. Now, on a material some triangle spans 2
+  repeats of both ways (widelyRepeated), scene.frag divides the
+  picture by its 4x4 mip level against its 1x1 mean, by luma,
+  capped at 2x either way (variation.glsl). Top-down at High: power
+  at the repeat's spacing 28% of before, finer detail 97% to 98%.
+  Cost there 0.02 to 0.07 ms a still frame, VGPRs unchanged. Rides
+  Feature::TileVariation (Medium up). Open: the liquid half (the lava
+  sea, TheBoat's water), not yet looked at; and TheBoat's plank smear
+  at grazing angles. Scratch: Scratchpad/UT_Ants/uta0315/ (spec.py
+  scores a capture pair).
+  Watch for: a picture with a large painted feature in each repeat (a
+  lamp, a panel), tiled 2 or more both ways on a wall, has that feature
+  evened out too, capped at 2x. Not seen yet; check when maps with
+  tech-panel walls are next looked at.
   **Layman:** On big floors the same brick pattern repeats so often it looks like wallpaper; the lava sea repeats too.
   Kind: enhancement.
   Source: user-request-2026-10-06.

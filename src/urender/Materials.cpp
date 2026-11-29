@@ -164,6 +164,35 @@ Source fireSource(const ubundle::FireLook& look, std::span<const std::byte> pict
 
 } // namespace
 
+std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle) {
+    std::unordered_set<std::string> wide;
+    const auto scan = [&](const ubundle::Geometry& geometry) {
+        for (const ubundle::GeometryBatch& batch : geometry.batches) {
+            if (batch.material.empty() || wide.contains(batch.material)) continue;
+            const std::uint32_t end = batch.firstIndex + batch.indexCount;
+            for (std::uint32_t i = batch.firstIndex; i + 3 <= end && i + 3 <= geometry.indices.size(); i += 3) {
+                std::array<float, 2> low{INFINITY, INFINITY};
+                std::array<float, 2> high{-INFINITY, -INFINITY};
+                for (std::uint32_t corner = 0; corner < 3; ++corner) {
+                    const std::uint32_t vertex = geometry.indices[i + corner];
+                    if (vertex >= geometry.vertices.size()) continue;
+                    const ubundle::GeometryVertex& at = geometry.vertices[vertex];
+                    low = {std::min(low[0], at.u), std::min(low[1], at.v)};
+                    high = {std::max(high[0], at.u), std::max(high[1], at.v)};
+                }
+                if (high[0] - low[0] >= DETILE_MIN_REPEATS && high[1] - low[1] >= DETILE_MIN_REPEATS) {
+                    wide.insert(batch.material);
+                    break;
+                }
+            }
+        }
+    };
+    if (bundle.geometry) scan(*bundle.geometry);
+    if (bundle.movers)
+        for (const ubundle::MoverShape& mover : *bundle.movers) scan(mover.geometry);
+    return wide;
+}
+
 Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle, bool showMissing) {
     MaterialSet set;
 
@@ -175,7 +204,8 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
     const gpu::Material defaults{.base = 0, .normal = 1, .rough = 2, .height = 3, .emit = gpu::NONE,
                                  .metallic = 0, .parallaxDepth = 0, .flame = gpu::NONE, .liquid = gpu::NONE,
                                  .glass = gpu::NONE, .detail = gpu::NONE, .detailRepeats = {0, 0},
-                                 .tileKind = 0, .pane = 0};
+                                 .tileKind = 0, .pane = 0, .detile = 0};
+    const std::unordered_set<std::string> wide = widelyRepeated(bundle);
 
     std::unordered_map<std::string_view, const ubundle::CompressedTexture*> byName;
     if (bundle.textures)
@@ -260,7 +290,8 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                                    .height = defaults.height, .emit = gpu::NONE,
                                    .metallic = record.metallic ? 1u : 0u, .parallaxDepth = 0,
                                    .flame = set.rampByRecord_[m], .liquid = liquidByRecord[m], .glass = glass,
-                                   .detail = detail, .detailRepeats = detailRepeats, .tileKind = 0, .pane = 0});
+                                   .detail = detail, .detailRepeats = detailRepeats, .tileKind = 0, .pane = 0,
+                                   .detile = 0});
                 continue;
             }
             if (base == gpu::NONE && normal == gpu::NONE && rough == gpu::NONE && height == gpu::NONE) {
@@ -280,7 +311,8 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                                .flame = set.rampByRecord_[m], .liquid = liquidByRecord[m], .glass = glass,
                                .detail = detail, .detailRepeats = detailRepeats,
                                .tileKind = static_cast<std::uint32_t>(record.tileKind),
-                               .pane = record.pane ? 1u : 0u});
+                               .pane = record.pane ? 1u : 0u,
+                               .detile = wide.contains(record.id) ? 1u : 0u});
         }
     }
 

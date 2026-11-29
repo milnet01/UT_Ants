@@ -81,11 +81,19 @@ ubundle::Bundle bundleOf(ubundle::Geometry geometry) {
     return bundle;
 }
 
-std::vector<std::byte> bc7Solid(const Rgba& colour) {
-    const int parity = colour.r & 1;
-    REQUIRE((colour.g & 1) == parity);
-    REQUIRE((colour.b & 1) == parity);
-    REQUIRE((colour.a & 1) == parity);
+std::vector<std::byte> bc7Solid(const Rgba& colour) { return bc7TwoTone(colour, colour, 0); }
+
+std::vector<std::byte> bc7TwoTone(const Rgba& first, const Rgba& second, std::uint16_t secondTexels) {
+    REQUIRE((secondTexels & 1u) == 0); // texel 0's index has no top bit
+    const auto parityOf = [](const Rgba& colour) {
+        const int parity = colour.r & 1;
+        REQUIRE((colour.g & 1) == parity);
+        REQUIRE((colour.b & 1) == parity);
+        REQUIRE((colour.a & 1) == parity);
+        return parity;
+    };
+    const int firstParity = parityOf(first);
+    const int secondParity = parityOf(second);
 
     std::array<std::uint8_t, 16> block{};
     int bit = 0;
@@ -95,16 +103,16 @@ std::vector<std::byte> bc7Solid(const Rgba& colour) {
             if (((value >> i) & 1u) != 0) block[bit / 8] |= static_cast<std::uint8_t>(1u << (bit % 8));
     };
     put(1u << 6, 7); // mode 6: six zero bits, then a one
-    // Endpoints R0 R1 G0 G1 B0 B1 A0 A1, seven bits each; both endpoints the
-    // colour, so every index interpolates to it exactly.
-    for (const std::uint8_t channel : {colour.r, colour.g, colour.b, colour.a}) {
-        put(channel >> 1u, 7);
-        put(channel >> 1u, 7);
+    // Endpoints R0 R1 G0 G1 B0 B1 A0 A1, seven bits each. Index 0 is the
+    // first endpoint exactly and index 15 the second.
+    for (const auto channel : {&Rgba::r, &Rgba::g, &Rgba::b, &Rgba::a}) {
+        put(first.*channel >> 1u, 7);
+        put(second.*channel >> 1u, 7);
     }
-    put(static_cast<unsigned>(parity), 1); // P0
-    put(static_cast<unsigned>(parity), 1); // P1
-    put(0, 3);                             // texel 0's index, its top bit implied
-    for (int texel = 1; texel < 16; ++texel) put(0, 4);
+    put(static_cast<unsigned>(firstParity), 1);  // P0
+    put(static_cast<unsigned>(secondParity), 1); // P1
+    put(0, 3);                                   // texel 0's index, its top bit implied
+    for (int texel = 1; texel < 16; ++texel) put(((secondTexels >> texel) & 1u) != 0 ? 15u : 0u, 4);
     REQUIRE(bit == 128);
 
     std::vector<std::byte> bytes;

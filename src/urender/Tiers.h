@@ -46,7 +46,7 @@ enum class Feature : std::uint8_t {
     VolumetricFog,     ///< UTA-0015's fog volume
     AmbientOcclusion,  ///< UTA-0164's baked occlusion atlas
     WaterLook,         ///< UTA-0089's reflections and varied picture on water
-    TileVariation,     ///< UTA-0180's slow brightness change across the world
+    TileVariation,     ///< UTA-0180's slow brightness change across the world; UTA-0315's flattened patches
     Caustics,          ///< UTA-0215's rippling light on what lies under water
     WaterMotes,        ///< UTA-0215's specks drifting in the water around the eye
     TileShuffle,       ///< UTA-0277's natural textures drawn so their repeats do not line up
@@ -76,7 +76,8 @@ enum class Feature : std::uint8_t {
     // 3840x2160, DM-Deck16]['s fifteen reference views on the RX 6600: each
     // view's fastest frame 7% to 9% slower with it (the machine was busy, load
     // 25 on 12 cores, so medians were not used). Past the 3% that would keep it
-    // on every tier, as WaterLook is.
+    // on every tier, as WaterLook is. UTA-0315 adds two texel reads a pixel,
+    // on widely repeated materials only.
     case Feature::TileVariation: return Tier::Medium;
     // UTA-0215: two value noises a lit pixel, in water zones only. Not
     // measured; it costs less than TileVariation's three, and sits with it.

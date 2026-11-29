@@ -13,9 +13,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -90,4 +93,50 @@ TEST_CASE("UTA-0451: a texture bc4Floor cannot read counts as glossy", "[urender
     texture = roughMap(191);
     texture.blocks.resize(8);
     CHECK(uta::urender::bc4Floor(texture) == 0);
+}
+
+namespace {
+
+/// One triangle of `material`, its corners at these (u, v), as a geometry of
+/// its own batch.
+void addTriangle(uta::ubundle::Geometry& geometry, const std::string& material,
+                 std::array<std::array<float, 2>, 3> corners) {
+    const auto first = static_cast<std::uint32_t>(geometry.indices.size());
+    for (const auto& [u, v] : corners) {
+        geometry.indices.push_back(static_cast<std::uint32_t>(geometry.vertices.size()));
+        geometry.vertices.push_back({.u = u, .v = v});
+    }
+    geometry.batches.push_back({.material = material, .firstIndex = first, .indexCount = 3});
+}
+
+} // namespace
+
+TEST_CASE("UTA-0315: a material is widely repeated where one triangle spans two repeats both ways",
+          "[urender][materials]") {
+    uta::ubundle::Geometry level;
+    addTriangle(level, "floor", {{{0, 0}, {2, 0}, {0, 2}}});      // exactly two each way: counts
+    addTriangle(level, "sign", {{{0, 0}, {1, 0}, {0, 1}}});       // one repeat, drawn once
+    addTriangle(level, "trim", {{{0, 0}, {12, 0}, {0, 0.5F}}});   // a corridor's run: one way only
+    addTriangle(level, "tall", {{{0, 0}, {0.5F, 0}, {0, 12}}});   // the other way only
+    addTriangle(level, "almost", {{{0, 0}, {1.99F, 0}, {0, 3}}}); // short of two along u
+    uta::ubundle::Geometry lift;
+    addTriangle(lift, "liftfloor", {{{-1, -1}, {1.5F, -1}, {-1, 1.5F}}});
+    uta::ubundle::Bundle bundle;
+    bundle.geometry = std::move(level);
+    bundle.movers = std::vector<uta::ubundle::MoverShape>{{.geometry = std::move(lift)}};
+
+    const auto wide = uta::urender::widelyRepeated(bundle);
+    CHECK(wide == std::unordered_set<std::string>{"floor", "liftfloor"});
+}
+
+TEST_CASE("UTA-0315: one wide triangle among narrow ones marks its material", "[urender][materials]") {
+    uta::ubundle::Geometry level;
+    addTriangle(level, "wall", {{{0, 0}, {1, 0}, {0, 1}}});
+    addTriangle(level, "wall", {{{5, 5}, {8, 5}, {5, 8}}});
+    // The batch-per-triangle helper made two "wall" batches; one batch over
+    // both triangles is the shape a bake writes.
+    level.batches = {{.material = "wall", .firstIndex = 0, .indexCount = 6}};
+    uta::ubundle::Bundle bundle;
+    bundle.geometry = std::move(level);
+    CHECK(uta::urender::widelyRepeated(bundle).contains("wall"));
 }

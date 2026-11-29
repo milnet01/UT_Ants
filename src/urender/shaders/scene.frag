@@ -442,6 +442,14 @@ void main() {
         tileMix = tileWeight(tile, base.rgb, second.rgb);
         base = mix(base, second, tileMix);
     }
+    // UTA-0315: a picture repeated wide across a floor or wall shows the same
+    // light and dark patch in every repeat, and they read as a grid. Divide the
+    // patches out, against the picture's mean, keeping its fine lines; across
+    // the surface the picture's brightness then changes only with UTA-0180's
+    // world drift, which never repeats.
+    if (TILE_VARIATION && material.detile != 0u && !shuffled && !liquid && !skyFlat && !cutOutOrBackdrop
+        && material.flame == NONE)
+        base.rgb *= patchFlattening(material.base, shadingUv);
     // A Wave has no picture of its own: its colour is the noise's, through its ramp.
     if (waving) base.rgb = wet.colour;
     // UTA-0275: UT99 multiplies a texture's DetailTexture into it near the

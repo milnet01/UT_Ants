@@ -74,6 +74,11 @@ void addSquare(ubundle::Geometry& geometry, float distance, float y, float z, fl
 /// channel even. The helper REQUIREs that rather than rounding a channel.
 [[nodiscard]] std::vector<std::byte> bc7Solid(const Rgba& colour);
 
+/// One BC7 block, mode 6: `first` at every texel but those whose bit is set in
+/// `secondTexels` (bit i is texel i, row by row), which are `second`. Texel 0
+/// is always `first`. Each colour obeys bc7Solid's parity rule on its own.
+[[nodiscard]] std::vector<std::byte> bc7TwoTone(const Rgba& first, const Rgba& second, std::uint16_t secondTexels);
+
 /// Add material `id` to `bundle`: a MATS record, and a 4x4 BC7 base map of
 /// `colour` named `<id>:base`, as UTA-0011 SS 4.10 names one.
 void addSolidMaterial(ubundle::Bundle& bundle, const std::string& id, const Rgba& colour);

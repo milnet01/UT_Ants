@@ -211,6 +211,86 @@ TEST_CASE("UTA-0180: a lit surface's brightness varies slowly across the world f
     }
 }
 
+namespace {
+
+/// UTA-0315: material `id`, a 16x16 picture dark on its left half and light on
+/// its right, with every level down to 1x1, so the level two above the last
+/// (4x4) holds the two halves as patches.
+void addHalvesMaterial(uta::ubundle::Bundle& bundle, const std::string& id, const Rgba& dark, const Rgba& light) {
+    if (!bundle.materials) bundle.materials.emplace();
+    if (!bundle.textures) bundle.textures.emplace();
+    bundle.materials->push_back({id, false});
+    uta::ubundle::CompressedTexture texture{.name = id + ":base", .format = uta::ubundle::BlockFormat::BC7,
+                                            .width = 16, .height = 16, .sourceWidth = 16, .sourceHeight = 16,
+                                            .mipCount = 5, .blocks = {}};
+    const auto append = [&](const std::vector<std::byte>& block) {
+        texture.blocks.insert(texture.blocks.end(), block.begin(), block.end());
+    };
+    for (int row = 0; row < 4; ++row) // 16x16: four columns of blocks
+        for (int column = 0; column < 4; ++column) append(bc7Solid(column < 2 ? dark : light));
+    for (int row = 0; row < 2; ++row) // 8x8
+        for (int column = 0; column < 2; ++column) append(bc7Solid(column < 1 ? dark : light));
+    append(bc7TwoTone(dark, light, 0xCCCC));               // 4x4: columns 2 and 3 light
+    append(bc7TwoTone(dark, light, 0xEEEE));               // 2x2 in a block: column 1 light, 2 and 3 unread
+    append(bc7Solid({127, 127, 127, 255}));                // 1x1
+    bundle.textures->push_back(std::move(texture));
+}
+
+} // namespace
+
+TEST_CASE("UTA-0315: from Medium a picture repeated wide loses the patch in every repeat", "[device]") {
+    removeDisplay();
+    // A square 160 units across at x = 100, its picture repeated `repeats`
+    // times each way; the pixel row through its middle crosses the halves.
+    // Dark and light are read at a quarter and three quarters of the second
+    // repeat, inside each half and clear of the 4x4 level's blend.
+    // Each half within PATCH_MOST of the 1x1 mean (127): in linear light
+    // 0.13 and 0.31 against 0.21, so neither correction is capped.
+    constexpr Rgba DARK{101, 101, 101, 255};
+    constexpr Rgba LIGHT{151, 151, 151, 255};
+    const auto ratioOf = [&](uta::urender::Tier tier, float repeats) {
+        uta::ubundle::Geometry geometry;
+        addSquare(geometry, 100, 0, 0, 80, "halves", 0);
+        for (auto& vertex : geometry.vertices) {
+            vertex.u *= repeats;
+            vertex.v *= repeats;
+        }
+        uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+        addHalvesMaterial(bundle, "halves", DARK, LIGHT);
+        addEvenProbes(bundle, {100, -80, -80}, {100, 80, 80}, 0.25F);
+        Config config = linearFrame();
+        config.tier = tier;
+        Renderer renderer = requireRenderer(config);
+        requireOk(renderer.draw(bundle, Camera{}));
+        const auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        // u runs with world y; pixel x sees y = (x + 0.5) / WIDTH * 500 - 250.
+        const float repeatWidth = 160.0F / repeats;
+        const auto columnAt = [&](float along) {
+            const float y = -80.0F + (std::min(repeats, 2.0F) - 1.0F + along) * repeatWidth;
+            return static_cast<std::uint32_t>((y + 250.0F) / 500.0F * WIDTH);
+        };
+        constexpr std::uint32_t MIDDLE_ROW = HEIGHT / 2;
+        const double dark = pixelAt(*pixels, WIDTH, columnAt(0.25F), MIDDLE_ROW).r;
+        const double light = pixelAt(*pixels, WIDTH, columnAt(0.75F), MIDDLE_ROW).r;
+        REQUIRE(dark > 0);
+        return light / dark;
+    };
+    const double wideLow = ratioOf(uta::urender::Tier::Low, 4);
+    const double wideMedium = ratioOf(uta::urender::Tier::Medium, 4);
+    const double onceLow = ratioOf(uta::urender::Tier::Low, 1);
+    const double onceMedium = ratioOf(uta::urender::Tier::Medium, 1);
+    CAPTURE(wideLow, wideMedium, onceLow, onceMedium);
+    // At Low each half keeps its own brightness, repeated or not.
+    CHECK(wideLow > 1.4);
+    CHECK(onceLow > 1.4);
+    // From Medium the wide floor's halves meet the picture's mean; UTA-0180's
+    // drift, over 1024 units, moves two points 40 apart by far less than this.
+    CHECK(wideMedium < 1.1);
+    // A picture drawn once, as a sign is, keeps its halves.
+    CHECK(onceMedium > 0.8 * onceLow);
+}
+
 TEST_CASE("a flat normal map lights exactly as the surface's own normal", "[device]") {
     // umat writes zero tilt as the byte 128 (127.5 * 0 + 128), so that is what
     // must decode to zero. A light nearly in the surface's plane is where a

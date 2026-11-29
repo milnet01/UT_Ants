@@ -14,6 +14,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Big brick and tile floors no longer look like wallpaper.** (UTA-0315)
+  From the Medium setting up, the light and dark patch in each repeat of a
+  floor or wide wall picture is evened out, so the repeats stop lining up
+  into a grid. Mortar lines stay sharp, and signs drawn once are untouched.
+
 - **Edges are smoothed.** (UTA-0053)
   The slanted edges of walls, railings and doorways no longer show a
   staircase of pixels, at every quality setting.

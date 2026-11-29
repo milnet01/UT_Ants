@@ -66,6 +66,17 @@ inline constexpr std::uint8_t GLOSSY_BELOW = 151;
 /// is not BC4, or whose bytes are short, so either counts as glossy.
 [[nodiscard]] std::uint8_t bc4Floor(const ubundle::CompressedTexture& texture) noexcept;
 
+/// UTA-0315: how many repeats a triangle must span along u and along v before
+/// its material's repeats are flattened. Two shows a repeat beside its own
+/// copy both ways; a sign or panel drawn once spans one, and a trim run down a
+/// corridor spans one across.
+inline constexpr float DETILE_MIN_REPEATS = 2.0F;
+
+/// UTA-0315: the ids of the materials some triangle of the level or of a mover
+/// spans DETILE_MIN_REPEATS of, along u and along v, in one triangle -- a
+/// floor or a wide wall, where the same patch in every repeat reads as a grid.
+[[nodiscard]] std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle);
+
 class MaterialSet {
 public:
     /// Upload every map `bundle`'s materials name, and the defaults. The

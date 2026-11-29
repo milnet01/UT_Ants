@@ -331,7 +331,10 @@ TEST_CASE("UTA-0089 INV-5: a Wet picture drawn small fades to its mean", "[devic
         bundle.textures = std::vector<uta::ubundle::CompressedTexture>{checker()};
         return bundle;
     };
-    const Spread plain = spreadOf(frameOf(pool(std::nullopt), narrow()));
+    // The plain checker at Low: from Medium a picture repeated this wide has
+    // its patches flattened toward its smallest level (UTA-0315), the grey
+    // this case tells the Wet fade by.
+    const Spread plain = spreadOf(frameOf(pool(std::nullopt), narrow(), Tier::Low));
     const Spread wet = spreadOf(frameOf(pool(still(LiquidKind::Wet)), narrow()));
     CAPTURE(plain.mean, plain.deviation, wet.mean, wet.deviation);
     CHECK(plain.deviation > 20);

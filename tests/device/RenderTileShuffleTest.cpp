@@ -164,10 +164,10 @@ TEST_CASE("UTA-0277 INV-5: a shuffled normal map lights the feature where its co
     // with a flat normal map. The first two differ where the tilt drew, the
     // last two where the colour drew, and the two must be the same pixels.
     removeDisplay();
-    const auto litBy = [](TileKind kind, bool marked, bool tilted) {
+    const auto litBy = [](TileKind kind, bool marked, bool tilted, Tier tier = Tier::High) {
         uta::ubundle::Bundle bundle = rock(0, kind, {greyBase(marked), normals(tilted)});
         bundle.lights = std::vector<uta::ubundle::Light>{steadyLight({DISTANCE - 40.0f, 0.0f, 0.0f}, 255, 255)};
-        return frameOf(bundle, Tier::High);
+        return frameOf(bundle, tier);
     };
     const auto both = litBy(TileKind::Shuffle, true, true);
     const auto colourOnly = litBy(TileKind::Shuffle, true, false);
@@ -180,7 +180,10 @@ TEST_CASE("UTA-0277 INV-5: a shuffled normal map lights the feature where its co
     REQUIRE(countOf(lit) > 0);
     CHECK(shared * 10 >= countOf(lit) * 9);
     CHECK(shared * 10 >= countOf(coloured) * 7);
-    // The feature did move: Fixed puts its colour elsewhere.
-    const auto fixedColour = differing(litBy(TileKind::Fixed, true, false), litBy(TileKind::Fixed, false, false), 8);
+    // The feature did move: Fixed puts its colour elsewhere. Fixed at Low, where
+    // it sits in the same place: from Medium the feature raises the flattened
+    // picture's mean (UTA-0315), and every pixel of the square differs.
+    const auto fixedColour = differing(litBy(TileKind::Fixed, true, false, Tier::Low),
+                                       litBy(TileKind::Fixed, false, false, Tier::Low), 8);
     CHECK(overlap(fixedColour, coloured) * 2 < countOf(coloured));
 }
