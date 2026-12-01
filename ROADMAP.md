@@ -19103,7 +19103,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-05.
   Lanes: uaudio.
 
-- 🚧 [UTA-0106] **Replacement images: a locally supplied PNG stands in for a texture.**
+- ✅ [UTA-0106] **Replacement images: a locally supplied PNG stands in for a texture.**
   Decided by the user 2026-09-10: after the first version, PNG
   files. The recipe references the replacement and the file is
   supplied locally, never committed. UTA-0009's spec already takes a
@@ -19128,6 +19128,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   This item is the PNG decoding half, built with UTA-0181 under
   docs/specs/UTA-0181-replacement-folder.md; it needs no spec of its
   own (one subsystem, umat).
+  Shipped 2026-12-01 with UTA-0181 in 9d526b3 (umat::decodePng,
+  vendored stb_image.h), green on GitHub's matrix.
   **Layman:** A better picture for a texture, supplied on your own machine as a PNG file, is used in place of the original when a map is imported.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -19553,7 +19555,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-03.
   Lanes: urender, ubake.
 
-- 🚧 [UTA-0181] **ubake: a local folder of replacement textures the bake uses in place of the install's.**
+- ✅ [UTA-0181] **ubake: a local folder of replacement textures the bake uses in place of the install's.**
   The user asked on 2026-09-17, with UTA-0180, for every option against
   the tiled look, including replacing textures with ones downloaded from
   the internet.
@@ -19595,6 +19597,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   recipe may turn one off. This replaces the 2026-09-05/09 'referenced
   by the recipe' rule. Spec: docs/specs/UTA-0181-replacement-folder.md;
   UTA-0106 ships with it as the decoding half.
+  Shipped 2026-12-01 in 9d526b3, green on GitHub's matrix (run
+  46657858681). Spec: docs/specs/UTA-0181-replacement-folder.md.
   **Layman:** Textures the user downloads can stand in for the game's own when a map is baked.
   Kind: feature.
   Source: user-request-2026-09-17.
