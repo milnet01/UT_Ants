@@ -20109,7 +20109,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: uworld.
 
-- 🚧 [UTA-0065] **Drive a player through any map unattended, and report what happened.**
+- ✅ [UTA-0065] **Drive a player through any map unattended, and report what happened.**
   A harness that walks a player through a map with no human at the
   keyboard, captures screenshots, writes a machine-readable record of
   what it did and saw, and reports whether the map behaved.
@@ -20216,6 +20216,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   replies; ut-ants gains only dev commands (such as holding an action
   for n frames).
   Spec: docs/specs/UTA-0065-unattended-map-runs.md (2026-12-01).
+  Shipped 2026-12-01 (8438ef3, 7c19900), green on GitHub's matrix: the
+  rendered pass, tools/ut-tour/ut-tour.py. The headless pass, autonomous
+  navigation and recorded runs stay deferred (spec § 9).
   **Layman:** A way to send a robot player through a level on its own, take pictures along the way, and write down what it found -- so a map can be checked without somebody playing it, and so the answer is something a machine can read rather than a person's impression.
   Kind: test.
   Source: user-request-2026-09-06.
