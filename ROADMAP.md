@@ -20109,7 +20109,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: uworld.
 
-- 📋 [UTA-0065] **Drive a player through any map unattended, and report what happened.**
+- 🚧 [UTA-0065] **Drive a player through any map unattended, and report what happened.**
   A harness that walks a player through a map with no human at the
   keyboard, captures screenshots, writes a machine-readable record of
   what it did and saw, and reports whether the map behaved.
@@ -20209,6 +20209,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   report, and a new check should not care how the state was reached.
   The console's command file and reply lines are this harness's driving
   surface: docs/specs/UTA-0067-developer-console.md (2026-11-29).
+  User decisions, 2026-12-01: the rendered pass comes first; the headless
+  pass follows. Routes are authored files for the maps that matter, and
+  a default route visiting each PlayerStart for the rest. The driver is
+  an external script feeding ut-ants a command file and reading its
+  replies; ut-ants gains only dev commands (such as holding an action
+  for n frames).
+  Spec: docs/specs/UTA-0065-unattended-map-runs.md (2026-12-01).
   **Layman:** A way to send a robot player through a level on its own, take pictures along the way, and write down what it found -- so a map can be checked without somebody playing it, and so the answer is something a machine can read rather than a person's impression.
   Kind: test.
   Source: user-request-2026-09-06.
