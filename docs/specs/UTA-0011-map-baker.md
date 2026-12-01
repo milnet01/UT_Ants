@@ -241,6 +241,9 @@ is the byte `0x0A`:
 2. `bakerVersion()`, then `LF`.
 3. The recipe: the one byte `0x00` when the bake has none, else `0x01` and
    the 32 bytes of its bake digest (`UTA-0113` § 4.4).
+
+   *Amended by UTA-0181 § 4.2:* item 1's text is `uta-bake-name-2`, and the
+   replacement pictures follow this item.
 4. The map's folded file stem, `LF`, then the 32 bytes of the SHA-256 of the
    map file.
 5. For each closure entry in ascending bytewise order of name: the name,

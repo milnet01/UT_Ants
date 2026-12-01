@@ -332,7 +332,9 @@ S2 reachable.**
   why a baker change invalidates caches rather than silently producing a
   different world. **Every other bake input must be covered by one of
   the three, or the name is a lie** — which is why `umat`'s curated
-  library ships with the baker and is versioned with it. **The recipe
+  library ships with the baker and is versioned with it. The one
+  exception is the player's replacement pictures, which the name hashes
+  directly (UTA-0181 § 4.2). **The recipe
   enters the hash by its bake-relevant fields only** — material
   assignments, atmosphere, and anything else `ubake` reads. Its rule
   defaults, friendly name, bot hints and class overrides are read at

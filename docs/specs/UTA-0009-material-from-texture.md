@@ -86,9 +86,10 @@ Nothing here runs an AI model.
 
 4. **A replacement image may stand in for the original texture.** *User,
    2026-09-05 and 2026-09-09*: upgrading the original is preferred, and an
-   Internet-sourced replacement is allowed. It is referenced by the recipe
-   and supplied locally, never committed. Its bytes reach the bundle's name
-   through the recipe, or the Content addressing bullet is broken.
+   Internet-sourced replacement is allowed. It is supplied locally, never
+   committed, and its bytes reach the bundle's name. *Amended (user,
+   2026-12-01):* it comes from a folder, not the recipe —
+   `docs/specs/UTA-0181-replacement-folder.md`.
 
 5. **A material is named by the package its texture came from.** *User,
    2026-09-10, on UTA-0104*: two creators' maps must never be read
@@ -537,8 +538,8 @@ on then come out of the tree, not a scratch run.
 - Writing materials into the bundle and picking each surface's variant —
   tracked by UTA-0011.
 - Rendering water and glass — tracked by UTA-0089.
-- Decoding a replacement PNG into an `Image`, and the recipe field naming
-  it — tracked by UTA-0106.
+- Decoding a replacement PNG into an `Image`, and where it comes from —
+  `docs/specs/UTA-0181-replacement-folder.md` (UTA-0106, UTA-0181).
 - The optional AI upscaling tool — tracked by UTA-0107.
 - Animating procedural textures — `WetTexture`, `IceTexture` and
   `WaveTexture` by UTA-0105, `FireTexture` by UTA-0263's flames.

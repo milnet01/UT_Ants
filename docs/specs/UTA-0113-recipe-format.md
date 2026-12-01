@@ -49,6 +49,8 @@ for two different worlds.
 - **A recipe is what travels instead of Epic's content** — `ADR-0003`.
 - **A replacement image is referenced by the recipe and supplied locally**
   — the user, 2026-09-05 and 2026-09-09 (UTA-0009 § 3 decision 4).
+  *Amended (user, 2026-12-01):* it comes from a folder, and the recipe can
+  only turn one off (`docs/specs/UTA-0181-replacement-folder.md` § 4.6).
 - **A recipe expresses defaults; the server decides** — `docs/design.md`
   rule 14. Nothing in version 1 sets a rule.
 - **§ 14's three questions** — the user took the recommended answer to
@@ -310,7 +312,7 @@ Each is seen failing before the code it locks exists.
   `bakeDigest`'s byte order.
 - Per-map atmosphere such as the haze scale — deferred; not yet queued
   (§ 14 question 3).
-- Replacement textures — tracked by UTA-0106 and UTA-0181.
+- Replacement textures — `docs/specs/UTA-0181-replacement-folder.md`.
 - A server sending its recipe to joining players — deferred; not yet queued.
 - An editor for recipes — deferred; not yet queued.
 
