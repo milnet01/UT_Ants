@@ -4,10 +4,12 @@
 // velocity turned as the destination's flags say.
 //
 // A map's own subclass may replace Touch (UTA-0463). Those that replace only
-// the effect send as Teleporter does. swJumpPad (Switch`, 2005) and its copy
-// BCEJumpPad launch the body at the actor their URL names instead, by their
-// own CalcVelocity, which the map carries as source. Any other subclass is a
-// destination only: the bundle carries no script to say what it does.
+// the effect send as Teleporter does, as do those whose compiled Touch passes
+// the player on to Teleporter's (UTA-0464). swJumpPad (Switch`, 2005) and its
+// copy BCEJumpPad launch the body at the actor their URL names instead, by
+// their own CalcVelocity, which the map carries as source. Any other subclass
+// is a destination only: it turns the player away, or the bundle carries no
+// script to say what it does.
 //
 // Not here: a URL naming another level, Trigger switching a teleporter on or
 // off (UTA-0142), the Event a teleport or a jump fires, and the effects and
@@ -55,10 +57,14 @@ struct Teleporter {
     std::string tag, url;          ///< case-folded; UT compares them with ~=
     bool enabled = true;           ///< bEnabled; off, Touch does nothing
     /// Whether touching it can send a body on: bCollideActors, a URL, and a
-    /// class whose Touch this reads -- stock, effects-only or a jump pad.
+    /// class whose Touch this reads -- stock, effects-only, passing the
+    /// player on, or a jump pad.
     bool sends = true;
     double radius = 0, height = 0; ///< its collision cylinder: radius, half height
     bool changesYaw = false, changesVelocity = false;
+    /// As a destination, Accept is called with no Source (YawTeleporter), so
+    /// bChangesYaw faces the body this teleporter's own yaw.
+    bool ownYaw = false;
     bool reversesX = false, reversesY = false, reversesZ = false;
     Vec3 targetVelocity{};
     /// Set for a jump pad: touching it launches rather than teleports, and

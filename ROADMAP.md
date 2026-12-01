@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=526 -->
+<!-- ants-roadmap-id-high-water: UTA=527 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -21553,7 +21553,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-11-11.
   Lanes: uworld.
 
-- 📋 [UTA-0464] **A Teleporter subclass that replaces Touch or Accept with no source in the map still sends nobody.**
+- 🚧 [UTA-0464] **A Teleporter subclass that replaces Touch or Accept with no source in the map still sends nobody.**
   Split from UTA-0463, which made jump pads (swJumpPad, BCEJumpPad)
   and the effects-only subclasses work. The rest define Touch, PostTouch
   or Accept, and most ship without their ScriptText, so only their
@@ -21565,6 +21565,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (SevenB.u), and a tail of one-map classes. ADR-0004 reads custom
   actors by ancestry and defaults, not script; UTA-0023 is the general
   route. Script: Scratchpad/UT_Ants/tp463/funcs.py.
+  2026-12-01: read from each class's compiled Touch and Accept
+  (Scratchpad/UT_Ants/uta0464/dis.py). For the player:
+  PlayerTeleporter, myTeleporter, NoScriptedPawnTeleporter,
+  RandomTeleporter and MyToggleTeleporter send as Teleporter;
+  RacistTeleporter sends what IsA its ToTeleportClass, and every
+  placed one names a monster or a ball; BotTeleporter, SaveMonsters,
+  ScriptedPawnTeleporter, MyLink, MyMultTele and MyMultTeleDest send
+  no player. YawTeleporter passes Accept no Source, so bChangesYaw
+  faces the body its own way. PlayerDest's facing is UTA-0527.
+  fadeoutTeleporter's only placement names another level. The System
+  classes (UPakTeleporter, CustomTeleporter, TriggerTeleporter,
+  DoubleJumpSpot, UTJumpPad, DoomTeleporter, TeleporterSB) are
+  placed in no map here and stay unread.
   **Layman:** Some maps' own teleporters still do nothing when stepped into, because the map does not say how they work.
   Kind: feature.
   Source: in-session-2026-11-11.
@@ -22460,6 +22473,23 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   **Layman:** The new robot player died twice walking straight ahead in one map; check whether the original game kills a player there too.
   Kind: investigate.
   Source: in-session-2026-12-01 UTA-0065 first tour.
+
+- 📋 [UTA-0527] **A PlayerDest turns the arriving player to face its own way, where its map's copy has that Accept.**
+  Split from UTA-0464. PlayerDest (54 maps) has three forms: two
+  whose Accept calls Teleporter's, then ClientSetRotation(Rotation),
+  so the body ends facing the destination's own Rotation whatever
+  bChangesYaw says; and one, in about 11 maps (MH-LavaFortSEv0-BP
+  among them), that defines no functions at all and so is a stock
+  Teleporter. The bundle records a class's ancestry and defaults but
+  not which functions it defines, so the walker cannot tell them
+  apart by name. Needs the bake to record each map class's own
+  function names (a format bump and a re-bake), then a Teleporter
+  flag beside UTA-0464's ownYaw. Census and disassembler:
+  Scratchpad/UT_Ants/uta0464/ (dis.py, same3.py).
+  **Layman:** On many Monster Hunt maps, coming out of a teleporter would leave you facing the way the map's author set, as in the original.
+  Kind: feature.
+  Source: in-session-2026-12-01.
+  Lanes: ubundle, uworld.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 

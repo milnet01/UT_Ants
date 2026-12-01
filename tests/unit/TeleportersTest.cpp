@@ -464,7 +464,7 @@ TEST_CASE("UTA-0463: effects-only subclasses send, jump pads read their settings
     effects.path = "mh-somemap.silentteleporter";
     effects.ancestry = {"engine.teleporter"};
     ActorClass custom = effects;
-    custom.path = "mh-somemap.playerteleporter";
+    custom.path = "mh-somemap.mysteryteleporter";
     ActorClass pad = effects;
     pad.path = "dm-somemap.swjumppad";
     pad.defaults.push_back(record("JumpAngle", ValueKind::Float, 45.0f));
@@ -511,4 +511,91 @@ TEST_CASE("UTA-0463: effects-only subclasses send, jump pads read their settings
     CHECK(near(*jump.jumpPad->target, {400, 0, 0}));
     CHECK(jump.jumpPad->targetHeight == 50);
     CHECK_FALSE(teleporters.list()[0].jumpPad);
+}
+
+TEST_CASE("UTA-0464: map subclasses whose Touch passes the player send; those turning it away do not") {
+    Placements placements;
+    ActorClass base;
+    base.path = "engine.teleporter";
+    base.resolved = true;
+    base.defaults = {record("bCollideActors", ValueKind::Bool, true), record("bEnabled", ValueKind::Bool, true)};
+    const auto subclass = [&](std::string name) {
+        ActorClass c = base;
+        c.path = "mh-somemap." + name;
+        c.ancestry = {"engine.teleporter"};
+        return c;
+    };
+    // Ascending by path, as a bundle holds them.
+    placements.classes = {base,
+                          subclass("botteleporter"),
+                          subclass("myteleporter"),
+                          subclass("mytoggleteleporter"),
+                          subclass("noscriptedpawnteleporter"),
+                          subclass("playerteleporter"),
+                          subclass("racistteleporter"),
+                          subclass("randomteleporter"),
+                          subclass("savemonsters"),
+                          subclass("scriptedpawnteleporter"),
+                          subclass("yawteleporter")};
+    // Named, not by ancestry: a class elsewhere with the same name is not a map's.
+    ActorClass elsewhere = base;
+    elsewhere.path = "somepackage.playerteleporter";
+    elsewhere.ancestry = {"somepackage.other", "engine.teleporter"};
+    placements.classes.push_back(elsewhere);
+
+    const auto url = record("URL", ValueKind::String, std::string("Out"));
+    const auto actor = [&](std::uint32_t classIndex, std::vector<PropertyRecord> extra = {}) {
+        ActorPlacement a;
+        a.exportIndex = static_cast<std::uint32_t>(placements.actors.size() + 1);
+        a.classIndex = classIndex;
+        a.properties = {url};
+        for (auto& r : extra) a.properties.push_back(std::move(r));
+        return a;
+    };
+    const auto racist = [](const char* cls) { return record("ToTeleportClass", ValueKind::Name, std::string(cls)); };
+    placements.actors = {actor(1), actor(2), actor(3), actor(4), actor(5),
+                         actor(6, {racist("ScriptedPawn")}), actor(6, {racist("PlayerPawn")}), actor(6, {racist("pawn")}),
+                         actor(6), actor(7), actor(8), actor(9), actor(10), actor(11)};
+
+    const Teleporters teleporters = Teleporters::fromPlacements(placements);
+    REQUIRE(teleporters.list().size() == 14);
+    const auto sends = [&](std::size_t i) { return teleporters.list()[i].sends; };
+    CHECK_FALSE(sends(0)); // BotTeleporter: bots only
+    CHECK(sends(1));       // myTeleporter: all but monsters
+    CHECK(sends(2));       // MyToggleTeleporter: Teleporter's Touch
+    CHECK(sends(3));       // NoScriptedPawnTeleporter
+    CHECK(sends(4));       // PlayerTeleporter: bots and players
+    CHECK_FALSE(sends(5)); // RacistTeleporter for monsters
+    CHECK(sends(6));       // ... for PlayerPawn
+    CHECK(sends(7));       // ... for Pawn, any case
+    CHECK_FALSE(sends(8)); // ... with no class: IsA('None') is false
+    CHECK(sends(9));       // RandomTeleporter: Teleporter's Touch first
+    CHECK_FALSE(sends(10)); // SaveMonsters
+    CHECK_FALSE(sends(11)); // ScriptedPawnTeleporter
+    CHECK(sends(12));       // YawTeleporter replaces only Accept
+    CHECK_FALSE(sends(13)); // not a map's own class
+    for (std::size_t i = 0; i < teleporters.list().size(); ++i) CHECK(teleporters.list()[i].ownYaw == (i == 12));
+}
+
+TEST_CASE("UTA-0464: a destination with no Source in its Accept faces the body its own way") {
+    const BodyWorld world = floorWorld();
+    const BodySize size;
+    // Source faces 0, destination a quarter turn: stock would give three
+    // quarters (UTA-0205's case); YawTeleporter gives the destination's own
+    // quarter, and turns the velocity along the old heading with it.
+    Teleporter dest = teleporter({1000, 0, 40}, "b", "", 16384 + 65536);
+    dest.ownYaw = true;
+    Teleporters teleporters({teleporter({0, 0, 40}, "a", "b", 0), dest});
+    const auto arrival = teleporters.touch(world, size, {0, 0, 40}, {300, 20, -50}, 0);
+    REQUIRE(arrival);
+    CHECK(arrival->yaw == 16384); // wrapped into one turn
+    CHECK(near(arrival->velocity, {0, 20 + 300, -50}));
+
+    // Without bChangesYaw it changes nothing, as stock.
+    dest.changesYaw = false;
+    Teleporters still({teleporter({0, 0, 40}, "a", "b", 0), dest});
+    const auto straight = still.touch(world, size, {0, 0, 40}, {300, 20, -50}, 700);
+    REQUIRE(straight);
+    CHECK(straight->yaw == 700);
+    CHECK(near(straight->velocity, {300, 20, -50}));
 }

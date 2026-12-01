@@ -35,8 +35,12 @@ Vec3 headingOf(double yaw) noexcept {
 
 bool finite(const Vec3& v) noexcept { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
 
-/// What a Teleporter class's Touch does, as far as this reads it.
-enum class Touches : std::uint8_t { Stock, JumpPad, Unknown };
+/// What a Teleporter class's Touch does for the player.
+enum class Touches : std::uint8_t { Stock, JumpPad, Nobody };
+
+constexpr auto among = [](const auto& names, std::string_view name) {
+    return std::find(names.begin(), names.end(), name) != names.end();
+};
 
 /// UTA-0463's census of the install's subclasses (2026-11-11), by the
 /// functions each defines. These replace only PlayTeleportEffect, or nothing,
@@ -49,20 +53,42 @@ constexpr std::array STOCK_PATHS{std::string_view("engine.teleporter"), std::str
 constexpr std::array EFFECTS_ONLY_NAMES{std::string_view("teleporterquestionmark"), std::string_view("teleporter_q"),
                                         std::string_view("silentteleporter"), std::string_view("extremeteleporter"),
                                         std::string_view("extendedapteleporter"), std::string_view("teleporterfix")};
+/// UTA-0464, from their compiled Touch (2026-12-01): each turns away monsters
+/// or bots and passes the player to Teleporter's Touch, or calls it first.
+/// MyToggleTeleporter replaces only PostBeginPlay and Trigger. Every map's
+/// copy of each reads the same, or defines nothing.
+constexpr std::array PLAYER_PASSES_NAMES{std::string_view("playerteleporter"), std::string_view("myteleporter"),
+                                         std::string_view("noscriptedpawnteleporter"),
+                                         std::string_view("randomteleporter"), std::string_view("mytoggleteleporter")};
+/// RacistTeleporter sends only what IsA its ToTeleportClass; these are the
+/// names the player is: PlayerPawn and its parents.
+constexpr std::string_view RACIST_NAME = "racistteleporter";
+constexpr std::array PLAYER_IS{std::string_view("playerpawn"), std::string_view("pawn"), std::string_view("actor"),
+                               std::string_view("object")};
 /// swJumpPad, and BCEJumpPad: the same source with bBotsOnly added.
 constexpr std::array JUMP_PAD_NAMES{std::string_view("swjumppad"), std::string_view("bcejumppad")};
+/// YawTeleporter's Accept passes Teleporter's no Source, so bChangesYaw faces
+/// the body the destination's own way.
+constexpr std::string_view OWN_YAW_NAME = "yawteleporter";
 
-Touches touchesOf(const ubundle::ActorClass& actorClass) {
-    const auto among = [](const auto& names, std::string_view name) {
-        return std::find(names.begin(), names.end(), name) != names.end();
-    };
-    if (among(STOCK_PATHS, actorClass.path)) return Touches::Stock;
-    if (actorClass.ancestry.empty() || actorClass.ancestry.front() != "engine.teleporter") return Touches::Unknown;
+/// A map subclass's own name, folded; empty for any other class.
+std::string_view mapSubclassName(const ubundle::ActorClass& actorClass) {
+    if (actorClass.ancestry.empty() || actorClass.ancestry.front() != "engine.teleporter") return {};
     const std::string_view path = actorClass.path;
-    const std::string_view name = path.substr(path.rfind('.') + 1); // npos + 1 is 0: the whole path
-    if (among(EFFECTS_ONLY_NAMES, name)) return Touches::Stock;
+    return path.substr(path.rfind('.') + 1); // npos + 1 is 0: the whole path
+}
+
+/// The rest, BotTeleporter, SaveMonsters and ScriptedPawnTeleporter among them,
+/// turn the player away or have a Touch this cannot read.
+Touches touchesOf(const ubundle::ActorClass& actorClass, std::string_view toTeleportClass) {
+    if (among(STOCK_PATHS, actorClass.path)) return Touches::Stock;
+    const std::string_view name = mapSubclassName(actorClass);
+    // YawTeleporter keeps Teleporter's Touch.
+    if (among(EFFECTS_ONLY_NAMES, name) || among(PLAYER_PASSES_NAMES, name) || name == OWN_YAW_NAME)
+        return Touches::Stock;
+    if (name == RACIST_NAME) return among(PLAYER_IS, toTeleportClass) ? Touches::Stock : Touches::Nobody;
     if (among(JUMP_PAD_NAMES, name)) return Touches::JumpPad;
-    return Touches::Unknown;
+    return Touches::Nobody;
 }
 
 /// An actor's fields, its own value else its class's default; an absent
@@ -140,7 +166,7 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         const ubundle::ActorClass& actorClass = placements.classes[actor.classIndex];
         if (!ubundle::isOrDescendsFrom(actorClass, "engine.teleporter")) continue;
         const Fields fields{actor, actorClass};
-        const Touches touches = touchesOf(actorClass);
+        const Touches touches = touchesOf(actorClass, fields.text("toteleportclass", ValueKind::Name));
 
         Teleporter teleporter;
         teleporter.location = fields.vector("location");
@@ -151,7 +177,8 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         teleporter.enabled = fields.flag("benabled");
         // PostBeginPlay: an empty URL is a destination only, with no collision.
         // A jump pad skips that, but with no URL its PostTouch finds nothing.
-        teleporter.sends = touches != Touches::Unknown && fields.flag("bcollideactors") && !teleporter.url.empty();
+        teleporter.sends = touches != Touches::Nobody && fields.flag("bcollideactors") && !teleporter.url.empty();
+        teleporter.ownYaw = mapSubclassName(actorClass) == OWN_YAW_NAME;
         teleporter.radius = fields.number("collisionradius");
         teleporter.height = fields.number("collisionheight");
         teleporter.changesYaw = fields.flag("bchangesyaw");
@@ -239,7 +266,8 @@ std::optional<Arrival> Teleporters::touch(const BodyWorld& world, const BodySize
         // Teleporter.Accept, for a pawn.
         Arrival landed{dest.location, velocity, yaw};
         if (dest.changesYaw) {
-            landed.yaw = std::fmod(double(dest.yaw) + 32768 + yaw - double(source.yaw), 65536.0);
+            const double turned = dest.ownYaw ? double(dest.yaw) : double(dest.yaw) + 32768 + yaw - double(source.yaw);
+            landed.yaw = std::fmod(turned, 65536.0);
             if (landed.yaw < 0) landed.yaw += 65536;
         }
         if (dest.changesVelocity) {
