@@ -22419,7 +22419,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-11-29 UTA-0315.
   Lanes: ubake.
 
-- 🚧 [UTA-0526] **DM-Deck16][: walking forward from spawns 10 and 13 dies; check the original does too.**
+- ✅ [UTA-0526] **DM-Deck16][: walking forward from spawns 10 and 13 dies; check the original does too.**
   ut-tour's default route on DM-Deck16][ (bake r83-f40) spawned at each
   of its 15 starts and held forward for 120 frames. From spawn 10
   (1086.88 670.72 -761.88, yaw -14976) and spawn 13 (2301.96 -961.15
@@ -22440,6 +22440,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (z 0.0001), so sweep let no move down pass. Fix in BodyWorld::sweep: a
   hit at the start is cast again from SKIN back (UTA-0457 SS 4 amended).
   The tour now dies only at spawn 10, in the slime, as the original does.
+  Shipped 2026-12-01 in 9cbdfc7, green on GitHub's matrix (GCC, Clang,
+  MSVC).
   **Layman:** The new robot player died twice walking straight ahead in one map; check whether the original game kills a player there too.
   Kind: investigate.
   Source: in-session-2026-12-01 UTA-0065 first tour.
