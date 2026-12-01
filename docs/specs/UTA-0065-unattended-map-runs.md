@@ -265,8 +265,9 @@ No check reads `ms` yet: the frame-rate floor is UTA-0039's to set.
 - `tests/unit/ClientWalkerTest.cpp`, label `unit`: INV-4 and INV-5.
 - `tests/scripts/ut_tour_test.py`, Python `unittest`, registered in
   `tests/CMakeLists.txt` as a ctest test labelled `unit`, run with
-  `find_package(Python3 COMPONENTS Interpreter)`'s interpreter, so it runs
-  on every leg, MSVC's included. INV-6 to INV-10. It drives the driver
+  `find_package(Python3 COMPONENTS Interpreter)`'s interpreter, where one
+  is found: every GitHub leg, MSVC's included, but not the local gate's
+  Windows account, which has no Python; configure says so there. INV-6 to INV-10. It drives the driver
   against a fake game, a small Python program that replays canned replies,
   so it needs no Weston and no device.
 - **End to end, by hand:** `ut-tour.py` on a baked DM-Deck16][ with the

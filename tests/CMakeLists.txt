@@ -246,11 +246,18 @@ if(TARGET ut-origin)
 endif()
 
 # UTA-0065 INV-6 to INV-10: the unattended-run driver, against a fake game.
-find_package(Python3 COMPONENTS Interpreter REQUIRED)
-set(uta_tour_rule "UTA-0065: ut-tour pairs replies, tells broken from fail, and keeps its game private")
-add_test(NAME "${uta_tour_rule}"
-         COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ut_tour_test.py")
-set_tests_properties("${uta_tour_rule}" PROPERTIES LABELS "unit" TIMEOUT 120)
+# Registered where there is a Python: the local gate's Windows account has
+# none, and the driver itself runs only where Weston does. GitHub's legs all
+# have one.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    set(uta_tour_rule "UTA-0065: ut-tour pairs replies, tells broken from fail, and keeps its game private")
+    add_test(NAME "${uta_tour_rule}"
+             COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ut_tour_test.py")
+    set_tests_properties("${uta_tour_rule}" PROPERTIES LABELS "unit" TIMEOUT 120)
+else()
+    message(STATUS "No Python 3: the ut-tour driver's test (UTA-0065) is not registered")
+endif()
 
 # UTA-0014 INV-2, in a target of its own that links uta_urender and NOT
 # Vulkan::Vulkan. In uta_unit_tests it could never fail: that binary has the
