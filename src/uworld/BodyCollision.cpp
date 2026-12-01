@@ -342,12 +342,34 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     });
     if (!closest.HadHit()) return BodyHit{};
 
-    const JPH::ShapeCastResult& hit = closest.mHit;
+    const JPH::ShapeCastResult* hit = &closest.mHit;
+    double contact = hit->mFraction * moveLength;
+    // UTA-0526: touching at the start, Jolt's normal comes from the overlap
+    // of two shapes a hair apart and may face any way: a floor 0.002 below
+    // came back as a wall, and stopped every move down at once. Cast again
+    // from SKIN back along the move, where the contact is a real one.
+    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> again;
+    if (hit->mFraction <= 0 && moveLength > 0) {
+        const Vec3 back = from - delta * (SKIN / moveLength);
+        if (!state_->inSolid(back) && state_->overlap(body, back).depth <= 0) {
+            const JPH::ShapeCast recast(&body, JPH::Vec3::sOne(), placeAt(back),
+                                        toJoltDirection(delta * ((moveLength + SKIN) / moveLength)));
+            state_->eachTarget([&](const JPH::Shape& target, JPH::Mat44Arg place) {
+                JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(recast, settings, &target, JPH::Vec3::sOne(), {},
+                                                                   place, JPH::SubShapeIDCreator(),
+                                                                   JPH::SubShapeIDCreator(), again);
+            });
+            // Met before `from`, it is behind the body, not the surface it touches.
+            if (again.HadHit() && again.mHit.mFraction * (moveLength + SKIN) >= SKIN) {
+                hit = &again.mHit;
+                contact = hit->mFraction * (moveLength + SKIN) - SKIN;
+            }
+        }
+    }
     // The penetration axis moves the surface out of the body, so the way out
     // for the body, and the surface's normal facing it, is its reverse.
-    const Vec3 normal = unit(fromJoltDirection(-hit.mPenetrationAxis));
+    const Vec3 normal = unit(fromJoltDirection(-hit->mPenetrationAxis));
 
-    const double contact = hit.mFraction * moveLength;
     const double facing = std::abs(dot(unit(delta), normal));
     const double travel = std::max(0.0, contact - SKIN / std::max(facing, GRAZE));
     return BodyHit{moveLength > 0 ? travel / moveLength : 0, normal, false, contact * facing};

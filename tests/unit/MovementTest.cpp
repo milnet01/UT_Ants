@@ -458,9 +458,9 @@ TEST_CASE("UTA-0017 INV-7: a fixed script over a level with a turning mover hash
         mix(s.velocity.z);
     }
     INFO("hash " << hash);
-    // Moved 2026-11-20 with UTA-0479: a body stopped by a surface it has
-    // crept right up to now steps back to SKIN and slides on.
-    CHECK(hash == 4271611235578567045ULL);
+    // Moved 2026-12-01 with UTA-0526: a hit touching at the start takes its
+    // normal from a cast SKIN back, not from Jolt's overlap.
+    CHECK(hash == 1895501110587500172ULL);
 }
 
 TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity, on the landing tick only") {

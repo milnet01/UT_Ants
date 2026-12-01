@@ -401,3 +401,40 @@ TEST_CASE("UTA-0479: no jump over DM-Deck16][ is left hanging in the air", "[rea
     CHECK(jumps > 100);
     CHECK(hung == 0);
 }
+
+// UTA-0526: walking forward from spawn 13 left the body falling 0.002 above
+// the floor. Touching, Jolt gave that floor a wall's normal, so every move
+// down stopped at once while the body crept sideways, and gravity grew its
+// speed until a landing killed it. UTA-0479's case misses it: the body's
+// place changes, only its height does not.
+TEST_CASE("UTA-0526: walking from DM-Deck16]['s spawn 13 never hangs against a wall", "[real][movement]") {
+    uta::ubundle::Collision collision;
+    collision.level = uta::test::real::levelTreeOf(fs::path(UTA_UT_INSTALL_DIR) / "Maps" / "DM-Deck16][.unr");
+    auto built = BodyWorld::build(collision, {});
+    REQUIRE(built.has_value());
+    const BodySize size;
+    const MoveRules rules;
+    const double dt = DEFAULT_GAME_SPEED / TICKS_PER_SECOND;
+    MoveCommand command;
+    command.yaw = 32960; // the spawn's own
+    MoveState s;
+    s.location = {2301.96, -961.15, -477.88};
+    s.physics = Physics::Falling;
+    int level = 0, longestLevel = 0, falls = 0;
+    double hardest = 0;
+    for (int t = 0; t < 10 * TICKS_PER_SECOND; ++t) {
+        command.forward = t < TICKS_PER_SECOND ? 0 : 1; // lands first, then walks
+        const double before = s.location.z;
+        s = tick(*built, size, rules, s, command, dt);
+        // A falling body that keeps its height, to a hundredth of a unit,
+        // while its speed down grows.
+        level = s.physics == Physics::Falling && before - s.location.z < 0.01 ? level + 1 : 0;
+        longestLevel = std::max(longestLevel, level);
+        hardest = std::min(hardest, s.landedZ);
+        falls += s.physics == Physics::Falling ? 1 : 0;
+    }
+    WARN(falls << " falling ticks; longest level run " << longestLevel << "; hardest landing " << hardest);
+    CHECK(longestLevel < 5);
+    // Above ugame::landingDamage's least hurting speed: this walk is on a floor.
+    CHECK(hardest > -750 - rules.jumpZ);
+}
