@@ -21553,7 +21553,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-11-11.
   Lanes: uworld.
 
-- 🚧 [UTA-0464] **A Teleporter subclass that replaces Touch or Accept with no source in the map still sends nobody.**
+- ✅ [UTA-0464] **A Teleporter subclass that replaces Touch or Accept with no source in the map still sends nobody.**
   Split from UTA-0463, which made jump pads (swJumpPad, BCEJumpPad)
   and the effects-only subclasses work. The rest define Touch, PostTouch
   or Accept, and most ship without their ScriptText, so only their
