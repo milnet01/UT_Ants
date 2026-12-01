@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
+#include <format>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -51,6 +53,21 @@ public:
     std::expected<void, std::string> dropDummy() override {
         calls.push_back("dummy");
         return {};
+    }
+    void hold(uta::uinput::Action, std::uint32_t frames) override { calls.push_back(std::format("hold {}", frames)); }
+    void turn(double, double) override { calls.push_back("turn"); }
+    std::expected<uta::client::StartList, std::string> starts() override {
+        calls.push_back("starts");
+        return uta::client::StartList{.placed = 3, .spawns = {{1, 2, 3, 16384}, {-4.5, 0, 7.25, 0}}};
+    }
+    std::expected<void, std::string> spawn(std::size_t index) override {
+        calls.push_back(std::format("spawn {}", index));
+        if (index >= 2) return std::unexpected(std::format("no spawn {}; there are 2", index));
+        return {};
+    }
+    uta::client::BodyStatus status() override {
+        calls.push_back("status");
+        return {.physics = "walking", .speed = 399.6, .health = 100, .deaths = 1, .frameMilliseconds = 9.84};
     }
 };
 
@@ -97,14 +114,14 @@ TEST_CASE("UTA-0067 INV-3: a player build has no dev commands", "[client][consol
     const Registry player = uta::client::playerCommands();
     FakeTarget target;
     for (const auto& command : player.commands()) CHECK(command.build == uta::client::CommandBuild::Player);
-    for (const std::string_view name : {"goto", "walk", "fly", "dummy"}) CHECK(player.find(name) == nullptr);
+    for (const std::string_view name : {"goto", "walk", "fly", "dummy", "hold", "turn", "starts", "spawn", "status"}) CHECK(player.find(name) == nullptr);
     CHECK(replyLine(player, "goto 1 2 3 4 5", target) == "error goto: no such command");
     CHECK(target.calls.empty());
 #if UTA_DEV_CONSOLE
     // The same names are there in a build that has them, so the absence above
     // is the build's and not a misspelling.
     const Registry built = uta::client::buildCommands();
-    for (const std::string_view name : {"goto", "walk", "fly", "dummy"}) {
+    for (const std::string_view name : {"goto", "walk", "fly", "dummy", "hold", "turn", "starts", "spawn", "status"}) {
         REQUIRE(built.find(name) != nullptr);
         CHECK(built.find(name)->build == uta::client::CommandBuild::Dev);
         CHECK(built.find(name)->kind == uta::client::CommandClass::World);
@@ -196,3 +213,71 @@ TEST_CASE("UTA-0067 INV-7: goto returns to where", "[client][console]") {
         CHECK(uta::client::poseLine(moved.view(90, width, height), width, height) == line);
     }
 }
+
+TEST_CASE("UTA-0065 INV-1: a hold lasts its frames", "[client][console]") {
+    using uta::uinput::Action;
+    uta::client::Holds holds;
+    holds.hold(Action::Forward, 3);
+    for (int frame = 0; frame < 3; ++frame) {
+        uta::uinput::Frame input;
+        holds.apply(input);
+        CHECK(input.forward == 1);
+    }
+    uta::uinput::Frame after;
+    holds.apply(after);
+    CHECK(after.forward == 0);
+
+    // A hold of 0 lets go at once, and a held action is set over the keys'.
+    holds.hold(Action::Back, 5);
+    holds.hold(Action::Fire, 5);
+    uta::uinput::Frame keys;
+    keys.forward = 1;
+    holds.apply(keys);
+    CHECK(keys.forward == -1);
+    CHECK(keys.fire);
+    holds.hold(Action::Back, 0);
+    uta::uinput::Frame released;
+    holds.apply(released);
+    CHECK(released.forward == 0);
+    CHECK(released.fire);
+
+    CHECK(uta::client::Holds::actionNamed("AltFire") == Action::AltFire);
+    CHECK_FALSE(uta::client::Holds::actionNamed("jump").has_value());
+}
+
+TEST_CASE("UTA-0065 INV-3: a turn is spent once", "[client][console]") {
+    uta::client::Holds holds;
+    holds.turn(1000, -200);
+    uta::uinput::Frame first;
+    first.lookRight = 5;
+    holds.apply(first);
+    CHECK(first.lookRight == 1005);
+    CHECK(first.lookUp == -200);
+    uta::uinput::Frame second;
+    holds.apply(second);
+    CHECK(second.lookRight == 0);
+    CHECK(second.lookUp == 0);
+}
+
+#if UTA_DEV_CONSOLE
+TEST_CASE("UTA-0065 SS 4.2: the harness's commands and their replies", "[client][console]") {
+    const Registry registry = uta::client::buildCommands();
+    FakeTarget target;
+    CHECK(replyLine(registry, "hold forward 120", target) == "ok hold: forward 120");
+    CHECK(replyLine(registry, "turn 16384 -100", target) == "ok turn: 16384 -100");
+    CHECK(replyLine(registry, "starts", target) ==
+          "ok starts: 2 of 3; 1.00 2.00 3.00 16384; -4.50 0.00 7.25 0");
+    CHECK(replyLine(registry, "spawn 1", target) == "ok spawn: 1");
+    CHECK(replyLine(registry, "status", target) == "ok status: walking speed 400 health 100 deaths 1 ms 9.8");
+    CHECK(target.calls ==
+          std::vector<std::string>{"hold 120", "turn", "starts", "spawn 1", "status"});
+
+    // Wrong arguments reach nothing; a refused spawn carries its reason.
+    target.calls.clear();
+    for (const std::string_view line : {"hold jump 3", "hold forward", "hold forward -1", "turn 1", "turn a b",
+                                        "starts 1", "spawn", "spawn -1", "status now"})
+        CHECK(replyLine(registry, line, target).starts_with("error "));
+    CHECK(target.calls.empty());
+    CHECK(replyLine(registry, "spawn 2", target) == "error spawn: no spawn 2; there are 2");
+}
+#endif

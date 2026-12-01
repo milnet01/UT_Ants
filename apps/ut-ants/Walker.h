@@ -108,6 +108,14 @@ public:
     /// and falling, its health and weapons kept. The view jumps there, as at
     /// a teleporter.
     void placeEye(std::array<double, 3> location, double pitch, double yaw);
+    /// The places a death brings the body back at, in their turn's order.
+    [[nodiscard]] const std::vector<Spawn>& spawns() const noexcept { return spawns_; }
+    /// UTA-0065's `spawn`: the body comes back at `spawns()[index]`, armed and
+    /// falling, as a respawn brings it, without moving the respawns' turn.
+    /// False, changing nothing, where there is no such spawn.
+    bool spawnAt(std::size_t index);
+    /// The deaths since this walker was made. `spawnAt` is not one.
+    [[nodiscard]] std::uint32_t deaths() const noexcept { return deaths_; }
     /// The weapon wheel, open while Wheel is held.
     [[nodiscard]] const uui::Wheel& wheel() const noexcept { return wheel_; }
     /// The game seconds the last `update` ran: its wall seconds times the
@@ -167,6 +175,7 @@ private:
     std::vector<ugame::Cue> cues_;
     std::vector<Spawn> spawns_;
     std::size_t nextSpawn_ = 0;
+    std::uint32_t deaths_ = 0;
     std::optional<Hit> lastHit_;
     uworld::MoveState previous_;
     bool fireAsked_ = false, altAsked_ = false; ///< held in a frame that ran no tick
@@ -190,6 +199,7 @@ private:
 
     [[nodiscard]] ugame::Body armed(const Spawn& at) const;
     void respawn();
+    void comeBackAt(const Spawn& at);
     void dropDummy(const uworld::BodyWorld& world);
     void secondGun();
     void zoomBy(bool altFire, double seconds) noexcept;

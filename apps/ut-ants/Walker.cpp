@@ -112,8 +112,15 @@ ugame::Body Walker::armed(const Spawn& at) const {
     return body;
 }
 
-void Walker::respawn() {
-    const Spawn& at = spawns_[nextSpawn_++ % spawns_.size()];
+void Walker::respawn() { comeBackAt(spawns_[nextSpawn_++ % spawns_.size()]); }
+
+bool Walker::spawnAt(std::size_t index) {
+    if (index >= spawns_.size()) return false;
+    comeBackAt(spawns_[index]);
+    return true;
+}
+
+void Walker::comeBackAt(const Spawn& at) {
     game_.bodies[0] = armed(at);
     yaw_ = at.yaw;
     pitch_ = 0;
@@ -289,6 +296,7 @@ void Walker::update(const uinput::Frame& input, double seconds, const uworld::Bo
                 lastHit_ = Hit{healthBefore[i] - game_.bodies[i].health, game_.bodies[i].health};
         }
         if (!game_.bodies[0].alive()) {
+            ++deaths_;
             respawn();
             command.yaw = units(yaw_);
             command.pitch = units(pitch_);

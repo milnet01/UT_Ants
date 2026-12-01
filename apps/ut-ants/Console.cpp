@@ -38,16 +38,6 @@ namespace {
     return words;
 }
 
-template <typename Number>
-[[nodiscard]] std::optional<Number> numberOf(std::string_view word) {
-    Number value{};
-    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), value);
-    if (error != std::errc{} || end != word.data() + word.size()) return std::nullopt;
-    if constexpr (std::is_floating_point_v<Number>)
-        if (!std::isfinite(value)) return std::nullopt;
-    return value;
-}
-
 [[nodiscard]] Outcome failure(std::string reason) { return {.ok = false, .text = std::move(reason)}; }
 
 /// "on" or "off"; nothing otherwise.
@@ -59,7 +49,59 @@ template <typename Number>
     return std::nullopt;
 }
 
+/// Holds::actionNamed's names, in the order Holds keeps their counts.
+constexpr std::array<std::pair<std::string_view, uinput::Action>, 9> HELD{{
+    {"forward", uinput::Action::Forward},
+    {"back", uinput::Action::Back},
+    {"left", uinput::Action::Left},
+    {"right", uinput::Action::Right},
+    {"up", uinput::Action::Up},
+    {"down", uinput::Action::Down},
+    {"walk", uinput::Action::Walk},
+    {"fire", uinput::Action::Fire},
+    {"altfire", uinput::Action::AltFire},
+}};
+
 } // namespace
+
+std::optional<uinput::Action> Holds::actionNamed(std::string_view name) {
+    const std::string word = lowered(name);
+    for (const auto& [held, action] : HELD)
+        if (word == held) return action;
+    return std::nullopt;
+}
+
+void Holds::hold(uinput::Action action, std::uint32_t frames) {
+    for (std::size_t i = 0; i < HELD.size(); ++i)
+        if (HELD[i].second == action) left_[i] = frames;
+}
+
+void Holds::turn(double yaw, double pitch) {
+    yaw_ += yaw;
+    pitch_ += pitch;
+}
+
+void Holds::apply(uinput::Frame& frame) {
+    for (std::size_t i = 0; i < HELD.size(); ++i) {
+        if (left_[i] == 0) continue;
+        --left_[i];
+        switch (HELD[i].second) {
+        case uinput::Action::Forward: frame.forward = 1; break;
+        case uinput::Action::Back: frame.forward = -1; break;
+        case uinput::Action::Left: frame.right = -1; break;
+        case uinput::Action::Right: frame.right = 1; break;
+        case uinput::Action::Up: frame.up = 1; break;
+        case uinput::Action::Down: frame.up = -1; break;
+        case uinput::Action::Walk: frame.walk = true; break;
+        case uinput::Action::Fire: frame.fire = true; break;
+        case uinput::Action::AltFire: frame.altFire = true; break;
+        default: break; // HELD names no other
+        }
+    }
+    frame.lookRight += yaw_;
+    frame.lookUp += pitch_;
+    yaw_ = pitch_ = 0;
+}
 
 std::optional<Pose> parsePose(std::span<const std::string_view> words) {
     if (words.size() != 5 && words.size() != 7) return std::nullopt;

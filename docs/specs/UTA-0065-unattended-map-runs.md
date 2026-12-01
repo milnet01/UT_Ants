@@ -13,7 +13,7 @@ form another program can compare with the last run. Nobody has to watch.
 
 ## 1. Goal
 
-`tools/ut-tour/ut-tour.py <bundle> --out <dir>` runs `ut-ants` on a hidden
+`tools/ut-tour/ut-tour.py --install <UT> --out <dir> <bundle>` runs `ut-ants` on a hidden
 Weston display and feeds it a route: an authored route file where one is
 given, otherwise one built from the map's own PlayerStarts. It writes every
 reply the game gave as one JSON line, runs an open set of checks over those
@@ -88,7 +88,7 @@ All are `dev` and `world`, as `goto` is.
 | `hold <action> <frames>` | holds a movement action for the next `<frames>` drawn frames, as if its key were down | `<action> <frames>` |
 | `turn <yaw> <pitch>` | turns the view by that many UT angle units on the next frame, as the mouse does | `<yaw> <pitch>` |
 | `starts` | lists the walker's spawns | `<n> of <m>; <x> <y> <z> <yaw>; ...` |
-| `spawn <index>` | puts the body at spawn `<index>`, armed, as a respawn does; switches to walking | `<index>` |
+| `spawn <index>` | puts the body at spawn `<index>`, armed, as a respawn does | `<index>` |
 | `status` | reads the body and the last frame | `<physics> speed <s> health <h> deaths <d> ms <t>` |
 
 - **`hold`'s actions** are `forward`, `back`, `left`, `right`, `up`, `down`,
@@ -100,7 +100,8 @@ All are `dev` and `world`, as `goto` is.
   printed to the pose line's precision. Flying, or on a map with no spawns,
   it replies `error starts: no spawns while flying` or
   `error starts: the map has no standable start`.
-- **`spawn`** takes an index into the `starts` list. Out of range, it
+- **`spawn`** takes an index into the `starts` list. Flying, it replies
+  `error spawn: not walking`. Out of range, it
   replies `error spawn: no spawn <index>; there are <n>`.
 - **`status`**: `<physics>` is `walking`, `falling` or `mantling`
   (`uworld::Physics`); `<s>` is the horizontal speed in UT units a second;
@@ -170,15 +171,19 @@ byte.
 
 1. The driver starts `weston --backend=headless --socket=<unique>` and waits
    for its socket. It runs `ut-ants --no-gamepad --windowed --commands -
-   <bundle>` with `WAYLAND_DISPLAY` set to that socket, `DISPLAY` unset and
+   <install> <bundle>`, the install from `--install` or else
+   `UTA_UT_INSTALL_DIR`, with `WAYLAND_DISPLAY` set to that socket, `DISPLAY` unset and
    `XDG_STATE_HOME=<out>/state`, so captures land under the run's folder and
    nothing reaches the desktop.
-2. It sends `starts`, reads its reply, then sends the route.
+2. It sends `walk`, since the viewer opens flying and only a walker has
+   spawns, then `starts`, then the route, one line at a time, each after
+   the last one's reply.
 3. It reads standard output line by line. A line starting `ok ` or `error `
    is a reply; any other line is kept in `<out>/stdout.txt` and is not a
    reply. Standard error goes to `<out>/stderr.txt`.
 4. It ends when the game exits, or when no reply comes for `--timeout`
-   seconds (default 120). Then it stops the game and Weston.
+   seconds (default 120) after a line it sent. Then it stops the game and
+   Weston.
 
 ### 4.6 The record
 
@@ -196,13 +201,14 @@ from the game's start.
 
 `<out>/summary.json`: the bundle path, its file name (a content hash), the
 `ut-ants` commit (from a capture's `details.txt`, else null), the game's exit
-code, each check's name, verdict and findings, and the verdict:
+code, each check's name, verdict and findings, the verdict, its reasons
+and the last line sent:
 
 | Verdict | Exit | When |
 |---|---|---|
 | `pass` | 0 | the game exited 0 and every check passed |
-| `fail` | 1 | the run finished and a check failed |
-| `broken` | 3 | Weston or the game did not start, the game crashed, or the timeout fired |
+| `fail` | 1 | the run finished and a check failed; a game exiting `EXIT_FAILED` after an `error` reply finished (UTA-0067's INV-5) |
+| `broken` | 3 | Weston or the game did not start, the game exited before `quit`'s reply or with a failure and no `error` reply, or the timeout fired |
 
 `2` stays the usage error, as `ut-ants` uses it (`EXIT_USAGE`).
 
@@ -228,7 +234,7 @@ No check reads `ms` yet: the frame-rate floor is UTA-0039's to set.
 - **INV-1** — `hold <action> <n>` sets its `uinput::Frame` field on exactly the next `n` calls to `Holds::apply`, and on none after; `hold <action> 0` releases it at once. *Test:* `tests/unit/ClientConsoleTest.cpp`, "a hold lasts its frames", applying `hold forward 3` to four frames and reading `forward`. *Breaks when:* the count is taken before the first apply (two frames), or a released hold leaves its last value set.
 - **INV-2** — A frame that is not drawn spends no hold. *Test:* nothing automatic, since `main.cpp` is not in the unit tests: read that `Holds::apply` comes after the minimised-window `continue`. *Breaks when:* `Holds::apply` is called before `main.cpp`'s minimised-window `continue`.
 - **INV-3** — `turn <yaw> <pitch>` adds its angles to exactly one frame. *Test:* `ClientConsoleTest.cpp`, "a turn is spent once", two applies after one `turn`. *Breaks when:* the pending turn is not cleared after it is applied.
-- **INV-4** — `starts` lists the walker's spawns in their order, with the bundle's count beside them, and `spawn <i>` puts the body at spawn `i`'s location and yaw, walking, at full health. *Test:* `tests/unit/ClientWalkerTest.cpp`, "spawn puts the body at a start", over a walker given three spawns, reading `state()` and `body()` after `spawnAt(2)`. *Breaks when:* `spawnAt` advances the respawn cycle's counter, or indexes the bundle's starts rather than the walker's.
+- **INV-4** — `starts` lists the walker's spawns in their order, with the bundle's count beside them, and `spawn <i>` puts the body at spawn `i`'s location and yaw, at full health, falling onto what is below, without moving the respawns' turn. *Test:* `tests/unit/ClientWalkerTest.cpp`, "spawn puts the body at a start", over a walker given three spawns, reading `state()` and `body()` after `spawnAt(2)`; the turn is read by INV-5's test, where a death after `spawnAt(0)` comes back at spawn 0. *Breaks when:* `spawnAt` advances the respawn cycle's counter, or indexes the bundle's starts rather than the walker's.
 - **INV-5** — `status`'s death count rises by one for each death and never for a `spawn`. *Test:* `ClientWalkerTest.cpp`, "a death is counted and a spawn is not": a body moved outside the level dies on the next tick, and `deaths()` is 1; a `spawnAt` leaves it 1. *Breaks when:* the counter is raised in `respawn` (which a spawn also reaches), or not at the death branch of `Walker::update`.
 - **INV-6** — The record holds one entry per reply, in order, each naming the line it answers; a stdout line that starts neither `ok ` nor `error ` is not an entry. *Test:* `tests/scripts/ut_tour_test.py`, "replies pair with sent lines", over a canned stdout with the `--frames` summary line and two comments. *Breaks when:* a comment or blank route line is counted as sent, so every later reply is paired with the wrong line.
 - **INV-7** — The verdict is `broken`, exit 3, whenever the run did not finish: Weston absent, the game exiting without `quit`, or the timeout. A check failure on a finished run is `fail`, exit 1; neither is ever 0. *Test:* `ut_tour_test.py`, "a broken run is not a fail", on a fake game that exits 1 after two replies with no `quit`. *Breaks when:* the verdict reads only the checks, so a crash after clean replies passes.
@@ -302,7 +308,7 @@ it is trusted (`.claude/rules/testing.md`).
 | INV-1 | `ClientConsoleTest.cpp` "a hold lasts its frames" |
 | INV-2 | **nothing** — `main.cpp` is not in the unit tests; checked by reading it |
 | INV-3 | `ClientConsoleTest.cpp` "a turn is spent once" |
-| INV-4 | `ClientWalkerTest.cpp` "spawn puts the body at a start" |
+| INV-4 | `ClientWalkerTest.cpp` "spawn puts the body at a start", and the turn in "a death is counted and a spawn is not" |
 | INV-5 | `ClientWalkerTest.cpp` "a death is counted and a spawn is not" |
 | INV-6 | `ut_tour_test.py` "replies pair with sent lines" |
 | INV-7 | `ut_tour_test.py` "a broken run is not a fail" |

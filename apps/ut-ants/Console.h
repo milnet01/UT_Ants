@@ -12,6 +12,8 @@
 #include "uinput/Input.h"
 
 #include <array>
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -25,6 +27,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <type_traits>
 #include <vector>
 
 namespace uta::client {
@@ -51,6 +55,58 @@ struct Pose {
 /// view. Nothing where a word is not a number or the count is wrong.
 [[nodiscard]] std::optional<Pose> parsePose(std::span<const std::string_view> words);
 
+/// A whole word as a `Number`; nothing where it is not one, or is not finite.
+template <typename Number>
+[[nodiscard]] std::optional<Number> numberOf(std::string_view word) {
+    Number value{};
+    const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), value);
+    if (error != std::errc{} || end != word.data() + word.size()) return std::nullopt;
+    if constexpr (std::is_floating_point_v<Number>)
+        if (!std::isfinite(value)) return std::nullopt;
+    return value;
+}
+
+/// UTA-0065's `starts`: the map's PlayerStart count, and the walker's spawns
+/// (those standable of them) as x, y, z and yaw.
+struct StartList {
+    std::size_t placed = 0;
+    std::vector<std::array<double, 4>> spawns;
+};
+
+/// UTA-0065's `status`: the body and the last frame.
+struct BodyStatus {
+    bool flying = false;
+    std::string physics; ///< walking, falling or mantling
+    double speed = 0;    ///< horizontal, UT units a second
+    double health = 0;
+    std::uint32_t deaths = 0;
+    double frameMilliseconds = 0;
+};
+
+/// UTA-0065 SS 4.3: actions a script holds down, as if their keys were, and
+/// a turn waiting for the next frame. The viewer applies it to every drawn
+/// frame's input.
+class Holds {
+public:
+    /// The actions `hold` takes, by their lower-case names: forward, back,
+    /// left, right, up, down, walk, fire, altfire. Nothing for another name.
+    [[nodiscard]] static std::optional<uinput::Action> actionNamed(std::string_view name);
+
+    /// Holds `action` for the next `frames` applies; 0 releases it. A second
+    /// hold of one action replaces the first's count.
+    void hold(uinput::Action action, std::uint32_t frames);
+    /// Adds a turn, in UT angle units, to the next apply.
+    void turn(double yaw, double pitch);
+    /// Sets each held action's field on `frame` to its full value, over the
+    /// keys' (back over forward, right over left, down over up where both
+    /// are held), adds the waiting turn, then counts every hold down by one.
+    void apply(uinput::Frame& frame);
+
+private:
+    std::array<std::uint32_t, 9> left_{}; ///< frames each named action has left, in actionNamed's order
+    double yaw_ = 0, pitch_ = 0;
+};
+
 /// What a command acts on: the viewer, or a test's fake. A failure returns
 /// its reason, which the reply carries.
 class ConsoleTarget {
@@ -72,6 +128,12 @@ public:
     /// True walks, false flies. Already so is not a failure.
     [[nodiscard]] virtual std::expected<void, std::string> setWalking(bool walking) = 0;
     [[nodiscard]] virtual std::expected<void, std::string> dropDummy() = 0;
+    // UTA-0065's (docs/specs/UTA-0065-unattended-map-runs.md SS 4.2).
+    virtual void hold(uinput::Action action, std::uint32_t frames) = 0;
+    virtual void turn(double yaw, double pitch) = 0;
+    [[nodiscard]] virtual std::expected<StartList, std::string> starts() = 0;
+    [[nodiscard]] virtual std::expected<void, std::string> spawn(std::size_t index) = 0;
+    [[nodiscard]] virtual BodyStatus status() = 0;
 };
 
 /// What one command did: ok or not, its detail or reason, and for `wait` the

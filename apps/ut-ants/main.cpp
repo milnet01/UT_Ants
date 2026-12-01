@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <expected>
 #include <format>
 #include <cstdint>
@@ -326,6 +327,10 @@ struct Viewer {
     Console console;
     Registry commands = buildCommands();
     bool quitAsked = false; ///< `quit`: end the run after this frame
+    Holds holds; ///< UTA-0065: what a script holds down
+    /// UTA-0065's `starts`: the map's PlayerStarts and those standable,
+    /// as the last walk was given them.
+    std::size_t placedStarts = 0, standableStarts = 0;
 
     /// The frame-rate counter, and under it while walking the weapon in hand,
     /// its ammo and the player's health; set only when it changes.
@@ -484,6 +489,8 @@ void Viewer::toggleWalking() {
     for (const PlayerStart& at : playerStarts(bundle))
         starts.push_back({{at.location[0], at.location[1], at.location[2]}, static_cast<double>(at.rotation[1])});
     std::vector<Walker::Spawn> spawns = standable(*bodies, zones ? &*zones : nullptr, starts);
+    placedStarts = starts.size();
+    standableStarts = spawns.size();
     // The body hangs an eye's height under the camera, lifted clear where
     // that is in the floor, as it is at a PlayerStart.
     walker.emplace(clearOf(*bodies, {view.location[0], view.location[1], view.location[2] - Walker::EYE_HEIGHT}),
@@ -639,6 +646,43 @@ public:
         return {};
     }
 
+    void hold(uta::uinput::Action action, std::uint32_t frames) override { v_.holds.hold(action, frames); }
+    void turn(double yaw, double pitch) override { v_.holds.turn(yaw, pitch); }
+    std::expected<StartList, std::string> starts() override {
+        if (!v_.walker) return std::unexpected(std::string("no spawns while flying"));
+        // With none standable the walker comes back where it was made, which
+        // is no start.
+        if (v_.standableStarts == 0) return std::unexpected(std::string("the map has no standable start"));
+        StartList list{.placed = v_.placedStarts};
+        for (const Walker::Spawn& at : v_.walker->spawns())
+            list.spawns.push_back({at.location[0], at.location[1], at.location[2], at.yaw});
+        return list;
+    }
+    std::expected<void, std::string> spawn(std::size_t index) override {
+        if (!v_.walker) return std::unexpected(std::string("not walking"));
+        const std::size_t count = v_.standableStarts == 0 ? 0 : v_.walker->spawns().size();
+        if (index >= count || !v_.walker->spawnAt(index))
+            return std::unexpected(std::format("no spawn {}; there are {}", index, count));
+        return {};
+    }
+    BodyStatus status() override {
+        BodyStatus status{.frameMilliseconds = v_.renderer.lastFrameStats().frameMilliseconds};
+        if (!v_.walker) {
+            status.flying = true;
+            return status;
+        }
+        const uta::uworld::MoveState& move = v_.walker->state();
+        switch (move.physics) {
+        case uta::uworld::Physics::Walking: status.physics = "walking"; break;
+        case uta::uworld::Physics::Falling: status.physics = "falling"; break;
+        case uta::uworld::Physics::Mantling: status.physics = "mantling"; break;
+        }
+        status.speed = std::hypot(move.velocity.x, move.velocity.y);
+        status.health = static_cast<double>(v_.walker->body().health);
+        status.deaths = v_.walker->deaths();
+        return status;
+    }
+
 private:
     Viewer& v_;
 };
@@ -723,7 +767,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
         int keyCount = 0;
         // SS 4.5: an open console holds every key, so nothing is read as held.
         const bool* const keys = viewer.console.isOpen() ? nullptr : SDL_GetKeyboardState(&keyCount);
-        const uta::uinput::Frame input = viewer.input.frame(
+        uta::uinput::Frame input = viewer.input.frame(
             std::span<const bool>(keys, static_cast<std::size_t>(keyCount)), viewer.gamepads.read(), seconds);
         if (!running || input.wasPressed(uta::uinput::Action::Quit)) break;
         viewer.act(input);
@@ -735,6 +779,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
 
         // UTA-0452: start to start, so the count includes waiting for the display.
         viewer.frameRate.add(seconds);
+        viewer.holds.apply(input); // UTA-0065 SS 4.3: a drawn frame's, after the keys'
         uta::urender::Camera view;
         if (viewer.walker) {
             const std::size_t dummies = viewer.walker->dummies();

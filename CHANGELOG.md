@@ -14,6 +14,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **A map can be walked through with nobody watching.** (UTA-0065)
+  `tools/ut-tour/ut-tour.py` starts the game in a hidden window, walks a
+  player from each start point or along a written route, takes captures, and
+  writes what happened as lines another program can compare with the last
+  run, with a pass or fail. Testers' builds gain the console commands it
+  uses: `hold`, `turn`, `starts`, `spawn` and `status`.
+
 - **A console on the key left of 1.** (UTA-0067)
   Type a command and press Enter: `where` says where you are, `fov`,
   `fps` and `flashlight` set what their keys do, `capture` saves a capture

@@ -305,3 +305,57 @@ TEST_CASE("UTA-0493: a start is lifted clear, and one outside the level is never
 
     CHECK(uta::client::standable(*world, nullptr, starts).size() == 3);
 }
+
+TEST_CASE("UTA-0065 INV-4: spawn puts the body at a start", "[client]") {
+    uta::ubundle::Collision collision;
+    collision.level = solidBlocks({box({-2000, -2000, -64}, {2000, 2000, 0})});
+    auto world = uta::uworld::BodyWorld::build(collision, {});
+    REQUIRE(world.has_value());
+    const std::vector<Walker::Spawn> spawns{{{100, 0, 100}, 1}, {{200, 0, 100}, 2}, {{300, 0, 100}, 3}};
+    Walker walker({0, 0, 100}, 0, 0, {}, {}, spawns);
+    for (int frame = 0; frame < 60; ++frame) walker.update({}, 1.0 / 60, *world);
+    REQUIRE(walker.spawns().size() == 3);
+
+    REQUIRE(walker.spawnAt(2));
+    CHECK(walker.state().location.x == 300);
+    CHECK(walker.state().location.z == 100);
+    CHECK(walker.state().velocity.z == 0);
+    CHECK(walker.eye(90).camera(1920, 1080).rotation[1] == 3);
+    CHECK(walker.body().health == uta::ugame::Body{}.health);
+    CHECK(walker.deaths() == 0);
+    CHECK_FALSE(walker.spawnAt(3));
+    CHECK(walker.state().location.x == 300); // a refused spawn changes nothing
+}
+
+TEST_CASE("UTA-0065 INV-5: a death is counted and a spawn is not", "[client]") {
+    // A floor only from x = 1000 on, and everything below z = -5 is outside
+    // the level, as in UTA-0493's test above.
+    uta::ubundle::Collision collision;
+    collision.level = solidBlocks({box({1000, -2000, -64}, {2000, 2000, 0})});
+    auto world = uta::uworld::BodyWorld::build(collision, {});
+    REQUIRE(world.has_value());
+    uta::umap::RoomMap rooms;
+    uta::umap::RoomMap::Node node;
+    node.normal = uta::umap::Point3{0, 0, 1};
+    node.w = -5;
+    node.iZone[1] = 1;
+    node.iZone[0] = 0;
+    rooms.nodes.push_back(node);
+    rooms.roomForZone = {uta::umap::NO_ROOM, 0};
+    rooms.rooms.resize(1);
+    rooms.rooms[0].zoneIndex = 1;
+    const std::vector<uta::ubundle::Zone> zones(2);
+
+    // Spawn 0 is over the hole. Made over the floor, the walker is sent
+    // there; that is no death, and the fall out of the level is one.
+    Walker walker({1500, 0, 100}, 0, 0, {}, {}, {{{0, 0, 100}, 0}, {{1600, 0, 100}, 0}});
+    walker.setZones(uta::uworld::ZoneWorld(rooms, zones));
+    for (int frame = 0; frame < 60; ++frame) walker.update({}, 1.0 / 60, *world);
+    REQUIRE(walker.spawnAt(0));
+    CHECK(walker.deaths() == 0);
+    for (int frame = 0; frame < 120 && walker.deaths() == 0; ++frame) walker.update({}, 1.0 / 60, *world);
+    CHECK(walker.deaths() == 1);
+    // INV-4: the spawn left the respawns' turn alone, so the death brought
+    // the body back at spawn 0, over the hole again.
+    CHECK(walker.state().location.x < 1000);
+}

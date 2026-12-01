@@ -245,6 +245,13 @@ if(TARGET ut-origin)
     set_tests_properties("${uta_guard_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
 
+# UTA-0065 INV-6 to INV-10: the unattended-run driver, against a fake game.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+set(uta_tour_rule "UTA-0065: ut-tour pairs replies, tells broken from fail, and keeps its game private")
+add_test(NAME "${uta_tour_rule}"
+         COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ut_tour_test.py")
+set_tests_properties("${uta_tour_rule}" PROPERTIES LABELS "unit" TIMEOUT 120)
+
 # UTA-0014 INV-2, in a target of its own that links uta_urender and NOT
 # Vulkan::Vulkan. In uta_unit_tests it could never fail: that binary has the
 # Vulkan include path for INV-3.

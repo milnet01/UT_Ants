@@ -1,0 +1,15 @@
+# DM-Deck16][: UTA-0065's first authored route. Lines are console commands
+# (docs/specs/UTA-0067-developer-console.md); `check <name>` is read by
+# ut-tour (docs/specs/UTA-0065-unattended-map-runs.md SS 4.4).
+spawn 0
+wait 60
+status
+check landed
+capture
+# A quarter turn left, then two seconds' walk.
+turn -16384 0
+hold forward 120
+wait 120
+status
+where
+capture

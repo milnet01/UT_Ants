@@ -147,6 +147,22 @@ Recordings go to `~/.cache/ut-ants/movement/` and are never committed. Tests
 read them through `tests/support/MovementRecording.h`. `--help` lists the
 rest.
 
+**`ut-tour` walks a player through a map with nobody watching**
+(`UTA-0065`). It starts its own hidden Weston, runs `build/`'s `ut-ants`
+there, and drives it with the dev console's commands:
+
+```sh
+python3 -I tools/ut-tour/ut-tour.py --install <install> --out <dir> [--route <file>] <bundle>
+```
+
+With no `--route`, it spawns at each PlayerStart, captures, walks forward two
+seconds and captures again. `<dir>` gets `record.jsonl` (one line per reply),
+`summary.json` (each check's findings and the verdict) and the captures under
+`state/`. It exits 0 on `pass`, 1 on `fail` and 3 on `broken`, a run that
+could not finish. Authored routes go in `tests/routes/`. The bundle must
+match `build/`'s format. Spec:
+[`docs/specs/UTA-0065-unattended-map-runs.md`](specs/UTA-0065-unattended-map-runs.md).
+
 **`ut-ref` measures our light against exact light** (`UTA-0292`). It traces
 UTA-0112's light model with the probe bake's own code, and scores
 `ut-shot`'s light terms against it, per 8×8 block:
