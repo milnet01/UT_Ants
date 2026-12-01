@@ -42,23 +42,45 @@ std::string materialId(std::string_view package, std::string_view path, bool mas
     return id;
 }
 
-Result<Material> generate(std::string id, const Image& base, const MaterialSettings& settings,
-                          JobSystem& jobs) {
+namespace {
+
+/// generate's and generateScaled's refusals of a picture, named for the caller.
+Result<void> wellFormed(std::string_view caller, const std::string& id, const Image& base) {
     const auto code = ErrorCode::InvalidArgument;
+    const std::string who = std::string(caller) + ": '" + id + "'";
     if (base.channels != 4)
-        return fail(code, "generate: '" + id + "' has " + std::to_string(base.channels)
-                              + " channels; a base is RGBA");
+        return fail(code, who + " has " + std::to_string(base.channels) + " channels; a base is RGBA");
     if (!std::has_single_bit(base.width) || base.width > ubundle::MAX_TEXTURE_EDGE
         || !std::has_single_bit(base.height) || base.height > ubundle::MAX_TEXTURE_EDGE)
-        return fail(code, "generate: '" + id + "' is " + std::to_string(base.width) + "x"
-                              + std::to_string(base.height) + ", not a power of two in [1, "
-                              + std::to_string(ubundle::MAX_TEXTURE_EDGE) + "] in both axes");
+        return fail(code, who + " is " + std::to_string(base.width) + "x" + std::to_string(base.height)
+                              + ", not a power of two in [1, " + std::to_string(ubundle::MAX_TEXTURE_EDGE)
+                              + "] in both axes");
     if (base.pixels.size() != std::size_t{base.width} * base.height * 4)
-        return fail(code, "generate: '" + id + "' holds " + std::to_string(base.pixels.size())
+        return fail(code, who + " holds " + std::to_string(base.pixels.size())
                               + " bytes, which its dimensions do not");
+    return {};
+}
 
+} // namespace
+
+Result<Material> generate(std::string id, const Image& base, const MaterialSettings& settings,
+                          JobSystem& jobs) {
+    UTA_CHECK(wellFormed("generate", id, base));
     const std::uint32_t factor = upscaleFactor(base.width, base.height, settings.requestedUpscale);
     UTA_TRY(const Image enlarged, enlarge(base, factor, jobs));
+    return generateScaled(std::move(id), enlarged, factor, settings, jobs);
+}
+
+Result<Material> generateScaled(std::string id, const Image& enlarged, std::uint32_t factor,
+                                const MaterialSettings& settings, JobSystem& jobs) {
+    UTA_CHECK(wellFormed("generateScaled", id, enlarged));
+    if (!std::has_single_bit(factor) || factor > ubundle::MAX_UPSCALE_FACTOR || enlarged.width % factor != 0
+        || enlarged.height % factor != 0)
+        return fail(ErrorCode::InvalidArgument,
+                    "generateScaled: '" + id + "' is " + std::to_string(enlarged.width) + "x"
+                        + std::to_string(enlarged.height) + " at factor " + std::to_string(factor)
+                        + ", not a power-of-two factor up to " + std::to_string(ubundle::MAX_UPSCALE_FACTOR)
+                        + " dividing both sides");
 
     // SS 4.5: base colour and height are box-averaged down the chain; normal,
     // roughness and emissive are derived per level, never averaged.
@@ -87,8 +109,8 @@ Result<Material> generate(std::string id, const Image& base, const MaterialSetti
         if (MAPS[m].kind == MapKind::Emit && !settings.emissive) continue;
         UTA_TRY(ubundle::CompressedTexture map,
                 compress(material.id + ":" + MAPS[m].suffix, *chains[m], MAPS[m].format,
-                         static_cast<std::uint16_t>(base.width),
-                         static_cast<std::uint16_t>(base.height), jobs));
+                         static_cast<std::uint16_t>(enlarged.width / factor),
+                         static_cast<std::uint16_t>(enlarged.height / factor), jobs));
         material.maps.push_back(std::move(map));
     }
     return material;

@@ -68,4 +68,19 @@ inline constexpr std::array<Phase, 4> kWeights4{{
 /// well-formed RGBA or is larger than ubundle::MAX_TEXTURE_EDGE a side.
 [[nodiscard]] Result<Image> toPowerOfTwo(const Image& rgba);
 
+/// UTA-0181 SS 4.4 item 2: the largest of 1, 2 and 4, no more than `cap`, for
+/// which source x factor fits inside the replacement in both axes; 1 when none
+/// does. Every size is a power of two.
+[[nodiscard]] std::uint32_t replacementFactor(std::uint32_t sourceWidth, std::uint32_t sourceHeight,
+                                              std::uint32_t replacementWidth,
+                                              std::uint32_t replacementHeight, std::uint32_t cap);
+
+/// UTA-0181 SS 4.4 item 2: a power-of-two RGBA image resized to a power-of-two
+/// `width` and `height`, each axis on its own: halved with a two-texel box
+/// where it is larger, stretched as toPowerOfTwo stretches where it is
+/// smaller. Integer arithmetic only. InvalidArgument for an image that is not
+/// well-formed RGBA, or a size that is not a power of two up to
+/// ubundle::MAX_TEXTURE_EDGE.
+[[nodiscard]] Result<Image> resized(const Image& rgba, std::uint32_t width, std::uint32_t height);
+
 } // namespace uta::umat

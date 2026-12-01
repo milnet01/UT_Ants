@@ -12,7 +12,8 @@
 // SS 4.1); version 6 a lamp's mesh fitting (UTA-0256 SS 4.1); version 7 a
 // sky's haze (UTA-0391); version 8 a brush hidden and its opening covered
 // (docs/specs/UTA-0109-map-geometry.md SS 4.6, UTA-0396); version 9 the
-// map's colour grade (UTA-0053).
+// map's colour grade (UTA-0053); version 10 a material's replacement picture
+// turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6).
 //
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
@@ -41,7 +42,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 9;
+inline constexpr std::uint32_t RECIPE_VERSION = 10;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 
@@ -56,6 +57,9 @@ struct MaterialAssignment {
     std::optional<std::uint8_t> emissiveThreshold;
     std::optional<std::uint8_t> parallaxDepth;
     std::optional<std::uint32_t> upscale; ///< 1, 2 or 4
+    /// UTA-0181 SS 4.6: false keeps the original picture where the player's
+    /// replacement folder holds one; version 10.
+    std::optional<bool> replacement;
 
     friend bool operator==(const MaterialAssignment&, const MaterialAssignment&) = default;
 };
@@ -164,7 +168,8 @@ struct Recipe {
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
-/// header is the lowest version that holds the recipe -- 9 with a grade, 8
+/// header is the lowest version that holds the recipe -- 10 with a
+/// material's replacement key (UTA-0181), 9 with a grade, 8
 /// with a hidden brush, 7 with a sky's haze
 /// other than SKY_HAZE_DEFAULT, 6 with a lamp's mesh,
 /// 5 with a sky, 4 with

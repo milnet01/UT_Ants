@@ -65,4 +65,13 @@ struct Material {
 [[nodiscard]] Result<Material> generate(std::string id, const Image& base,
                                         const MaterialSettings& settings, JobSystem& jobs);
 
+/// UTA-0181 SS 4.4: one material from a picture already at its source size
+/// times `factor` -- a replacement resized by umat::resized. No enlarge runs;
+/// every map records the picture's size divided by `factor` as its source.
+/// `generate` is this after its own enlarge. InvalidArgument for a factor
+/// that is not a power of two up to ubundle::MAX_UPSCALE_FACTOR dividing both
+/// sides; and every refusal of compress().
+[[nodiscard]] Result<Material> generateScaled(std::string id, const Image& enlarged, std::uint32_t factor,
+                                              const MaterialSettings& settings, JobSystem& jobs);
+
 } // namespace uta::umat

@@ -162,4 +162,60 @@ Result<Image> toPowerOfTwo(const Image& rgba) {
     return out;
 }
 
+std::uint32_t replacementFactor(std::uint32_t sourceWidth, std::uint32_t sourceHeight,
+                                std::uint32_t replacementWidth, std::uint32_t replacementHeight,
+                                std::uint32_t cap) {
+    for (std::uint32_t factor = ubundle::MAX_UPSCALE_FACTOR; factor > 1; factor /= 2)
+        if (factor <= cap && std::uint64_t{sourceWidth} * factor <= replacementWidth
+            && std::uint64_t{sourceHeight} * factor <= replacementHeight)
+            return factor;
+    return 1;
+}
+
+namespace {
+
+/// One axis of `resized`, halving: each output texel is the rounded mean of
+/// the two source texels it covers. Same line layout as stretchAxis.
+std::vector<std::byte> halveAxis(const std::vector<std::byte>& in, std::uint32_t length, std::uint32_t count,
+                                 bool alongRows) {
+    const std::uint32_t outLength = length / 2;
+    std::vector<std::byte> out(std::size_t{outLength} * count * 4);
+    const auto index = [alongRows](std::uint32_t along, std::uint32_t line, std::uint32_t lineLength,
+                                   std::uint32_t lines) -> std::size_t {
+        return alongRows ? (std::size_t{line} * lineLength + along) * 4 : (std::size_t{along} * lines + line) * 4;
+    };
+    for (std::uint32_t j = 0; j < outLength; ++j)
+        for (std::uint32_t line = 0; line < count; ++line)
+            for (std::size_t c = 0; c < 4; ++c) {
+                const int a = std::to_integer<int>(in[index(2 * j, line, length, count) + c]);
+                const int b = std::to_integer<int>(in[index(2 * j + 1, line, length, count) + c]);
+                out[index(j, line, outLength, count) + c] = static_cast<std::byte>((a + b + 1) / 2);
+            }
+    return out;
+}
+
+} // namespace
+
+Result<Image> resized(const Image& rgba, std::uint32_t width, std::uint32_t height) {
+    constexpr std::uint32_t LIMIT = ubundle::MAX_TEXTURE_EDGE;
+    const auto fits = [](std::uint32_t edge) { return std::has_single_bit(edge) && edge <= LIMIT; };
+    if (rgba.channels != 4 || !fits(rgba.width) || !fits(rgba.height) || !fits(width) || !fits(height)
+        || rgba.pixels.size() != std::size_t{rgba.width} * rgba.height * 4)
+        return fail(ErrorCode::InvalidArgument,
+                    "resized: not a power-of-two RGBA image and size up to " + std::to_string(LIMIT) + " a side");
+    Image out = rgba;
+    // Rows first (width), then columns (height), as toPowerOfTwo does.
+    for (; out.width > width; out.width /= 2) out.pixels = halveAxis(out.pixels, out.width, out.height, true);
+    if (out.width < width) {
+        out.pixels = stretchAxis(out.pixels, out.width, width, out.height, true);
+        out.width = width;
+    }
+    for (; out.height > height; out.height /= 2) out.pixels = halveAxis(out.pixels, out.height, out.width, false);
+    if (out.height < height) {
+        out.pixels = stretchAxis(out.pixels, out.height, height, out.width, false);
+        out.height = height;
+    }
+    return out;
+}
+
 } // namespace uta::umat

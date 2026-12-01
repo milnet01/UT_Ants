@@ -1011,3 +1011,45 @@ TEST_CASE("UTA-0053: a version-8 digest is unchanged and each grade field moves 
         CHECK(urecipe::bakeDigest(changed[i]) != digest);
     }
 }
+
+namespace {
+
+// A version-9 recipe with a material, and its bake digest under the version-9
+// code, recorded before version 10 existed (UTA-0181 INV-8).
+const std::string V9_MATERIAL = "ut-ants recipe 9\n[map]\nfile = dm-x\n\n"
+                                "[material genfluid.water.bluewater]\nmetallic = true\nupscale = 2\n\n"
+                                "[grade]\nwarmth = 10\n";
+const std::string V10_HEAD = "ut-ants recipe 10\n[map]\nfile = dm-x\n\n";
+
+} // namespace
+
+TEST_CASE("UTA-0181: the replacement key", "[urecipe][format][replacement]") {
+    // A recipe without it keeps its version and its digest.
+    const Recipe old = parsed(V9_MATERIAL);
+    CHECK(urecipe::write(old).starts_with("ut-ants recipe 9\n"));
+    CHECK(urecipe::bakeDigest(old)
+          == digestFromHex("51fbafee53340a40beb63a4677c8fef7e415d2fdb0703d85880192f896f82502"));
+
+    // With it, version 10, and it round-trips.
+    Recipe off = old;
+    off.materials.front().replacement = false;
+    const std::string text = urecipe::write(off);
+    CHECK(text.starts_with("ut-ants recipe 10\n"));
+    CHECK(text.find("upscale = 2\nreplacement = false\n") != std::string::npos);
+    CHECK(parsed(text) == off);
+    CHECK(urecipe::bakeDigest(off) != urecipe::bakeDigest(old));
+    Recipe on = old;
+    on.materials.front().replacement = true;
+    CHECK(urecipe::bakeDigest(on) != urecipe::bakeDigest(off));
+
+    // Refused below version 10, and as anything but a boolean.
+    const std::vector<std::pair<std::string, std::size_t>> refusals = {
+        {"ut-ants recipe 9\n[map]\nfile = dm-x\n\n[material a.b]\nreplacement = false\n", 6},
+        {V10_HEAD + "[material a.b]\nreplacement = off\n", 6},
+    };
+    for (const auto& [refused, line] : refusals) {
+        const auto result = urecipe::parse(refused);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(std::string(result.error().message()).starts_with("recipe line " + std::to_string(line) + ": "));
+    }
+}

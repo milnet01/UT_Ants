@@ -258,9 +258,10 @@ TEST_CASE("bakeNameOf is the SHA-256 of the byte string SS 4.4 defines", "[ubake
     inputs.mapDigest = mapDigest;
     inputs.closure = {{"c", std::nullopt}, {"ab", abDigest}};
 
-    std::string expected = "uta-bake-name-1\n";
+    std::string expected = "uta-bake-name-2\n";
     expected += "r1-f3-l0123456789abcdef\n";
     expected += '\0'; // no recipe
+    expected += std::string(4, '\0'); // UTA-0181: no replacements
     expected += "dm-x\n";
     for (const std::byte part : mapDigest) expected += static_cast<char>(part);
     expected += "ab\n";
@@ -293,10 +294,11 @@ TEST_CASE("UTA-0113 INV-4: a recipe enters the name as 0x01 and its bake digest"
     inputs.mapDigest = mapDigest;
     inputs.recipeDigest = recipeDigest;
 
-    std::string expected = "uta-bake-name-1\n";
+    std::string expected = "uta-bake-name-2\n";
     expected += "r1-f3-l0123456789abcdef\n";
     expected += '\x01';
     for (const std::byte part : recipeDigest) expected += static_cast<char>(part);
+    expected += std::string(4, '\0'); // UTA-0181: no replacements
     expected += "dm-x\n";
     for (const std::byte part : mapDigest) expected += static_cast<char>(part);
 
@@ -1098,4 +1100,71 @@ TEST_CASE("UTA-0277 INV-9: tileQuestions lists every Unsure material once with m
         if (record.tileKind == uta::ubundle::TileKind::Unsure) shippedUnsure.insert(record.id);
     for (const uta::ubake::TileQuestion& question : shipped->tileQuestions) shippedListed.insert(question.material);
     CHECK(shippedListed == shippedUnsure);
+}
+
+TEST_CASE("UTA-0181 INV-1: a replacement enters the bake name", "[ubake][name][replacement]") {
+    const TempDir dir;
+    const fs::path map = writeInstall(dir.path() / "install", standardFixture());
+    auto install = Install::open(dir.path() / "install");
+    REQUIRE(install.has_value());
+    const fs::path folder = dir.path() / "replacements";
+    const auto nameWith = [&](const fs::path& replacements) {
+        const auto name = uta::ubake::bakeName(map, *install, nullptr, replacements);
+        if (!name.has_value()) FAIL("no name: " << name.error().message());
+        return *name;
+    };
+    const auto write = [](const fs::path& file, std::uint8_t value) {
+        fs::create_directories(file.parent_path());
+        REQUIRE(uta::fs::writeFileAtomically(file, std::vector<std::byte>(8, std::byte{value})).has_value());
+    };
+
+    const std::string none = nameWith({});
+    fs::create_directories(folder);
+    CHECK(nameWith(folder) == none); // an empty folder is no folder
+
+    // A package outside the closure is not counted.
+    write(folder / "OtherPkg" / "floor.png", 1);
+    CHECK(nameWith(folder) == none);
+    // Nor is a file that is not a .png.
+    write(folder / "dm-fixture" / "floor.txt", 1);
+    CHECK(nameWith(folder) == none);
+
+    // The map's own package, matched folded, is.
+    write(folder / "DM-Fixture" / "floor.png", 1);
+    const std::string own = nameWith(folder);
+    CHECK(own != none);
+    write(folder / "DM-Fixture" / "floor.png", 2); // one byte changed
+    CHECK(nameWith(folder) != own);
+    // So is a closure package's.
+    const std::string before = nameWith(folder);
+    write(folder / "texpkg" / "metal.plate.png", 1);
+    CHECK(nameWith(folder) != before);
+}
+
+TEST_CASE("UTA-0181 INV-1: replacements enter the byte string counted, after the recipe", "[ubake][name][replacement]") {
+    std::array<std::byte, 32> mapDigest{};
+    std::array<std::byte, 32> pictureDigest{};
+    mapDigest.fill(std::byte{0x11});
+    pictureDigest.fill(std::byte{0x44});
+
+    NameInputs inputs;
+    inputs.bakerVersion = "r1-f3-l0123456789abcdef";
+    inputs.mapName = "dm-x";
+    inputs.mapDigest = mapDigest;
+    inputs.replacements = {{"dm-x", "floor", "unused", pictureDigest}, {"tex", "a.b", "unused", std::nullopt}};
+
+    std::string expected = "uta-bake-name-2\n";
+    expected += "r1-f3-l0123456789abcdef\n";
+    expected += '\0'; // no recipe
+    expected += std::string("\x02\0\0\0", 4);
+    expected += "dm-x/floor\n";
+    expected += '\x01';
+    for (const std::byte part : pictureDigest) expected += static_cast<char>(part);
+    expected += "tex/a.b\n";
+    expected += '\0'; // unreadable
+    expected += "dm-x\n";
+    for (const std::byte part : mapDigest) expected += static_cast<char>(part);
+
+    const auto digest = uta::sha256(std::as_bytes(std::span<const char>(expected.data(), expected.size())));
+    CHECK(detail::bakeNameOf(inputs) == hexOf(digest));
 }

@@ -49,9 +49,9 @@ std::string bakerVersion() {
 }
 
 Result<std::string> bakeName(const std::filesystem::path& map, Install& install,
-                             const urecipe::Recipe* recipe) {
+                             const urecipe::Recipe* recipe, const std::filesystem::path& replacements) {
     UTA_TRY(const std::vector<std::byte> bytes, uta::fs::readFile(map));
-    return detail::bakeName(bytes, detail::mapNameOf(map), install, recipe);
+    return detail::bakeName(bytes, detail::mapNameOf(map), install, recipe, replacements);
 }
 
 namespace detail {
@@ -89,7 +89,7 @@ std::string bakeNameOf(const NameInputs& inputs) {
     // LF, so no two different inputs can run into the same string -- INV-4's
     // {ab, c} against {a, bc}.
     Sha256 hasher;
-    addText(hasher, "uta-bake-name-1");
+    addText(hasher, "uta-bake-name-2");
     addByte(hasher, LF);
     addText(hasher, inputs.bakerVersion);
     addByte(hasher, LF);
@@ -100,6 +100,20 @@ std::string bakeNameOf(const NameInputs& inputs) {
         hasher.add(*inputs.recipeDigest);
     } else {
         addByte(hasher, std::byte{0x00});
+    }
+    // UTA-0181 SS 4.2: the replacements, counted, each its key and its digest
+    // -- 0x01 and the 32 bytes, or 0x00 for a file that could not be read.
+    const auto count = static_cast<std::uint32_t>(inputs.replacements.size());
+    for (int shift = 0; shift < 32; shift += 8) addByte(hasher, static_cast<std::byte>((count >> shift) & 0xFF));
+    for (const Replacement& replacement : inputs.replacements) {
+        addText(hasher, replacement.key());
+        addByte(hasher, LF);
+        if (replacement.digest.has_value()) {
+            addByte(hasher, std::byte{0x01});
+            hasher.add(*replacement.digest);
+        } else {
+            addByte(hasher, std::byte{0x00});
+        }
     }
     addText(hasher, inputs.mapName);
     addByte(hasher, LF);
@@ -139,7 +153,8 @@ Result<std::vector<std::string>> closure(const upkg::Package& map,
 }
 
 Result<std::string> bakeName(std::span<const std::byte> mapBytes, std::string_view mapName,
-                             Install& install, const urecipe::Recipe* recipe) {
+                             Install& install, const urecipe::Recipe* recipe,
+                             const std::filesystem::path& replacements, std::vector<Replacement>* found) {
     auto map = upkg::Package::open(mapBytes);
     if (!map.has_value())
         return std::unexpected(map.error().withContext("the map " + std::string(mapName)));
@@ -159,7 +174,13 @@ Result<std::string> bakeName(std::span<const std::byte> mapBytes, std::string_vi
         if (opened != nullptr) entry.digest = sha256(install.bytesOf(name));
         inputs.closure.push_back(std::move(entry));
     }
-    return bakeNameOf(inputs);
+    // UTA-0181 SS 4.2: the folders of the map's own package and of its closure.
+    std::set<std::string> counted(names.begin(), names.end());
+    counted.insert(std::string(mapName));
+    UTA_TRY(inputs.replacements, findReplacements(replacements, counted));
+    std::string name = bakeNameOf(inputs);
+    if (found != nullptr) *found = std::move(inputs.replacements);
+    return name;
 }
 
 } // namespace detail

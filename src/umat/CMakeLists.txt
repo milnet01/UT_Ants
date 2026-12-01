@@ -15,6 +15,7 @@ add_library(uta_umat STATIC
     Material.cpp
     Resolve.cpp
     Enlarge.cpp
+    Png.cpp
     Derive.cpp
     Generate.cpp
     Fingerprint.cpp
@@ -24,7 +25,7 @@ add_library(uta_umat STATIC
     CuratedFlames.cpp
     "${_uta_bc7enc_dir}/bc7enc.c")
 target_link_libraries(uta_umat PUBLIC uta_core uta_ubundle uta_upkg)
-target_include_directories(uta_umat PRIVATE "${_uta_bc7enc_dir}")
+target_include_directories(uta_umat PRIVATE "${_uta_bc7enc_dir}" "${PROJECT_SOURCE_DIR}/third_party/stb")
 
 # bc7enc.c is C, compiled as C++. The root project stays LANGUAGES CXX: the
 # numeric-contract guard there scans the CMAKE_CXX_FLAGS family only, so a C

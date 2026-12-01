@@ -19103,7 +19103,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-05.
   Lanes: uaudio.
 
-- 📋 [UTA-0106] **Replacement images: a locally supplied PNG stands in for a texture.**
+- 🚧 [UTA-0106] **Replacement images: a locally supplied PNG stands in for a texture.**
   Decided by the user 2026-09-10: after the first version, PNG
   files. The recipe references the replacement and the file is
   supplied locally, never committed. UTA-0009's spec already takes a
@@ -19123,6 +19123,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     format if BC damages it; put it in from day one.
   - Judge quality on level 0 only; a non-linear reference shrink makes
     the smaller levels look worse than they are.
+  User decision (2026-12-01): replacements come from UTA-0181's
+  folder, not a recipe field (the recipe can only turn one off).
+  This item is the PNG decoding half, built with UTA-0181 under
+  docs/specs/UTA-0181-replacement-folder.md; it needs no spec of its
+  own (one subsystem, umat).
   **Layman:** A better picture for a texture, supplied on your own machine as a PNG file, is used in place of the original when a map is imported.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -19548,7 +19553,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-03.
   Lanes: urender, ubake.
 
-- 📋 [UTA-0181] **ubake: a local folder of replacement textures the bake uses in place of the install's.**
+- 🚧 [UTA-0181] **ubake: a local folder of replacement textures the bake uses in place of the install's.**
   The user asked on 2026-09-17, with UTA-0180, for every option against
   the tiled look, including replacing textures with ones downloaded from
   the internet.
@@ -19584,6 +19589,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   dependency-acquisition.md routes it).
   User decision (2026-10-03): moved to 0.2.0, to land with UTA-0106 as one
   feature. Still blocked by UTA-0113.
+  User decision (2026-12-01): the folder works alone. A PNG dropped
+  in it, named after the texture, is used by every map whose bake
+  reaches that texture's package; no recipe line is needed. A map's
+  recipe may turn one off. This replaces the 2026-09-05/09 'referenced
+  by the recipe' rule. Spec: docs/specs/UTA-0181-replacement-folder.md;
+  UTA-0106 ships with it as the decoding half.
   **Layman:** Textures the user downloads can stand in for the game's own when a map is baked.
   Kind: feature.
   Source: user-request-2026-09-17.

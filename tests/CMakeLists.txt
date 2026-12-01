@@ -42,6 +42,7 @@ add_executable(uta_unit_tests
     unit/BakeMoversTest.cpp
     unit/BakeStripsTest.cpp
     unit/BakeTest.cpp
+    unit/BakeReplacementTest.cpp
     unit/BenchCliTest.cpp
     unit/BoundScanTest.cpp
     unit/BakeFireStillTest.cpp
@@ -155,6 +156,7 @@ add_executable(uta_unit_tests
     unit/RenderVolumeLightsTest.cpp
     unit/ZonesSeeingSkyTest.cpp
     unit/RecipeFormatTest.cpp
+    unit/PngDecodeTest.cpp
     unit/RecipeLookupTest.cpp
     unit/RoomBuildTest.cpp
     unit/RoomMapTest.cpp

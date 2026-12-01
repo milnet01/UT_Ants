@@ -264,7 +264,8 @@ Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string&
     return {};
 }
 
-/// The lowest version that holds `recipe`: 9 with a grade (UTA-0053), 8 with
+/// The lowest version that holds `recipe`: 10 with a material's replacement
+/// key (UTA-0181), 9 with a grade (UTA-0053), 8 with
 /// a hidden brush (UTA-0109
 /// SS 4.6), 7 with a sky's haze other than the
 /// default (UTA-0391), 6 with a lamp's mesh (UTA-0256 SS 4.1), 5 with a sky
@@ -272,6 +273,9 @@ Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string&
 /// 4 with a switched-off light or a lamp with no fitting (UTA-0256 SS 4.6),
 /// 3 with a sun, 2 with a lamp, else 1.
 std::uint32_t versionOf(const Recipe& recipe) {
+    if (std::ranges::any_of(recipe.materials,
+                            [](const MaterialAssignment& material) { return material.replacement.has_value(); }))
+        return 10;
     if (recipe.grade) return 9;
     if (!recipe.hidden.empty()) return 8;
     if (recipe.sky && recipe.sky->haze != SKY_HAZE_DEFAULT) return 7;
@@ -300,7 +304,7 @@ Result<void> setMapKey(Recipe& recipe, std::string_view key, const std::string& 
 }
 
 Result<void> setMaterialKey(Recipe& recipe, std::string_view key, const std::string& value,
-                            std::uint32_t /*version*/, std::size_t line) {
+                            std::uint32_t version, std::size_t line) {
     MaterialAssignment& material = recipe.materials.back();
     if (key == "metallic") {
         UTA_TRY(material.metallic, boolOf(value, line));
@@ -316,6 +320,9 @@ Result<void> setMaterialKey(Recipe& recipe, std::string_view key, const std::str
         UTA_TRY(const std::uint32_t number, numberOf(value, 4, line));
         if (number != 1 && number != 2 && number != 4) return refuse(line, "upscale is 1, 2 or 4");
         material.upscale = number;
+    } else if (key == "replacement") {
+        if (version < 10) return refuse(line, "`replacement` needs `ut-ants recipe 10`");
+        UTA_TRY(material.replacement, boolOf(value, line));
     } else {
         return refuse(line, std::format("[material] has no key '{}'", key));
     }
@@ -535,6 +542,7 @@ std::string write(const Recipe& recipe) {
             out += std::format("emissive-threshold = {}\n", *material.emissiveThreshold);
         if (material.parallaxDepth) out += std::format("parallax-depth = {}\n", *material.parallaxDepth);
         if (material.upscale) out += std::format("upscale = {}\n", *material.upscale);
+        if (material.replacement) out += std::format("replacement = {}\n", boolean(*material.replacement));
     }
     for (const AddedLamp& lamp : recipe.lamps) {
         out += std::format("\n[lamp {}]\nlight = {}\n", lamp.name, lamp.light);
@@ -591,7 +599,8 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
         if (field.has_value()) addByte(static_cast<std::uint32_t>(*field));
     };
 
-    addText(std::format("uta-recipe-bake-{}\n", versionOf(recipe)));
+    const std::uint32_t version = versionOf(recipe);
+    addText(std::format("uta-recipe-bake-{}\n", version));
     for (const MaterialAssignment& material : sortedMaterials(recipe)) {
         addText(material.texture);
         addText("\n");
@@ -601,6 +610,9 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
         addField(material.emissiveThreshold);
         addField(material.parallaxDepth);
         addField(material.upscale);
+        // UTA-0181 SS 4.6: only from version 10, so an older recipe keeps its
+        // digest, and there in every material, so each stays one length.
+        if (version >= 10) addField(material.replacement);
     }
     // UTA-0256 SS 4.1: each lamp in file order, every text ended by a line
     // break and every number as four little-endian bytes.

@@ -33,6 +33,7 @@
 #include "umat/Fingerprint.h"
 #include "umat/Generate.h"
 #include "umat/Material.h"
+#include "umat/Png.h"
 #include "umat/Resolve.h"
 #include "unav/Build.h"
 #include "upkg/Class.h"
@@ -503,6 +504,9 @@ struct MadeVariant {
     bool cloth = false;
     /// UTA-0293 SS 4.2: a grass picture's density; empty otherwise.
     std::optional<GreenMap> green;
+    /// UTA-0181 SS 4.5: why the replacement it was given was not used; empty
+    /// when it was, or it had none.
+    std::string replacementSkipped{};
 };
 
 /// The texture `holder`'s property `property` names, as a grey picture at its
@@ -685,6 +689,38 @@ std::expected<void, std::string> choosePicture(ShownPicture& shown, const upkg::
     return {};
 }
 
+/// UTA-0181 SS 4.4: a replacement picture ready for generateScaled, and the
+/// factor it is stored at over the original.
+struct ReplacedPicture {
+    umat::Image picture;
+    std::uint32_t factor = 1;
+};
+
+/// UTA-0181 SS 4.4 items 1, 2 and 4: `replacement` read, decoded, given the
+/// variant's alpha and resized to `original`'s size times a factor. The error
+/// arm is why it was not used (SS 4.5); the texture then keeps `original`.
+std::expected<ReplacedPicture, std::string> replacedPicture(const Replacement& replacement,
+                                                            const umat::Image& original, bool masked,
+                                                            std::uint32_t upscaleCap) {
+    const auto bytes = fs::readFile(replacement.file);
+    if (!bytes.has_value()) return std::unexpected("it does not read: " + std::string(bytes.error().message()));
+    auto decoded = umat::decodePng(*bytes);
+    if (!decoded.has_value()) return std::unexpected(std::string(decoded.error().message()));
+    auto stretched = umat::toPowerOfTwo(*decoded);
+    if (!stretched.has_value()) return std::unexpected(std::string(stretched.error().message()));
+    // Item 1: the masked variant keeps the picture's own alpha; the opaque one
+    // is opaque. No fill runs on a replacement.
+    if (!masked)
+        for (std::size_t alpha = 3; alpha < stretched->pixels.size(); alpha += 4) stretched->pixels[alpha] = std::byte{255};
+    // Item 2, inside UTA-0052's output edge as any upscale is.
+    const std::uint32_t factor = umat::upscaleFactor(
+        original.width, original.height,
+        umat::replacementFactor(original.width, original.height, stretched->width, stretched->height, upscaleCap));
+    auto sized = umat::resized(*stretched, original.width * factor, original.height * factor);
+    if (!sized.has_value()) return std::unexpected(std::string(sized.error().message()));
+    return ReplacedPicture{std::move(*sized), factor};
+}
+
 /// One variant, or why it cannot be made. The error arm is a SKIP and never a
 /// refusal of the bake: every failure SS 4.6 lists belongs to one texture, and
 /// the bake goes on without it.
@@ -695,7 +731,8 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
                                                     const urecipe::MaterialAssignment* assignment,
                                                     TextureCache* textureCache,
                                                     const detail::FlameLookup& isFlame,
-                                                    std::uint32_t upscaleCap = ubundle::MAX_UPSCALE_FACTOR) {
+                                                    std::uint32_t upscaleCap = ubundle::MAX_UPSCALE_FACTOR,
+                                                    const Replacement* replacement = nullptr) {
     if (site.holder == nullptr) return std::unexpected(site.unresolved);
     const upkg::Package& holder = *site.holder;
 
@@ -837,17 +874,30 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     const auto rgba = umat::toPowerOfTwo(*resolved);
     if (!rgba.has_value())
         return std::unexpected("umat::toPowerOfTwo refused it: " + std::string(rgba.error().message()));
+    // UTA-0181 SS 4.4: the player's picture in place of the resolved one.
+    // uSize and vSize still come from `base`, so it maps as the original did.
+    std::optional<ReplacedPicture> replaced;
+    std::string replacementSkipped;
+    if (replacement != nullptr) {
+        auto picture = replacedPicture(*replacement, *rgba, masked, upscaleCap);
+        if (picture.has_value()) replaced = std::move(*picture);
+        else replacementSkipped = std::move(picture).error();
+    }
+    const umat::Image& drawn = replaced.has_value() ? replaced->picture : *rgba;
     // UTA-0148: generate is a pure function of id, picture and settings, so a
-    // material made by an earlier bake is taken from the cache instead.
+    // material made by an earlier bake is taken from the cache instead. A
+    // replaced one bypasses it: generateScaled makes something else of the
+    // same picture.
     std::optional<TextureCacheKey> key;
     std::optional<umat::Material> kept;
-    if (textureCache != nullptr) {
+    if (textureCache != nullptr && !replaced.has_value()) {
         key = textureCacheKey(id, *rgba, settings);
         kept = textureCache->find(*key, id);
     }
-    auto material = kept.has_value() ? Result<umat::Material>(std::move(*kept))
-                                     : umat::generate(id, *rgba, settings, jobs);
-    if (textureCache != nullptr && !kept.has_value() && material.has_value())
+    auto material = replaced.has_value() ? umat::generateScaled(id, replaced->picture, replaced->factor, settings, jobs)
+                    : kept.has_value()   ? Result<umat::Material>(std::move(*kept))
+                                         : umat::generate(id, *rgba, settings, jobs);
+    if (key.has_value() && !kept.has_value() && material.has_value())
         textureCache->store(*key, *material);
     if (!material.has_value())
         return std::unexpected("umat::generate refused it: "
@@ -858,7 +908,7 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     // size, before generate's upscale, as the albedo is.
     std::optional<Rgb> emission;
     if (settings.emissive && !flame.has_value())
-        emission = meanAlbedo(umat::emissiveOf(*rgba, umat::heightOf(*rgba), settings.emissiveThreshold));
+        emission = meanAlbedo(umat::emissiveOf(drawn, umat::heightOf(drawn), settings.emissiveThreshold));
     std::optional<ubundle::CompressedTexture> glass;
     if (liquid.has_value() && liquid->kind == ubundle::LiquidKind::Ice)
         glass = glassOf(holder, *properties, resolver, id, base.width, base.height, jobs);
@@ -873,14 +923,15 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
         tileHash = pictureHash(*resolved);
     }
     return MadeVariant{std::move(*material), base.width * scale, base.height * scale,
-                       meanAlbedo(*rgba), flame, liquid, std::move(liquidSkipped), std::move(fire),
+                       meanAlbedo(drawn), flame, liquid, std::move(liquidSkipped), std::move(fire),
                        std::move(fireSkipped), emission, std::move(glass), std::move(detail), tileScores,
                        tileHash, masked ? std::optional<Cutout>(cutoutOf(*resolved)) : std::nullopt, cloth,
                        // UTA-0293 SS 4.2: read on the picture as resolved, a
                        // texel of which spans `scale` world units.
                        isGroundCover(id) && !masked && !flame.has_value() && !liquid.has_value() && !fireClass
                            ? greenMapOf(*resolved, scale)
-                           : std::nullopt};
+                           : std::nullopt,
+                       std::move(replacementSkipped)};
 }
 
 struct Materials {
@@ -894,6 +945,8 @@ struct Materials {
     std::vector<SkippedTexture> skippedLiquids;
     /// UTA-0286 SS 6: non-flame FireTextures made with no fire look, and why.
     std::vector<SkippedTexture> skippedFires;
+    /// UTA-0181 SS 4.5: replacements left unused, each file once.
+    std::vector<SkippedReplacement> skippedReplacements;
     /// What a surface wears, by (texture reference, masked) -- the lookup GEOM
     /// is built with (UTA-0109 SS 4.4). A variant not made has no entry.
     std::map<std::pair<std::int32_t, bool>, SurfaceMaterial> bySurface;
@@ -972,7 +1025,8 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
                                 const upkg::PackageResolver& resolver, JobSystem& jobs,
                                 const detail::CuratedLookup& curated, TextureCache* textureCache,
                                 const detail::FlameLookup& isFlame, const urecipe::Recipe* recipe,
-                                const std::vector<std::pair<TextureSite, bool>>& propSkins) {
+                                const std::vector<std::pair<TextureSite, bool>>& propSkins,
+                                std::span<const Replacement> replacements) {
     // Which variants each distinct reference needs. A map's surfaces name a
     // few hundred textures thousands of times, so each is resolved once. The
     // level's Model and every mover's contribute alike -- UTA-0119 SS 4.6.
@@ -1001,6 +1055,7 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
         std::vector<std::int32_t> references; ///< every reference resolving to it
         const urecipe::MaterialAssignment* assignment = nullptr; ///< the recipe's, for both variants
         bool propOnly = false; ///< UTA-0341 SS 4.4: no level surface wears it
+        const Replacement* replacement = nullptr; ///< UTA-0181: the player's picture, for both variants
     };
     // UTA-0113: a recipe names a texture without #masked, so both of its
     // variants take the assignment.
@@ -1008,6 +1063,26 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
     if (recipe != nullptr)
         for (const urecipe::MaterialAssignment& assignment : recipe->materials)
             assigned.emplace(assignment.texture, &assignment);
+    // UTA-0181 SS 4.5: a texture's replacement, where it has exactly one that
+    // read; the rest are reported now, once each, and the texture keeps its
+    // own picture.
+    Materials out;
+    std::map<std::string, std::vector<const Replacement*>, std::less<>> byKey;
+    for (const Replacement& replacement : replacements) byKey[replacement.key()].push_back(&replacement);
+    const auto replacementOf = [&](const TextureSite& site, const urecipe::MaterialAssignment* assignment)
+        -> const Replacement* {
+        if (assignment != nullptr && assignment->replacement == false) return nullptr; // SS 4.6
+        const auto found = byKey.find(detail::fold(site.package) + "/" + detail::fold(site.path));
+        if (found == byKey.end() || found->second.empty()) return nullptr;
+        const std::vector<const Replacement*>& files = found->second;
+        if (files.size() == 1 && files.front()->digest.has_value()) return files.front();
+        for (const Replacement* const file : files)
+            out.skippedReplacements.push_back(SkippedReplacement{
+                file->file, files.size() > 1 ? std::format("{} files name this texture; none is used", files.size())
+                                             : std::string("it could not be read")});
+        byKey.erase(found); // reported once
+        return nullptr;
+    };
     std::set<std::string, std::less<>> used; // each texture's unmasked id
     std::vector<TextureSite> sites;
     sites.reserve(byReference.size() + propSkins.size()); // `placed` points into it
@@ -1019,16 +1094,17 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
         const std::string texture = umat::materialId(placed->package, placed->path, false);
         const auto found = assigned.find(texture);
         const urecipe::MaterialAssignment* const assignment = found == assigned.end() ? nullptr : found->second;
+        const Replacement* const replacement = replacementOf(*placed, assignment);
         used.insert(texture);
         // Two references can resolve to one texture, so a variant keeps every
         // reference naming it and each surface still finds its material.
         if (needs.opaque)
             variants.try_emplace(umat::materialId(placed->package, placed->path, false),
-                                 Variant{placed, false, {}, assignment})
+                                 Variant{placed, false, {}, assignment, false, replacement})
                 .first->second.references.push_back(raw);
         if (needs.masked)
             variants.try_emplace(umat::materialId(placed->package, placed->path, true),
-                                 Variant{placed, true, {}, assignment})
+                                 Variant{placed, true, {}, assignment, false, replacement})
                 .first->second.references.push_back(raw);
     }
 
@@ -1039,10 +1115,11 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
         const TextureSite* const placed = &sites.back();
         const std::string texture = umat::materialId(placed->package, placed->path, false);
         const auto found = assigned.find(texture);
+        const urecipe::MaterialAssignment* const assignment = found == assigned.end() ? nullptr : found->second;
         used.insert(texture);
         // A variant a surface already asked for keeps its surface's size.
         variants.try_emplace(umat::materialId(placed->package, placed->path, masked),
-                             Variant{placed, masked, {}, found == assigned.end() ? nullptr : found->second, true});
+                             Variant{placed, masked, {}, assignment, true, replacementOf(*placed, assignment)});
     }
 
     // UTA-0149's sibling UTA-0148: a few variants are made at once, each also
@@ -1064,7 +1141,6 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
     ordered.reserve(variants.size());
     for (const auto& [id, variant] : variants) ordered.emplace_back(&id, &variant);
 
-    Materials out;
     for (const auto& [texture, assignment] : assigned)
         if (!used.contains(texture)) out.recipeUnused.push_back(texture);
     for (std::size_t first = 0; first < ordered.size(); first += IN_FLIGHT) {
@@ -1074,7 +1150,8 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
             const auto& [id, variant] = ordered[first + i];
             batch[i].emplace(makeVariant(*variant->site, *id, variant->masked, locked, jobs, curated,
                                          variant->assignment, textureCache, isFlame,
-                                         variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR));
+                                         variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR,
+                                         variant->replacement));
         });
         if (threw != 0) return fail(ErrorCode::Unknown, "making a material threw");
 #ifdef __GLIBC__
@@ -1106,6 +1183,13 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
                 out.skippedLiquids.push_back(SkippedTexture{id, std::move(made->liquidSkipped)});
             if (!made->fireSkipped.empty())
                 out.skippedFires.push_back(SkippedTexture{id, std::move(made->fireSkipped)});
+            // Both variants of a texture share one file; it is reported once.
+            if (!made->replacementSkipped.empty()
+                && std::ranges::none_of(out.skippedReplacements, [&](const SkippedReplacement& skipped) {
+                       return skipped.file == variant.replacement->file;
+                   }))
+                out.skippedReplacements.push_back(
+                    SkippedReplacement{variant.replacement->file, std::move(made->replacementSkipped)});
             out.albedo.emplace(id, made->albedo.value_or(Rgb{DEFAULT_ALBEDO, DEFAULT_ALBEDO, DEFAULT_ALBEDO}));
             if (made->emission.has_value()) out.emission.emplace(id, *made->emission);
             if (made->cutout.has_value()) out.cutouts.emplace(id, std::move(*made->cutout));
@@ -1232,7 +1316,8 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                         const upkg::PackageResolver& resolver, JobSystem& jobs,
                         const CuratedLookup& curated, std::uint64_t budgetBytes,
                         TextureCache* textureCache, const FlameLookup& isFlame,
-                        const urecipe::Recipe* recipe, const TileLimits& tileLimits) {
+                        const urecipe::Recipe* recipe, const TileLimits& tileLimits,
+                        std::span<const Replacement> replacements) {
     // UTA-0129: each step below is a phase, in the order docs/specs/
     // UTA-0129-benchmark-tool.md SS 4.2 lists. No phase is opened inside a job.
     PhaseTimes times;
@@ -1347,7 +1432,8 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     std::vector<const upkg::Model*> surfaced{&model};
     for (const upkg::Model& moverModel : moverModels) surfaced.push_back(&moverModel);
     UTA_TRY(Materials materials,
-            bakeMaterials(map, mapName, surfaced, resolver, jobs, curated, textureCache, isFlame, recipe, propSkins));
+            bakeMaterials(map, mapName, surfaced, resolver, jobs, curated, textureCache, isFlame, recipe, propSkins,
+                          replacements));
     // UTA-0350 SS 4.2: a sky texture no surface wears is reported as an unused
     // assignment is.
     if (recipe != nullptr && recipe->sky) {
@@ -1611,6 +1697,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     result.skippedFlames = std::move(flames.skipped);
     result.skippedLiquids = std::move(materials.skippedLiquids);
     result.skippedFires = std::move(materials.skippedFires);
+    result.skippedReplacements = std::move(materials.skippedReplacements);
     result.sway = sway;
     result.recipeUnused = std::move(materials.recipeUnused);
     result.tileQuestions = std::move(tileQuestions);
@@ -1809,7 +1896,8 @@ Result<BakeOutcome> bakeToDirectory(const BakeRequest& request, JobSystem& jobs)
     // 1. The name, before anything is baked -- it is what finds a cached one.
     phase.emplace(&times, "name");
     BakeOutcome outcome;
-    UTA_TRY(outcome.name, detail::bakeName(mapBytes, mapName, install, recipeIn));
+    std::vector<Replacement> replacements; // UTA-0181 SS 4.2: what the name counted
+    UTA_TRY(outcome.name, detail::bakeName(mapBytes, mapName, install, recipeIn, request.replacements, &replacements));
     if (recipe.has_value()) outcome.recipe = recipe->path;
     outcome.path = request.outDir / (outcome.name + ".utab");
     phase.emplace(&times, "closure");
@@ -1861,7 +1949,7 @@ Result<BakeOutcome> bakeToDirectory(const BakeRequest& request, JobSystem& jobs)
     UTA_TRY(BakeResult result, detail::bake(map, mapName, install.resolver(), jobs, &umat::curated,
                                             request.budgetBytes,
                                             textureCache ? &*textureCache : nullptr, umat::isFlame,
-                                            recipeIn));
+                                            recipeIn, {}, replacements));
     times.adopt(result.phases);
     if (textureCache) {
         result.textureCacheHits = textureCache->hits();

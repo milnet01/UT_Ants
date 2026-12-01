@@ -3,14 +3,17 @@
 `stb_image_write.h`, the PNG encoder `apps/ut-ants/Png.h` wraps.
 `UTA-0191` needs the viewer's capture folder to hold a picture the user can
 open, and nothing in this tree wrote PNG before it.
+
+`stb_image.h`, the PNG decoder `src/umat/Png.h` wraps, for the player's
+replacement pictures (`UTA-0181`, `UTA-0106`). Same commit as the encoder.
 `docs/standards/dependency-acquisition.md` § 2 question 4 is why it is
 vendored rather than fetched — stb ships no build system at all, so there is
 nothing whose build could produce a library to link. That is the same branch
 `third_party/bc7enc/` and Dear ImGui take.
 
-Only `stb_image_write.h` is vendored. The rest of stb — the loader, the
-truetype rasteriser, the rest of the collection — is not copied, because
-nothing here reads an image or rasterises a glyph.
+Only those two are vendored. The rest of stb — the truetype rasteriser and the
+rest of the collection — is not copied, because nothing here rasterises a
+glyph.
 
 ## Upstream
 
@@ -28,6 +31,7 @@ this copy has gone stale is a question somebody asks by hand.
 ### What landed, and its checksum
 
     cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05  stb_image_write.h
+    594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3  stb_image.h
     bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63  LICENSE
 
 ## Licence
@@ -49,6 +53,14 @@ file, and the header repeats the same dual grant at its own end.
   client. `encodePng` validates its own arguments and returns an `Error`
   instead.
 
+`src/umat/Png.cpp` is the one translation unit that defines
+`STB_IMAGE_IMPLEMENTATION`. It also defines `STBI_ONLY_PNG`, so no other
+decoder is compiled; `STBI_NO_STDIO`, for the encoder's reason;
+`STBI_NO_HDR` and `STBI_NO_LINEAR`, which remove the only code calling the
+maths library; and `STBI_ASSERT(x) ((void)0)`, so a malformed file cannot
+`abort()` a bake. `decodePng` checks the header's size itself before any
+pixel is allocated.
+
 ## The maths, and why it does not reach `ADR-0002`
 
 `docs/design.md`'s Determinism bullet rules out *"no platform maths library
@@ -64,3 +76,8 @@ occurrences sit inside a **commented-out** line of the JPEG path, beside
 upstream's own note that they are *"not needed here anyway"*. So the
 compiled copy calls no maths library function at all, and the PNG path —
 the only path this project uses — is integer throughout.
+
+**The decoder is in the baker**, so for it the rule binds. Measured
+2026-12-01 with `nm -u` on the compiled `Png.cpp.o` (GCC 14, Release): it
+calls `malloc`, `realloc`, `free`, `memcpy`, `memmove`, `memset` and
+`strlen`, and no maths library function.

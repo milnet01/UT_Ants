@@ -22,6 +22,7 @@
 #include "ubake/Install.h"
 #include "ubake/MaterialLight.h"
 #include "ubake/Props.h"
+#include "ubake/Replacements.h"
 #include "ubake/TextureCache.h"
 #include "ubake/TileKind.h"
 #include "ubundle/Bundle.h"
@@ -77,6 +78,13 @@ struct SkippedSound {
     std::string reason;
 };
 
+/// UTA-0181 SS 4.5: a replacement picture the bake did not use, and why. The
+/// texture kept its original picture.
+struct SkippedReplacement {
+    std::filesystem::path file;
+    std::string reason;
+};
+
 struct BakeResult {
     ubundle::Bundle bundle; ///< origin Derived, kind Map
     umap::RoomBuildReport rooms;
@@ -92,6 +100,8 @@ struct BakeResult {
     /// -- a short palette or a look past ubundle's limits -- so they show
     /// their still.
     std::vector<SkippedTexture> skippedFires;
+    /// UTA-0181 SS 4.5: replacements left unused, each file once, by path.
+    std::vector<SkippedReplacement> skippedReplacements;
     /// UTA-0055 SS 4.2: how the swaying surfaces were cut, and whether the
     /// budget left water or cloth still.
     SwayReport sway;
@@ -147,6 +157,9 @@ struct BakeRequest {
     /// UTA-0113 SS 4.3: where the map's recipe is looked for. Empty looks
     /// nowhere, the default; ut-bake passes urecipe::standardSources.
     urecipe::Sources recipes;
+    /// UTA-0181 SS 4.1: the player's replacement folder. Empty uses none, the
+    /// default; ut-bake passes fs::dataDirectory() / "replacements".
+    std::filesystem::path replacements;
 };
 
 /// UTA-0141: a package name more than one install file carries, where the
@@ -209,7 +222,8 @@ using FlameLookup = std::function<bool(std::uint64_t fingerprint)>;
                                       TextureCache* textureCache = nullptr,
                                       const FlameLookup& isFlame = umat::isFlame,
                                       const urecipe::Recipe* recipe = nullptr,
-                                      const TileLimits& tileLimits = {});
+                                      const TileLimits& tileLimits = {},
+                                      std::span<const Replacement> replacements = {});
 
 /// SS 4.7 item 2: a file at `path` whose first sixteen bytes
 /// ubundle::readHeader accepts. Only the header is read: a whole bundle can

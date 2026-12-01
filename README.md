@@ -154,6 +154,16 @@ A misspelt line stops the bake and says which line, rather than being
 ignored. [`docs/specs/UTA-0113-recipe-format.md`](docs/specs/UTA-0113-recipe-format.md)
 lists everything a recipe may hold.
 
+**A PNG of your own can replace any texture.** Put it in your replacements
+folder, in a folder named after the texture's package, named after the
+texture's group and name — on Linux
+`~/.local/share/ut-ants/replacements/GenFluid/Water.BlueWater.png`, on
+Windows under `%APPDATA%\UT_Ants\data\replacements\`. Case does not matter.
+Every map using that texture shows your picture the next time it is baked.
+The bake report lists any picture it could not use, and why. A recipe line
+`replacement = false` under a texture's `[material]` keeps the original on
+that map; `ut-bake --no-replacements` keeps every original.
+
 The game itself, `ut-ants`, opens a baked map and lets you fly through it. It
 is built into `build/apps/ut-ants/`, with a copy of `ut-bake` beside it, which
 it uses to check the install before it starts.

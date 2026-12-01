@@ -195,9 +195,11 @@ namespace {
 // 82: UTA-0512 stores each texture level with its own codec, LZ4 where that
 // saves 5%, and bumped the format to 39, so the digest moved.
 // 83: UTA-0053 added GRAD and bumped the format to 40, so the digest moved.
-constexpr std::uint32_t RECORDED_UNDER = 83;
+// 84: UTA-0181 bakes replacement pictures. The fixture has none, so only
+// BAKR, which names the revision, moved the digest.
+constexpr std::uint32_t RECORDED_UNDER = 84;
 constexpr std::string_view GOLDEN =
-    "036300afbca61e1db795f61c234f690e286f5dbd9a99b2bbf711c912c093ebc0";
+    "90498599f731753e65d9c80c46e16bbd8f62c4b6fe26b8e49908e4f488788e74";
 
 } // namespace
 

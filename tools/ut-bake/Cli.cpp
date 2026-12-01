@@ -59,6 +59,7 @@ void usage(std::ostream& err) {
            "       ut-bake --game-types <install>\n"
            "       ut-bake --install <install> --out <dir> [--force] [--fit-budget]\n"
            "               [--texture-cache <dir>] [--full-budget] [--recipe <file>]\n"
+           "               [--replacements <dir> | --no-replacements]\n"
            "               [--light-materials <file>] <map>\n"
            "       ut-bake --install <install> --out <dir> [--force] --weapon-sounds <weapons file>\n"
            "       ut-bake --help\n"
@@ -78,6 +79,9 @@ void usage(std::ostream& err) {
            "--recipe bakes with that recipe file; without it the bake takes the\n"
            "map's recipe from your own recipes folder, else the game's, if either\n"
            "has one (UTA-0113).\n"
+           "A PNG in your replacements folder, at <package>/<group>.<name>.png,\n"
+           "stands in for that texture; --replacements uses another folder, and\n"
+           "--no-replacements none (UTA-0181).\n"
            "--light-materials writes <file>: each material's albedo and emission as\n"
            "the light probes took them, for ut-ref. It bakes afresh, as --force does,\n"
            "since a bake found already there computed none (UTA-0292).\n"
@@ -95,6 +99,8 @@ struct Arguments {
     bool fullBudget = false;
     std::optional<std::string_view> textureCache;
     std::optional<std::string_view> recipe;
+    std::optional<std::string_view> replacements; ///< UTA-0181 SS 4.1
+    bool noReplacements = false;
     std::optional<std::string_view> lightMaterials; ///< UTA-0292
     std::optional<std::string_view> weaponSounds;   ///< UTA-0478 SS 4.4
     std::optional<std::string_view> check;
@@ -120,6 +126,10 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
             parsed.fullBudget = true;
         } else if (arg == "--texture-cache") {
             if (!(parsed.textureCache = values.take(i))) return std::nullopt;
+        } else if (arg == "--replacements") {
+            if (!(parsed.replacements = values.take(i))) return std::nullopt;
+        } else if (arg == "--no-replacements") {
+            parsed.noReplacements = true;
         } else if (arg == "--recipe") {
             if (!(parsed.recipe = values.take(i))) return std::nullopt;
         } else if (arg == "--light-materials") {
@@ -317,6 +327,15 @@ void writeResult(std::ostream& out, const BakeResult& result, std::size_t listed
             out << '}';
         });
     }
+    // UTA-0181 SS 4.5: a replacement picture left unused.
+    out << ", \"skippedReplacements\": ";
+    writeArray(out, result.skippedReplacements, [&out](const SkippedReplacement& skipped) {
+        out << "{\"file\": ";
+        writeJsonString(out, detail::utf8(skipped.file));
+        out << ", \"why\": ";
+        writeJsonString(out, skipped.reason);
+        out << '}';
+    });
     // UTA-0341 SS 4.1 and SS 4.5: the props drawn, as PROP's triangles, and
     // each left out with why.
     out << ", \"props\": {\"triangles\": "
@@ -434,6 +453,10 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
     if (args.textureCache) request.textureCache = uta::fs::pathFromUtf8(*args.textureCache);
     request.recipes = urecipe::standardSources(
         args.recipe ? std::optional(uta::fs::pathFromUtf8(*args.recipe)) : std::nullopt);
+    // UTA-0181 SS 4.1: the player's folder unless told otherwise.
+    if (args.replacements) request.replacements = uta::fs::pathFromUtf8(*args.replacements);
+    else if (const auto data = uta::fs::dataDirectory(); data.has_value() && !args.noReplacements)
+        request.replacements = *data / "replacements";
     request.budgetBytes = budgetBytes;
     const auto outcome = bakeToDirectory(request, jobs);
 

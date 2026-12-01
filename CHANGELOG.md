@@ -14,6 +14,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Your own pictures can replace the game's textures.** (UTA-0181, UTA-0106)
+  A PNG in your replacements folder, named after a texture, is used on every
+  map that uses that texture, the next time the map is baked. A broken or
+  doubled picture is listed in the bake report and the original is kept. A
+  recipe can keep one map's original with `replacement = false`, and
+  `ut-bake --no-replacements` keeps them all. Every map bakes again once,
+  as after any baker change.
+
 - **A map can be walked through with nobody watching.** (UTA-0065)
   `tools/ut-tour/ut-tour.py` starts the game in a hidden window, walks a
   player from each start point or along a written route, takes captures, and

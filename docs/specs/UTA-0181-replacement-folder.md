@@ -87,18 +87,21 @@ UTA-0011 § 4.4's byte string changes:
 1. The text becomes `uta-bake-name-2`.
 2. A new item follows item 3 (the recipe): the replacement count as four
    bytes, little-endian, then for each replacement in ascending bytewise order
-   of its key, the key, `LF`, and the 32-byte SHA-256 of the file's bytes.
-   The key is the folded package, `/`, and the folded file name without
-   `.png`. Equal keys (§ 4.5) are ordered by digest.
+   of its key, the key, `LF`, and either `0x01` and the 32-byte SHA-256 of the
+   file's bytes, or `0x00` for a file that could not be read. The key is the
+   folded package, `/`, and the folded file name without `.png`. Equal keys
+   (§ 4.5) are ordered by digest, an unreadable file first.
 
-`NameInputs` gains `std::vector<ReplacementEntry> replacements` (key and
-digest); `bakeName` gains the folder as a parameter, empty meaning none.
+`ubake::findReplacements` lists them (`src/ubake/Replacements.h`).
+`NameInputs` gains `std::vector<Replacement> replacements`; `bakeName` gains
+the folder as a parameter, empty meaning none, and hands the list it counted
+to the bake, which uses no other.
 
 ### 4.3 Decoding (UTA-0106)
 
 ```cpp
 namespace uta::umat {
-/// An RGBA image from PNG bytes. InvalidData for bytes that are not a PNG or
+/// An RGBA image from PNG bytes. MalformedData for bytes that are not a PNG or
 /// do not decode; InvalidArgument for a header wider or taller than
 /// ubundle::MAX_TEXTURE_EDGE, refused before any pixel is allocated.
 [[nodiscard]] Result<Image> decodePng(std::span<const std::byte> bytes);
@@ -126,7 +129,8 @@ says `replacement = false`. Then:
    material is stored at `S × f`, where `f` is the largest of 1, 2 and 4 that
    does not exceed the material's upscale cap (`makeVariant`'s `upscaleCap`)
    and for which `S × f` fits inside `R` in both axes; `f` is 1 when none
-   does. `R` is resampled to `S × f` per axis: halved with a box filter where
+   does. `umat::upscaleFactor` then holds `f` inside UTA-0052's output edge,
+   as it holds any upscale. `R` is resampled to `S × f` per axis: halved with a box filter where
    it is larger, stretched as `toPowerOfTwo` stretches where it is smaller,
    so a replacement with a different shape takes the original's.
 3. **Recorded as an upscale.** The stored `sourceWidth` and `sourceHeight`
@@ -138,8 +142,11 @@ says `replacement = false`. Then:
 4. **No requested upscale runs on a replacement.** It is used as supplied,
    resized only as item 2 says.
 
-The texture cache needs no change: `textureCacheKey` hashes the picture it is
-given.
+A replaced material bypasses the texture cache (UTA-0148): its key hashes the
+picture given to `generate`, which would make the same key for a different
+material. The cut-out shadows use (UTA-0326), the tile judgement (UTA-0277)
+and the grass map (UTA-0293) still read the original picture; the mean
+colour and the glow read the replacement.
 
 ### 4.5 What is refused, and how
 
@@ -151,7 +158,7 @@ and `BakeResult` gains `std::vector<SkippedReplacement> skippedReplacements`
 - `decodePng` refuses the bytes;
 - two files fold to one key, as `Wall.png` and `wall.png` can on Linux:
   neither is used, both are reported, both enter the name;
-- the file cannot be read when the bake opens it, though the name read it.
+- the file cannot be read, when the name lists it or when the bake opens it.
 
 ### 4.6 The recipe key
 
@@ -168,14 +175,15 @@ not use it keeps its version and digest (UTA-0113 § 4.4).
   a closure package's, changes `bakeName`; adding a PNG in the folder of a
   package outside the closure does not; an empty folder and no folder give
   the same name.
-  *Test:* `tests/unit/BakeTest.cpp`, "a replacement enters the bake name".
+  *Test:* `tests/unit/BakeTest.cpp`, "a replacement enters the bake name",
+  and "replacements enter the byte string counted, after the recipe".
   *Breaks when:* the folders are not matched folded, or every folder is
   hashed, or the count is left out.
 
 - **INV-2** — A replaced texture draws the PNG. Baking the fixture map with a
-  solid-colour PNG for its texture writes that colour, within BC7's error, as
-  the material's base level; with `replacement = false` it writes the
-  original's.
+  solid red PNG for its texture makes that material's mean colour (the
+  bake's `materialLight`, read from the picture the material is made from)
+  red; with `replacement = false` it is the original's.
   *Test:* `tests/unit/BakeReplacementTest.cpp`, "a replacement draws its own
   picture".
   *Breaks when:* `makeVariant` reads the replacement but passes `resolve`'s
@@ -187,7 +195,8 @@ not use it keeps its version and digest (UTA-0113 § 4.4).
   64×64; with a cap of 2, the 1024×512 PNG gives 128×128. Each records
   source 64×64.
   *Test:* `tests/unit/BakeReplacementTest.cpp`, "a replacement is stored as an
-  upscale of the original".
+  upscale of the original": these figures on `umat::replacementFactor`, and a
+  bake of the fixture's 4×4 Floor with a 6×6 PNG stored at 8×8, source 4×4.
   *Breaks when:* the replacement's own size is recorded as the source, which
   makes `TEXS` read factor 1 and the detail grain repeat by the size ratio.
 
@@ -284,8 +293,10 @@ Each new test is run against the code before its fix and seen to fail.
   yet queued.
 - Making replacements: the optional enlarging tool — tracked by UTA-0107.
 - Breaking the repeat of a tiled texture — tracked by UTA-0180.
-- Replacement pictures for model skins, sky or fire textures — deferred; not
-  yet queued.
+- Replacing what is not drawn from a material's picture — a fire texture's
+  replayed sparks, a liquid's own look — deferred; not yet queued. Their
+  still picture is replaced like any other, as are a prop's skin and a sky's
+  textures.
 
 ## 10. What checks this
 
@@ -318,9 +329,9 @@ Rows live in `../reviews/UTA-0181-replacement-folder-loop-log.md`.
 ## 13. Resource cost
 
 - **Memory:** one decoded replacement is `width × height × 4` bytes, at most
-  256 MiB at `MAX_TEXTURE_EDGE`, held while its material is made. Bakes make
-  materials on the job system, so several can be held at once; no cap is
-  added. Measure on a pack of large pictures before adding one.
+  256 MiB at `MAX_TEXTURE_EDGE`, held while its material is made.
+  `bakeMaterials` makes at most `IN_FLIGHT` materials at once, so that many
+  can be held together.
 - **Time:** each bake reads and hashes every PNG in its counted folders.
   SHA-256 runs at hundreds of MB/s, so it is small beside a bake; no cache of
   digests is added.

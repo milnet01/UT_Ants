@@ -14,6 +14,7 @@
 
 #include "core/Error.h"
 #include "ubake/Install.h"
+#include "ubake/Replacements.h"
 #include "upkg/Class.h"
 #include "upkg/Package.h"
 #include "urecipe/Recipe.h"
@@ -34,7 +35,7 @@ namespace uta::ubake {
 /// `ubake` itself, or any library src/ubake/CMakeLists.txt links it to.
 /// tests/unit/BakeGoldenTest.cpp fails a change without a bump, and a bump
 /// without re-recording its golden hash (INV-5).
-inline constexpr std::uint32_t BAKER_REVISION = 83; // 83 since UTA-0053 bakes the recipe's grade
+inline constexpr std::uint32_t BAKER_REVISION = 84; // 84 since UTA-0181 bakes replacement pictures
 
 /// "r<BAKER_REVISION>-f<ubundle::FORMAT_VERSION>-l<umat::libraryDigest()>",
 /// the revision and format in decimal, the digest as sixteen lower-case hex
@@ -56,11 +57,15 @@ struct NameInputs {
     std::vector<ClosureEntry> closure; ///< any order; the name sorts it
     /// urecipe::bakeDigest of the map's recipe; absent when it has none.
     std::optional<std::array<std::byte, 32>> recipeDigest;
+    /// UTA-0181 SS 4.2: findReplacements' list, in its order.
+    std::vector<Replacement> replacements;
 };
 
-/// 64 lower-case hex digits. A null `recipe` is no recipe.
+/// 64 lower-case hex digits. A null `recipe` is no recipe; an empty
+/// `replacements` folder is none (UTA-0181 SS 4.1).
 [[nodiscard]] Result<std::string> bakeName(const std::filesystem::path& map, Install& install,
-                                           const urecipe::Recipe* recipe = nullptr);
+                                           const urecipe::Recipe* recipe = nullptr,
+                                           const std::filesystem::path& replacements = {});
 
 namespace detail {
 
@@ -78,9 +83,13 @@ namespace detail {
 
 /// `bakeName` for a map whose bytes the caller already holds, so a bake does
 /// not read the map twice.
+/// `found`, when given, receives the replacements the name counted, for the
+/// bake to use (UTA-0181 SS 4.2).
 [[nodiscard]] Result<std::string> bakeName(std::span<const std::byte> mapBytes,
                                            std::string_view mapName, Install& install,
-                                           const urecipe::Recipe* recipe = nullptr);
+                                           const urecipe::Recipe* recipe = nullptr,
+                                           const std::filesystem::path& replacements = {},
+                                           std::vector<Replacement>* found = nullptr);
 
 /// UTA-0245: the name a bake fitted to `budgetBytes` takes, from its full
 /// bake's `name` -- 64 lower-case hex digits, never equal to `name`. A budget
