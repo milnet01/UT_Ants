@@ -57,14 +57,21 @@ modulated sheets and every other translucent batch keep the existing blend.
 The translucent pass splits in two:
 
 1. every translucent batch that does not refract, as today;
-2. then, only if a refracting batch is drawn this frame, `hdr`'s drawn
-   region is copied into a new image, `sceneCopy`, of the same format and
-   size; and the refracting batches draw.
+2. then, only if a refracting batch is on the frame, the part of `hdr`'s
+   drawn region it can read is copied into a new image, `sceneCopy`, of the
+   same format and size; and the refracting batches draw.
 
 So water refracts everything drawn before it, other translucent sheets
 included. A translucent sheet in front of the water is in the copy too, and
 reappears through the water slightly bent: an accepted approximation (§ 6).
-No frame without a refracting batch pays for the copy.
+No frame without a refracting batch on it pays for the copy.
+
+UTA-0448: the part copied is each refracting batch's box as drawn, grown
+by the furthest its ripple can bend what is behind: a tilt of at most 2, the difference of two unit vectors, at the box's
+nearest view depth. A box reaching the near plane takes the whole region.
+So the water reads only pixels copied this frame, and draws as a whole copy
+would (INV-6). The bend's two constants live in `shaders/refraction_bend.h`,
+which `water.glsl` and `urender/Refraction.h` both read.
 
 ### 4.3 Reading depth
 
@@ -150,6 +157,12 @@ sampled.
   pixel beside its edge, at Ultra.
   *Test:* `tests/device/RenderRefractionTest.cpp`, "UTA-0273 INV-5".
   *Breaks when:* the offset sample is taken without the depth check.
+- **INV-6** — Water reads only what this frame copied. A small, strongly
+  rippling Wave, drawn after a Wave filling the view, draws the same pixels
+  whether the frame before showed a red floor or a blue one, at Ultra.
+  *Test:* `tests/device/RenderRefractionTest.cpp`, "UTA-0273 INV-6"; the
+  reach itself, `tests/unit/RefractionReachTest.cpp`.
+  *Breaks when:* the part copied is not grown by the bend.
 
 ## 6. Failure modes
 
@@ -166,7 +179,7 @@ sampled.
 
 ## 7. Tests
 
-INV-1, INV-2, INV-3, INV-4 and INV-5 are device tests, run on Mesa's CPU driver and the GPU under
+INV-1 to INV-6 are device tests, run on Mesa's CPU driver and the GPU under
 the validation layer and sync validation, as every device test is. The
 existing UTA-0089 and UTA-0105 device tests run at Medium and Low and must
 pass unchanged.
@@ -191,7 +204,7 @@ pass unchanged.
 
 | Claim | Check |
 |---|---|
-| INV-1 to INV-5 | the device tests in § 7 |
+| INV-1 to INV-6 | the device tests in § 7; INV-6's reach also its unit test |
 | No copy without a refracting batch | **Partial:** § 13's measurement; no test counts copies |
 | UTA-0089's look unchanged below Ultra | its own device tests, at Medium and Low |
 
@@ -235,3 +248,24 @@ moved the floor two or three pixels; `ABSORPTION` red 0.0046, green 0.0018,
 blue 0.0009 a unit, about half the red gone in 150 units; `SHORE_UNITS` 24.
 The floor reads slightly greener through the water and the seam at the
 wall is softer; the bend is hard to see in a still.
+
+**Measured 2026-12-02** (`UTA-0448`), RX 6600, the same flags, maps
+re-baked (baker 85), new cameras over the same water, the translucent
+step's median over 120 still frames, three runs alternating with the
+build before. Copying a quarter of the region cost a quarter as much, and
+leaving `hdr` in place without a copy saved nothing, so the cost is the
+pixels moved, not a layout change. The whole copy alone cost 0.41 to 0.56
+ms on both maps, so the doubling on DM-ArcaneTemple measured 2026-11-04 did
+not recur.
+
+| Map, view | Whole copy | Part copied |
+|---|---|---|
+| AS-OceanFloor, its pond seen from below | 0.95 ms | 0.59 ms |
+| AS-OceanFloor, a second view of the pond | 0.59 ms | 0.59 ms |
+| DM-ArcaneTemple, its pool from the doorway | 1.16 ms | 1.16 ms |
+| DM-ArcaneTemple, its pool from the bank | 1.48 ms | 1.46 ms |
+
+Near water, the bend's bound covers the whole region, so those views
+save nothing. A cap on the bend in `water.glsl` would shrink it, at the cost
+of the look up close.
+

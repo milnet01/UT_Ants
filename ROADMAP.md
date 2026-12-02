@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=527 -->
+<!-- ants-roadmap-id-high-water: UTA=528 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -21229,7 +21229,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-21.
   Lanes: tools.
 
-- 📋 [UTA-0448] **urender: make see-through water's scene copy cheaper.**
+- 🚧 [UTA-0448] **urender: make see-through water's scene copy cheaper.**
   Measured 2026-11-04 (docs/specs/UTA-0273-see-through-water.md
   SS 13): at Ultra, 3840x2160, the copy of hdr costs 0.6 to 1.2 ms of
   the translucent step and the refracting shading 0.1 to 0.2 ms. The
@@ -21240,6 +21240,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   covers; a half-size copy by blit or by a shader pass reading hdr as
   sampled; leave depth unsampled-usage where nothing refracts. Decides
   whether UTA-0273 can come down to High.
+  Built 2026-12-02. Probe (Ultra 4K): a quarter-size copy cost a quarter
+  as much; the layout change alone cost nothing. So the cost is the
+  pixels moved, not a decompression. The fix copies only the part of
+  the frame the refracting water can read: its box on screen, grown by
+  the furthest bend (spec UTA-0273 SS 4.2, INV-6). Pixel-identical to a
+  whole copy. Measured against the build before, one job: AS-OceanFloor
+  pond 0.95 to 0.59 ms; the near pool views on DM-ArcaneTemple save
+  nothing, as the bend's bound there covers the frame (spec SS 13).
+  Half-size copy rejected: INV-5 reads the copy at the exact pixel.
+  Whether refraction comes down to High stays the user's call.
   **Layman:** Seeing through water costs about a millisecond at 4K, and almost all of it is copying the picture; this makes that copy cheaper.
   Kind: perf.
   Source: in-session-2026-11-04 UTA-0273 measurement.
@@ -22497,6 +22507,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: feature.
   Source: in-session-2026-12-01.
   Lanes: ubundle, uworld.
+
+- 💭 [UTA-0528] **urender: cap how far see-through water bends, so less of the frame is copied near water.**
+  UTA-0448 copies the part of the frame water can read, grown by a
+  bound on the bend (a tilt of 2). Near water that bound covers the
+  whole frame, so DM-ArcaneTemple's pool views saved nothing. A cap on
+  the offset in water.glsl, shared through refraction_bend.h, would
+  shrink it, but changes the look where a bend exceeds it. First
+  measure how often real bends pass a candidate cap, per map.
+  **Layman:** Near water, the game still copies the whole picture before drawing see-through water; limiting how far ripples bend the view would let it copy less.
+  Kind: perf.
+  Source: in-session-2026-12-02 UTA-0448 measurement.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 

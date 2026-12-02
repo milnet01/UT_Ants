@@ -38,6 +38,7 @@
 #include "urender/Pipelines.h"
 #include "urender/Placement.h"
 #include "urender/Probes.h"
+#include "urender/Refraction.h"
 #include "urender/Shadows.h"
 #include "urender/Sky.h"
 #include "urender/Resources.h"
@@ -446,7 +447,7 @@ bool mirrors(const gpu::Mat4& m) noexcept {
     return det < 0;
 }
 
-using Box = std::array<std::array<float, 3>, 2>;
+using Box = Bounds;
 
 /// `local` carried by `model` and boxed again in world space.
 Box worldBox(const Box& local, const gpu::Mat4& model) noexcept {
@@ -679,6 +680,9 @@ struct Renderer::Impl {
     Buffer grass;
     std::vector<GrassRun> grassRuns;
     std::vector<GrassDraw> grassDraws;
+    /// UTA-0448: the part of the frame the refracting water can read, which
+    /// alone is copied; empty where no such water is on the frame.
+    PixelRect refractionCopy;
     /// UTA-0015 SS 4.3 and SS 4.4: the fog volume's images, one texel each below
     /// its tier; the volumetric lights a frame glows; the fog stages' set; and
     /// each drawn light's zone, found once per upload. UTA-0333: the haze's
@@ -881,6 +885,9 @@ struct Renderer::Impl {
     void recordGrass(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordTranslucent(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     [[nodiscard]] bool refracts(const DrawItem& item) const;
+    [[nodiscard]] bool refractsHere(const DrawItem& item) const;
+    [[nodiscard]] PixelRect refractionCopyOf(std::span<const gpu::Mat4> models, const ViewMatrices& matrices,
+                                             const Camera& camera, VkExtent2D region) const;
     void recordRefraction(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordShapes(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
@@ -1824,21 +1831,41 @@ bool Renderer::Impl::refracts(const DrawItem& item) const {
            && materials->isWater(item.materialIndex);
 }
 
+/// Whether `item` is refracting water drawn in this frame's Refract pass.
+bool Renderer::Impl::refractsHere(const DrawItem& item) const {
+    return refracts(item) && !skyCaptureLeavesOut(item, ScenePass::Refract);
+}
+
+/// UTA-0448: the part of the frame the refracting batches can read, from each
+/// one's box where its object stands this frame.
+PixelRect Renderer::Impl::refractionCopyOf(std::span<const gpu::Mat4> models, const ViewMatrices& matrices,
+                                           const Camera& camera, VkExtent2D region) const {
+    if (!enabled(Feature::WaterRefraction, tier)) return {};
+    std::vector<Bounds> boxes;
+    for (const DrawItem& item : geometry->draws)
+        if (refractsHere(item)) boxes.push_back(worldBox(item.bounds, models[item.objectIndex]));
+    return refractionReach(boxes, matrices.view, matrices.drawnProjection, region.width, region.height,
+                           camera.nearPlane);
+}
+
 /// UTA-0273 SS 4.2 and SS 4.3: the translucent pass's second half. Only when a
-/// refracting batch draws, hdr's drawn region is copied, and the refracting
-/// batches draw over it with the depth attached read-only and sampled at once.
+/// refracting batch is on the frame, the part of hdr it can read is copied
+/// (UTA-0448), and the refracting batches draw over it with the depth
+/// attached read-only and sampled at once.
 void Renderer::Impl::recordRefraction(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region) {
-    const auto drawn = [&](const DrawItem& item) {
-        return refracts(item) && !skyCaptureLeavesOut(item, ScenePass::Refract);
-    };
-    if (!std::ranges::any_of(geometry->draws, drawn)) return;
+    // Empty also where every such batch is off the frame, so draws nothing.
+    if (refractionCopy.empty()) return;
 
     hdr.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     sceneCopy.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageCopy copy{};
     copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     copy.dstSubresource = copy.srcSubresource;
-    copy.extent = {region.width, region.height, 1};
+    const VkOffset3D corner{static_cast<std::int32_t>(refractionCopy.x), static_cast<std::int32_t>(refractionCopy.y),
+                            0};
+    copy.srcOffset = corner;
+    copy.dstOffset = corner;
+    copy.extent = {refractionCopy.width, refractionCopy.height, 1};
     vkCmdCopyImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sceneCopy.handle(),
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
     sceneCopy.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
@@ -2341,6 +2368,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     frame.specialCount = specialLightCount(bundle);
     frame.specialFirst = static_cast<std::uint32_t>(frameLights.size()) - frame.specialCount;
     std::vector<gpu::Mat4> models = placeObjects(bundle);
+    refractionCopy = refractionCopyOf(models, matrices, camera, region);
     const ShadowPlan plan = planShadows(bundle, models);
     const std::uint32_t flashlight = placeLights(frame, frameLights, plan, camera);
     const std::uint8_t cameraZone = placeViewZone(frame, bundle, camera);

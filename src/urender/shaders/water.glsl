@@ -14,6 +14,7 @@
 #include "liquid.glsl"
 #include "light.glsl" // LIGHT_GAIN, DISPLAY_LIGHT_POWER
 #include "probes.glsl"
+#include "refraction_bend.h"
 #include "types.glsl"
 #include "variation.glsl" // the two-copy blend, TILE_VARIATION_REPEATS
 
@@ -129,13 +130,12 @@ float causticLight(vec3 p, vec3 normal, float t) {
 layout(set = 1, binding = 0) uniform sampler2D sceneCopy;  // hdr before the water drew
 layout(set = 1, binding = 1) uniform sampler2D sceneDepth; // 0 near, 1 far
 
+// How far a ripple bends what is behind: refraction_bend.h, which the host
+// reads too.
+const float REFRACTION_PIXELS = UTA_REFRACTION_PIXELS;
+const float REFRACTION_REFERENCE_UNITS = UTA_REFRACTION_REFERENCE_UNITS;
 // First values, chosen by eye, not fitted: the original draws none of this.
 // UTA-0273 SS 13 records how they were chosen.
-// How far a full unit of the ripple's tilt moves what is behind, in pixels of
-// a 1080-line view, for water REFRACTION_REFERENCE_UNITS from the eye. Nearer
-// water bends it further on screen, as the same bend spans more pixels.
-const float REFRACTION_PIXELS = 64.0;
-const float REFRACTION_REFERENCE_UNITS = 256.0;
 // The share of light kept per unit of water crossed is exp(-ABSORPTION):
 // red goes first, so deep water turns blue-green. About half the red is gone
 // after 150 units, half the blue after 770.

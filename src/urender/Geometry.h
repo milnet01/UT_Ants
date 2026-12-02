@@ -13,6 +13,7 @@
 #include "ubundle/Bundle.h"
 #include "urender/Device.h"
 #include "urender/Materials.h"
+#include "urender/Placement.h"
 #include "urender/Resources.h"
 
 #include <array>
@@ -38,6 +39,8 @@ struct DrawItem {
     std::uint32_t indexCount = 0;
     std::int32_t firstVertex = 0;
     std::array<float, 2> panRate{}; ///< UTA-0269: repeats a second along u and v
+    /// UTA-0448: the box round the batch's vertices, in its object's space.
+    Bounds bounds{};
 };
 
 struct SceneGeometry {

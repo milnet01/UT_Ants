@@ -146,6 +146,7 @@ add_executable(uta_unit_tests
     unit/RenderDeviceTest.cpp
     unit/RenderLightsTest.cpp
     unit/GrassCullTest.cpp
+    unit/RefractionReachTest.cpp
     unit/MovementRecordingTest.cpp
     unit/RenderMoverPlacementTest.cpp
     unit/RenderMaterialsTest.cpp

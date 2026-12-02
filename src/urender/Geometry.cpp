@@ -4,6 +4,8 @@
 
 #include "urender/ShaderTypes.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <limits>
@@ -88,8 +90,16 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
             // and the PF_PORTAL half of this test could only ever remove those.
             if ((batch.polyFlags & gpu::PF_INVISIBLE) != 0) continue;
             if (batch.indexCount == 0) continue;
+            Bounds bounds{{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}}};
+            for (std::uint32_t i = batch.firstIndex; i < batch.firstIndex + batch.indexCount; ++i)
+                for (int axis = 0; axis < 3; ++axis) {
+                    const float v = geometry.vertices[geometry.indices[i]].position[axis];
+                    bounds[0][axis] = std::min(bounds[0][axis], v);
+                    bounds[1][axis] = std::max(bounds[1][axis], v);
+                }
             scene.draws.push_back({objectIndex, materials.indexOf(batch.material), batch.polyFlags,
-                                   firstIndex + batch.firstIndex, batch.indexCount, firstVertex, batch.panRate});
+                                   firstIndex + batch.firstIndex, batch.indexCount, firstVertex, batch.panRate,
+                                   bounds});
         }
         vertices.insert(vertices.end(), geometry.vertices.begin(), geometry.vertices.end());
         for (std::size_t i = 0; i < geometry.vertices.size(); ++i) {

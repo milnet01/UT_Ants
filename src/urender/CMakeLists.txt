@@ -24,6 +24,7 @@ add_library(uta_urender STATIC
     Grass.cpp
     Clusters.cpp
     Probes.cpp
+    Refraction.cpp
     Shadows.cpp
     Sky.cpp
     Tiers.cpp

@@ -52,8 +52,10 @@ LiquidLook look(LiquidKind kind, float amplitude) {
     return look;
 }
 
-/// The colour frame of `bundle` from the default camera, from a fresh renderer at `tier`.
-std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, Tier tier) {
+/// The colour frame of `bundle` from the default camera, from a fresh renderer
+/// at `tier`; with `before`, that renderer first draws `before`.
+std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, Tier tier,
+                               const uta::ubundle::Bundle* before = nullptr) {
     Config config;
     config.width = SIZE;
     config.height = SIZE;
@@ -62,6 +64,7 @@ std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, Tier tier) {
     config.hazeScale = 0;
     Renderer renderer = requireRenderer(config);
     renderer.pinLightSeconds(PINNED);
+    if (before != nullptr) requireOk(renderer.draw(*before, Camera{}));
     requireOk(renderer.draw(bundle, Camera{}));
     auto pixels = renderer.readback();
     if (!pixels.has_value()) FAIL(pixels.error().message());
@@ -163,6 +166,41 @@ uta::ubundle::Bundle pillarBeforePool(bool pillar) {
     return bundle;
 }
 
+// -- INV-6: a small far pool, after a pool filling the view -------------------
+
+// Near enough that the ripple bends what is behind by several pixels, far
+// enough that what the water can read is about half the frame.
+constexpr float FAR_POOL_AT = 128;
+constexpr float FAR_POOL_HALF = 8; // four pixels of the half-view either side
+
+/// A `floor` floor behind a strongly rippling Wave filling the view. Drawn
+/// first, it leaves its floor in the whole of the scene copy.
+uta::ubundle::Bundle poolFilling(const Rgba& floor) {
+    uta::ubundle::Geometry geometry;
+    addSquare(geometry, WATER_AT + 64, 0, 0, WIDE, "floor", PF_UNLIT);
+    addWater(geometry);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "floor", floor);
+    addPool(bundle, Rgba{1, 1, 1, 255}, look(LiquidKind::Wave, 128));
+    return bundle;
+}
+
+/// A small, strongly rippling Wave, over a checker floor whose cells are a
+/// few pixels, so a bend shows.
+uta::ubundle::Bundle farPool() {
+    uta::ubundle::Geometry geometry;
+    for (int j = -16; j < 16; ++j)
+        for (int i = -16; i < 16; ++i)
+            addSquare(geometry, FAR_POOL_AT + 64, float(2 * i + 1) * CELL, float(2 * j + 1) * CELL, CELL,
+                      ((i + j) & 1) != 0 ? "white" : "black", PF_UNLIT);
+    addSquare(geometry, FAR_POOL_AT, 0, 0, FAR_POOL_HALF, "pool", PF_TRANSLUCENT | PF_UNLIT);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "white", Rgba{255, 255, 255, 255});
+    addSolidMaterial(bundle, "black", Rgba{1, 1, 1, 255});
+    addPool(bundle, Rgba{1, 1, 1, 255}, look(LiquidKind::Wave, 128));
+    return bundle;
+}
+
 } // namespace
 
 TEST_CASE("UTA-0273 INV-1: below Ultra water does not show its depth", "[device][refraction]") {
@@ -242,4 +280,18 @@ TEST_CASE("UTA-0273 INV-5: nothing in front of the water shows through it", "[de
         }
     CHECK(pillarPixels > 0);
     CHECK(beside > 0);
+}
+
+TEST_CASE("UTA-0273 INV-6: water reads only what this frame copied", "[device][refraction]") {
+    removeDisplay();
+    // UTA-0448 copies only the part of the frame the water can read. Outside
+    // it the copy still holds the frame before's floor, red in one run and
+    // blue in the other, so a read past it differs between the two.
+    const uta::ubundle::Bundle pool = farPool();
+    const uta::ubundle::Bundle red = poolFilling(Rgba{255, 1, 1, 255});
+    const uta::ubundle::Bundle blue = poolFilling(Rgba{1, 1, 255, 255});
+    const std::vector<std::byte> afterRed = frameOf(pool, Tier::Ultra, &red);
+    const std::vector<std::byte> afterBlue = frameOf(pool, Tier::Ultra, &blue);
+    CHECK(changedPixels(afterRed, afterBlue) == 0);
+    CHECK(afterRed == afterBlue);
 }

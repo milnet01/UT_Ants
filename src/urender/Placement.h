@@ -16,6 +16,9 @@
 
 namespace uta::urender {
 
+/// An axis-aligned box: its lowest corner, then its highest.
+using Bounds = std::array<std::array<float, 3>, 2>;
+
 /// World to view. View space has +X right, +Y up and +Z along the view
 /// direction, the camera's own axes: UTA-0119 SS 4.5's Y * P * R applied to
 /// +Y, +Z and +X. UT99's units are kept; nothing is converted.
