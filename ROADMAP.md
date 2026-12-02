@@ -21229,7 +21229,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-21.
   Lanes: tools.
 
-- 🚧 [UTA-0448] **urender: make see-through water's scene copy cheaper.**
+- ✅ [UTA-0448] **urender: make see-through water's scene copy cheaper.**
   Measured 2026-11-04 (docs/specs/UTA-0273-see-through-water.md
   SS 13): at Ultra, 3840x2160, the copy of hdr costs 0.6 to 1.2 ms of
   the translucent step and the refracting shading 0.1 to 0.2 ms. The
@@ -21250,6 +21250,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   nothing, as the bend's bound there covers the frame (spec SS 13).
   Half-size copy rejected: INV-5 reads the copy at the exact pixel.
   Whether refraction comes down to High stays the user's call.
+  Green on GitHub's matrix at 7aa3b95 (run 46978168140), 2026-12-03.
   **Layman:** Seeing through water costs about a millisecond at 4K, and almost all of it is copying the picture; this makes that copy cheaper.
   Kind: perf.
   Source: in-session-2026-11-04 UTA-0273 measurement.
