@@ -22499,7 +22499,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-01.
   Lanes: ubundle, uworld.
 
-- 📋 [UTA-0528] **urender: cap how far see-through water bends, so less of the frame is copied near water.**
+- 🚫 [UTA-0528] **urender: cap how far see-through water bends, so less of the frame is copied near water.**
   UTA-0448 copies the part of the frame water can read, grown by a
   bound on the bend (a tilt of 2). Near water that bound covers the
   whole frame, so DM-ArcaneTemple's pool views saved nothing. A cap on
@@ -22511,6 +22511,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   candidate cap. Build a cap only where it moves no view past the fog
   work's bar (a fraction of a percent of pixels past 8/255, UTA-0333) and saves
   measurable time on DM-ArcaneTemple's pool views; else drop it.
+  Dropped 2026-12-03, step one's figures. A probe build wrote each water
+  pixel's bend (pixels of a 1080-line view, the larger axis); Ultra,
+  1920x1080, scale 1, three ripple times, DM-ArcaneTemple and
+  AS-OceanFloor at format 41. Far views (450 units): water 5-12% of
+  the frame, 0-1% of its pixels bend past 32 px. Close views (30-60
+  units above or below): water fills 64-100% of the frame, so the copy
+  is near whole with or without a cap, and 26-95% of its pixels bend
+  past 32 px, 5-83% past 64. The one view a cap would shrink, a small
+  patch of water seen close (0.1-0.7% of the frame), has 29-100% past
+  32 px. No cap both shrinks the copy and changes only a fraction of a
+  percent of pixels. Inferred from the bend, not a picture diff.
+  Scratch: /mnt/Emulators/.claude/Scratchpad/UT_Ants/u528 (probe.patch,
+  hist.py, overwater.py, hist-close.txt, hist-far.txt).
   **Layman:** Near water, the game still copies the whole picture before drawing see-through water; limiting how far ripples bend the view would let it copy less.
   Kind: perf.
   Source: in-session-2026-12-02 UTA-0448 measurement.
