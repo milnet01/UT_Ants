@@ -12307,20 +12307,10 @@ stays with movement in 0.2.0.
   bakes its reach along the axes and lights nothing past it, so the
   lattice stays smooth. This stays considered, for leaks that route
   misses.
+  2026-12-03: reviewed, stays considered. Its trigger, a leak that
+  UTA-0397's per-probe reach misses, has not been reported.
   **Layman:** A way to make sure bounce light never bleeds through walls, taken from how DOOM_Ants does it.
   Kind: enhancement.
-  Source: in-session-2026-09-26 doom-ants exchange.
-  Lanes: ubake, urender.
-
-- 💭 [UTA-0211] **urender: decide once per cell of air which lights can reach it, instead of a shadow read per froxel per light.**
-  DOOM_Ants baked light-to-air visibility at load with the map's own
-  line-of-sight test, and a baked sun field took its fog from +11 ms to
-  +0.7 ms. Our fog_scatter.comp reads each shadowed light's shadow per
-  froxel. The equivalent here is a baked per-cell list of lights that
-  can see the cell, sampled in the scatter stage. Worth it only if a
-  frame profile shows the scatter stage is expensive; measure first.
-  **Layman:** A possible speed-up for the fog, baking ahead of time which lights can shine into each patch of air.
-  Kind: perf.
   Source: in-session-2026-09-26 doom-ants exchange.
   Lanes: ubake, urender.
 
@@ -22509,17 +22499,41 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-01.
   Lanes: ubundle, uworld.
 
-- 💭 [UTA-0528] **urender: cap how far see-through water bends, so less of the frame is copied near water.**
+- 📋 [UTA-0528] **urender: cap how far see-through water bends, so less of the frame is copied near water.**
   UTA-0448 copies the part of the frame water can read, grown by a
   bound on the bend (a tilt of 2). Near water that bound covers the
   whole frame, so DM-ArcaneTemple's pool views saved nothing. A cap on
   the offset in water.glsl, shared through refraction_bend.h, would
   shrink it, but changes the look where a bend exceeds it. First
   measure how often real bends pass a candidate cap, per map.
+  2026-12-03: planned. Step one is the measurement only, which changes
+  nothing: per map, the share of water pixels whose bend passes each
+  candidate cap. Build a cap only where it moves no view past the fog
+  work's bar (a fraction of a percent of pixels past 8/255, UTA-0333) and saves
+  measurable time on DM-ArcaneTemple's pool views; else drop it.
   **Layman:** Near water, the game still copies the whole picture before drawing see-through water; limiting how far ripples bend the view would let it copy less.
   Kind: perf.
   Source: in-session-2026-12-02 UTA-0448 measurement.
   Lanes: urender.
+
+- 📋 [UTA-0211] **urender: decide once per cell of air which lights can reach it, instead of a shadow read per froxel per light.**
+  DOOM_Ants baked light-to-air visibility at load with the map's own
+  line-of-sight test, and a baked sun field took its fog from +11 ms to
+  +0.7 ms. Our fog_scatter.comp reads each shadowed light's shadow per
+  froxel. The equivalent here is a baked per-cell list of lights that
+  can see the cell, sampled in the scatter stage. Worth it only if a
+  frame profile shows the scatter stage is expensive; measure first.
+  2026-12-03: planned, moved to 0.2.0. The measure-first condition is
+  half met: fog averages 1.27 ms on ArchNemesis, 1.07 on SimpleX and
+  0.37 on CastleDeck16 after half-rate fog (UTA-0352, 2026-10-31), and
+  shadow reads are only part of that. Step one: time fog with shadow
+  reads switched off on those maps, which bounds this item's gain.
+  Build only if that bound is worth a bake-format bump and a re-bake of
+  every map; else drop it with the figures.
+  **Layman:** A possible speed-up for the fog, baking ahead of time which lights can shine into each patch of air.
+  Kind: perf.
+  Source: in-session-2026-09-26 doom-ants exchange.
+  Lanes: ubake, urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
