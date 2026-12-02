@@ -35,7 +35,7 @@ namespace uta::ubake {
 /// `ubake` itself, or any library src/ubake/CMakeLists.txt links it to.
 /// tests/unit/BakeGoldenTest.cpp fails a change without a bump, and a bump
 /// without re-recording its golden hash (INV-5).
-inline constexpr std::uint32_t BAKER_REVISION = 84; // 84 since UTA-0181 bakes replacement pictures
+inline constexpr std::uint32_t BAKER_REVISION = 85; // 85 since UTA-0527 records each class's functions
 
 /// "r<BAKER_REVISION>-f<ubundle::FORMAT_VERSION>-l<umat::libraryDigest()>",
 /// the revision and format in decimal, the digest as sixteen lower-case hex

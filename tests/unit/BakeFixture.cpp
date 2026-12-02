@@ -417,6 +417,10 @@ std::int32_t MapBuilder::addClass(std::string_view className, std::int32_t super
     return packer_.addClass(className, super, defaults);
 }
 
+std::int32_t MapBuilder::addMember(std::string_view className, std::int32_t outer, std::string_view name) {
+    return packer_.addExport(packer_.importClass("Core", className), outer, name, {});
+}
+
 MapBuilder& MapBuilder::addActorOfClass(std::string_view package, std::string_view className,
                                         std::vector<PropertySpec> properties) {
     return addActor(std::string(className) + std::to_string(actors_.size()),

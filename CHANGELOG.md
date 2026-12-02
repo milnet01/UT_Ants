@@ -277,6 +277,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Coming out of a teleporter faces you the way the map's author set** (UTA-0527)
+  On the many Monster Hunt maps whose teleporter exits are the map's own
+  PlayerDest, you now arrive facing the exit's own direction, as in the
+  original. Before, the way you faced depended on how you went in. Every map must be
+  baked again.
 - **Changing your mind mid-switch puts the half-raised weapon away as in the original** (UTA-0502)
   Switch again while a weapon is still coming up, and early on it goes
   straight back down, quicker the less it had risen. Late on, it

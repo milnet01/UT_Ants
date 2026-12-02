@@ -197,9 +197,11 @@ namespace {
 // 83: UTA-0053 added GRAD and bumped the format to 40, so the digest moved.
 // 84: UTA-0181 bakes replacement pictures. The fixture has none, so only
 // BAKR, which names the revision, moved the digest.
-constexpr std::uint32_t RECORDED_UNDER = 84;
+// 85: UTA-0527 records each class's functions in PLAC and bumped the format
+// to 41, so the digest moved.
+constexpr std::uint32_t RECORDED_UNDER = 85;
 constexpr std::string_view GOLDEN =
-    "90498599f731753e65d9c80c46e16bbd8f62c4b6fe26b8e49908e4f488788e74";
+    "e66af411fd574d8e6ba47cf803f6f9d4d1f4cc27163df59cd1f9af7db6808a01";
 
 } // namespace
 

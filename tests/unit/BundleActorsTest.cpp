@@ -123,6 +123,8 @@ Bytes placPayload(const Placements& placements, std::optional<std::uint8_t> reso
         out.u8(static_cast<std::uint8_t>(actorClass.end));
         out.str(actorClass.missing);
         putRecords(out, actorClass.defaults);
+        out.u32(static_cast<std::uint32_t>(actorClass.functions.size()));
+        for (const std::string& function : actorClass.functions) out.str(function);
     }
     out.u32(static_cast<std::uint32_t>(placements.actors.size()));
     for (const ActorPlacement& actor : placements.actors) {
@@ -174,7 +176,7 @@ Bytes emptyGeom() {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(40); // formatVersion -- 40 since UTA-0053 added GRAD
+    out.u32(41); // formatVersion -- 41 since UTA-0527 added class functions
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -217,6 +219,8 @@ Placements golden() {
         record("String", ValueKind::String, std::string("hello")),
         record("Vector", ValueKind::Vector, std::array<float, 3>{1.5F, -2.0F, SIGNALLING_NAN}),
     };
+
+    lamp.functions = {"accept", "touch"};
 
     ActorClass thing;
     thing.path = "nosuchpkg.thing";
@@ -317,6 +321,7 @@ void samePlacements(const Placements& actual, const Placements& expected) {
         CHECK(actual.classes[i].end == expected.classes[i].end);
         CHECK(actual.classes[i].missing == expected.classes[i].missing);
         sameRecords(actual.classes[i].defaults, expected.classes[i].defaults);
+        CHECK(actual.classes[i].functions == expected.classes[i].functions);
     }
     REQUIRE(actual.actors.size() == expected.actors.size());
     for (std::size_t i = 0; i < expected.actors.size(); ++i) {
@@ -407,7 +412,7 @@ TEST_CASE("the PLAC and LITE golden bytes decode to what they encode", "[ubundle
                                        {"PLAC", placPayload(golden())},
                                        {"LITE", litePayload(goldenLights())}}));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 40);
+    CHECK(result->header.formatVersion == 41);
     REQUIRE(result->geometry.has_value());
     REQUIRE(result->placements.has_value());
     REQUIRE(result->lights.has_value());
@@ -498,6 +503,30 @@ TEST_CASE("a class not resolved that ends at its root is refused", "[ubundle][pl
     Placements placements = golden();
     placements.classes[0].resolved = false;
     placementsRefused(placements, "not resolved");
+}
+
+TEST_CASE("two functions of one name in a class are refused", "[ubundle][plac]") {
+    Placements placements = golden();
+    placements.classes[0].functions = {"touch", "touch"};
+    placementsRefused(placements, "function 1 does not sort");
+}
+
+TEST_CASE("a class's functions out of order are refused", "[ubundle][plac]") {
+    Placements placements = golden();
+    placements.classes[0].functions = {"touch", "accept"};
+    placementsRefused(placements, "function 1 does not sort");
+}
+
+TEST_CASE("a function name not folded is refused", "[ubundle][plac]") {
+    Placements placements = golden();
+    placements.classes[0].functions = {"Accept"};
+    placementsRefused(placements, "function 0 is not folded");
+}
+
+TEST_CASE("a class not resolved that names functions is refused", "[ubundle][plac]") {
+    Placements placements = golden();
+    placements.classes[1].functions = {"touch"};
+    placementsRefused(placements, "names functions");
 }
 
 TEST_CASE("a kind byte of 11 is refused", "[ubundle][plac]") {

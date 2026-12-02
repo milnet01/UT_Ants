@@ -599,3 +599,56 @@ TEST_CASE("UTA-0464: a destination with no Source in its Accept faces the body i
     CHECK(straight->yaw == 700);
     CHECK(near(straight->velocity, {300, 20, -50}));
 }
+
+TEST_CASE("UTA-0527: a map's PlayerDest that defines Accept faces the player its own way") {
+    Placements placements;
+    ActorClass base;
+    base.path = "engine.teleporter";
+    base.resolved = true;
+    const auto subclass = [&](std::string path, std::vector<std::string> functions) {
+        ActorClass c = base;
+        c.path = std::move(path);
+        c.ancestry = {"engine.teleporter"};
+        c.functions = std::move(functions);
+        return c;
+    };
+    // Ascending by path, as a bundle holds them.
+    placements.classes = {subclass("mh-a.playerdest", {"accept", "trigger"}),
+                          subclass("mh-a.yawteleporter", {"accept"}),
+                          subclass("mh-b.playerdest", {}),
+                          subclass("other.playerdest", {"accept"})};
+    placements.classes[3].ancestry = {"other.base", "engine.teleporter"}; // not a map's own
+    for (std::uint32_t i = 0; i < placements.classes.size(); ++i) {
+        ActorPlacement a;
+        a.exportIndex = i + 1;
+        a.classIndex = i;
+        placements.actors.push_back(a);
+    }
+
+    const Teleporters teleporters = Teleporters::fromPlacements(placements);
+    REQUIRE(teleporters.list().size() == 4);
+    for (std::size_t i = 0; i < 4; ++i) CHECK(teleporters.list()[i].facesOwnWay == (i == 0));
+}
+
+TEST_CASE("UTA-0527: PlayerDest's Accept runs Teleporter's, then sets the view to its own yaw") {
+    const BodyWorld world = floorWorld();
+    const BodySize size;
+    // Stock turns the body a further half turn plus the difference (UTA-0205),
+    // and its velocity with it; the view then faces the destination's quarter.
+    Teleporter dest = teleporter({1000, 0, 40}, "b", "", 16384 - 65536);
+    dest.facesOwnWay = true;
+    Teleporters teleporters({teleporter({0, 0, 40}, "a", "b", 0), dest});
+    const auto arrival = teleporters.touch(world, size, {0, 0, 40}, {300, 20, -50}, 0);
+    REQUIRE(arrival);
+    CHECK(arrival->yaw == 16384); // wrapped into one turn
+    // Stock's yaw is 16384 + 32768 - 65536 = -16384: the old heading's speed goes along -y.
+    CHECK(near(arrival->velocity, {0, 20 - 300, -50}));
+
+    // Without bChangesYaw the velocity is left alone, and the view still turns.
+    dest.changesYaw = false;
+    Teleporters still({teleporter({0, 0, 40}, "a", "b", 0), dest});
+    const auto straight = still.touch(world, size, {0, 0, 40}, {300, 20, -50}, 700);
+    REQUIRE(straight);
+    CHECK(straight->yaw == 16384);
+    CHECK(near(straight->velocity, {300, 20, -50}));
+}

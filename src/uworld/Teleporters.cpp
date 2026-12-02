@@ -70,6 +70,10 @@ constexpr std::array JUMP_PAD_NAMES{std::string_view("swjumppad"), std::string_v
 /// YawTeleporter's Accept passes Teleporter's no Source, so bChangesYaw faces
 /// the body the destination's own way.
 constexpr std::string_view OWN_YAW_NAME = "yawteleporter";
+/// UTA-0527: a map's PlayerDest that defines Accept turns the arriving player
+/// to face its own way after Teleporter's Accept. Some maps' copy defines no
+/// functions at all, and so is a stock Teleporter.
+constexpr std::string_view FACES_OWN_WAY_NAME = "playerdest";
 
 /// A map subclass's own name, folded; empty for any other class.
 std::string_view mapSubclassName(const ubundle::ActorClass& actorClass) {
@@ -179,6 +183,8 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         // A jump pad skips that, but with no URL its PostTouch finds nothing.
         teleporter.sends = touches != Touches::Nobody && fields.flag("bcollideactors") && !teleporter.url.empty();
         teleporter.ownYaw = mapSubclassName(actorClass) == OWN_YAW_NAME;
+        teleporter.facesOwnWay =
+            mapSubclassName(actorClass) == FACES_OWN_WAY_NAME && among(actorClass.functions, "accept");
         teleporter.radius = fields.number("collisionradius");
         teleporter.height = fields.number("collisionheight");
         teleporter.changesYaw = fields.flag("bchangesyaw");
@@ -282,6 +288,7 @@ std::optional<Arrival> Teleporters::touch(const BodyWorld& world, const BodySize
             if (dest.reversesY) landed.velocity.y = -landed.velocity.y;
             if (dest.reversesZ) landed.velocity.z = -landed.velocity.z;
         }
+        if (dest.facesOwnWay) landed.yaw = std::fmod(std::fmod(double(dest.yaw), 65536.0) + 65536.0, 65536.0);
         arrival = landed;
     }
     markTouching(size, arrival ? arrival->location : location);

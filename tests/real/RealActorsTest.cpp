@@ -52,6 +52,9 @@ struct Totals {
     std::size_t lights = 0;
     std::size_t lightsWithoutPlacement = 0;
     double buildSeconds = 0;
+    /// UTA-0527: maps whose own PlayerDest class defines Accept, and those
+    /// whose copy defines no functions.
+    std::size_t playerDestAccept = 0, playerDestBare = 0;
     /// UTA-0110 SS 4.5 step 1: maps naming one export in two actor slots, and
     /// how many slots each skips.
     std::map<std::string, std::size_t> repeatedSlots;
@@ -121,6 +124,10 @@ void censusOf(const fs::path& root, const fs::path& mapPath, Totals& totals) {
     totals.classEntries += actors->placements.classes.size();
     for (const auto& actorClass : actors->placements.classes) {
         totals.distinctClasses.insert(actorClass.path);
+        if (actorClass.path == detail::fold(mapName) + ".playerdest") {
+            if (std::ranges::binary_search(actorClass.functions, std::string("accept"))) ++totals.playerDestAccept;
+            if (actorClass.functions.empty()) ++totals.playerDestBare;
+        }
         if (!actorClass.resolved) {
             if (actorClass.end == AncestryEnd::PackageMissing) ++totals.packageMissing;
             if (actorClass.end == AncestryEnd::ClassMissing) ++totals.classMissing;
@@ -162,7 +169,9 @@ TEST_CASE("every map's actors and lights bake and the census prints", "[real-ass
               << ", ClassMissing " << totals.classMissing << "; found with a parent missing "
               << totals.parentMissing << "\n"
               << "  lights " << totals.lights << ", without a placement "
-              << totals.lightsWithoutPlacement << "\n";
+              << totals.lightsWithoutPlacement << "\n"
+              << "  maps whose PlayerDest defines Accept " << totals.playerDestAccept
+              << ", defines no functions " << totals.playerDestBare << "\n";
     for (const auto& [reason, count] : totals.refused)
         std::cout << "  maps refused, " << reason << ": " << count << "\n";
     for (const std::string& message : totals.refusals) std::cout << "    " << message << "\n";
@@ -171,6 +180,9 @@ TEST_CASE("every map's actors and lights bake and the census prints", "[real-ass
         std::cout << "    " << map << ": " << repeats << " skipped\n";
 
     CHECK(totals.built > 0);
+    // UTA-0527: the census by export table (2026-12-01) found both forms.
+    CHECK(totals.playerDestAccept > 0);
+    CHECK(totals.playerDestBare > 0);
     CHECK(totals.lightsWithoutPlacement == 0);
     CHECK(totals.placementsNotDistinct == 0);
 }

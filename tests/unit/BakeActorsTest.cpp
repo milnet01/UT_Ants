@@ -197,6 +197,27 @@ TEST_CASE("INV-5: actors of one class share one entry with the chain and merged 
     CHECK(actors->placements.actors[1].classIndex == 0);
 }
 
+TEST_CASE("INV-5: a class entry names the functions the class itself defines, outside its states",
+          "[ubake][actors]") {
+    MapBuilder map;
+    const std::int32_t child = map.addClass("Child", map.importClass("ActorPkg", "Parent"));
+    map.addMember("Function", child, "Touch");
+    map.addMember("Function", child, "Accept");
+    map.addMember("TextBuffer", child, "ScriptText");
+    const std::int32_t state = map.addMember("State", child, "Waiting");
+    map.addMember("Function", state, "Timer");
+    map.addActor("Child0", child);
+    MemoryPackages packages;
+    packages.add("actorpkg", actorPkg());
+
+    const std::vector<std::uint8_t> bytes = map.build();
+    const auto actors = actorsOf(bytes, packages);
+    REQUIRE(actors.has_value());
+    REQUIRE(actors->placements.classes.size() == 1);
+    // Folded and sorted; the state's Timer, the state and the text are not functions of the class.
+    CHECK(actors->placements.classes[0].functions == std::vector<std::string>{"accept", "touch"});
+}
+
 TEST_CASE("INV-6: a class not found is recorded as such and the bake goes on",
           "[ubake][actors]") {
     MapBuilder map;

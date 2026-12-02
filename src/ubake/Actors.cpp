@@ -163,6 +163,24 @@ upkg::ObjectReference referenceTo(const upkg::Package& package, const upkg::Expo
     return upkg::ObjectReference{static_cast<std::int32_t>(&entry - package.exports().data()) + 1};
 }
 
+/// UTA-0527: the functions `classExport` itself defines, folded, sorted and
+/// unique -- the Function exports whose outer is the class. A state's
+/// functions have the state as their outer, so they are not among them.
+Result<std::vector<std::string>> ownFunctions(const upkg::Package& package, const upkg::ExportEntry& classExport) {
+    std::vector<std::string> functions;
+    const std::int32_t self = referenceTo(package, classExport).raw();
+    for (const upkg::ExportEntry& candidate : package.exports()) {
+        if (candidate.outer.raw() != self) continue;
+        UTA_TRY(const std::string_view kind, package.objectName(candidate.objectClass));
+        if (detail::fold(kind) != "function") continue;
+        UTA_TRY(const std::string_view name, package.name(candidate.objectName));
+        functions.push_back(detail::fold(name));
+    }
+    std::sort(functions.begin(), functions.end());
+    functions.erase(std::unique(functions.begin(), functions.end()), functions.end());
+    return functions;
+}
+
 /// SS 4.5 "For each distinct class". readAncestry and effectiveDefaults run
 /// here, once per class rather than once per actor.
 Result<ubundle::ActorClass> classEntry(std::string path, const upkg::ClassSite& site,
@@ -209,6 +227,7 @@ Result<ubundle::ActorClass> classEntry(std::string path, const upkg::ClassSite& 
                   return std::make_tuple(detail::fold(a.name), a.arrayIndex)
                          < std::make_tuple(detail::fold(b.name), b.arrayIndex);
               });
+    UTA_TRY(entry.functions, ownFunctions(*site.resolved.package, *site.resolved.entry));
     return entry;
 }
 

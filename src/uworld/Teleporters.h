@@ -9,7 +9,9 @@
 // copy BCEJumpPad launch the body at the actor their URL names instead, by
 // their own CalcVelocity, which the map carries as source. Any other subclass
 // is a destination only: it turns the player away, or the bundle carries no
-// script to say what it does.
+// script to say what it does. A map's PlayerDest that defines Accept faces the
+// arriving player its own way, which the bundle tells by the functions its
+// class defines (UTA-0527).
 //
 // Not here: a URL naming another level, Trigger switching a teleporter on or
 // off (UTA-0142), the Event a teleport or a jump fires, and the effects and
@@ -65,6 +67,10 @@ struct Teleporter {
     /// As a destination, Accept is called with no Source (YawTeleporter), so
     /// bChangesYaw faces the body this teleporter's own yaw.
     bool ownYaw = false;
+    /// As a destination, the arriving player ends facing this teleporter's
+    /// own yaw, whatever bChangesYaw says: PlayerDest's Accept calls
+    /// Teleporter's, then ClientSetRotation(Rotation) (UTA-0527).
+    bool facesOwnWay = false;
     bool reversesX = false, reversesY = false, reversesZ = false;
     Vec3 targetVelocity{};
     /// Set for a jump pad: touching it launches rather than teleports, and

@@ -21,8 +21,8 @@ namespace {
 constexpr std::uint64_t MIN_PROPERTY_RECORD = 10;
 
 /// SS 4.4: an empty path, the resolved byte, an empty ancestry, the end byte,
-/// an empty `missing` and no defaults.
-constexpr std::uint64_t MIN_ACTOR_CLASS = 18;
+/// an empty `missing`, no defaults and no functions.
+constexpr std::uint64_t MIN_ACTOR_CLASS = 22;
 
 /// SS 4.4: the export index, an empty path, the class index and no properties.
 constexpr std::uint64_t MIN_ACTOR_PLACEMENT = 16;
@@ -143,6 +143,8 @@ template <class T>
     UTA_TRY(actorClass.missing, readString(cursor));
     UTA_TRY(actorClass.defaults,
             readVector<PropertyRecord>(cursor, MIN_PROPERTY_RECORD, "defaults", readRecord));
+    UTA_TRY(actorClass.functions,
+            readVector<std::string>(cursor, MIN_STRING, "functions", readString));
     return actorClass;
 }
 
@@ -230,6 +232,8 @@ void putActorClass(Sink& sink, const ActorClass& actorClass) {
     sink.putU8(static_cast<std::uint8_t>(actorClass.end));
     sink.putString(actorClass.missing);
     sink.putVector(actorClass.defaults, putRecord);
+    sink.putVector(actorClass.functions,
+                   [](Sink& out, const std::string& function) { out.putString(function); });
 }
 
 void putActorPlacement(Sink& sink, const ActorPlacement& actor) {
@@ -272,6 +276,17 @@ Result<void> validatePlacements(const Placements& placements, ErrorCode code) {
                                   + " is not resolved but ends at its root");
         for (const PropertyRecord& record : actorClass.defaults)
             UTA_CHECK(validateRecord(record, code));
+        if (!actorClass.resolved && !actorClass.functions.empty())
+            return fail(code, "PLAC: class " + std::to_string(i) + " is not resolved but names functions");
+        const auto& functions = actorClass.functions;
+        for (std::size_t f = 0; f < functions.size(); ++f) {
+            if (asciiFolded(functions[f]) != functions[f])
+                return fail(code, "PLAC: class " + std::to_string(i) + "'s function " + std::to_string(f)
+                                      + " is not folded");
+            if (f > 0 && !(functions[f - 1] < functions[f]))
+                return fail(code, "PLAC: class " + std::to_string(i) + "'s function " + std::to_string(f)
+                                      + " does not sort strictly after the one before it");
+        }
     }
 
     const auto& actors = placements.actors;

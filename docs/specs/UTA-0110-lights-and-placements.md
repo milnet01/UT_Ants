@@ -203,6 +203,7 @@ struct ActorClass {
     AncestryEnd end = AncestryEnd::Root;
     std::string missing;                   ///< § 4.5's rule; empty on Root
     std::vector<PropertyRecord> defaults;  ///< effective, merged up the chain
+    std::vector<std::string> functions;    ///< its own, § 4.5; from format 41 (UTA-0527)
 };
 
 /// One placed actor.
@@ -241,9 +242,10 @@ struct Bundle {
 **`PLAC`** is the bytes `P`, `L`, `A`, `C`. Its payload is `vector<ActorClass>`
 then `vector<ActorPlacement>`. An `ActorClass` is its `path` as `string`,
 `resolved` as `u8`, `ancestry` as `vector<string>`, `end` as `u8`, `missing`
-as `string`, `defaults` as `vector<PropertyRecord>`. An `ActorPlacement` is
+as `string`, `defaults` as `vector<PropertyRecord>`, then **from format 41**
+`functions` as `vector<string>` (UTA-0527). An `ActorPlacement` is
 `exportIndex` as `u32`, `path` as `string`, `classIndex` as `u32`, then
-`properties`. Minimum sizes: `ActorClass` 18, `ActorPlacement` 16.
+`properties`. Minimum sizes: `ActorClass` 22, `ActorPlacement` 16.
 
 **`LITE`** is the bytes `L`, `I`, `T`, `E`. Its payload is `vector<Light>`.
 A `Light` is `exportIndex` as `u32`, `location` as three `f32`, `rotation`
@@ -258,8 +260,10 @@ UTA-0156 § 4.5 appends the level's brightness, so it is 73 bytes from format
 - `PLAC`: classes strictly ascending by `path`; actors strictly ascending by
   `exportIndex`; every `classIndex` less than `classes.size()`; an `end` byte
   above `2`; `missing` empty exactly when `end` is `Root`; `resolved` false
-  only when `end` is not `Root`; on `read` alone, a `resolved` byte other
-  than `0` or `1`; § 4.3's rules on every record.
+  only when `end` is not `Root`; a class not resolved naming functions; a
+  function name not folded, or not strictly after the one before it; on
+  `read` alone, a `resolved` byte other than `0` or `1`; § 4.3's rules on
+  every record.
 - `LITE`: lights strictly ascending by `exportIndex`; on `read` alone, a bool
   byte other than `0` or `1`.
 
@@ -311,8 +315,11 @@ struct Actors {
    over it. `ancestry` is the chain's paths after the class itself, and `end`
    is `Ancestry::end`, so a class whose parent is missing says so here. The
    defaults are written sorted by folded name, then array index.
-2. **Not resolved:** `resolved` is false, `ancestry` and `defaults` are
-   empty, and `end` is `ClassSite::end`.
+   `functions` is the folded names of the `Function` exports whose outer is
+   the class, sorted and unique: the class's own, not its parents', and not
+   a state's, whose outer is the state (UTA-0527).
+2. **Not resolved:** `resolved` is false, `ancestry`, `defaults` and
+   `functions` are empty, and `end` is `ClassSite::end`.
 
 **`missing` is the folded package name on `PackageMissing`, and the class
 name as spelled on `ClassMissing`** — from `Ancestry::missingPackage` or
@@ -414,7 +421,9 @@ recorded again under it.
   `InvalidArgument`: two classes of one path; classes out of order; two
   actors of one slot; two actors out of order; a `classIndex` equal to
   `classes.size()`; an `end` byte of `3`; `missing` empty on
-  `PackageMissing`; `missing` set on `Root`; `resolved` false on `Root`; a
+  `PackageMissing`; `missing` set on `Root`; `resolved` false on `Root`;
+  functions on a class not resolved; a function name not folded; two
+  functions of one name, and two out of order; a
   `kind` byte of `11`; a `Raw` type byte of `0`, and one of `16`; two lights
   of one slot; lights out of order. `read` alone refuses a `Bool` value
   byte, a `resolved` byte and a light bool byte of `2`. `write` alone refuses
@@ -446,13 +455,17 @@ recorded again under it.
   the bake or places its actor twice.
 
 - **INV-5** — Actors of one class share one class entry, which carries the
-  class's parents nearest first and its defaults merged over them.
+  class's parents nearest first, its defaults merged over them, and the
+  functions it defines itself, outside its states.
   *Test:* `tests/unit/BakeActorsTest.cpp`: two actors of a map-exported class
   whose parent, in another package, has a parent of its own. The parent sets
   a default the child overrides and one it does not; the grandparent sets
   one neither overrides.
+  A second case gives a map-exported class two functions, a text buffer and
+  a state holding a function, and asserts the two names, folded and sorted.
   *Breaks when:* a class is written per actor, the chain is written root
-  first, or a default is the parent's where the child overrides it.
+  first, a default is the parent's where the child overrides it, or a
+  function is taken by name alone or from a state.
 
 - **INV-6** — An actor whose class's package the resolver does not supply
   gets a class entry with `resolved` false, `end` `PackageMissing` and

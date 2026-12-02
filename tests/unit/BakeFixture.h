@@ -306,6 +306,10 @@ public:
     /// A class the map itself exports, as Packer::addClass.
     std::int32_t addClass(std::string_view className, std::int32_t super = 0,
                           const std::vector<PropertySpec>& defaults = {});
+    /// An object of `Core.<className>` -- a Function or a State -- named
+    /// `name` inside `outer`, with no data: only the export table says it is
+    /// there (UTA-0527).
+    std::int32_t addMember(std::string_view className, std::int32_t outer, std::string_view name);
 
     /// An actor of `<package>.<className>`, named `<className><n>`, where n is
     /// its position among the actors.

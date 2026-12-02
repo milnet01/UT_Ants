@@ -85,7 +85,8 @@ namespace uta::ubundle {
 /// 38 since UTA-0493 SS 4.2 gave each ZONE entry its pain flag and damage.
 /// 39 since UTA-0512 stored each TEXS level with its own codec and length.
 /// 40 since UTA-0053 added GRAD, the map's colour grade.
-inline constexpr std::uint32_t FORMAT_VERSION = 40;
+/// 41 since UTA-0527 gave each PLAC class the functions it defines.
+inline constexpr std::uint32_t FORMAT_VERSION = 41;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -374,6 +375,10 @@ struct ActorClass {
     AncestryEnd end = AncestryEnd::Root;
     std::string missing;                  ///< empty exactly when `end` is Root
     std::vector<PropertyRecord> defaults; ///< effective, merged up the chain
+    /// The functions the class itself defines, outside its states: folded,
+    /// strictly ascending bytewise; empty when it did not resolve. Its
+    /// parents' are not repeated here (UTA-0527).
+    std::vector<std::string> functions;
 };
 
 /// Whether `actorClass` is the class `path` (folded) or has it in its

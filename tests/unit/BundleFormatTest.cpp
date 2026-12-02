@@ -294,7 +294,7 @@ std::vector<std::byte> goldenBytes() {
 
     Bytes out;
     out.id("UTAB");
-    out.u32(40); // formatVersion -- 40 since UTA-0053 added GRAD
+    out.u32(41); // formatVersion -- 41 since UTA-0527 added class functions
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -513,7 +513,7 @@ TEST_CASE("the header is sixteen little-endian bytes naming the file", "[ubundle
 
     const std::uint8_t expected[16] = {
         'U', 'T', 'A', 'B',    // magic -- a hex dump of a bundle names itself
-        0x28, 0x00, 0x00, 0x00, // formatVersion = 40 -- UTA-0053 added GRAD
+        0x29, 0x00, 0x00, 0x00, // formatVersion = 41 -- UTA-0527 added class functions
         0x01,                   // origin = Authored
         0x00,                   // kind = Map
         0x00, 0x00,             // reserved
@@ -537,8 +537,8 @@ TEST_CASE("a bad magic and an unsupported version are refused before anything el
     }
 
     SECTION("a later version") {
-        // 41, not 40: 40 is the current version since UTA-0053 added GRAD.
-        const std::vector<std::byte> bytes = goldenWithByte(4, 41);
+        // 42, not 41: 41 is the current version since UTA-0527 added class functions.
+        const std::vector<std::byte> bytes = goldenWithByte(4, 42);
         const auto result = read(bytes);
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::UnsupportedVersion);
@@ -602,7 +602,7 @@ TEST_CASE("readHeader reads the first sixteen bytes and stops", "[ubundle]") {
 
     const auto header = readHeader(justTheHeader);
     REQUIRE(header.has_value());
-    CHECK(header->formatVersion == 40);
+    CHECK(header->formatVersion == 41);
     CHECK(header->origin == Origin::Authored);
     CHECK(header->kind == BundleKind::Map);
 
@@ -618,7 +618,7 @@ TEST_CASE("the golden bytes decode field by field to the values they encode", "[
     REQUIRE(result.has_value());
     const Bundle& bundle = *result;
 
-    CHECK(bundle.header.formatVersion == 40);
+    CHECK(bundle.header.formatVersion == 41);
     CHECK(bundle.header.origin == Origin::Authored);
     CHECK(bundle.header.kind == BundleKind::Map);
 

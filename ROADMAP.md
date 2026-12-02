@@ -22474,7 +22474,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: investigate.
   Source: in-session-2026-12-01 UTA-0065 first tour.
 
-- 📋 [UTA-0527] **A PlayerDest turns the arriving player to face its own way, where its map's copy has that Accept.**
+- 🚧 [UTA-0527] **A PlayerDest turns the arriving player to face its own way, where its map's copy has that Accept.**
   Split from UTA-0464. PlayerDest (54 maps) has three forms: two
   whose Accept calls Teleporter's, then ClientSetRotation(Rotation),
   so the body ends facing the destination's own Rotation whatever
@@ -22486,6 +22486,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   function names (a format bump and a re-bake), then a Teleporter
   flag beside UTA-0464's ownYaw. Census and disassembler:
   Scratchpad/UT_Ants/uta0464/ (dis.py, same3.py).
+  2026-12-02: built. PLAC's class entry carries the functions the
+  class itself defines (format 41, baker revision 85). The real-asset
+  census over 1379 maps: 36 maps' PlayerDest defines Accept and now
+  faces the player its own way; 18 maps' copy defines no functions and
+  stays a stock Teleporter (not about 11, as above). Every map re-bakes.
   **Layman:** On many Monster Hunt maps, coming out of a teleporter would leave you facing the way the map's author set, as in the original.
   Kind: feature.
   Source: in-session-2026-12-01.
