@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=528 -->
+<!-- ants-roadmap-id-high-water: UTA=529 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22534,6 +22534,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: perf.
   Source: in-session-2026-09-26 doom-ants exchange.
   Lanes: ubake, urender.
+
+- 📋 [UTA-0529] **urender: see-through water on High, if it costs 0.3 ms or less.**
+  The user's decision (2026-12-03): time refraction on High on the
+  water maps, on a quiet machine (UTA-0448's copy estimated ~0.2 ms,
+  unmeasured). Switch it on at High if the worst water map costs
+  0.3 ms or less; else bring the user the figures.
+  **Layman:** Let players on the High setting see through water too, as long as it barely slows the game.
+  Kind: enhancement.
+  Source: user-request-2026-12-03.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
