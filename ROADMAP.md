@@ -22529,7 +22529,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-02 UTA-0448 measurement.
   Lanes: urender.
 
-- 📋 [UTA-0211] **urender: decide once per cell of air which lights can reach it, instead of a shadow read per froxel per light.**
+- 🚫 [UTA-0211] **urender: decide once per cell of air which lights can reach it, instead of a shadow read per froxel per light.**
   DOOM_Ants baked light-to-air visibility at load with the map's own
   line-of-sight test, and a baked sun field took its fog from +11 ms to
   +0.7 ms. Our fog_scatter.comp reads each shadowed light's shadow per
@@ -22543,16 +22543,35 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   reads switched off on those maps, which bounds this item's gain.
   Build only if that bound is worth a bake-format bump and a re-bake of
   every map; else drop it with the figures.
+  Step one, 2026-12-03 (High, 3840x2160 at scale 0.6667, RX 6600,
+  base and probe alternated, two reps, load under 3, held machine;
+  bundles at format 41): fog with every haze shadow read switched off.
+  Mean fog over 8 player-start views, base to probe: ArchNemesis 1.39
+  to 0.95, SimpleX 1.19 to 0.93, CastleDeck16 0.44 to 0.32 ms; largest
+  per view 0.47, 0.28, 0.15. That is the ceiling: a baked per-cell
+  list still costs a read, and coarsens shadowed shafts. Scratch:
+  /mnt/Emulators/.claude/Scratchpad/UT_Ants/u211 (time.sh, cmp.py,
+  ab/, nofogshadow.patch).
+  The user's decision (2026-12-03): dropped on these figures; too little
+  gain for a format bump, a re-bake and coarser shafts.
   **Layman:** A possible speed-up for the fog, baking ahead of time which lights can shine into each patch of air.
   Kind: perf.
   Source: in-session-2026-09-26 doom-ants exchange.
   Lanes: ubake, urender.
 
-- 📋 [UTA-0529] **urender: see-through water on High, if it costs 0.3 ms or less.**
+- 🚫 [UTA-0529] **urender: see-through water on High, if it costs 0.3 ms or less.**
   The user's decision (2026-12-03): time refraction on High on the
   water maps, on a quiet machine (UTA-0448's copy estimated ~0.2 ms,
   unmeasured). Switch it on at High if the worst water map costs
   0.3 ms or less; else bring the user the figures.
+  Measured 2026-12-03, same run as UTA-0211's step one (High,
+  3840x2160 at scale 0.6667, alternated, two reps): the translucent
+  pass with see-through water on High, against off, on 10 views each
+  of DM-ArcaneTemple and AS-OceanFloor. Mean +0.40 ms on both; views
+  with water in sight +0.42 to +0.62 ms; worst AS-OceanFloor +0.62.
+  Rep-to-rep spread 0.03 ms. Past the 0.3 ms bar, so the figures go to
+  the user.
+  The user's decision (2026-12-03): keep see-through water off on High.
   **Layman:** Let players on the High setting see through water too, as long as it barely slows the game.
   Kind: enhancement.
   Source: user-request-2026-12-03.
