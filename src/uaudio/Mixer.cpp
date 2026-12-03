@@ -200,7 +200,7 @@ std::size_t Mixer::render(Voice& voice, float* into, std::size_t frames) noexcep
     return played;
 }
 
-void Mixer::renderLoop(Voice& voice, float* into, std::size_t frames) noexcept {
+std::size_t Mixer::renderLoop(Voice& voice, float* into, std::size_t frames) noexcept {
     const Clip& clip = *voice.clip;
     const float* const samples = clip.samples.data();
     const std::size_t length = clip.frames();
@@ -213,7 +213,7 @@ void Mixer::renderLoop(Voice& voice, float* into, std::size_t frames) noexcept {
             if (--voice.ramp == 0) {
                 if (voice.stopping) {
                     voice.clip = nullptr;
-                    return;
+                    return i;
                 }
                 // Land on the target exactly, whatever the steps rounded to.
                 voice.leftNow = voice.left * voice.gain;
@@ -237,6 +237,7 @@ void Mixer::renderLoop(Voice& voice, float* into, std::size_t frames) noexcept {
         voice.position += voice.step;
         while (voice.position >= end) voice.position -= end;
     }
+    return frames;
 }
 
 void Mixer::mixBlock(float* out, std::size_t frames, const GroupTaps* taps, std::size_t tapAt) noexcept {
@@ -248,12 +249,8 @@ void Mixer::mixBlock(float* out, std::size_t frames, const GroupTaps* taps, std:
     for (Voice& voice : voices_) {
         if (voice.clip == nullptr) continue;
         const Group group = voice.group;
-        if (voice.loop) {
-            renderLoop(voice, scratch_[indexOf(group)].data(), frames);
-            if (group == Group::Speech) speechUntil = frames;
-            continue;
-        }
-        const std::size_t played = render(voice, scratch_[indexOf(group)].data(), frames);
+        float* const into = scratch_[indexOf(group)].data();
+        const std::size_t played = voice.loop ? renderLoop(voice, into, frames) : render(voice, into, frames);
         if (group == Group::Speech) speechUntil = std::max(speechUntil, played);
     }
 
@@ -291,8 +288,12 @@ void Mixer::mixBlock(float* out, std::size_t frames, const GroupTaps* taps, std:
 
         // SS 4.6. One gain for both channels of a frame. Just under 1 / peak,
         // so the product cannot round past full scale.
+        // A NaN or infinite frame leaves as silence and moves no gain (INV-8).
         const float peak = std::max(std::abs(left), std::abs(right));
-        if (peak * limiterGain_ > 1.0f) {
+        if (!std::isfinite(peak)) {
+            left = 0;
+            right = 0;
+        } else if (peak * limiterGain_ > 1.0f) {
             limiterGain_ = std::nextafter(1.0f / peak, 0.0f);
             limiterStep_ = (1.0f - limiterGain_) / LIMITER_RELEASE_FRAMES;
             limiterDeepest_ = std::min(limiterDeepest_, limiterGain_);

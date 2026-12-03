@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
+#include <limits>
 #include <new>
 #include <numbers>
 #include <vector>
@@ -322,6 +323,39 @@ TEST_CASE("UTA-0056 INV-8: no sample leaves full scale", "[uaudio]") {
     CHECK(mixer.stats().limiterReductionDb > 6.0f);
 }
 
+TEST_CASE("UTA-0565: a NaN or infinite frame leaves as silence not noise", "[uaudio]") {
+    Clip broken = constant(0.5f, 8);
+    broken.samples[2] = std::numeric_limits<float>::quiet_NaN();
+    broken.samples[5] = std::numeric_limits<float>::infinity();
+    Mixer mixer;
+    mixer.setSettings(noDuck());
+    mixer.play(broken, {.group = Group::World});
+    const std::vector<float> out = run(mixer, 8);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        INFO("sample " << i);
+        CHECK(std::isfinite(out[i]));
+        CHECK(std::abs(out[i]) <= 1.0f);
+    }
+    CHECK(out[2 * 2] == 0.0f);
+    CHECK(out[5 * 2 + 1] == 0.0f);
+    CHECK_THAT(out[6 * 2], WithinAbs(0.5 * CENTRE, 1e-6));
+
+    // Two finite voices whose sum passes float's range: that frame is
+    // silent too, and moves no gain, so the next plays at full level.
+    const Clip huge = constant(3e38f, 1);
+    const Clip alsoHuge = constant(3e38f, 1);
+    const Clip steady = constant(0.5f, 8);
+    Mixer overflowing;
+    overflowing.setSettings(noDuck());
+    overflowing.play(huge, {.group = Group::World});
+    overflowing.play(alsoHuge, {.group = Group::World});
+    overflowing.play(steady, {.group = Group::World});
+    const std::vector<float> summed = run(overflowing, 8);
+    CHECK(summed[0] == 0.0f);
+    CHECK(summed[1] == 0.0f);
+    CHECK_THAT(summed[2], WithinAbs(0.5 * CENTRE, 1e-6));
+}
+
 TEST_CASE("UTA-0056 INV-9: mix allocates nothing", "[uaudio]") {
     if (!UTA_COUNTS_ALLOCATIONS) {
         WARN("INV-9 not graded: a sanitizer owns operator new in this build");
@@ -422,6 +456,24 @@ TEST_CASE("UTA-0480 INV-2: a loop's start and its changes and its stop ramp acro
     CHECK(out[(Mixer::BLOCK * 2 - 1) * 2 + 1] == 0.0f);
     CHECK(mixer.voicesOf(clip) == 0);
     CHECK_FALSE(mixer.setLoop(loop, 1.0f, 0.0f));
+}
+
+TEST_CASE("UTA-0565: a speech loop that ends mid-block ducks only until it ends", "[uaudio]") {
+    const Clip line = constant(0.1f, 64);
+    Mixer mixer;
+    const VoiceId loop = mixer.startLoop(line, {.group = Group::Speech, .gain = 1.0f});
+    REQUIRE(loop.valid());
+    run(mixer, ms(100));
+    REQUIRE_THAT(mixer.stats().duckGain[0], WithinAbs(dbGain(-12.0f), 1e-6));
+
+    // The stop's ramp has 6 frames left when the next block starts, so the
+    // loop ends on that block's sixth frame and the release runs the rest.
+    mixer.stop(loop);
+    run(mixer, Mixer::BLOCK - 6);
+    run(mixer, Mixer::BLOCK);
+    REQUIRE(mixer.voicesOf(line) == 0);
+    const float released = 12.0f * static_cast<float>(Mixer::BLOCK - 5) / static_cast<float>(ms(500));
+    CHECK_THAT(mixer.stats().duckGain[0], WithinAbs(dbGain(-12.0f + released), 1e-5));
 }
 
 TEST_CASE("UTA-0480 INV-3: stop ends one voice and no other", "[uaudio]") {

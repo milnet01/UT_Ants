@@ -62,6 +62,10 @@ SUBJECT = {
         ("INV-8", "the limiter removed", MIXER,
          "        out[i * 2] = left * limiterGain_;\n        out[i * 2 + 1] = right * limiterGain_;",
          "        out[i * 2] = left;\n        out[i * 2 + 1] = right;"),
+        ("INV-8", "a NaN or infinite frame passes the limiter", MIXER,
+         "if (!std::isfinite(peak)) {", "if (false) {"),
+        ("INV-4", "a stopped speech loop ducks its whole last block", MIXER,
+         "                    return i;", "                    return frames;"),
         ("INV-8", "the limiter releases between channels", MIXER,
          "        out[i * 2 + 1] = right * limiterGain_;\n"
          "        limiterGain_ = std::min(1.0f, limiterGain_ + limiterStep_);",

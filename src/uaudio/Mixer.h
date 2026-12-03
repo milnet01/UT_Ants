@@ -155,8 +155,9 @@ private:
     Voice* slotFor(const Clip& clip, Group group) noexcept;
     Voice* freeOrStolen(Group group) noexcept;
     Voice* loopOf(VoiceId voice) noexcept;
-    /// Render a loop: as render(), wrapping at the clip's end and ramping.
-    void renderLoop(Voice& voice, float* into, std::size_t frames) noexcept;
+    /// Render a loop: as render(), wrapping at the clip's end and ramping;
+    /// returns the frames it played before its stop ramp ended.
+    std::size_t renderLoop(Voice& voice, float* into, std::size_t frames) noexcept;
     /// Render `voice` into `into` (interleaved, `frames` long), adding;
     /// returns the frames it played before it ended.
     std::size_t render(Voice& voice, float* into, std::size_t frames) noexcept;
