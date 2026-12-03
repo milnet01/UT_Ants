@@ -277,6 +277,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Drawing fixes from the 2026-12-03 review** (UTA-0544, UTA-0545, UTA-0546, UTA-0562)
+  Surfaces with their own special lighting now shine under highlights like
+  every other surface. From under water, glass no longer shows the sky, and
+  only flames standing in water fade. A lamp's glow flickers with its flame.
+  A spotlight whose cone is closed no longer lights anything. Maps with very
+  large sets of pictures load on graphics cards that limit how much memory
+  one block may hold, and a card that cannot hold the scene's buffers is
+  refused at start with a reason.
+
 - **Baking fixes from the 2026-12-03 review** (UTA-0541, UTA-0542, UTA-0543, UTA-0560, UTA-0561)
   Cloth and water on doors, lifts and other moving parts no longer sway.
   Decorations are lit from all of their faces, a moving part's starting
