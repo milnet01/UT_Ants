@@ -23,7 +23,12 @@ if [[ ! -x $root/$name/ccache.exe ]]; then
         "https://github.com/ccache/ccache/releases/download/v$VERSION/$name.zip"
     echo "$SHA256  $root/$name.zip" | sha256sum -c - >&2
     rm -rf "${root:?}/$name"
-    unzip -q "$root/$name.zip" -d "$root"
+    # Unzipped aside and moved into place whole: a tree an unzip killed mid-way
+    # left at $name would pass the test above and be reused forever.
+    unpack=$(mktemp -d "$root/.unzip.XXXXXX")
+    trap 'rm -rf "$unpack"' EXIT
+    unzip -q "$root/$name.zip" -d "$unpack"
+    mv "$unpack/$name" "$root/$name"
     rm -f "$root/$name.zip"
 fi
 printf '%s\n' "$root/$name"

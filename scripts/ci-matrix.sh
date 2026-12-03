@@ -89,6 +89,15 @@ for tool in gcc-14 g++-14 clang-19 clang++-19; do
         exit 2
     fi
 done
+# Without ssh the probe below fails with "command not found", which reads as an
+# unreachable machine and drops MSVC in silence; scp carries the commit.
+for tool in ssh scp; do
+    if ! command -v "$tool" >/dev/null; then
+        printf 'ci-matrix: %s is not installed, so the Windows leg cannot run.\n' "$tool" >&2
+        printf '  Install openssh-clients.\n' >&2
+        exit 2
+    fi
+done
 
 # ── Windows: start it first ─────────────────────────────────────────────────
 
@@ -124,7 +133,7 @@ if $reachable; then
     (
         set -e
         bundle="$STATE/push-${SHA:0:12}.bundle"
-        git bundle create "$bundle" HEAD 2>/dev/null
+        git bundle create "$bundle" HEAD
         # set -e exits with scp's own status: 255 is a lost link (measured
         # 2026-10-16), and anything else -- a full disk, a permission -- is RED,
         # not NOT RUN (UTA-0371).

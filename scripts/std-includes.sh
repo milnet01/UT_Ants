@@ -57,7 +57,9 @@ failures=0
 for f in "${files[@]}"; do
     pair=
     [[ $f == *.cpp && -f ${f%.cpp}.h ]] && pair=${f%.cpp}.h
-    # A name in a // comment is not a call; sed drops the comment first.
+    # A name in a // comment is not a call; sed drops the comment first, after
+    # emptying string and character literals, so a "http://" does not cut the
+    # line and hide a call after it.
     # std::ranges:: too: its algorithms need <algorithm> as much (UTA-0371).
     while IFS= read -r name; do
         h=${header[$name]:-}
@@ -66,7 +68,7 @@ for f in "${files[@]}"; do
         [[ -n $pair ]] && includes "$pair" "$h" && continue
         printf '   %s uses std::%s but does not include <%s>\n' "$f" "$name" "$h" >&2
         failures=$((failures + 1))
-    done < <(sed 's|//.*||' "$f" | grep -oE 'std::(ranges::)?[a-z_0-9]+[[:space:]]*[(<]' |
+    done < <(sed -E "s/'([^'\\\\]|\\\\.)'/''/g; s/\"([^\"\\\\]|\\\\.)*\"/\"\"/g; s|//.*||" "$f" | grep -oE 'std::(ranges::)?[a-z_0-9]+[[:space:]]*[(<]' |
         sed -E 's/^std::(ranges::)?([a-z_0-9]+).*/\2/' | sort -u)
 done
 

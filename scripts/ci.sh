@@ -317,11 +317,13 @@ if [[ -n ${UTA_CI_DEPS_DIR:-} ]]; then
     fi
 fi
 
-configure=(-S . -B "$BUILD_DIR" -G "$GENERATOR" "${deps_args[@]}")
+# A multi-config generator chooses the config at build time, not configure.
 case $GENERATOR in
-    "Visual Studio"* | Xcode | "Ninja Multi-Config") ;; # multi-config: the config is chosen at build time
-    *) configure+=(-DCMAKE_BUILD_TYPE="$CONFIG") ;;
+    "Visual Studio"* | Xcode | "Ninja Multi-Config") multi_config=true ;;
+    *) multi_config=false ;;
 esac
+configure=(-S . -B "$BUILD_DIR" -G "$GENERATOR" "${deps_args[@]}")
+$multi_config || configure+=(-DCMAKE_BUILD_TYPE="$CONFIG")
 cmake "${configure[@]}"
 compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null)
 compiler=${compiler:-${CXX:-the generator\'s own}} # a Visual Studio generator caches none
@@ -344,10 +346,11 @@ step "quarantine guard: bundle origin"
 # UTA-0013's third check reads each tracked .utab's header through ut-origin,
 # the one reader docs/specs/UTA-0008-bundle-container-and-origin.md SS 4.5
 # names, so it waits for the build. The path checks ran above, in both modes.
-case $GENERATOR in
-    "Visual Studio"* | Xcode | "Ninja Multi-Config") origin_tool="$BUILD_DIR/tools/ut-origin/$CONFIG/ut-origin" ;;
-    *) origin_tool="$BUILD_DIR/tools/ut-origin/ut-origin" ;;
-esac
+if $multi_config; then
+    origin_tool="$BUILD_DIR/tools/ut-origin/$CONFIG/ut-origin"
+else
+    origin_tool="$BUILD_DIR/tools/ut-origin/ut-origin"
+fi
 if $IS_WINDOWS; then origin_tool+=.exe; fi
 ./scripts/quarantine-guard.sh --origin-tool "$origin_tool"
 
@@ -405,13 +408,15 @@ else
     # say why it failed is not a gate.
     # The client is left out: its subject is this project's threads, and the
     # client adds only SDL3, which would be compiled instrumented for nothing.
-    cmake -S . -B "$TSAN_DIR" -G "$GENERATOR" "${deps_args[@]}" \
-        -DCMAKE_BUILD_TYPE=Debug -DUTA_SANITIZE=thread -DUTA_BUILD_CLIENT=OFF
-    cmake --build "$TSAN_DIR"
+    tsan_configure=(-S . -B "$TSAN_DIR" -G "$GENERATOR" "${deps_args[@]}"
+        -DUTA_SANITIZE=thread -DUTA_BUILD_CLIENT=OFF)
+    $multi_config || tsan_configure+=(-DCMAKE_BUILD_TYPE=Debug)
+    cmake "${tsan_configure[@]}"
+    cmake --build "$TSAN_DIR" --config Debug
     # The unit tier alone, which is every test this step ran before the device
     # tier existed. Its subject is this project's own threads; a device test
     # would run Mesa's uninstrumented ones under it too.
-    ctest --test-dir "$TSAN_DIR" --output-on-failure --no-tests=error -L '^unit$' \
+    ctest --test-dir "$TSAN_DIR" -C Debug --output-on-failure --no-tests=error -L '^unit$' \
         -j "$TEST_JOBS" --timeout "$TEST_TIMEOUT"
     printf '   clean under ThreadSanitizer.\n'
 fi

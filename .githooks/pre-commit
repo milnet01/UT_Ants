@@ -36,16 +36,16 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 0
 
-staged=$(git diff --cached --name-only --diff-filter=ACM | grep '\.md$' || true)
-[ -n "$staged" ] || exit 0
-
 fails=0
 # A private file from mktemp, never a name another user could guess and plant
 # a symlink at (UTA-0538).
 report=$(mktemp) || exit 1
 trap 'rm -f "$report"' EXIT
 
-for f in $staged; do
+# NUL-separated and read on fd 3, so a name with a space is one path and the
+# checks below keep their own stdin.
+while IFS= read -r -d '' f <&3; do
+    case "$f" in *.md) ;; *) continue ;; esac
     [ -f "$f" ] || continue
     case "$f" in docs/*) continue ;; esac
     dir=$(dirname "$f")
@@ -105,7 +105,7 @@ for f in $staged; do
         cut -c1-200 "$report" >&2
         fails=$((fails + $(wc -l < "$report")))
     fi
-done
+done 3< <(git diff --cached -z --name-only --diff-filter=ACM)
 
 if [ "$fails" -gt 0 ]; then
     cat >&2 <<'MSG'

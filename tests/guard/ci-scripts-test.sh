@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# UTA-0566: the CI scripts and the pre-commit hook do not lose files or
+# causes. Each case runs the real script against a stand-in for what it needs.
+#
+# Usage: ci-scripts-test.sh <source-dir> <scratch-dir>
+set -Euo pipefail
+
+SRC=$(cd "$1" && pwd)
+mkdir -p "$2"
+WORK=$(mktemp -d "$2/ci-scripts-test.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+failures=0
+
+# $1 the exit status wanted, $2 the one got, $3 what the case shows.
+expect() {
+    if [[ $2 -eq $1 ]]; then
+        printf 'ok: %s\n' "$3"
+    else
+        printf 'FAIL: %s -- exit %s, wanted %s\n' "$3" "$2" "$1" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+# A git repository of its own, so no case touches this checkout.
+new_repo() {
+    git init -q "$1"
+    git -C "$1" config user.email test@example.invalid
+    git -C "$1" config user.name test
+    git -C "$1" config commit.gpgsign false
+}
+
+# --- pre-commit: a staged document whose name has a space is checked -------
+repo=$WORK/hook
+new_repo "$repo"
+printf '[gone](missing-file.md)\n' >"$repo/a b.md"
+git -C "$repo" add "a b.md"
+got=0
+(cd "$repo" && bash "$SRC/.githooks/pre-commit") >/dev/null 2>&1 || got=$?
+expect 1 "$got" "pre-commit checks a staged document with a space in its name"
+
+# --- ci-matrix.sh: no ssh is a broken gate, not an unreachable machine ------
+# Every tool on PATH except ssh and scp; the compilers and ci.sh are stand-ins,
+# so nothing is built.
+farm=$WORK/farm
+mkdir -p "$farm"
+for d in /usr/bin /bin; do
+    [[ -d $d ]] || continue
+    for t in "$d"/*; do
+        n=${t##*/}
+        case $n in ssh | scp | ccache) continue ;; esac
+        [[ -e $farm/$n || -L $farm/$n ]] || ln -s "$t" "$farm/$n"
+    done
+done
+for c in gcc-14 g++-14 clang-19 clang++-19; do
+    rm -f "$farm/$c"
+    printf '#!/bin/sh\nexit 0\n' >"$farm/$c"
+    chmod +x "$farm/$c"
+done
+repo=$WORK/matrix
+new_repo "$repo"
+mkdir -p "$repo/scripts"
+cp "$SRC/scripts/ci-matrix.sh" "$repo/scripts/"
+printf '#!/bin/sh\nexit 0\n' >"$repo/scripts/ci.sh"
+chmod +x "$repo/scripts/ci.sh"
+git -C "$repo" add scripts
+git -C "$repo" commit -q -m stand-in
+got=0
+(cd "$repo" && env PATH="$farm" XDG_CACHE_HOME="$WORK/cache" UTA_WIN_HOST=nowhere.invalid \
+    bash scripts/ci-matrix.sh) >/dev/null 2>&1 || got=$?
+expect 2 "$got" "ci-matrix refuses to run without ssh"
+
+# --- ccache-windows.sh: an unzip cut short leaves nothing to reuse ----------
+stubs=$WORK/stubs
+mkdir -p "$stubs"
+cat >"$stubs/curl" <<'STUB'
+#!/usr/bin/env bash
+while [[ $# -gt 0 ]]; do [[ $1 == -o ]] && { : >"$2"; shift; }; shift; done
+STUB
+printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' >"$stubs/sha256sum"
+# Writes ccache.exe, then fails when UNZIP_CUT is set: a killed unzip.
+cat >"$stubs/unzip" <<'STUB'
+#!/usr/bin/env bash
+zip=$2 dest=$4
+name=${zip##*/}
+mkdir -p "$dest/${name%.zip}"
+printf 'partial' >"$dest/${name%.zip}/ccache.exe"
+chmod +x "$dest/${name%.zip}/ccache.exe"
+[[ -z ${UNZIP_CUT:-} ]]
+STUB
+chmod +x "$stubs"/*
+root=$WORK/ccache
+got=0
+env PATH="$stubs:$PATH" UNZIP_CUT=1 bash "$SRC/scripts/ccache-windows.sh" "$root" >/dev/null 2>&1 || got=$?
+expect 1 $(( got != 0 )) "ccache-windows fails when its unzip is cut short"
+got=0
+env PATH="$stubs:$PATH" UNZIP_CUT=1 bash "$SRC/scripts/ccache-windows.sh" "$root" >/dev/null 2>&1 || got=$?
+expect 1 $(( got != 0 )) "ccache-windows does not reuse what a cut-short unzip left"
+got=0
+out=$(env PATH="$stubs:$PATH" bash "$SRC/scripts/ccache-windows.sh" "$root" 2>/dev/null) || got=$?
+expect 0 "$got" "ccache-windows installs from a whole unzip"
+[[ -x $out/ccache.exe ]] && got=0 || got=1
+expect 0 "$got" "ccache-windows prints the directory that holds ccache.exe"
+
+# --- std-includes.sh: a // inside a string does not hide a call -------------
+printf '%s\n' '#include <vector>' \
+    'void f(std::vector<int>& v) { const char* u = "http://x"; std::sort(v.begin(), v.end()); }' \
+    >"$WORK/url.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/url.cpp" >/dev/null 2>&1 || got=$?
+expect 1 "$got" "std-includes sees a call after a string holding //"
+printf '%s\n' '#include <vector>' 'void f() { int n = 0; } // std::sort(a, b) is not a call' \
+    >"$WORK/comment.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/comment.cpp" >/dev/null 2>&1 || got=$?
+expect 0 "$got" "std-includes still ignores a name in a // comment"
+
+if [[ $failures -gt 0 ]]; then
+    printf '%d case(s) failed\n' "$failures" >&2
+    exit 1
+fi

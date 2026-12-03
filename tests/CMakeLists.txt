@@ -271,6 +271,16 @@ add_test(NAME "UTA-0540: docs-only.sh never classes a code change as documentati
 set_tests_properties("UTA-0540: docs-only.sh never classes a code change as documentation"
                      PROPERTIES LABELS "unit" TIMEOUT 60)
 
+# UTA-0566: the hook and the CI scripts lose no file and no cause. Not on
+# Windows: it stands in for the tools on a Unix PATH.
+if(NOT WIN32)
+    set(uta_ci_scripts_rule "UTA-0566: the pre-commit hook and the CI scripts lose no file and no cause")
+    add_test(NAME "${uta_ci_scripts_rule}"
+             COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/guard/ci-scripts-test.sh" "${PROJECT_SOURCE_DIR}"
+                     "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties("${uta_ci_scripts_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
+endif()
+
 # UTA-0065 INV-6 to INV-10: the unattended-run driver, against a fake game.
 # Registered where there is a Python: the local gate's Windows account has
 # none, and the driver itself runs only where Weston does. GitHub's legs all
