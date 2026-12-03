@@ -114,6 +114,8 @@ std::expected<MeshFound, std::string> meshAt(const std::string& path, const upkg
 std::size_t frameOf(const upkg::LodMesh& mesh, const std::string& sequence, float animFrame) {
     for (const upkg::MeshSequence& candidate : mesh.sequences) {
         if (asciiFolded(candidate.name) != sequence || candidate.frameCount <= 0) continue;
+        // A NaN would pass the clamp below and its cast is undefined (UTA-0531).
+        if (!std::isfinite(animFrame)) animFrame = 0.0F;
         const double within = std::floor(static_cast<double>(animFrame) * candidate.frameCount);
         const auto offset = static_cast<std::int64_t>(std::clamp(within, 0.0, candidate.frameCount - 1.0));
         const std::int64_t frame = candidate.startFrame + offset;
@@ -168,6 +170,13 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         auto found = meshAt(meshPath, map, mapName, resolver);
         if (!found.has_value()) {
             out.skipped.push_back({actor.path, std::move(found).error()});
+            continue;
+        }
+        // upkg checks FrameVerts x AnimFrames against the vertices held, which
+        // 8 x 0 passes with none; placeProp would then read frame 0 past them
+        // (UTA-0531).
+        if (found->mesh.animFrames <= 0 && found->mesh.frameVerts > 0) {
+            out.skipped.push_back({actor.path, "its Mesh " + meshPath + " has no frame"});
             continue;
         }
 

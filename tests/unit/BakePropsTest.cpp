@@ -242,6 +242,27 @@ TEST_CASE("UTA-0341 INV-8: a prop that does not read never refuses the map", "[u
     CHECK(result.skippedProps[0].actor.find("prop1") != std::string::npos);
 }
 
+TEST_CASE("UTA-0531: a mesh with no frame to draw is skipped and never read", "[ubake][props]") {
+    // FrameVerts 8 and AnimFrames 0 pass the reader's own check (8 x 0 is its
+    // zero vertices); drawing frame 0 would read past the empty vertex list.
+    MeshSpec frameless = cubeMesh(0);
+    frameless.noFrames = true;
+    Scene built = scene(&frameless);
+    built.fixture.map.addActor("Prop1", built.propClass, {});
+    const BakeResult result = bake(built);
+    CHECK_FALSE(result.bundle.props.has_value());
+    REQUIRE(result.skippedProps.size() == 1);
+    CHECK(result.skippedProps[0].reason.find("no frame") != std::string::npos);
+}
+
+TEST_CASE("UTA-0531: an AnimFrame that is not a number draws frame 0", "[ubake][props]") {
+    Scene built = scene();
+    built.fixture.map.addActor("Prop1", built.propClass,
+                               {floatProperty("AnimFrame", std::numeric_limits<float>::quiet_NaN())});
+    const BakeResult result = bake(built);
+    CHECK(trianglesOf(result) == 12);
+}
+
 TEST_CASE("UTA-0341 INV-13: a skin only props wear is enlarged at most PROP_UPSCALE", "[ubake][props]") {
     // The floor's picture is worn by a surface; the cube's skin by the prop
     // alone. Each picture is 4 texels square.

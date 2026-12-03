@@ -231,8 +231,37 @@ struct Pass {
                                  && mask->vertexChart[corner[0]] == mask->vertexChart[corner[1]]
                                  && mask->vertexChart[corner[0]] == mask->vertexChart[corner[2]];
 
-            for (std::int64_t j = cellOf(lowY); j <= cellOf(highY); ++j)
-                for (std::int64_t i = cellOf(lowX); i <= cellOf(highX); ++i) {
+            // Each row walks only the cells the triangle crosses on it, not the
+            // whole bounding box: a long thin diagonal inside the coordinate
+            // bound had billions (UTA-0531). The span is widened by a cell
+            // each way, so rounding never drops one; the barycentric test
+            // below still decides every sample.
+            const std::array<std::array<double, 2>, 3> plan = {{{x0, y0},
+                                                                  {double{b.position[0]}, double{b.position[1]}},
+                                                                  {double{c.position[0]}, double{c.position[1]}}}};
+            for (std::int64_t j = cellOf(lowY); j <= cellOf(highY); ++j) {
+                const double rowLow = static_cast<double>(j) * spacing;
+                const double rowHigh = rowLow + spacing;
+                double spanLow = highX;
+                double spanHigh = lowX;
+                for (std::size_t e = 0; e < 3; ++e) {
+                    const auto& p = plan[e];
+                    const auto& q = plan[(e + 1) % 3];
+                    const double edgeLow = std::max(std::min(p[1], q[1]), rowLow);
+                    const double edgeHigh = std::min(std::max(p[1], q[1]), rowHigh);
+                    if (edgeLow > edgeHigh) continue;
+                    for (const double y : {edgeLow, edgeHigh}) {
+                        const double t = q[1] == p[1] ? 0.0 : (y - p[1]) / (q[1] - p[1]);
+                        const double x = q[1] == p[1] ? std::min(p[0], q[0]) : p[0] + t * (q[0] - p[0]);
+                        const double x2 = q[1] == p[1] ? std::max(p[0], q[0]) : x;
+                        spanLow = std::min(spanLow, x);
+                        spanHigh = std::max(spanHigh, x2);
+                    }
+                }
+                if (spanLow > spanHigh) continue;
+                const std::int64_t firstCell = std::max(cellOf(lowX), cellOf(spanLow) - 1);
+                const std::int64_t lastCell = std::min(cellOf(highX), cellOf(spanHigh) + 1);
+                for (std::int64_t i = firstCell; i <= lastCell; ++i) {
                     // The jitter is the grid cell's alone, so a polygon cut
                     // into triangles plants evenly across its seams; whether
                     // the sample is kept, and its seed, are also the triangle's.
@@ -272,6 +301,7 @@ struct Pass {
                     out.samples.push_back(Sample{static_cast<std::int64_t>(std::floor(px / GRASS_CELL)),
                                              static_cast<std::int64_t>(std::floor(py / GRASS_CELL)), clump});
                 }
+            }
         }
     }
     return out;

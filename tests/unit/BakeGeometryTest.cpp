@@ -383,6 +383,18 @@ TEST_CASE("UTA-0440: a drawn node whose surface vector is not finite is refused"
     }
 }
 
+TEST_CASE("UTA-0531: a drawn node whose surface vector lies past the bound is refused", "[ubake][geom]") {
+    // Finite but huge: its products with a point overflow to inf in the uvs
+    // and the orientation test, as a NaN would.
+    for (std::size_t vector = 0; vector < 3; ++vector) { // vNormal, vTextureU, vTextureV
+        CAPTURE(vector);
+        Scene scene;
+        scene.add(square(0));
+        scene.model.vectors[vector].x = 1e30F;
+        refused(scene, "surface vector that is not finite or lies past the bound");
+    }
+}
+
 TEST_CASE("UTA-0404: a cover's point that is not finite or lies past the bound is refused", "[ubake][geom]") {
     // INV-12 holds for UTA-0109 SS 4.6's covers too: Hide.cpp builds a cover
     // from a hidden brush's corners, which no other step checks.

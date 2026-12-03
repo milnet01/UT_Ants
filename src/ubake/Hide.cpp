@@ -42,6 +42,9 @@ std::vector<Vec> cornersOf(const upkg::Model& model, const upkg::BspNode& node) 
         const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
         if (!within(point, model.points.size())) return {};
         const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
+        // A point that is not finite makes the plane cut NaN, and hullOn's
+        // sort is undefined on NaN (UTA-0531).
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return {};
         corners.push_back({p.x, p.y, p.z});
     }
     return corners;

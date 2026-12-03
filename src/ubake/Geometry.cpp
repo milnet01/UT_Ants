@@ -321,12 +321,15 @@ Result<void> Drawing::draw(std::size_t n, std::vector<Vec> points) {
     const Vec textureU = toDouble(model.vectors[static_cast<std::size_t>(surf.vTextureU)]);
     const Vec textureV = toDouble(model.vectors[static_cast<std::size_t>(surf.vTextureV)]);
     // Refused as a point is: a NaN normal passes step 5's tests, and NaN
-    // texture vectors give NaN uvs that later bake steps cast to integers.
+    // texture vectors give NaN uvs that later bake steps cast to integers. A
+    // huge finite part overflows to inf in those same products (UTA-0531).
     for (const Vec* vector : {&base, &along, &textureU, &textureV})
         for (const double part : *vector)
-            if (!std::isfinite(part))
+            if (!(std::abs(part) <= MAX_COORDINATE))
                 return fail(ErrorCode::MalformedData,
-                            "the Model's node " + std::to_string(n) + " has a surface vector that is not finite");
+                            "the Model's node " + std::to_string(n)
+                                + " has a surface vector that is not finite or lies past the bound of "
+                                + std::to_string(MAX_COORDINATE));
 
     // 5. Its orientation: the fan's summed cross product along the
     // surface's normal. Zero is no area; negative is wound the other way.

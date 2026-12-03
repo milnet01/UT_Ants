@@ -535,8 +535,8 @@ std::vector<std::uint8_t> MapBuilder::lodMeshBytes(const MeshSpec& mesh, bool lo
 
     appendBoundsAndSphere();
     lazyOffset();
-    appendIndex(out, static_cast<std::int32_t>(mesh.vertices.size()));
-    for (const auto& vertex : mesh.vertices) {
+    appendIndex(out, mesh.noFrames ? 0 : static_cast<std::int32_t>(mesh.vertices.size()));
+    for (const auto& vertex : mesh.noFrames ? std::vector<std::array<std::int16_t, 3>>{} : mesh.vertices) {
         const auto bits = [](std::int16_t value, unsigned width) {
             return static_cast<std::uint32_t>(value) & ((1u << width) - 1u);
         };
@@ -576,7 +576,7 @@ std::vector<std::uint8_t> MapBuilder::lodMeshBytes(const MeshSpec& mesh, bool lo
     empty(); // BoundingBoxes
     empty(); // BoundingSpheres
     appendI32(static_cast<std::int32_t>(mesh.vertices.size()));
-    appendI32(1);
+    appendI32(mesh.noFrames ? 0 : 1);
     appendU32(out, 0xFFFFFFFFu);
     appendU32(out, 0);
     appendVector(mesh.scale);

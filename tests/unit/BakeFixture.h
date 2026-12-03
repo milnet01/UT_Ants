@@ -164,6 +164,9 @@ struct MeshSpec {
     std::array<std::int32_t, 3> rotOrigin{}; ///< pitch, yaw, roll
     std::int32_t sequenceStart = 0;  ///< the "All" sequence's first frame
     std::int32_t sequenceFrames = 1; ///< and how many it runs
+    /// AnimFrames 0 and no vertex stored, while FrameVerts still counts
+    /// `vertices`: a mesh with nothing to draw a frame from (UTA-0531).
+    bool noFrames = false;
 };
 
 /// A cube of side 32 about the mesh origin, wound so each face's

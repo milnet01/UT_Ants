@@ -120,17 +120,41 @@ struct TextureSite {
 /// '.' -- UTA-0009 SS 4.6. Bounded by the export count, so a cyclic outer
 /// chain cannot hang it.
 std::string exportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
-    std::string path = nameOf(package, entry.objectName);
+    // Innermost first, joined once: prepending at each hop cost the square of
+    // the chain's length (UTA-0531).
+    std::vector<std::string> names{nameOf(package, entry.objectName)};
     upkg::ObjectReference outer = entry.outer;
     for (std::size_t depth = 0; outer.kind() == upkg::ObjectReferenceKind::Export
                                 && outer.index() < package.exports().size()
                                 && depth < package.exports().size();
          ++depth) {
         const upkg::ExportEntry& group = package.exports()[outer.index()];
-        path = nameOf(package, group.objectName) + "." + path;
+        names.push_back(nameOf(package, group.objectName));
         outer = group.outer;
     }
+    std::string path = std::move(names.back());
+    for (auto name = names.rbegin() + 1; name != names.rend(); ++name) path += "." + *name;
     return path;
+}
+
+/// Whether fold(exportPath(package, entry)) == `folded`, read from the inside
+/// out without building the path: a mismatch ends at the first name that
+/// differs, so testing every export of a package against one path stays
+/// linear in the exports rather than in their chains (UTA-0531).
+bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry, std::string_view folded) {
+    const upkg::ExportEntry* at = &entry;
+    for (std::size_t depth = 0;; ++depth) {
+        const std::string name = detail::fold(nameOf(package, at->objectName));
+        if (!folded.ends_with(name)) return false;
+        folded.remove_suffix(name.size());
+        const upkg::ObjectReference outer = at->outer;
+        const bool more = outer.kind() == upkg::ObjectReferenceKind::Export
+                          && outer.index() < package.exports().size() && depth < package.exports().size();
+        if (!more) return folded.empty();
+        if (!folded.ends_with('.')) return false;
+        folded.remove_suffix(1);
+        at = &package.exports()[outer.index()];
+    }
 }
 
 /// An import followed to the package it lives in -- used for a surface's
@@ -351,7 +375,7 @@ Result<TextureSite> siteOfPath(const upkg::Package& map, std::string_view mapNam
     for (const upkg::ExportEntry& entry : holder->exports()) {
         if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue; // a class
         if (detail::fold(classOf(*holder, entry)) == "palette") continue;
-        if (detail::fold(exportPath(*holder, entry)) != site.path) continue;
+        if (!exportPathIs(*holder, entry, site.path)) continue;
         site.holder = holder;
         site.entry = &entry;
         return site;
