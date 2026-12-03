@@ -13,6 +13,7 @@ layout(location = 0) out vec2 flameUv; // u across, v up, both 0 to 1
 layout(location = 1) out vec3 worldPosition;
 layout(location = 2) flat out uint ramp;
 layout(location = 3) flat out uint seed;
+layout(location = 4) flat out uint zone;
 
 const vec2 CORNERS[6] = vec2[](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
 
@@ -30,5 +31,6 @@ void main() {
     worldPosition = world;
     ramp = flame.ramp;
     seed = flame.seed;
+    zone = flame.zone;
     gl_Position = frame.viewProj * vec4(world, 1.0);
 }

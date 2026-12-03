@@ -460,7 +460,7 @@ struct FlameInstance {
     float height;
     std::uint32_t seed;
     std::uint32_t ramp; ///< its look's first entry in FLAME_RAMPS
-    std::uint32_t reserved;
+    std::uint32_t zone; ///< UTA-0546: the zone of its foot, so only a flame in the water fades
 };
 static_assert(sizeof(FlameInstance) == 32);
 static_assert(offsetof(FlameInstance, base) == 0);
@@ -468,7 +468,7 @@ static_assert(offsetof(FlameInstance, width) == 12);
 static_assert(offsetof(FlameInstance, height) == 16);
 static_assert(offsetof(FlameInstance, seed) == 20);
 static_assert(offsetof(FlameInstance, ramp) == 24);
-static_assert(offsetof(FlameInstance, reserved) == 28);
+static_assert(offsetof(FlameInstance, zone) == 28);
 
 /// The scene pipelines' push constants: which object, which material, and the
 /// batch's own flags, which the shaders test bit by bit. UTA-0269: how far its

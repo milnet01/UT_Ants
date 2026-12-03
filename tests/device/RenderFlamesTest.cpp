@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <vector>
@@ -20,6 +21,7 @@ using namespace uta::test::render;
 using uta::urender::Camera;
 using uta::urender::Config;
 using uta::urender::Renderer;
+using uta::urender::Tier;
 
 namespace {
 
@@ -152,4 +154,51 @@ TEST_CASE("UTA-0263: a surface with a flame look draws moving flame as emission"
     INFO("surface pixels emitting " << lit(now));
     CHECK(lit(now) > 50);
     CHECK(now != later);
+}
+
+TEST_CASE("UTA-0546: from under water a flame fades only in a water zone", "[device][flames]") {
+    // UTA-0215 SS 4.3: from under water a surface fades by its view depth
+    // only where its own zone is water, and a flame is dimmed alike. One BSP
+    // node on x = 800: the camera's zone 1 behind it, the flame's zone 2 in
+    // front. The flame stands 1600 ahead, where the fade keeps half.
+    removeDisplay();
+    Config low = config();
+    low.tier = Tier::Low;
+    low.hazeScale = 0;
+    auto renderer = requireRenderer(low);
+    const auto emitted = [&](bool cameraWet, bool flameWet) {
+        uta::ubundle::Bundle bundle = flameRoom();
+        uta::ubundle::Flame& flame = (*bundle.flames)[0];
+        flame.base = {1600.0f, 0.0f, -400.0f};
+        flame.width = 400;
+        flame.height = 800;
+        bundle.zones = std::vector<uta::ubundle::Zone>(3);
+        (*bundle.zones)[1].water = cameraWet ? 1 : 0;
+        (*bundle.zones)[2].water = flameWet ? 1 : 0;
+        uta::umap::RoomMap rooms;
+        uta::umap::RoomMap::Node node;
+        node.normal = {1.0F, 0.0F, 0.0F};
+        node.w = 800;
+        node.iZone[0] = 1;
+        node.iZone[1] = 2;
+        rooms.nodes = {node};
+        rooms.rooms.resize(2);
+        rooms.rooms[0].zoneIndex = 1;
+        rooms.rooms[1].zoneIndex = 2;
+        rooms.roomForZone = {uta::umap::NO_ROOM, 0, 1};
+        bundle.rooms = std::move(rooms);
+        (void)emissionAt(renderer, bundle, Camera{}, PINNED);
+        const std::vector<float> emission = emissionAt(renderer, bundle, Camera{}, PINNED);
+        double red = 0;
+        for (std::size_t i = 0; i < emission.size(); i += 4) red += emission[i];
+        return red;
+    };
+    const double dry = emitted(false, false);
+    const double apart = emitted(true, false);
+    const double inside = emitted(true, true);
+    CAPTURE(dry, apart, inside);
+    REQUIRE(dry > 0);
+    CHECK(std::abs(apart - dry) <= dry / 100);
+    CHECK(inside > dry * 0.4);
+    CHECK(inside < dry * 0.6);
 }

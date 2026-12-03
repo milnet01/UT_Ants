@@ -444,3 +444,41 @@ TEST_CASE("UTA-0272: below Medium a pane draws as plain glass", "[device][pane]"
     removeDisplay();
     CHECK(paneGain(PF_TRANSLUCENT, 80, Tier::Low) == 0);
 }
+
+// -- UTA-0546: from under water no reflection takes the sky --
+//
+// UTA-0215 SS 4.6. Zone 0 holds a sky window behind the eye and a painted
+// sky, so a reflection pointing up may take the sky; the eye, low and 70
+// degrees off the square's normal, reads a point where it does. Dry, the sky
+// changes that pixel; under water it must not, for water and a pane alike.
+
+/// `bundle` with zone 0 water or dry, seeing a painted sky or none.
+uta::ubundle::Bundle underSky(uta::ubundle::Bundle bundle, bool water, bool sky) {
+    addSquare(*bundle.geometry, -100, 0, 0, 10, "zsky", PF_FAKE_BACKDROP); // sorts last
+    addSolidMaterial(bundle, "zsky", Rgba{127, 127, 127, 255});
+    uta::ubundle::Zone zone;
+    zone.water = water ? 1 : 0;
+    bundle.zones = std::vector{zone};
+    if (sky) bundle.paintedSky = uta::ubundle::PaintedSky{.top = {0.05f, 0.05f, 0.8f}, .horizon = {0.6f, 0.05f, 0.05f}, .clouds = 0};
+    return bundle;
+}
+
+TEST_CASE("UTA-0546: from under water neither water nor a glass pane mirrors the sky", "[device][pane]") {
+    removeDisplay();
+    Camera low = viewing(70);
+    low.location[2] = -40;
+    const auto pixel = [&](const uta::ubundle::Bundle& bundle) {
+        return pixelAt(frameOf(bundle, low), SIZE, SIZE / 2, SIZE / 4);
+    };
+    const uta::ubundle::Bundle pool = solidPool(still(LiquidKind::Wet), {0.0f, 0.5f, 0.0f});
+    const uta::ubundle::Bundle pane = glassSquare(true, PF_TRANSLUCENT, {0.0f, 0.5f, 0.0f});
+    for (const uta::ubundle::Bundle* surface : {&pool, &pane}) {
+        const Rgba drySky = pixel(underSky(*surface, false, true));
+        const Rgba dryPlain = pixel(underSky(*surface, false, false));
+        const Rgba wetSky = pixel(underSky(*surface, true, true));
+        const Rgba wetPlain = pixel(underSky(*surface, true, false));
+        CAPTURE(surface == &pool ? "water" : "pane", drySky, dryPlain, wetSky, wetPlain);
+        REQUIRE(drySky != dryPlain); // dry, the point mirrors the sky
+        CHECK(wetSky == wetPlain);
+    }
+}

@@ -380,19 +380,17 @@ vec3 probePointOn(vec3 side) {
 
 // UTA-0438 SS 4.4: the direct light at a PF_SpecialLit fragment no chart
 // lights -- a mover's -- from the special-lit lights alone, unshadowed, as they
-// have no shadow map; then the flashlight. No cluster lists them.
+// have no shadow map; then the flashlight. No cluster lists them. UTA-0546:
+// each gathers its highlight, as chartedLight's and clusterLight's do.
 vec3 specialLight(vec3 n, vec3 surface, bool skyFlat) {
     vec3 direct = vec3(0.0);
     for (uint k = 0u; k < frame.specialCount; ++k) {
         Light light = lights[frame.specialFirst + k];
-        vec3 lit = skyFlat ? lightThrough(light, worldPosition) : lightAt(light, worldPosition, n);
-        direct += lit * light.flicker;
+        vec3 lit = (skyFlat ? lightThrough(light, worldPosition) : lightAt(light, worldPosition, n)) * light.flicker;
+        direct += lit;
+        if (specularOn) gatherSpecular(light, worldPosition, lit);
     }
-    if (frame.flashlight != NONE) {
-        Light light = lights[frame.flashlight];
-        direct += lightAt(light, worldPosition, n) * (light.flicker * softShadowOf(light, worldPosition, surface));
-    }
-    return direct;
+    return direct + flashlightLight(n, surface, worldPosition);
 }
 
 void main() {
@@ -543,7 +541,9 @@ void main() {
         reflects = true;
         vec3 v = normalize(frame.eye - worldPosition);
         vec3 r = reflect(-v, surface);
-        reflected = waterSeesSky(r, zone) ? skyAt(r) : waterProbeReflection(probePointOn(surface), r);
+        reflected = frame.cameraUnderwater == 0u && waterSeesSky(r, zone)
+            ? skyAt(r)
+            : waterProbeReflection(probePointOn(surface), r);
         share = fresnelShare(surface, v, GLASS_R0);
     }
 

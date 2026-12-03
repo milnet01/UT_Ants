@@ -123,8 +123,9 @@ fragment of a surface whose own zone is water keeps all its colour out to
 `WATER_FOG_START`, none past `WATER_FOG_END`, and a straight line between,
 `z` its view depth. It fades to black, which § 4.2's mix then shows exactly
 as the original shows a black surface. It is applied before the fog adds its
-light. A flame is dimmed alike. A surface out of the water, seen through its
-surface, is not faded: the original shows the sky above its pool unfaded.
+light. A flame is dimmed alike, by the zone of its foot (UTA-0546). A surface
+out of the water, seen through its surface, is not faded: the original shows
+the sky above its pool unfaded.
 `FrameData` carries `cameraUnderwater`.
 
 ```glsl
@@ -178,8 +179,8 @@ facing down, which the lights above never reach, so from below the sheet was
 nearly black where the original's is cyan. Now a liquid seen from behind
 mirrors its shading normal back to its front, and reads its probes half a
 spacing in front of it. Any other two-sided surface is still lit on the side
-you see. And from under water a reflection never takes the sky
-(`UTA-0089` § 4.3, amended): ripples had tilted the back of the sheet into
+you see. And from under water a reflection, a glass pane's too, never takes
+the sky (`UTA-0089` § 4.3, amended): ripples had tilted the back of the sheet into
 bright patches of it. On DM-ArcaneTemple, looking up from the pool, ours went
 from 0.57, 0.47 and 0.44 of the original in red, green and blue to 0.57,
 0.59 and 0.59.
@@ -261,8 +262,8 @@ tier's exact underwater frames carry none.
   *Test:* `tests/device/RenderWaterTest.cpp`.
   *Breaks when:* the normal or the probe point is not mirrored, or every
   two-sided surface is mirrored.
-  The sky half has no automated test: no device fixture draws a sky for
-  water to reflect. It was checked on DM-ArcaneTemple's frames.
+  The sky half's test is the same file's UTA-0546 case, for water and a
+  glass pane.
 
 - **INV-8** — shafts: from Medium, under water, a shadowed light adds light
   in the water before a far wall; out of the water, and below Medium, it
@@ -326,7 +327,7 @@ tint's mean colour shift, per zone class.
 | INV-2 | `tests/unit/BakeZonesTest.cpp` |
 | INV-3, INV-4, INV-5, INV-6, INV-8, INV-9 | `tests/device/RenderUnderwaterTest.cpp` |
 | INV-7 | `tests/device/RenderWaterTest.cpp` |
-| No sky in a reflection from under water | **nothing** automated — checked on DM-ArcaneTemple's frames |
+| No sky in a reflection from under water | `tests/device/RenderWaterTest.cpp` |
 | Whether it reads as underwater | **nothing** automated — § 7's comparison against the original's frames, run by hand |
 
 ## 11. Cross-doc impact

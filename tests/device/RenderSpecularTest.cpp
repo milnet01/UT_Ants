@@ -73,8 +73,17 @@ uta::ubundle::Bundle room(std::optional<std::uint8_t> rough, bool metal = false)
     return bundle;
 }
 
-/// The bundle at Ultra, with highlights on or off.
-std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, bool specular) {
+/// UTA-0546: room's floor flagged PF_SpecialLit and its light special-lit, so
+/// scene.frag lights it through specialLight: it has no chart.
+uta::ubundle::Bundle specialRoom(std::uint8_t rough) {
+    uta::ubundle::Bundle bundle = room(rough);
+    bundle.geometry->batches[0].polyFlags = PF_SPECIAL_LIT;
+    bundle.lights->front().specialLit = true;
+    return bundle;
+}
+
+/// The bundle at Ultra seen by `camera`, with highlights on or off.
+std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, bool specular, const Camera& camera = Camera{}) {
     Config config;
     config.width = SIZE;
     config.height = SIZE;
@@ -84,7 +93,7 @@ std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, bool specular
     config.hazeScale = 0; // UTA-0015: no haze over the far floor
     Renderer renderer = requireRenderer(config);
     renderer.pinLightSeconds(0);
-    requireOk(renderer.draw(bundle, Camera{}));
+    requireOk(renderer.draw(bundle, camera));
     auto pixels = renderer.readback();
     if (!pixels.has_value()) FAIL(pixels.error().message());
     return std::move(*pixels);
@@ -151,4 +160,27 @@ TEST_CASE("UTA-0455: a metal with no roughness map draws at umat's default", "[d
     // a map at 191 draws the same. The built-in map at 128 drew a sharper,
     // brighter highlight.
     CHECK(frameOf(room(std::nullopt, true), true) == frameOf(room(191, true), true));
+}
+
+TEST_CASE("UTA-0546: a special-lit floor shows its light's highlight", "[device][specular]") {
+    const auto off = brightness(frameOf(specialRoom(20), false));
+    const auto on = brightness(frameOf(specialRoom(20), true));
+    INFO("peak off " << off.first << ", on " << on.first);
+    CHECK(on.first > off.first + 20);
+}
+
+TEST_CASE("UTA-0546: a special-lit wall shows the flashlight's highlight", "[device][specular]") {
+    // No light of the level's own: the flashlight, straight on, is the only
+    // light, and its highlight falls at the view's centre.
+    uta::ubundle::Bundle bundle = specialRoom(20);
+    uta::ubundle::Geometry wall;
+    addSquare(wall, 100, 0, 0, 60, "floor", PF_SPECIAL_LIT);
+    bundle.geometry = std::move(wall);
+    bundle.lights.reset();
+    Camera camera;
+    camera.flashlight = true;
+    const auto off = brightness(frameOf(bundle, false, camera));
+    const auto on = brightness(frameOf(bundle, true, camera));
+    INFO("peak off " << off.first << ", on " << on.first);
+    CHECK(on.first > off.first + 20);
 }

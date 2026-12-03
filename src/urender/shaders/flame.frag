@@ -15,6 +15,7 @@ layout(location = 0) in vec2 flameUv;
 layout(location = 1) in vec3 worldPosition;
 layout(location = 2) flat in uint ramp;
 layout(location = 3) flat in uint seed;
+layout(location = 4) flat in uint zone;
 
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec2 outVelocity; // 0, added: the target keeps what lies behind
@@ -30,7 +31,8 @@ void main() {
     float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
     vec3 fogAt = vec3(gl_FragCoord.xy / frame.viewportSize, fogCoordinate(viewDepth) - 0.5 / float(FOG_GRID.z));
     colour *= textureLod(fogVolume, fogAt, 0.0).a;
-    colour *= waterKept(viewDepth, frame.cameraUnderwater); // UTA-0215 SS 4.3
+    // UTA-0215 SS 4.3: only a flame in the water fades, as scene.frag's surfaces.
+    colour *= zones[zone].water != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0;
     outColour = vec4(colour, 0.0);
     outVelocity = vec2(0.0);
     outEmission = vec4(colour, 0.0);

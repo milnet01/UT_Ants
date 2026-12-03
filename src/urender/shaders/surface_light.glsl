@@ -61,6 +61,16 @@ float specularShare(vec3 n, vec3 view, float roughness, vec3 direct) {
     return a2 * visibility / (denominator * denominator);
 }
 
+// The flashlight's light at `position`, highlight included. No pair or cluster
+// names it, as it moves with the camera, so each caller adds it itself.
+vec3 flashlightLight(vec3 n, vec3 surface, vec3 position) {
+    if (frame.flashlight == NONE) return vec3(0.0);
+    Light light = lights[frame.flashlight];
+    vec3 lit = lightAt(light, position, n) * (light.flicker * softShadowOf(light, position, surface));
+    if (specularOn) gatherSpecular(light, position, lit);
+    return lit;
+}
+
 // UTA-0326 SS 4.5: the direct light at a level fragment, from its chart's pairs
 // in place of its cluster's lights, each seen through the baked mask -- or the
 // shadow map, where a mover can come between. `n` is the shading normal.
@@ -99,15 +109,7 @@ vec3 chartedLight(vec3 n, vec3 surface, vec3 position, uint maskChart, vec2 mask
         }
         break;
     }
-    // No pair names the flashlight, which moves with the camera.
-    if (frame.flashlight != NONE) {
-        Light light = lights[frame.flashlight];
-        vec3 lit = lightAt(light, position, n);
-        float seen = light.flicker * softShadowOf(light, position, surface);
-        direct += lit * seen;
-        if (specularOn) gatherSpecular(light, position, lit * seen);
-    }
-    return direct;
+    return direct + flashlightLight(n, surface, position);
 }
 
 // SS 4.6: the direct light at a fragment no chart lights, from its own

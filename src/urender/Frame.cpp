@@ -1233,12 +1233,14 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     UTA_TRY(zones, Buffer::upload(*gpu, std::as_bytes(std::span(zoneRecords)), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
 
     // UTA-0263 SS 4.4: each FLAM record whose MATS record has a flame look,
-    // which ubundle's validation already guarantees of every one.
+    // which ubundle's validation already guarantees of every one. UTA-0546:
+    // with its foot's zone, as each light's above.
     std::vector<gpu::FlameInstance> flameRecords;
     if (bundle.flames)
         for (const ubundle::Flame& flame : *bundle.flames)
             if (const std::uint32_t ramp = materials->rampOf(flame.material); ramp != gpu::NONE)
-                flameRecords.push_back({flame.base, flame.width, flame.height, flame.seed, ramp, 0});
+                flameRecords.push_back({flame.base, flame.width, flame.height, flame.seed, ramp,
+                                        bundle.rooms ? ubundle::zoneAt(*bundle.rooms, flame.base, zoneCount) : 0u});
     flameCount = static_cast<std::uint32_t>(flameRecords.size());
     if (flameRecords.empty()) flameRecords.push_back(gpu::FlameInstance{});
     UTA_TRY(flames, Buffer::upload(*gpu, std::as_bytes(std::span(flameRecords)), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));

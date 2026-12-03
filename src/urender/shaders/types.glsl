@@ -233,7 +233,7 @@ struct FlameInstance {
     float height;
     uint seed;
     uint ramp;
-    uint reserved;
+    uint zone; // UTA-0546: the zone of its foot
 };
 
 #endif

@@ -108,7 +108,9 @@ takes its direct light this way:
   already special lights only (§ 4.2).
 - **Uncharted** (a mover, or the sky room): a new `specialLight` loops over the
   special range. It tests each light by distance and applies no shadow. Then
-  it adds the flashlight. The sun term is skipped.
+  it adds the flashlight. Each of these gathers its highlight, as
+  `chartedLight`'s and `clusterLight`'s lights do (UTA-0546). The sun term
+  is skipped.
 
 Every other fragment is lit as today. Probe indirect light applies to both
 (§ 3 decision 2).
