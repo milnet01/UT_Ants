@@ -1,0 +1,82 @@
+"""UTA-0537: two developer scripts refuse bad input with their own message
+instead of misbehaving. Run: python3 -I -B tests/scripts/input_checks_test.py"""
+
+import importlib.util
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+
+
+def load(name, path, extra_path=None):
+    if extra_path:
+        sys.path.insert(0, str(extra_path))
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# tile-questions draws with Pillow; the decoder under test does not. A stub
+# keeps this test runnable where Pillow is not installed.
+sys.modules.setdefault("PIL", types.SimpleNamespace(Image=None))
+tiles = load("tile_questions", ROOT / "scripts" / "tile-questions.py")
+record = load("ut_record", ROOT / "tools" / "ut-record" / "ut-record.py", ROOT / "tools" / "ut-record")
+
+# Sixty-four zeros as one LZ4 block: tests/unit/BundleTextureTest.cpp's
+# LZ4_ZEROS_64, the same bytes.
+ZEROS_64 = bytes([0x1F, 0x00, 0x01, 0x00, 0x27, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00])
+
+
+class Lz4Block(unittest.TestCase):
+    def test_a_good_block_decodes(self):
+        self.assertEqual(tiles.lz4_block(ZEROS_64, 64), bytes(64))
+
+    def test_truncated_input_is_a_value_error(self):
+        for cut in range(1, len(ZEROS_64)):
+            with self.subTest(cut=cut), self.assertRaises(ValueError):
+                tiles.lz4_block(ZEROS_64[:cut], 64)
+
+    def test_a_block_that_overruns_its_size_stops_there(self):
+        # A match of 4 + 15 + 255 * 4000 bytes from five input bytes and a few
+        # thousand 255s: refused once it passes the size, not after growing.
+        long_match = bytes([0x1F, 0x00, 0x01, 0x00]) + bytes([255]) * 4000 + bytes([0])
+        with self.assertRaisesRegex(ValueError, "more than"):
+            tiles.lz4_block(long_match, 64)
+
+
+class RunNames(unittest.TestCase):
+    def runs(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "runs.txt"
+            path.write_text(text)
+            return record.read_runs(path)
+
+    def refused(self, text):
+        with self.assertRaises(SystemExit):
+            self.runs(text)
+
+    def test_a_plain_run_reads(self):
+        runs = self.runs("run walk DM-Deck16][ 1 2 3 0\n0 W\nend 1\n")
+        self.assertEqual([run.name for run in runs], ["walk"])
+
+    def test_a_run_name_that_is_a_path_is_refused(self):
+        for name in ("../walk", "a/b", "..", "a\\b"):
+            with self.subTest(name=name):
+                self.refused(f"run {name} DM-Deck16 1 2 3 0\n0 W\nend 1\n")
+
+    def test_a_semicolon_or_query_in_a_map_name_is_refused(self):
+        for map_name in ("DM-A;B", "DM-A?game=x"):
+            with self.subTest(map_name=map_name):
+                self.refused(f"run walk {map_name} 1 2 3 0\n0 W\nend 1\n")
+
+    def test_a_semicolon_in_a_directive_is_refused(self):
+        self.refused("run walk DM-Deck16 1 2 3 0\nweapon a;b\n0 W\nend 1\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

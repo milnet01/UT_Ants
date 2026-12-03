@@ -56,6 +56,7 @@ NOTHING IN THE LIVE INSTALL IS WRITTEN: see tools/common/ut_original.py.
 import argparse
 import datetime
 import itertools
+import re
 import shutil
 import statistics
 import subprocess
@@ -109,13 +110,20 @@ class Run:
                         + [f"{t} {k}" for t, k in self.steps] + [f"end {self.end}"])
 
 
+RUN_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+
+
 def read_runs(path):
     runs, run = [], None
     for number, raw in enumerate(path.read_text().splitlines(), 1):
-        fields = raw.split("#", 1)[0].split()
+        text = raw.split("#", 1)[0]
+        fields = text.split()
         if not fields:
             continue
         where = f"{path}:{number}"
+        # UTARec.ini holds a run as one line split on ';' (Run.line).
+        if ";" in text:
+            fail(f"{where}: ';' separates a run's parts in UTARec.ini, so no field may hold one")
         if fields[0] == "run":
             if run:
                 fail(f"{where}: run {run.name} has no end")
@@ -123,6 +131,12 @@ def read_runs(path):
                 fail(f"{where}: a run line is: run <name> <map> <x> <y> <z> <yaw>")
             for value in fields[3:]:
                 float(value)
+            # The name becomes a file name and the map goes into the game's
+            # URL, where '?' starts an option (UTA-0537).
+            if not RUN_NAME.fullmatch(fields[1]):
+                fail(f"{where}: a run name is letters, digits, '_', '-' and '.', not starting with '.'")
+            if any(c in fields[2] for c in "?/\\"):
+                fail(f"{where}: a map name holds no '?', '/' or '\\'")
             run = Run(fields[1], fields[2], fields[3:])
         elif run is None:
             fail(f"{where}: a line outside a run")

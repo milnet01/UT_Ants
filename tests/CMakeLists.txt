@@ -264,6 +264,10 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME "${uta_tour_rule}"
              COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ut_tour_test.py")
     set_tests_properties("${uta_tour_rule}" PROPERTIES LABELS "unit" TIMEOUT 120)
+    set(uta_inputs_rule "UTA-0537: ut-record and tile-questions refuse bad input with their own message")
+    add_test(NAME "${uta_inputs_rule}"
+             COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/input_checks_test.py")
+    set_tests_properties("${uta_inputs_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 else()
     message(STATUS "No Python 3: the ut-tour driver's test (UTA-0065) is not registered")
 endif()

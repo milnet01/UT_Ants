@@ -74,11 +74,21 @@ def lz4_block(src, size):
     out = bytearray()
     i = 0
 
+    def byte_at(k):
+        if k >= len(src):
+            raise ValueError("LZ4 block ends mid-sequence")
+        return src[k]
+
+    def grow(n):
+        # Refused as soon as the run would pass `size`, never after growing.
+        if len(out) + n > size:
+            raise ValueError(f"LZ4 level decodes to more than {size} bytes")
+
     def length(n):
         nonlocal i
         if n == 15:
             while True:
-                byte = src[i]
+                byte = byte_at(i)
                 i += 1
                 n += byte
                 if byte != 255:
@@ -89,15 +99,19 @@ def lz4_block(src, size):
         token = src[i]
         i += 1
         literals = length(token >> 4)
+        if i + literals > len(src):
+            raise ValueError("LZ4 block ends mid-sequence")
+        grow(literals)
         out += src[i:i + literals]
         i += literals
         if i >= len(src):
             break  # the last sequence has literals only
-        offset = src[i] | src[i + 1] << 8
+        offset = byte_at(i) | byte_at(i + 1) << 8
         i += 2
         if offset == 0 or offset > len(out):
             raise ValueError("LZ4 match reaches before the start")
         match = length(token & 15) + 4
+        grow(match)
         start = len(out) - offset
         if match <= offset:
             out += out[start:start + match]
