@@ -278,7 +278,7 @@ set(GLM_BUILD_TESTS OFF)
 set(GLM_BUILD_INSTALL OFF)
 FetchContent_Declare(glm
     GIT_REPOSITORY https://github.com/g-truc/glm.git
-    GIT_TAG        1.0.3          # current release, resolved 2026-09-12
+    GIT_TAG        1.0.3          # pinned 2026-09-12; bumped by hand
     GIT_SHALLOW    TRUE
     EXCLUDE_FROM_ALL
     SYSTEM)
@@ -319,7 +319,7 @@ set(USE_F16C OFF)
 set(USE_FMADD OFF)
 FetchContent_Declare(JoltPhysics
     GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
-    GIT_TAG        v5.6.0         # current release, resolved 2026-11-10
+    GIT_TAG        v5.6.0         # pinned 2026-11-10; bumped by hand
     GIT_SHALLOW    TRUE
     SOURCE_SUBDIR  Build
     EXCLUDE_FROM_ALL
@@ -332,7 +332,7 @@ FetchContent_MakeAvailable(JoltPhysics)
 # builds the static library alone, with no program and no install rules.
 FetchContent_Declare(lz4
     GIT_REPOSITORY https://github.com/lz4/lz4.git
-    GIT_TAG        v1.11.1        # current release, resolved 2026-11-25
+    GIT_TAG        v1.11.1        # pinned 2026-11-25; bumped by hand
     GIT_SHALLOW    TRUE
     SOURCE_SUBDIR  build/cmake
     EXCLUDE_FROM_ALL
@@ -366,7 +366,7 @@ if(UTA_BUILD_CLIENT)
     set(SDL_INSTALL OFF)
     FetchContent_Declare(SDL3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-        GIT_TAG        release-3.4.16 # current release, resolved 2026-09-14
+        GIT_TAG        release-3.4.16 # pinned 2026-09-14; bumped by hand
         GIT_SHALLOW    TRUE
         EXCLUDE_FROM_ALL
         SYSTEM)

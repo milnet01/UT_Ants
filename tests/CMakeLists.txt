@@ -4,7 +4,7 @@ include(FetchContent)
 # installed and must still be able to run the suite, which is S7.
 FetchContent_Declare(Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG        v3.16.0        # current release, resolved 2026-09-03
+    GIT_TAG        v3.16.0        # pinned 2026-09-03; bumped by hand
     GIT_SHALLOW    TRUE
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(Catch2)
