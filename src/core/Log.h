@@ -42,7 +42,8 @@ enum class LogLevel : std::uint8_t {
 [[nodiscard]] std::string_view logLevelName(LogLevel level) noexcept;
 
 /// `text` safe to put on one line of a log or a terminal (CWE-117): each
-/// control byte becomes `\xNN`. Message text carries filesystem paths and
+/// control byte, C1 controls included, and each byte outside a valid UTF-8
+/// letter becomes `\xNN`. Message text carries filesystem paths and
 /// bytes out of somebody else's package -- a map's own file name among them --
 /// so an embedded newline could forge a line and an escape sequence could
 /// rewrite the terminal or hide the very message being reported.

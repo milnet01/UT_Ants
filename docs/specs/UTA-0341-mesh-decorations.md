@@ -71,8 +71,11 @@ UT99's zero):
 1. its class resolves and descends from `engine.decoration`;
 2. `DrawType` is 2, `DT_Mesh`;
 3. `bHidden` is false;
-4. `Mesh` names a `LodMesh` export that reads (§ 4.2). The lookup passes
-   over a class export of the same name: SpVale's `SPWheel` is both.
+4. `Mesh` names a `LodMesh` export that reads (§ 4.2) and holds a frame.
+   The lookup passes over a class export of the same name: SpVale's
+   `SPWheel` is both. A mesh with `FrameVerts` but no `AnimFrames` reads,
+   since its vertex count is their product, and has nothing to draw
+   (UTA-0531).
 
 An actor failing item 4 is skipped and named in the bake report's
 `skippedProps`, with the reason. It never refuses the map.

@@ -312,6 +312,23 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   materials, this showed on metals without a map: their glint was smaller
   and brighter than intended.
 
+### Security
+
+- **A map, bundle or recipe built to cause trouble is refused, not obeyed.**
+  A crafted file could make baking hang, take far more memory than its size,
+  or crash; each such case found in the 2026-12-03 review now refuses the file
+  or skips the one broken part, and the rest of the map bakes as before.
+  (UTA-0530, UTA-0531, UTA-0532, UTA-0533, UTA-0534)
+
+- **Names inside map files can no longer play tricks on your terminal.**
+  A name holding a hidden control sequence is shown escaped in messages and
+  the log, so it cannot change or clear what the terminal shows.
+  (UTA-0535, UTA-0536)
+
+- **Security problems can be reported privately.**
+  `SECURITY.md` says what UT_Ants trusts and checks, and how to report a
+  problem through GitHub without making it public. (UTA-0598)
+
 ## [0.1.0] - 2026-11-04
 
 **Theme:** Bake and render.
