@@ -18,9 +18,9 @@ glyph.
 ## Upstream
 
 - **Repository:** <https://github.com/nothings/stb>
-- **Commit:** `2c980bb59875b0d32144a71867fbdebb2f77cd20` (2026-08-02)
-- **Header version:** `stb_image_write - v1.16`
-- **Retrieved:** 2026-09-20
+- **Commit:** `6b5799bae8a1fe3792691ef4b72ae26434c3e799` (2026-11-19)
+- **Header versions:** `stb_image_write - v1.19`, `stb_image - v2.34`
+- **Retrieved:** 2026-12-03
 
 A vendored copy *is* its own pin, so there is no version to bump; this file
 is what says which copy it is. Nothing in the build reads it — neither
@@ -30,9 +30,9 @@ this copy has gone stale is a question somebody asks by hand.
 
 ### What landed, and its checksum
 
-    cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05  stb_image_write.h
-    594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3  stb_image.h
-    bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63  LICENSE
+    5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b  stb_image_write.h
+    dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020  stb_image.h
+    eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7  LICENSE
 
 ## Licence
 
@@ -69,15 +69,15 @@ the viewer's capture path and by `map-pic` (`UTA-0316`), which write a debug
 folder and a map's own picture, and contribute nothing to a bundle. So
 `ADR-0002`'s ground — one map, recipe and baker version hashing to one bundle on any machine — is not in question here.
 
-**It is worth stating anyway, because the answer is stronger than the rule
-needs.** Measured over the vendored copy at the commit above, the only libm
-names appearing anywhere in the file are `ceilf` and `floorf`, and both
-occurrences sit inside a **commented-out** line of the JPEG path, beside
-upstream's own note that they are *"not needed here anyway"*. So the
-compiled copy calls no maths library function at all, and the PNG path —
-the only path this project uses — is integer throughout.
+**It is worth stating anyway.** Measured 2026-12-03 with `nm -u` on the
+compiled `apps/ut-ants/Png.cpp.o` (GCC 14, Release), the encoder calls one
+maths library function, `frexpf`, from the Radiance HDR writer, which v1.19
+no longer leaves out under `STBI_WRITE_NO_STDIO`. Nothing here writes HDR,
+and `frexp` is exact on every platform. The only other libm names in the
+file, `ceilf` and `floorf`, sit in a commented-out line of the JPEG path.
+The PNG path — the only path this project uses — is integer throughout.
 
 **The decoder is in the baker**, so for it the rule binds. Measured
-2026-12-01 with `nm -u` on the compiled `Png.cpp.o` (GCC 14, Release): it
+2026-12-03 with `nm -u` on the compiled `Png.cpp.o` (GCC 14, Release): it
 calls `malloc`, `realloc`, `free`, `memcpy`, `memmove`, `memset` and
 `strlen`, and no maths library function.
