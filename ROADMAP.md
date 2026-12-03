@@ -22971,6 +22971,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   gamma-encoded (as Config::linearOutput does). Choice: draw the capture
   at scale 1, or document it as clipped. apps/ut-ants/main.cpp's "output
   stage off" comment follows that choice.
+  2026-12-03: the user chose to document the clamped linear capture rather
+  than redraw it at scale 1; comments now say so (e072e24). Nothing waits.
   **Layman:** Fixes three small mistakes in how the game draws each frame, one of which can spoil the raw-light screenshots used for tuning.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
