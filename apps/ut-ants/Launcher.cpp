@@ -295,12 +295,13 @@ private:
         notesReadable_ = true;
         marksReadable_ = true;
         if (map == nullptr) return;
+        std::string unread; // both failures are shown, not just the last
         if (auto read = readMarks(paths_.marks, name)) {
             marks_[shown_[selection_]] = std::move(*read);
         } else {
             marksReadable_ = false; // editing would write over marks this could not see
-            status_ = "The marks could not be read, so they are not editable: " +
-                      std::string(read.error().message());
+            unread = "The marks could not be read, so they are not editable: " +
+                     std::string(read.error().message());
         }
         if (auto read = readNotes(paths_.notes, name)) {
             notes_ = std::move(*read);
@@ -308,9 +309,11 @@ private:
         } else {
             // Editing would write empty notes over the ones that are there.
             notesReadable_ = false;
-            status_ = "The notes could not be read, so they are not editable: " +
+            if (!unread.empty()) unread += " ";
+            unread += "The notes could not be read, so they are not editable: " +
                       std::string(read.error().message());
         }
+        if (!unread.empty()) status_ = std::move(unread);
     }
 
     void move(long by) {
@@ -832,7 +835,10 @@ int runLauncher(const Options& options) {
         std::cerr << "ut-ants: SDL did not start: " << SDL_GetError() << "\n";
         return EXIT_FAILED;
     }
-    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::cerr << "ut-ants: gamepads are off: " << SDL_GetError() << "\n";
+    // UTA-0474: --no-gamepad leaves the subsystem off here too, so no
+    // gamepad is opened or announced to handle().
+    if (options.gamepads && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+        std::cerr << "ut-ants: gamepads are off: " << SDL_GetError() << "\n";
 
     int width = 1280, height = 720;
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
