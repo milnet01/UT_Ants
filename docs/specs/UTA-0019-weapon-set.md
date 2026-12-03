@@ -665,8 +665,10 @@ giving 1.
 
 - **INV-1** — A set file is strict. An unknown key, an unknown section,
   a repeated key, a missing required key, an out-of-range value, a key
-  of another archetype, and a reference to a missing name are each
-  refused with `MalformedData` naming the line.
+  of another archetype, a reference to a missing name, and § 4's
+  cross-key rules (a split chain that comes back round,
+  `shot-down-radius` beside `combo`, a throwing weapon's alt other
+  than a teleport) are each refused with `MalformedData` naming the line.
   *Test:* `WeaponSetTest.cpp`, one case per refusal.
   *Breaks when:* the parser skips what it does not know.
 

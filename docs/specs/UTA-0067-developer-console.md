@@ -146,8 +146,9 @@ there and clears its velocity.
 While the console is open, key presses go to the typed line, not to
 `Input`: `SDL_StartTextInput` on opening, `SDL_StopTextInput` on closing,
 and `Viewer::handle` hands each key press to `Console::key` first, passing
-it to `input.keyDown` only where that returns false. Mouse look and held
-keys stop with it: the frame reads no keys while it is open.
+it to `input.keyDown` only where that returns false. Mouse look, held
+keys and the gamepad stop with it: the frame reads no keys, sticks,
+triggers or gamepad buttons while it is open.
 Enter runs the line; Backspace deletes a character; Escape closes the
 console and does not quit; grave closes it.
 

@@ -222,8 +222,8 @@ both. The fly camera has neither.
   commands, tick for tick, with both assists on as with both off, and
   its player's state is identical after each tick.
   *Test:* `tests/unit/ClientWalkerTest.cpp`, the same frames fed to two
-  walkers; each tick compares `stateHash` and the body's aim, since a
-  shot that hits nothing leaves no trace in the hash.
+  walkers; each tick compares `stateHash`, which covers the body's
+  aim (UTA-0563), and the aim itself.
   *Breaks when:* the tip is written into `pitch_` or a command's
   `pitch` (the shot would follow the tipped view, failing **S2**).
 

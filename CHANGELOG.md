@@ -277,6 +277,22 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Game and viewer fixes from the 2026-12-03 review** (UTA-0547, UTA-0548, UTA-0549, UTA-0550, UTA-0551, UTA-0552, UTA-0563, UTA-0564, UTA-0565)
+  `ut-ants` now keeps a log, `ut-ants.log`, in `~/.local/state/ut-ants/`
+  on Linux and `%LOCALAPPDATA%\UT_Ants\logs\` on Windows, and the tools
+  print their log lines on standard error. The Pulse Gun's beam stops
+  humming when its ammo runs out; a shock combo spends 2 ammo on top of the
+  shot, and none when fewer are left; the second gun's first shot flies
+  straight. Teleporters and jump pads give the same result with every
+  compiler, and a body sliding past a pillar's edge no longer stops dead.
+  The launcher honours `--no-gamepad`. In the viewer, an open console
+  takes gamepad input too, a minimised window still reads a typed `quit`,
+  `where` no longer reports a leftover view tilt after `goto`, and an
+  actor whose ambient sound is a bare name stays silent. A weapons file
+  that does not read back the same, or loops its splits, is fixed or
+  refused; a dead zone of 1 no longer breaks the sticks; and a broken sound
+  sample plays as silence. Every map must be baked again.
+
 - **Drawing fixes from the 2026-12-03 review** (UTA-0544, UTA-0545, UTA-0546, UTA-0562)
   Surfaces with their own special lighting now shine under highlights like
   every other surface. From under water, glass no longer shows the sky, and
