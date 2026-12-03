@@ -1513,7 +1513,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     UTA_TRY(ubundle::Geometry geometry, naming(buildGeometry(model, lookup, zones.size(), omitted, &sway,
                                                              &rooms.map, hiding.covers),
                                                mapName));
-    std::vector<TileQuestion> tileQuestions = judgeTileKinds(materials, tileSurfaces(model, lookup), tileLimits);
+    std::vector<TileQuestion> tileQuestions = judgeTileKinds(materials, tileSurfaces(model, lookup, omitted), tileLimits);
 
     // Two steps ask the drawn surfaces what blocks a ray, so they share one
     // SurfaceRays, and the "strips" phase times both.

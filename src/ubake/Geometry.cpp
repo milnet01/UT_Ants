@@ -132,10 +132,8 @@ double uncoveredArea(const Flat& subject, std::vector<Flat> covers) {
     return area;
 }
 
-/// UTA-0310 SS 4.3 step 3a: the nodes UT99 does not draw because invisible
-/// zone portals in their coplanar chain cover them, with an open zone on both
-/// sides. Measured in the original client, not read from its source -- the
-/// cases are tests/unit/BakeGeometryTest.cpp's.
+} // namespace
+
 std::vector<bool> hiddenBehindPortals(const upkg::Model& model) {
     const std::size_t count = model.nodes.size();
     std::vector<bool> hidden(count, false);
@@ -212,6 +210,8 @@ std::vector<bool> hiddenBehindPortals(const upkg::Model& model) {
     }
     return hidden;
 }
+
+namespace {
 
 /// How a point of one node's surface becomes a vertex.
 struct Mapping {

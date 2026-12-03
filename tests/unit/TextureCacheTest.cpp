@@ -191,6 +191,45 @@ TEST_CASE("UTA-0148: trim removes the least recently used files until under the 
     CHECK(fs::exists(fileA));
 }
 
+TEST_CASE("UTA-0148: trim removes only the cache's own entries", "[ubake]") {
+    // Cap 0 trims every entry; files the cache did not name stay, older though
+    // they are: a .tex loose at the top and beside an entry; an entry's name
+    // under a parent that is not its first two digits, and one level too
+    // deep; and beside it, a digit too many, one that is not hex, and another
+    // extension.
+    const TempDir dir;
+    const fs::path root = dir.path() / "cache";
+    TextureCache cache(root, 0);
+    cache.store(textureCacheKey("a", picture(1), {}), material("a", std::byte{1}));
+    const std::vector<fs::path> entries = filesUnder(root);
+    REQUIRE(entries.size() == 1);
+    const fs::path entry = entries[0];
+    const std::string name = entry.filename().string();
+    const std::string otherParent = name.starts_with("00") ? "01" : "00";
+    const std::string digits = name.substr(0, 64);
+    const fs::path beside = entry.parent_path();
+    const std::vector<fs::path> foreign = {root / "notes.tex",
+                                           beside / "notes.tex",
+                                           root / otherParent / name,
+                                           beside / name.substr(0, 2) / name,
+                                           beside / (digits + "0.tex"),
+                                           beside / (digits.substr(0, 63) + "g.tex"),
+                                           beside / (digits + ".bak")};
+    const auto old = fs::file_time_type::clock::now() - std::chrono::hours(100);
+    for (const fs::path& path : foreign) {
+        fs::create_directories(path.parent_path());
+        std::ofstream(path, std::ios::binary) << "the user's";
+        fs::last_write_time(path, old);
+    }
+
+    cache.trim();
+    CHECK_FALSE(fs::exists(entry));
+    for (const fs::path& path : foreign) {
+        INFO(path.string());
+        CHECK(fs::exists(path));
+    }
+}
+
 TEST_CASE("UTA-0148: a stored map whose blocks do not fit its fields is not served", "[ubake]") {
     const TempDir dir;
     TextureCache cache(dir.path());

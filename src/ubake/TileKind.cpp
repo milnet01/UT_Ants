@@ -194,7 +194,8 @@ std::array<std::byte, 32> pictureHash(const umat::Image& rgba) {
 }
 
 std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model& model,
-                                                              const MaterialLookup& materials) {
+                                                              const MaterialLookup& materials,
+                                                              std::span<const std::uint32_t> omitted) {
     struct Gathered {
         const SurfaceMaterial* made = nullptr;
         double uMin = INFINITY, uMax = -INFINITY, vMin = INFINITY, vMax = -INFINITY;
@@ -208,10 +209,14 @@ std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model&
         double pieceExtent = 0;
     };
     std::map<std::int32_t, Gathered> bySurf; // ascending, so the result does not depend on node order
-    for (const upkg::BspNode& node : model.nodes) {
+    const std::vector<bool> hidden = hiddenBehindPortals(model);
+    for (std::size_t n = 0; n < model.nodes.size(); ++n) {
+        const upkg::BspNode& node = model.nodes[n];
         if (node.numVertices < 3 || !within(node.iSurf, model.surfs.size())) continue;
         const upkg::BspSurf& surf = model.surfs[static_cast<std::size_t>(node.iSurf)];
         if ((surf.polyFlags & PF_INVISIBLE) != 0 || surf.texture.kind() == upkg::ObjectReferenceKind::Null) continue;
+        // Nor one buildGeometry leaves out: hidden by portals (step 3a), or omitted.
+        if (hidden[n] || std::ranges::binary_search(omitted, static_cast<std::uint32_t>(node.iSurf))) continue;
         if (node.iVertPool < 0 || static_cast<std::size_t>(node.iVertPool) + node.numVertices > model.verts.size())
             continue;
         if (!within(surf.pBase, model.points.size()) || !within(surf.vNormal, model.vectors.size())
@@ -227,6 +232,12 @@ std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model&
             else points.push_back(toDouble(model.points[static_cast<std::size_t>(point)]));
         }
         if (!inRange) continue;
+        // buildGeometry's step 5: no area along its surface's normal draws nothing.
+        const Vec along = toDouble(model.vectors[static_cast<std::size_t>(surf.vNormal)]);
+        double facing = 0;
+        for (std::size_t k = 1; k + 1 < points.size(); ++k)
+            facing += dot(cross(minus(points[k], points[0]), minus(points[k + 1], points[0])), along);
+        if (facing == 0) continue;
         Gathered& g = bySurf[node.iSurf];
         g.made = made;
         const Vec base = toDouble(model.points[static_cast<std::size_t>(surf.pBase)]);

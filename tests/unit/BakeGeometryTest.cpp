@@ -12,6 +12,7 @@
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
 
 #include "ubake/Geometry.h"
+#include "ubake/TileKind.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -593,6 +594,32 @@ TEST_CASE("UTA-0310: a sheet an invisible portal covers between two open zones i
     CHECK(vertices(scene(square(0), PF_PORTAL | PF_INVISIBLE, square(8), {2, 3})) == 4);
     // A portal that is itself drawn hides nothing: both are drawn.
     CHECK(vertices(scene(square(0), PF_PORTAL, square(0), {2, 3})) == 8);
+}
+
+TEST_CASE("UTA-0277 SS 4.2 step 1: the tile surfaces are the surfaces GEOM draws", "[ubake][geom][tilekind]") {
+    // One square drawn, beside three nodes GEOM skips: one omitted as a flame
+    // sheet is, one with no area along its normal, and one an invisible portal
+    // covers between two open zones (UTA-0310).
+    constexpr std::uint32_t PF_NOT_SOLID = 0x00000008u;
+    Scene scene;
+    scene.add(square(0), 0, 1);
+    scene.add(square(0), 0, 2);
+    scene.add({at(0, 0, 0), at(0, 64, 0), at(0, 64, 64), at(0, 0, 64)}, 0, 3);
+    const std::size_t portal = scene.add(square(8), PF_PORTAL | PF_INVISIBLE, 4);
+    const std::size_t sheet = scene.add(square(8), PF_NOT_SOLID, 5);
+    for (uta::upkg::BspNode& node : scene.model.nodes) node.iPlane = -1;
+    scene.model.nodes[portal].iZone = {2, 3};
+    scene.model.nodes[portal].iPlane = static_cast<std::int32_t>(sheet);
+    scene.model.nodes[sheet].iZone = {2, 3};
+    const std::vector<std::uint32_t> omitted = {1};
+
+    Stub stub;
+    const auto geometry = buildGeometry(scene.model, stub.lookup(), ZONES, omitted);
+    REQUIRE(geometry.has_value());
+    REQUIRE(geometry->vertices.size() == 4); // the fixture's own check: only texture 1 is drawn
+    const auto surfaces = uta::ubake::tileSurfaces(scene.model, stub.lookup(), omitted);
+    CHECK(surfaces.size() == 1);
+    CHECK(surfaces.contains("t1"));
 }
 
 TEST_CASE("UTA-0364: the area overlapping portals share is counted once", "[ubake][geom][portal]") {

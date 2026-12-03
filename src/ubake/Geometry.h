@@ -148,4 +148,10 @@ struct Cover {
                                                       const umap::RoomMap* rooms = nullptr,
                                                       std::span<const Cover> covers = {});
 
+/// UTA-0310 SS 4.3 step 3a: per node, whether UT99 leaves it undrawn because
+/// invisible zone portals in its coplanar chain cover it, with an open zone on
+/// both sides. Measured in the original client, not read from its source --
+/// the cases are tests/unit/BakeGeometryTest.cpp's.
+[[nodiscard]] std::vector<bool> hiddenBehindPortals(const upkg::Model& model);
+
 } // namespace uta::ubake

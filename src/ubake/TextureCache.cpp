@@ -22,10 +22,17 @@ namespace {
 constexpr std::uint32_t FILE_VERSION = 1;
 constexpr std::array<char, 4> MAGIC = {'U', 'T', 'A', 'T'};
 
-// Every field umat::generate reads must enter the key, or a changed setting is
-// served an old material. A new MaterialSettings field fails this first.
-static_assert(sizeof(umat::MaterialSettings) == 12,
-              "a MaterialSettings field was added or changed: put it in textureCacheKey");
+/// Whether `path`, `depth` directories below the cache's, is a name pathOf
+/// gives: 64 hex digits and ".tex", in the directory its first two digits name.
+/// trim removes nothing else, so other files under the directory are safe.
+bool isEntry(const std::filesystem::path& path, int depth) {
+    const std::string name = path.filename().string();
+    constexpr std::size_t DIGITS = 64;
+    return depth == 1 && name.size() == DIGITS + 4 && name.ends_with(".tex")
+           && std::ranges::all_of(name.substr(0, DIGITS),
+                                  [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })
+           && path.parent_path().filename() == name.substr(0, 2);
+}
 
 void addU32(Sha256& hash, std::uint32_t value) {
     std::array<std::byte, 4> bytes{};
@@ -163,12 +170,16 @@ TextureCacheKey textureCacheKey(std::string_view id, const umat::Image& base,
     addU32(hash, base.channels);
     addU32(hash, static_cast<std::uint32_t>(base.pixels.size()));
     hash.add(base.pixels);
-    addU32(hash, settings.requestedUpscale);
-    addU32(hash, settings.metallic ? 1u : 0u);
-    addU32(hash, settings.baseRoughness);
-    addU32(hash, settings.emissive ? 1u : 0u);
-    addU32(hash, settings.emissiveThreshold);
-    addU32(hash, settings.parallaxDepth);
+    // Every field umat::generate reads must enter the key, or a changed
+    // setting is served an old material. The binding names every field, so a
+    // new one does not compile until it is named here too.
+    const auto& [requestedUpscale, metallic, baseRoughness, emissive, emissiveThreshold, parallaxDepth] = settings;
+    addU32(hash, requestedUpscale);
+    addU32(hash, metallic ? 1u : 0u);
+    addU32(hash, baseRoughness);
+    addU32(hash, emissive ? 1u : 0u);
+    addU32(hash, emissiveThreshold);
+    addU32(hash, parallaxDepth);
     return hash.finish();
 }
 
@@ -215,7 +226,7 @@ void TextureCache::trim() {
     std::error_code error;
     for (auto it = std::filesystem::recursive_directory_iterator(directory_, error);
          !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
-        if (!it->is_regular_file(error) || it->path().extension() != ".tex") continue;
+        if (!it->is_regular_file(error) || !isEntry(it->path(), it.depth())) continue;
         // One error_code each: file_size clears the code on success, which hid
         // a failed time read (review-code 2026-10-15).
         std::error_code timeError, sizeError;

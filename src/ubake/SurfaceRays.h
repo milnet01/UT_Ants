@@ -42,7 +42,9 @@ public:
     SurfaceRays(const ubundle::Geometry& geometry, std::uint32_t passes);
 
     /// Whether a hit on a triangle is a hole light passes through: its number
-    /// in GEOM, and the hit's weights of its second and third corners.
+    /// in GEOM, and the hit's weights of its second and third corners. It
+    /// casts no ray through any SurfaceRays: a walk keeps one stack a thread,
+    /// which a ray cast mid-walk would overwrite.
     using Hole = std::function<bool(std::size_t triangle, double u, double v)>;
 
     struct Hit {

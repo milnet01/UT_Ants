@@ -86,7 +86,8 @@ struct AtlasSize {
 
 /// The atlas width: from FIRST_ATLAS_WIDTH, doubled until its square holds
 /// `area`, then until `pack(width)` -- a shelve -- fits a square, stopping at
-/// `limit`. With nothing to pack (`empty`) it stays where the area put it.
+/// `limit`, or at the first width past a limit doubling never meets. With
+/// nothing to pack (`empty`) it stays where the area put it.
 template <typename Pack>
 AtlasSize widthFor(std::uint64_t area, std::uint32_t limit, bool empty, Pack&& pack) {
     AtlasSize atlas{FIRST_ATLAS_WIDTH, 0};
@@ -94,7 +95,7 @@ AtlasSize widthFor(std::uint64_t area, std::uint32_t limit, bool empty, Pack&& p
     for (;;) {
         atlas.height = pack(atlas.width);
         if (atlas.height != 0 && atlas.height <= atlas.width) break;
-        if (empty || atlas.width == limit) break;
+        if (empty || atlas.width >= limit) break;
         atlas.width *= 2;
     }
     return atlas;

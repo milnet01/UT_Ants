@@ -13,6 +13,7 @@
 #include "core/Jobs.h"
 #include "support/UnrealPackageBuilder.h"
 #include "ubake/Bake.h"
+#include "ubake/Charts.h"
 #include "ubundle/Bundle.h"
 #include "umat/Library.h"
 #include "umat/Material.h"
@@ -23,6 +24,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <string>
 #include <utility>
@@ -552,6 +554,53 @@ TEST_CASE("INV-5: a mover beyond the light whose key carries it between marks th
     CHECK(floorMark(keyed) == 0);
 }
 
+TEST_CASE("INV-5: a mover keyed away at key 0 still reaches from its own location", "[ubake][shadowmask]") {
+    // Between at its own location; KeyPos[0] carries it beyond the light. The
+    // base placement is an entry of its own, which key 0 does not replace.
+    Bundle keyed;
+    keyed.movers = std::vector{cubeMover(7, {256, 256, 100})};
+    uta::ubundle::Placements placements;
+    uta::ubundle::ActorPlacement actor;
+    actor.exportIndex = 7;
+    uta::ubundle::PropertyRecord key;
+    key.name = "KeyPos";
+    key.arrayIndex = 0;
+    key.kind = uta::ubundle::ValueKind::Vector;
+    key.value = std::array<float, 3>{0, 0, 300};
+    actor.properties.push_back(key);
+    placements.actors.push_back(actor);
+    keyed.placements = placements;
+    CHECK(floorMark(keyed) == 1);
+}
+
+TEST_CASE("INV-5: a mover's turn plus its key's wraps as a UT rotation does", "[ubake][shadowmask]") {
+    // The rolled mover below, rolled by INT32_MAX (-1 a turn) plus a key of
+    // 16385: a quarter roll once wrapped, which carries the box between. A
+    // Release build wraps either way; the sanitizer build reports the signed
+    // overflow an int32 add makes (docs/build-and-test.md).
+    uta::ubundle::MoverShape mover;
+    mover.exportIndex = 7;
+    mover.location = {256, 256, 250};
+    mover.rotation = {0, 0, std::numeric_limits<std::int32_t>::max()};
+    Scene scene;
+    addBox(scene, {-10, 140, -10}, {10, 160, 10});
+    mover.geometry = finish(std::move(scene));
+    Bundle keyed;
+    keyed.movers = std::vector{mover};
+    uta::ubundle::Placements placements;
+    uta::ubundle::ActorPlacement actor;
+    actor.exportIndex = 7;
+    uta::ubundle::PropertyRecord key;
+    key.name = "KeyRot";
+    key.arrayIndex = 1;
+    key.kind = uta::ubundle::ValueKind::Rotator;
+    key.value = std::array<std::int32_t, 3>{0, 0, 16385};
+    actor.properties.push_back(key);
+    placements.actors.push_back(actor);
+    keyed.placements = placements;
+    CHECK(floorMark(keyed) == 1);
+}
+
 TEST_CASE("INV-5: a rolled mover is placed by UTA-0119 SS 4.5's roll", "[ubake][shadowmask]") {
     // A box 150 out along the mover's own Y, the mover 50 above the light.
     // R's second row is (0, c, s), so a quarter roll carries +Y to -Z: the
@@ -671,6 +720,34 @@ TEST_CASE("INV-6: pairs past the limit squared bake coarser within the limit", "
     CHECK(mask->texelSize >= 2 * start);
     CHECK(mask->width <= limit);
     CHECK(mask->height <= limit);
+}
+
+TEST_CASE("INV-6: a width that doubling never brings to the limit stops past it", "[ubake][shadowmask]") {
+    // Nothing fits, so only the limit stops the doubling.
+    std::vector<std::uint32_t> widths;
+    const auto atlas = uta::ubake::charts::widthFor(0, 100, false, [&widths](std::uint32_t width) {
+        widths.push_back(width);
+        REQUIRE(widths.size() < 40); // else the width doubles until it wraps to 0
+        return std::uint64_t{0};
+    });
+    CHECK(atlas.width == 128);
+    CHECK(widths == std::vector<std::uint32_t>{64, 128});
+}
+
+TEST_CASE("INV-6: an atlas limit that is not a power of two from 64 to the bundle's is refused",
+          "[ubake][shadowmask]") {
+    Scene scene;
+    addQuad(scene, {0, 0, 0}, {256, 0, 0}, {256, 256, 0}, {0, 256, 0}, {0, 0, 1});
+    addBox(scene, {120, 120, 40}, {136, 136, 60});
+    const Bundle bundle = bundleOf(finish(std::move(scene)), {pointLight({128, 128, 200})});
+    JobSystem jobs(2);
+    const std::uint32_t limit =
+        GENERATE(std::uint32_t{0}, std::uint32_t{32}, std::uint32_t{100}, 2 * uta::ubundle::SHADOW_MASK_ATLAS_LIMIT);
+    INFO(limit);
+    const auto mask = bakeShadowMask(bundle, jobs, 1.0f, {}, limit);
+    REQUIRE_FALSE(mask.has_value());
+    CHECK(mask.error().code() == uta::ErrorCode::InvalidArgument);
+    CHECK(bakeShadowMask(bundle, jobs, 1.0f, {}, 64).has_value());
 }
 
 TEST_CASE("INV-7: the mask is the same at 1 and 2 and 4 workers", "[ubake][shadowmask]") {

@@ -13,6 +13,7 @@
 #include "ubake/SurfaceRays.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -118,7 +119,6 @@ std::vector<Box> moverReaches(const ubundle::Bundle& bundle) {
     for (const ubundle::MoverShape& mover : *bundle.movers) {
         if (mover.still != 0) continue; // UTA-0439 SS 4.3: it is in the charted geometry instead
         std::map<std::uint32_t, std::pair<Vec3, std::array<std::int32_t, 3>>> keys;
-        keys.try_emplace(0); // the base position: the mover reaches from where it stands
         if (bundle.placements)
             for (const ubundle::ActorPlacement& actor : bundle.placements->actors) {
                 if (actor.exportIndex != mover.exportIndex) continue;
@@ -132,12 +132,18 @@ std::vector<Box> moverReaches(const ubundle::Bundle& bundle) {
             }
         Box box;
         const Vec3 base = toVec(mover.location);
-        for (const auto& [index, key] : keys) {
+        const auto place = [&](const Vec3& offset, const std::array<std::int32_t, 3>& turn) {
+            // The map's own values, so the turn wraps as a UT rotation does
+            // rather than overflowing, as Lamps.cpp's does.
             std::array<std::int32_t, 3> rotation = mover.rotation;
-            for (std::size_t axis = 0; axis < 3; ++axis) rotation[axis] += key.second[axis];
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                rotation[axis] = static_cast<std::int32_t>(static_cast<std::uint32_t>(rotation[axis])
+                                                           + static_cast<std::uint32_t>(turn[axis]));
             for (const ubundle::GeometryVertex& vertex : mover.geometry.vertices)
-                box.add(placed(base + key.first, rotation, mover.postScale, toVec(vertex.position)));
-        }
+                box.add(placed(base + offset, rotation, mover.postScale, toVec(vertex.position)));
+        };
+        place(Vec3{0, 0, 0}, {}); // the base position, whatever key 0 holds: the mover reaches from where it stands
+        for (const auto& [index, key] : keys) place(key.first, key.second);
         if (box.min.x > box.max.x) continue; // a shape with no vertex reaches nothing
         box.min = box.min - Vec3{MOVER_PAD, MOVER_PAD, MOVER_PAD};
         box.max = box.max + Vec3{MOVER_PAD, MOVER_PAD, MOVER_PAD};
@@ -370,6 +376,14 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
     if (!(texelSize > 0.0f) || !std::isfinite(texelSize))
         return fail(ErrorCode::InvalidArgument,
                     "shadow mask: a texel size must be positive and finite, not " + std::to_string(texelSize));
+    // The width doubles from FIRST_ATLAS_WIDTH, so only a power of two from
+    // there stops it at the limit, and SMSK refuses a width past its own.
+    if (atlasLimit < charts::FIRST_ATLAS_WIDTH || atlasLimit > ubundle::SHADOW_MASK_ATLAS_LIMIT
+        || !std::has_single_bit(atlasLimit))
+        return fail(ErrorCode::InvalidArgument,
+                    "shadow mask: an atlas limit must be a power of two from " + std::to_string(charts::FIRST_ATLAS_WIDTH)
+                        + " to " + std::to_string(ubundle::SHADOW_MASK_ATLAS_LIMIT) + ", not "
+                        + std::to_string(atlasLimit));
     // UTA-0439 SS 4.3: GEOM, and each still mover after it, placed.
     const std::optional<ubundle::Geometry> charted =
         bundle.movers ? chartedGeometry(*bundle.geometry, *bundle.movers) : std::nullopt;

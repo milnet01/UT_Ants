@@ -56,6 +56,8 @@ using Cutouts = std::map<std::string, Cutout, std::less<>>;
 
 /// As above, starting from `texelSize` and fitting `atlasLimit`, so a test
 /// reaches the coarsening rule without baking a full-sized atlas.
+/// InvalidArgument for a limit that is not a power of two from
+/// charts::FIRST_ATLAS_WIDTH to SHADOW_MASK_ATLAS_LIMIT.
 [[nodiscard]] Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs,
                                                          float texelSize, const Cutouts& cutouts = {},
                                                          std::uint32_t atlasLimit = ubundle::SHADOW_MASK_ATLAS_LIMIT);

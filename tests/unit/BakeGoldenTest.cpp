@@ -202,9 +202,12 @@ namespace {
 // 86: UTA-0542 leaves a mover's surfaces unswayed, counts every face in a
 // prop's normals and reads a non-finite actor vector part as 0; the digest
 // moved.
-constexpr std::uint32_t RECORDED_UNDER = 86;
+// 87: UTA-0543 keeps a mover's own location in its reach whatever key 0
+// holds, and asks tile questions of drawn surfaces alone. The fixture has
+// neither case, so only BAKR, which names the revision, moved the digest.
+constexpr std::uint32_t RECORDED_UNDER = 87;
 constexpr std::string_view GOLDEN =
-    "18f0e8b29066fd85846dcbf102cfec2d11dc1244f630819fdd8c2b196299a28d";
+    "2f9b745948a6934d6ab5b7923fbe85d408a23c9c1ba823a6d87eabd6ab5e0621";
 
 } // namespace
 

@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <span>
 #include <string>
 
 namespace uta::ubake {
@@ -71,10 +72,12 @@ struct TileSurfaces {
     double extent = 0;
 };
 
-/// Per material id, over the level Model's drawn surfaces; a surface is every
-/// node sharing its `iSurf`. Runs after buildGeometry, which has refused a
-/// node whose index leaves its table, so such a node is skipped here.
+/// Per material id, over the level Model's surfaces buildGeometry draws given
+/// `omitted`; a surface is every node sharing its `iSurf`. Runs after
+/// buildGeometry, which has refused a node whose index leaves its table, so
+/// such a node is skipped here.
 [[nodiscard]] std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model& model,
-                                                                            const MaterialLookup& materials);
+                                                                            const MaterialLookup& materials,
+                                                                            std::span<const std::uint32_t> omitted);
 
 } // namespace uta::ubake
