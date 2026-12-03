@@ -408,7 +408,8 @@ Result<std::vector<std::byte>> write(const Bundle& bundle) {
     };
     std::vector<Section> sections;
     // An encoder refuses a count its u32 cannot hold (UTA-0223); the first
-    // refusal is kept and returned once every section has been tried.
+    // refusal is kept and returned once every section has been tried, ahead
+    // of the kind check, which sees only the sections that encoded.
     std::optional<Error> refused;
     const auto encoded = [&sections, &refused](const SectionId& id, Result<std::vector<std::byte>> payload) {
         if (!payload) {
@@ -464,13 +465,13 @@ Result<std::vector<std::byte>> write(const Bundle& bundle) {
     // GRAD is appended after SNDS -- UTA-0053.
     if (bundle.grade) encoded(ID_GRAD, encodeGrade(*bundle.grade));
 
+    if (refused) return std::unexpected(*std::move(refused));
     {
         std::vector<SectionId> ids;
         for (const Section& section : sections) ids.push_back(section.id);
         UTA_CHECK(checkKindSections(bundle.header.kind, ids, ErrorCode::InvalidArgument));
     }
 
-    if (refused) return std::unexpected(*std::move(refused));
     // The file's size is known before a byte is written, so the buffer grows
     // once, and each section is freed once it is copied in: the whole file,
     // every section and a doubling buffer are never all held at once
