@@ -364,7 +364,10 @@ std::expected<std::filesystem::path, std::string> Viewer::writeCaptureFolder() {
     if (!shown) return std::unexpected(std::format("the frame did not read back: {}", shown.error().message()));
     const uta::urender::FrameStats stats = renderer.lastFrameStats();
 
-    // The same view again with the output stage off, so it can be measured.
+    // The same view again with exposure, the tone map and FXAA off, so it can
+    // be measured. Below render scale 1 it still passes through FSR 1's input,
+    // so it is clamped to 0-1 and gamma 2.0 encoded (UTA-0051 SS 4.4 step 1;
+    // user, 2026-12-03: documented, not redrawn at scale 1).
     // The light time is pinned to the frame above, or a pulsing light is at
     // a different phase in the two images and they disagree for a reason
     // that has nothing to do with what is being compared. The scale too:

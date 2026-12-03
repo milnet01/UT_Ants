@@ -219,7 +219,9 @@ public:
     /// because the flag is a push constant rather than a pipeline choice, so
     /// one renderer can draw a presented frame and then the same view
     /// unmapped -- which is how UTA-0191's capture folder holds both without
-    /// standing a second device up.
+    /// standing a second device up. Below render scale 1 the frame still passes
+    /// through FSR 1's input, clamped to 0-1 and gamma 2.0 encoded (UTA-0051
+    /// SS 4.4 step 1), as `Config::linearOutput` does.
     void setLinearOutput(bool enabled) noexcept;
 
     /// UTA-0452: draw `text` in the top-left corner of every later PRESENTED
