@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=529 -->
+<!-- ants-roadmap-id-high-water: UTA=642 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22577,6 +22577,2835 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-03.
   Lanes: urender.
 
+- 📋 [UTA-0530] **ubundle: bound the memory a compressed texture level may claim when a bundle is read.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B08-01 MEDIUM src/ubundle/TextureSection.cpp:162: decoded size of
+    a compressed texture level is not bounded by the section size
+    (resource exhaustion from a bundle). Fix: cap decoded bytes against
+    the section, as UTA-0008 § 13 requires.
+  - RC-B08-02 LOW src/ubundle/TextureSection.cpp:149: buffer sized from
+    the header before the level length is checked (allocation from an
+    unchecked size). Fix: check the length first, then size the buffer.
+  Verify: a test feeds a tiny section whose levels claim the largest
+  size and expects a refusal with no large allocation; the ubundle unit
+  tests pass.
+  **Layman:** A damaged or hostile map file could make the game reserve far more memory than the file is worth.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: ubundle.
+
+- 📋 [UTA-0531] **ubake: guard the baker against malformed map files that hang it or read out of range.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B05-01 MEDIUM src/ubake/Bake.cpp:130: work grows faster than
+    linearly with a map table (denial of service from a crafted map).
+    Fix: build each path once and reuse it.
+  - RC-B05-03 LOW src/ubake/Hide.cpp:148: unchecked non-finite numbers
+    reach a sort (undefined behaviour from a crafted map). Fix: refuse
+    non-finite points.
+  - RC-B07-02 MEDIUM src/ubake/Props.cpp:241: a mesh count is trusted
+    without a range check (out-of-range read from a crafted package).
+    Fix: refuse the mesh or skip the prop.
+  - RC-B07-04 LOW src/ubake/Props.cpp:118: unchecked non-finite number
+    reaches an integer conversion (undefined behaviour). Fix: treat it
+    as frame 0.
+  - RC-B07-05 LOW src/ubake/Geometry.cpp:327: very large finite values
+    overflow derived data (non-finite output from a crafted map). Fix:
+    bound the values or check the results.
+  - RC-B07-11 LOW src/ubake/Grass.cpp:235: planting work is unbounded
+    for some triangle shapes (denial of service from a crafted map).
+    Fix: walk only cells the triangle covers, or cap the work.
+  Verify: one write-test red test per finding with a crafted fixture,
+  each refused or bounded after the fix; the ubake unit tests pass.
+  **Layman:** A damaged or hostile map file could make the baker hang, crash or misbehave instead of refusing the map.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0532] **upkg and umap: check indexes and node links read from a package before use.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B09-05 LOW src/upkg/Mesh.cpp:96: indexes from a package are
+    handed on unchecked (unchecked index from a package). Fix: check
+    them against the frame count at read.
+  - RC-B11-02 MEDIUM src/umap/Build.cpp:585: a malformed node graph
+    makes the room build take effectively forever (denial of service
+    from a crafted map). Fix: check the graph once before sampling.
+  Verify: a red test per finding with a crafted fixture, refused after
+  the fix; the upkg and umap unit tests pass.
+  **Layman:** A damaged map file could pass bad numbers on, or make building its rooms take practically forever.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: upkg, umap.
+
+- 📋 [UTA-0533] **umat and urecipe: bound recipe parsing cost and keep image-decoder checks on.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B10-03 MEDIUM src/urecipe/Recipe.cpp:369: duplicate checks cost
+    grows with the square of uncapped counts (denial of service from a
+    crafted recipe). Fix: use a set, or cap the counts.
+  - RC-B11-06 LOW src/umat/Png.cpp:25: the image decoder internal checks
+    are switched off on untrusted input (missing guard). Fix: make the
+    check refuse the image instead.
+  Verify: a recipe with many duplicate entries parses in bounded time; a
+  bad PNG is refused, not decoded on; the umat and urecipe tests pass.
+  **Layman:** A hostile recipe or picture file could make the baker very slow or skip a safety check.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: umat, urecipe.
+
+- 📋 [UTA-0534] **ut-export and ut-dump: harden two readers against out-of-range values taken from a map file.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B17-01, RL-065 MEDIUM tools/ut-export/Path.cpp:264: out-of-bounds
+    read on map data; guard the track length.
+  - RC-B15-05, RL-060 LOW tools/ut-dump/Cli.cpp:1338: number from a map
+    file narrowed to float out of range; bound it.
+  Verify: Write a red test per finding with a crafted package (one-key
+  mover track; out-of-range scaled number), fix, see both green.
+  **Layman:** Two developer tools could misbehave on a damaged or unusual map file; make them refuse it cleanly.
+  Kind: security.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-export, ut-dump.
+
+- 📋 [UTA-0535] **ubundle and ut-bake: filter text read from map files before it is printed.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B08-03 LOW src/ubundle/TextureSection.cpp:143: text from a bundle
+    reaches error messages unfiltered (unsanitised output). Fix: pass it
+    through one shared printable-text filter.
+  - RC-B16-01 LOW tools/ut-bake/Cli.cpp:498: text from a package is
+    printed to the terminal unfiltered (unsanitised output). Fix: the
+    same filter before printing.
+  Verify: a test passes a name holding control characters and checks the
+  printed message holds none; the bake CLI tests pass.
+  **Layman:** Names inside a map file are printed as they are, so odd characters in them could garble the terminal.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: ubundle, ut-bake.
+
+- 📋 [UTA-0536] **core: the log text cleaner lets some control bytes through (src/core/Log.cpp).**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B10-02 LOW src/core/Log.cpp:58: the log text sanitiser lets some
+    control bytes through; validate whole UTF-8 sequences and escape
+    stray bytes.
+  Verify: a unit test feeds the cleaner each stray byte class and
+  expects it escaped; the CoreLog tests stay green.
+  **Layman:** Text from map files printed to the terminal is not fully cleaned, so a crafted file could garble some terminals.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: core.
+
+- 📋 [UTA-0537] **ut-record and tile-questions: validate names and bound decoded sizes taken from input files.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B19-11 LOW tools/ut-record/ut-record.py:126: names from runs.txt
+    used unvalidated; restrict the characters.
+  - RC-B19-13 LOW scripts/tile-questions.py:100: decoder output
+    unbounded on bundle input; bound it.
+  Verify: Feed each script a malformed input in scratch; it must refuse
+  with a message and write nothing outside its own folders.
+  **Layman:** Two helper scripts trust their input files too much; make them check what they read.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: ut-record, scripts.
+
+- 📋 [UTA-0538] **Pre-commit hook: use a private temporary file instead of a predictable name.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B18-03 LOW .githooks/pre-commit:69: predictable temporary file
+    name; use mktemp.
+  Verify: Shellcheck the hook, commit a doc change, confirm no
+  fixed-name file appears. The hook is a copy of the ~/.claude skeleton:
+  send the fix to the claude-config session too.
+  **Layman:** The commit check writes a scratch file with a guessable name; give it a private one.
+  Kind: security.
+  Source: review-code-2026-12-03.
+  Lanes: hooks.
+
+- 📋 [UTA-0539] **ut-paths: find why MH-Miam lost its 16 suspect spots, and fix four smaller reporting faults.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - VD-01 HIGH tools/ut-paths/Suspects.cpp: --suspect-spots gives
+    MH-Miam 0 spots, 16 at 267c523; bisect, then pin a check.
+  - VD-04 LOW tools/ut-paths/Seeds.cpp:507: suspect pass refuses maps
+    with no MonsterEnd; drop the need or say so.
+  - RC-B17-05 LOW tools/ut-paths/Seeds.cpp:565: mover refusals omit the
+    mover actor; add it to the message.
+  - RC-B17-06 LOW tools/ut-paths/Walkable.cpp:167: worker exception text
+    dropped; carry it through.
+  - RC-B17-07 LOW tools/ut-paths/Cli.cpp:346: file-system error on map
+    lookup reads as skipped, exit 0; refuse.
+  Verify: Build 267c523 and HEAD in scratch, run --suspect-spots on
+  MH-Miam (expect 16), bisect; add a real-asset check of the count; unit
+  tests for the rest.
+  **Layman:** The tool that lists suspected holes in maps stopped finding the known holes on one map; find out why and fix it.
+  Kind: fix.
+  Source: verify-delivery-2026-12-03, review-code-2026-12-03.
+  Lanes: ut-paths.
+
+- 📋 [UTA-0540] **Push gate: check every pushed commit for derived files, and stop a moved code file passing as docs-only.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B18-01 HIGH scripts/quarantine-guard.sh:72: checks only the push
+    tip, not each pushed commit.
+  - RC-B18-02 MEDIUM .github/workflows/ci.yml:122: rename detection lets
+    a code move read as docs-only.
+  - RC-B18-07 LOW scripts/docs-only.sh:26: last path without a newline
+    dropped; fails open.
+  Verify: tests/guard: a push range adding then removing a derived file
+  is refused; a rename of src/x.cpp to docs/ runs the compiler legs; a
+  path list without a final newline is read whole.
+  **Layman:** The checks that guard each upload can miss a forbidden file or skip the compilers; close both gaps.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: ci, hooks.
+
+- 📋 [UTA-0541] **upkg: fix five package-reader edge cases in properties, meshes, imports and texture flags.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B09-01 MEDIUM src/upkg/Properties.cpp:284: Property reader's
+    over-read guard covers only Str/Vector/Rotator; Byte, Object, Class
+    and Name also decode at their own width, so a short tag size makes
+    them take bytes from the next tag or fail the whole list. Fix:
+    extend the over-read test to every decoded type except Int/Float
+    (UTA-0247 widens those); write a test with a size-0 Byte and a
+    size-0 Name.
+  - RC-B09-03 RR-015 RL-006 LOW src/upkg/Mesh.cpp:270: readLodMesh
+    compares the class name case-sensitively and refuses a wrong class
+    as MalformedData, while its only caller folds case and siblings use
+    InvalidArgument. Fix: equalsIgnoringAsciiCase for both names and
+    InvalidArgument for a wrong class (RR-015 graded readability MEDIUM;
+    real bug is only a…
+  - RC-B09-04 RL-007 LOW src/upkg/Mesh.cpp:162: A LodMesh with a
+    non-empty Tris table mixes Tris faces with LOD faces; wedge and
+    material indices silently point at the wrong tables and checkIndices
+    still passes. Fix: pass lod into readMeshPart and refuse a non-empty
+    Tris for a LodMesh.
+  - RC-B09-06 RR-118 LOW src/upkg/Class.cpp:31: importPackageName
+    borrows the class-ancestry cap of 64 for an import's outer chain, so
+    a valid deeper chain is refused with 'does not terminate'; the cap's
+    reason is unreadable. Fix: drop the cap or bound by
+    imports().size(), or give a named constant of its own.
+  - RR-014 RL-005 LOW src/upkg/Texture.cpp:88: Texture's boolProperty
+    matches bHasComp/bMasked case-sensitively although UTA-0405 folded
+    the other engine-name comparisons; a differently spelled property
+    skips the compressed chain. Fix: compare with
+    equalsIgnoringAsciiCase.
+  Verify: write-test a red test per finding, green after the fix; the
+  upkg unit tests and the real-asset tier for meshes pass.
+  **Layman:** The reader for original game files mishandles a few unusual but valid or slightly odd files.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: upkg.
+
+- 📋 [UTA-0542] **ubake: fix geometry and actor baking slips in movers, props, grass and sway.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B07-01 MEDIUM src/ubake/Movers.cpp:230: Movers are built with the
+    bake's material lookup, so cloth and water mover surfaces sway and
+    are sliced, against UTA-0055 s4.1 'Movers are None'; each call gets
+    its own vertex budget so the per-map cap can be exceeded. Fix: a
+    no-sway switch on buildGeometry (or a lookup with cloth/water
+    cleared); confirm intent first.
+  - RC-B07-03 RR-003 RL-019 MEDIUM src/ubake/Props.cpp:215: Props reads
+    Location, PrePivot and DrawScale without the non-finite guard that
+    Actors, Movers and Zones apply; Grass pickupsOf and LightProbes
+    probeReachOf are further unguarded copies; the rule exists in
+    several… Fix: one shared 'vector property, non-finite part reads as
+    0' reader (Zones vectorOf promoted next to detail::resolvedRecord)
+    used by all sites…
+  - RC-B07-06 RL-021 LOW src/ubake/StillMovers.cpp:39: StillMovers
+    divides the vertex normal by PostScale; a zero component gives inf
+    then NaN normals (zero MainScale is refused, zero PostScale is not);
+    the mirror test can also underflow to -0. Fix: refuse or replace a
+    zero PostScale component in buildMover; test mirroring by sign
+    parity as Props.cpp:251 does.
+  - RC-B07-07 LOW src/ubake/Geometry.cpp:457: SwayReport has no cloth
+    spacing, so a cloth spacing coarsened to 64 is never reported though
+    UTA-0055 s4.2 says the report lists the spacings. Fix: add
+    clothSlice to SwayReport, copy it, and emit it in the bake report.
+  - RC-B07-08 LOW src/ubake/Grass.cpp:163: greenMapOf reads rgba.pixels
+    without the buffer-size check tileScores makes on the same image.
+    Fix: copy the pixels.size() check.
+  - RC-B07-12 LOW src/ubake/Grass.cpp:151: std::log2 decides a baked mip
+    step in greenMapOf; log2 is not correctly rounded across libms, so
+    VEGE bytes could differ between compilers. Fix: compare
+    wanted*wanted >= 2.0*step*step, which uses only IEEE multiplication.
+  - RC-B07-13 LOW src/ubake/Props.cpp:264: Prop vertex normals leave out
+    faces dropped for having no picture, while UTA-0341 s4.3 says the
+    frame's face normals. Fix: decide intent first; moving the
+    accumulation before the continue matches the spec and makes lighting
+    independent of skin availability…
+  - RL-016 LOW src/ubake/Geometry.cpp:448: Drawing::draw indexes
+    model.nodes[n] and model.surfs[node.iSurf] for a cover with no
+    bounds check; only hideBrushes checks them, so another caller of the
+    public buildGeometry could read out of range. Fix: refuse a cover
+    whose node or iSurf leaves its table, like the node loop does.
+  Verify: write-test a red test per finding; re-bake a map with cloth
+  movers and props and compare; the ubake unit tests pass.
+  **Layman:** A few map objects are baked slightly wrong, such as swaying doors or bad numbers in props.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0543] **ubake: fix lighting-bake slips in mover shadows, the texture cache and chart packing.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B06-01 MEDIUM src/ubake/ShadowMask.cpp:137: Mover rotation plus
+    KeyRot is a signed int32 add, so a crafted map's large rotator
+    values overflow (undefined behaviour); Lamps.cpp wraps the same add
+    through uint32. Fix: add through uint32_t and cast back, as
+    Lamps.cpp:133 does.
+  - RC-B06-02 LOW src/ubake/ShadowMask.cpp:121: The mover reach's base
+    placement uses map key 0, the same key as KeyPos[0]/KeyRot[0], so a
+    non-zero key 0 overwrites the own-location placement and the base
+    position is dropped from the reach. Fix: keep the base placement as
+    a separate entry from the key map.
+  - RC-B06-03 LOW src/ubake/SurfaceRays.cpp:183:
+    SurfaceRays::nearest/blocked walk a thread_local stack shared by all
+    instances and Hole is a public std::function; a hole that casts a
+    ray would corrupt the walk, and the header does not say so. Fix:
+    state the precondition at SurfaceRays.h Hole (a local stack per call
+    would cost allocation on the hot path).
+  - RC-B06-04 RR-002 MEDIUM src/ubake/TextureCache.cpp:27: The
+    sizeof(MaterialSettings)==12 static_assert does not trip when a
+    1-byte field is added (u32 + five 1-byte fields = 9 padded to 12),
+    so the texture-cache key could omit the new field and serve stale
+    materials; the… Fix: assert on the field list (tie of every field
+    used by key and generate), and fix the comment.
+  - RC-B06-05 LOW src/ubake/TextureCache.cpp:218: TextureCache::trim
+    deletes the oldest of any *.tex file anywhere under the user-given
+    cache directory, not only its own hex-named entries. Fix: match
+    ^[0-9a-f]{64}\.tex$ under a 2-hex parent.
+  - RC-B06-06 RL-013 LOW src/ubake/Charts.h:97: charts::widthFor stops
+    growing only on width == limit, so a limit that is not 64*2^k is
+    passed; the second loop then doubles until the u32 wraps to 0 and
+    never ends (pack(0) returns 0), and past 65535 pair.x truncates…
+    Fix: stop at width >= limit and refuse a limit that is not a power
+    of two >= 64.
+  - RC-B07-09 LOW src/ubake/TileKind.cpp:214: tileSurfaces' drawn-node
+    filter repeats buildGeometry's skips without three of them (hidden
+    behind portals, omitted, zero-area), so a tile question's view can
+    name a surface GEOM never draws. Fix: pass the omitted/hidden sets
+    in or derive from GEOM batches.
+  Verify: write-test a red test per finding, green after the fix; the
+  ubake unit tests and the shadow-mask device tests pass.
+  **Layman:** Some rare cases in the lighting bake can go wrong, such as a stale cached texture or a lost mover position.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0544] **urender: fix the flames-pass depth barrier, the empty zone list read and anti-aliasing under linear output.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B01-01, RR-035 LOW src/urender/Frame.cpp:1903: recordFlames'
+    memory barrier omits depth-attachment write from both source and
+    destination access, though translucent stores depth and flames loads
+    and stores it; the other three copies of the barrier include it;
+    fix: add DEPTH_STENCIL_ATTACHMENT_WRITE to src and dst access at
+    1903-1907 (not just src as RC proposed); preferably extract one
+    attachment-barrier helper used by all four sites.
+  - RC-B01-02 LOW src/urender/Frame.cpp:2560: placeViewZone indexes
+    (*bundle.zones)[0] when zones is present but empty; fix: treat empty
+    zones like absent: `bundle.zones && !bundle.zones->empty()` (and
+    zoneCount at 2557 likewise).
+  - RR-036, RL-029 MEDIUM src/urender/Frame.cpp:2240: antiAliasing is
+    fixed at create, so setLinearOutput(true) later leaves FXAA on
+    (member comment 'never under linearOutput' false), and the linear
+    capture then goes through the upscaleInput path, which clamps to
+    [0,1] and encodes gamma 2.0; fix: decide: either pin scale 1 and
+    skip FXAA when capturing linear (compute antiAliasing from
+    config.linearOutput per frame), or document the capture as clamped;
+    fix the member comment either way.
+  Verify: a red-first test per fix (an in-memory bundle with an empty
+  zone list; a linear capture at render scale 2/3 keeps values above 1
+  and is not anti-aliased), then the device tier on Mesa's CPU driver
+  with VK_VALIDATION_VALIDATE_SYNC=true reports no sync error.
+  **Layman:** Fixes three small mistakes in how the game draws each frame, one of which can spoil the raw-light screenshots used for tuning.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0545] **urender: check device limits and Vulkan call results the renderer now assumes, and refuse a bad fire picture size.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B02-05 LOW src/urender/Materials.cpp:159: MaterialSet::upload
+    does not re-check a fire look's size; a zero side gives a 0-extent
+    image; fix: refuse a fire look whose size side is 0 or above the
+    format limit before primedFire/fireSource; add a red test with a
+    zero-side look.
+  - RC-B02-01, RC-X04-04 MEDIUM src/urender/Materials.cpp:352:
+    MaterialSet::upload makes one vkAllocateMemory per memory type for
+    the whole texture set (blockSizes sum incl. alignment) with no
+    maxMemoryAllocationSize check; at the 1 GiB tier budget the block
+    plus alignment padding can pass the guaranteed minimum; one
+    host-visible staging buffer also holds every texture at once; fix:
+    query maxMemoryAllocationSize (maintenance3/1.1 props); split blocks
+    per type at that size or refuse with a clear error; stage in fixed
+    chunks if the measurement says so.
+  - RC-B02-02 LOW src/urender/Pipelines.cpp:584: scene set uses 17
+    storage-buffer bindings per stage (FRAME..GRASS) but
+    maxPerStageDescriptorStorageBuffers (spec minimum 4) is not required
+    of the device or used in capacity; fix: add a REQUIREMENTS row (or a
+    create-time refusal) for maxPerStageDescriptorStorageBuffers >= 17
+    and the matching set limit.
+  - RC-B02-03 LOW src/urender/Device.cpp:159:
+    vkEnumerateDeviceExtensionProperties results are ignored, so a
+    failed call is reported as a missing VK_KHR_swapchain; fix: check
+    both calls (loop on VK_INCOMPLETE) and treat failure as an error,
+    not as absence.
+  - RC-B02-04 LOW src/urender/Device.cpp:368: VK_INCOMPLETE from the
+    second vkEnumeratePhysicalDevices is treated as fatal instead of
+    retried; fix: retry the count-then-fill pair while the result is
+    VK_INCOMPLETE.
+  - RR-192, RL-034 LOW src/urender/Materials.cpp:309: a material whose
+    only maps are emit, glass or detail draws as the default material;
+    those maps were uploaded and are never used; nothing says why the
+    test checks four maps; fix: either count emit/glass/detail as real
+    maps or comment why not; skip uploading unused maps.
+  Verify: red-first unit or device tests where one can be built
+  (zero-side fire look, material with only emit/glass/detail maps); the
+  limit checks by reading the refusal text on a device that reports a
+  small limit (Mesa's CPU driver values) and the device tier staying
+  green.
+  **Layman:** Makes the game refuse clearly, instead of misbehaving, on graphics cards or drivers that cannot do what it needs.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0546] **urender shaders: specular highlights on special-lit surfaces, and the under-water checks glass and flames lack.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B04-01, RL-036, RR-052 MEDIUM src/urender/shaders/scene.frag:595:
+    specialLight (and its flashlight) never calls gatherSpecular, so
+    special-lit surfaces get no highlight; chartedLight and clusterLight
+    do; fix: in specialLight call gatherSpecular(light, worldPosition,
+    lit*flicker[*shadow]) under specularOn for each special light and
+    the flashlight; optionally share one flashlight helper with
+    chartedLight; add a test on a special-lit metal.
+  - RL-037 LOW src/urender/shaders/scene.frag:546: glass-pane reflection
+    omits the cameraUnderwater==0 check that water applies, so
+    underwater glass may mirror the sky; fix: add frame.cameraUnderwater
+    == 0u at :546 as at :532.
+  - RC-B04-02 LOW src/urender/shaders/flame.frag:33: flame.frag fades
+    every flame by the under-water fade once the camera is under water,
+    without scene.frag's zones[zone].water gate; fix: carry the flame's
+    zone (e.g. FlameInstance.reserved) and gate as scene.frag does; add
+    a red test.
+  Verify: a device test on a special-lit metal surface (highlight
+  present with specularOn), one with the camera under water behind glass
+  and beside a flame outside water; device tier green on Mesa's CPU
+  driver.
+  **Layman:** Shiny metal under special lighting gets its shine back, and glass and flames stop looking wrong when the camera is under water.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0547] **core: log lines are never written, and four file and job edge cases misbehave.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B10-01 MEDIUM src/core/Log.h:141: no program installs a log sink,
+    so every UTA_LOG line (render warnings included) is dropped; install
+    consoleSink (and a fileSink) in each main.
+  - RC-B10-04 MEDIUM src/core/FileSystem.cpp:636: pathFromUtf8/utf8 may
+    throw on MSVC for ill-formed text, against INV-3; prove with a
+    Windows-leg test, then validate first or catch inside uta::fs.
+  - RC-B10-05 LOW src/core/Jobs.cpp:172: wait() on a handle from another
+    pool returns before the job ends; refuse or assert on a foreign
+    handle.
+  - RL-001 LOW src/core/FileSystem.cpp:622: symlink_status error ignored
+    in the dangling-link check; refuse when ec is set.
+  - RR-013, RL-002 LOW src/core/FileSystem.cpp:426: Windows
+    openForReading does not refuse a non-regular file as
+    FileSystem.h:102 promises; add the type check or narrow the comment.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** The game throws away its own warning messages, and a few rare file and threading cases go wrong.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: core.
+
+- 📋 [UTA-0548] **ugame: five firing-rule bugs, led by a beam that keeps humming with no ammo.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B12-01 MEDIUM src/ugame/Game.cpp:583: a beam out of ammo still
+    sets beamed, so beamFor never resets and the beam loop sound hums
+    on; set beamed only when beam() fires.
+  - RC-B12-02 MEDIUM src/ugame/Fire.cpp:457: a shock combo spends no
+    extra ammo though UTA-0019 4.9 says 2; settle total-or-extra in the
+    spec, then spend it.
+  - RL-041, RR-060 LOW src/ugame/Game.cpp:920: backward re-trace widens
+    by kind.radius where the forward test uses halfHeightOf(kind); check
+    against the UTA-0465 recording, then unify or comment.
+  - RL-044 LOW src/ugame/Fire.cpp:281: launchAll passes second=false to
+    spreadOf, so a doubled gun's second projectile fire uses the first
+    gun's spread; pass the flag through.
+  - RL-046 LOW src/ugame/Fire.cpp:455: a shell with both
+    shot-down-radius and combo is always shot down; refuse the pair in
+    parse.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** A few weapon rules are slightly wrong, such as an empty beam gun still making its firing sound.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ugame.
+
+- 📋 [UTA-0549] **unav: the navigation graph drops or miswires some map points.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B11-03 MEDIUM src/unav/Build.cpp:119: own import-to-class lookup
+    lacks upkg's UnrealI to UnrealShare remap, so nodes drop silently;
+    use upkg findImportedClass.
+  - RC-B11-04 LOW src/unav/Build.cpp:115: a local class export with no
+    data refuses the whole graph where the import branch skips it; skip
+    it here too.
+  - RC-B11-05 LOW src/unav/Build.cpp:337: an explicit None Tag/Event is
+    wired as literal text; treat None as empty after a census.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** Some map points that bots will use to find their way are lost or linked wrongly.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: unav.
+
+- 📋 [UTA-0550] **uworld: teleporters break the same-result-everywhere rule, and two collision edge cases.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B13-01, RL-047, RL-048 MEDIUM src/uworld/Teleporters.cpp:268: std
+    distributions and std trig in the teleport and jump-pad code break
+    the cross-toolchain determinism rule; draw from the raw engine and
+    use core/Angles.h.
+  - RC-B13-02 MEDIUM src/uworld/BodyCollision.cpp:363: a recast that
+    meets nothing keeps the fraction-0 touching hit and its unreliable
+    normal; decide the fallback with the spec.
+  - RC-B13-04 LOW src/uworld/Movement.cpp:218: floor-probe nudge divides
+    by a flat normal length with no guard; skip the nudge when it is
+    tiny.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** Teleporters may behave slightly differently on Windows and Linux, and two rare collision cases go wrong.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: uworld.
+
+- 📋 [UTA-0551] **ut-ants launcher: ignores --no-gamepad, mishandles non-English file names on Windows, hides one error.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B14-01, RL-052, RR-007 MEDIUM apps/ut-ants/Launcher.cpp:835: the
+    launcher starts the gamepad subsystem even under --no-gamepad,
+    against the main.cpp:932 comment; guard it with options.gamepads.
+  - RC-B14-03 MEDIUM apps/ut-ants/MapList.cpp:260: path::string() on
+    Windows throws or garbles non-ANSI names; use the fs utf8 helper at
+    each site (also main.cpp:314, Console.cpp:278, Capture.cpp:24).
+  - RL-054 LOW apps/ut-ants/Launcher.cpp:311: when marks and notes both
+    fail to read, the second status message hides the first; append.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** The map list ignores the no-gamepad switch, may fail on Windows names with accents, and can hide an error.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0552] **ut-ants viewer: seven small bugs in scripts, console, positions, map sounds and key checks.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B14-02 MEDIUM apps/ut-ants/main.cpp:762: while minimised, script
+    waits count undrawn frames and a scripted quit or --frames is never
+    checked; count only drawn frames, test quit first.
+  - RC-B14-04 LOW apps/ut-ants/main.cpp:771: an open console still
+    passes gamepad look, fire and quit to Input; pass an empty pad state
+    while it is open.
+  - RC-B14-05 LOW apps/ut-ants/Walker.cpp:139: placeEye/comeBackAt keep
+    the take-off tip, so a goto then where round trip drifts; reset
+    tip_.
+  - RC-B14-07 LOW apps/ut-ants/MapSounds.cpp:44: a non-object
+    AmbientSound falls back to the class default instead of no emitter;
+    record that the actor set it.
+  - RC-B14-08 LOW apps/ut-ants/Console.cpp:250: stdin command lines are
+    read with no length cap; drop over-long lines in the reader.
+  - RL-053 LOW apps/ut-ants/main.cpp:909: the is-not-a-map check runs
+    after sounds, lamps, sun and props are applied; move it right after
+    the read.
+  - RR-077 LOW apps/ut-ants/main.cpp:188: the Key-to-SDL scancode
+    static_asserts leave out Return, Backspace and Grave; add them.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** A handful of small game-window bugs, such as scripted runs stalling while the window is minimised.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0553] **ut-dump and ut-bound-scan: report write failures, fold class-name case, and stop passing bad bounds as clean.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B15-02 MEDIUM tools/ut-dump/Cli.cpp:2231: exit 0 after failed
+    stdout writes; check the stream, return 1.
+  - RC-B15-03 LOW tools/ut-dump/Cli.cpp:1845: Level class match is
+    case-sensitive; fold case as siblings do.
+  - RL-061 LOW tools/ut-dump/Cli.cpp:1384: Brush from class defaults
+    reported as empty; decide, then read or document.
+  - RC-B15-07 LOW tools/ut-bound-scan/Cli.cpp:162: --tolerance parsed by
+    hand, repeat read as a map; use OptionValues.
+  - RC-B15-08 LOW tools/ut-bound-scan/Scan.cpp:98: NaN bound counted
+    clean; treat non-finite bounds as invalid.
+  Verify: A red test per finding (closed stdout, lower-case class name,
+  NaN bound, repeated --tolerance), then green.
+  **Layman:** The map-inspection tools can report success after an error or miss a bad value; make them report it.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-dump, ut-bound-scan.
+
+- 📋 [UTA-0554] **ut-export: write valid glTF and JSON in edge cases, and never leave half an output pair.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B17-02 MEDIUM tools/ut-export/Scene.cpp:652: empty light pairs
+    give invalid glTF; skip the block.
+  - RC-B17-03 LOW tools/ut-export/JsonNumbers.h:17: writes nan/inf into
+    JSON; write null.
+  - RC-B17-04 LOW tools/ut-export/Path.cpp:228: KeyPos/KeyRot ignore
+    class defaults; resolve them too.
+  - RC-B17-08 LOW tools/ut-export/main.cpp:115: .glb written before the
+    path refusal; build both first.
+  - RC-B17-09 LOW tools/ut-export/Scene.cpp:528: GLB length wraps above
+    4 GiB; refuse.
+  Verify: Red tests in ExportSceneTest for each case (no light pairs,
+  NaN value, defaults-only keys, path refusal, size cap), then green;
+  validate a .glb with a glTF validator.
+  **Layman:** The tool that exports maps for other programs can write broken files in rare cases; fix those cases.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: ut-export.
+
+- 📋 [UTA-0555] **ut-ref, ut-mix and the small tools: refuse bad sizes and depths, and answer --help.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B16-03 MEDIUM tools/ut-ref/main.cpp:67: over-long reference file
+    scored silently; check the size.
+  - RC-B16-08 LOW tools/ut-ref/Reference.cpp:111: recursion depth is the
+    user argument, uncapped; cap it.
+  - RC-B16-09 LOW tools/ut-mix/Scenario.cpp:123: unsigned underflow if
+    speech is shorter than the attack; refuse.
+  - VD-05 LOW tools/ut-export/main.cpp:67: ut-export, ut-mix, ut-shot,
+    ut-bound-scan, ut-origin refuse --help; answer it.
+  Verify: Red tests: over-long .f32, huge depth, short speech, --help on
+  each tool returns usage and exit 0.
+  **Layman:** Several measuring tools accept bad input silently or do not explain themselves; make them check and answer --help.
+  Kind: fix.
+  Source: review-code-2026-12-03, verify-delivery-2026-12-03.
+  Lanes: ut-ref, ut-mix, ut-shot, tools.
+
+- 📋 [UTA-0556] **ut-record and ut_original.py: never touch the live install, and fail with a message on bad input.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B15-01 MEDIUM tools/common/ut_original.py:131: rmtree can follow
+    a link into the live install; refuse.
+  - RC-B15-06, RL-068 LOW tools/common/ut_original.py:126: empty Classes
+    or no EditPackages= give a traceback; fail().
+  - RC-B19-03 MEDIUM tools/ut-record/ut-record.py:416: --work inside the
+    install not refused (also ut-compare).
+  - RC-B19-08 LOW tools/ut-record/ut-record.py:215: spec 30 s
+    no-run-begins failure missing.
+  - RC-B19-10 LOW tools/ut-record/ut-record.py:125: malformed runs.txt
+    numbers raise bare tracebacks.
+  - RC-B19-12 LOW tools/ut-record/ut-record.py:357: xdotool found on one
+    PATH, run on another; run the found path.
+  - RL-067 LOW tools/ut-record/UTARec/Classes/UTARec.uc:280: SKIP on a
+    failed class load keeps running the run.
+  Verify: Unit tests on ut_original.py with a fake install holding a
+  linked package and a bad ini; --work inside the install refused; run
+  one recording in scratch.
+  **Layman:** The recorder that drives the original game could change the real game folder or crash unhelpfully; stop both.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-record.
+
+- 📋 [UTA-0557] **ut-tour: classify crashes and harness faults as broken, time from the game start, clean up on SIGTERM.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B19-05 MEDIUM tools/ut-tour/ut-tour.py:268: unexpected exception
+    exits fail, not broken, no summary.
+  - RC-B19-06, RR-279 LOW tools/ut-tour/ut-tour.py:222: any non-zero
+    exit excused after an error reply; hides a crash.
+  - RC-B19-07 LOW tools/ut-tour/ut-tour.py:136: seconds counted from
+    before Weston, not the game start.
+  - RC-B19-15 LOW tools/ut-tour/ut-tour.py:205: SIGTERM orphans Weston
+    and the game, no summary.
+  Verify: Extend tests/scripts/ut_tour_test.py: fake game crashing
+  (-11), raising harness, SIGTERM; each gives exit 3 and a summary.
+  **Layman:** The automated walk-through tool can mislabel a crash as a normal failure; make its verdict honest.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-tour.
+
+- 📋 [UTA-0558] **Developer scripts: fix map-analyser zone size, two stale mutation anchors, and mutation-probe reporting.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B19-01, RR-011, RL-071 MEDIUM scripts/map-analyser.py:98: zone
+    record 29 bytes, bundle writes 34; every map errors.
+  - RC-B19-02, RR-108, RL-072 MEDIUM scripts/mutations/uaudio.py:48:
+    INV-5 anchor stale, mutant never applies; update it.
+  - RL-025 MEDIUM scripts/mutations/ubundle.py:85: INV-12 anchor stale
+    since BundleKind::Sounds; update it.
+  - RC-B19-04 MEDIUM scripts/mutation-probe.py:193: SIGHUP leaves
+    mutated source in the tree; handle it.
+  - RC-B19-14 LOW scripts/mutation-probe.py:184: broken declared
+    survivor reported KILLED and stale.
+  Verify: map-analyser on a baked map shows no error row; run
+  mutation-probe for uaudio and ubundle: every mutant applies; send
+  SIGHUP mid-run: tree clean.
+  **Layman:** Some testing scripts no longer match the code and quietly do nothing; bring them back in line.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: scripts.
+
+- 📋 [UTA-0559] **Dependency records: retest the ubuntu-24.04 hold, reword date-only pin comments, review audit path rows.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+    retest; ubuntu-26.04 looks GA.
+  - CD-11 LOW CMakeLists.txt:281: pin comments say "current release", go
+    false; state purpose.
+  - CD-12 LOW third_party/*/README.md: vendored copies have no staleness
+    check; decide one.
+  - config:suppressions-paths:tools/audit/suppressions.md LOW
+    tools/audit/suppressions.md: path rows predate tools/ut-record,
+    ut-tour, common.
+  Verify: A ubuntu-26.04 matrix run; check-dependencies reports no false
+  "current release" claims.
+  **Layman:** Some notes about library versions go stale on their own; retest and reword them.
+  Kind: fix.
+  Source: check-dependencies-2026-12-03.
+  Lanes: dependencies, ci.
+
+- 📋 [UTA-0560] **ut-bake and the bake pipeline: fix option clashes, a thrown folder error and unclear refusals.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B05-02 RL-022 LOW src/ubake/Replacements.cpp:27: range-for over
+    directory_iterator in Replacements.cpp uses the throwing operator++
+    (outer :27 and inner :35), so a read error part-way throws
+    filesystem_error out of the baker; Install.cpp steps with
+    increment(ec) for… Fix: step both loops with increment(ec) and skip
+    or report the folder.
+  - RC-B05-04 LOW src/ubake/Bake.cpp:1156: a throwing material job is
+    refused with no material id and no cause. Fix: catch inside the job
+    and record variant id and what() in that slot.
+  - RC-B16-04 RL-063 LOW tools/ut-bake/Cli.cpp:457: --replacements and
+    --no-replacements are both accepted and the folder silently wins,
+    though usage shows them as alternatives. Fix: refuse the pair in
+    parse with exit 2.
+  - RC-B16-05 RR-009 RL-062 LOW tools/ut-bake/Cli.cpp:160: the two
+    refusal lists in parse (--check/--game-types at :160 and
+    --weapon-sounds at :170) leave out --replacements and
+    --no-replacements, so they are accepted and silently ignored; the
+    lists are hand-kept twice. Fix: add both fields to both lists; the
+    lane better-fix (one table of bake-only options) is optional.
+  - RC-B16-06 LOW tools/ut-bake/Cli.cpp:532: --light-materials write
+    failure exits 1 after stdout JSON already said verdict "written"
+    with no error. Fix: write the light file before printing the JSON,
+    or add an error member on failure.
+  Verify: BakeCliTest cases for each option pair and the write failure;
+  a replacements test with an unreadable folder; all unit tests pass.
+  **Layman:** The baking tool accepts some contradictory options silently and can stop or report failures unclearly.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubake, ut-bake.
+
+- 📋 [UTA-0561] **ubundle: report the real reason when writing a bundle fails for two reasons at once.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RL-026 LOW src/ubundle/Bundle.cpp:470: write() runs
+    checkKindSections before returning an encoder refusal, so when both
+    fail the real refusal is lost behind a kind error. Fix: return
+    `refused` before checkKindSections.
+  Verify: a test where an encoder refuses and the kind check also fails
+  expects the encoder message; the ubundle tests pass.
+  **Layman:** When a map file cannot be written, the message can name the wrong reason.
+  Kind: fix.
+  Source: review-readability-2026-12-03.
+  Lanes: ubundle.
+
+- 📋 [UTA-0562] **urender: one rule for which lights draw directly, a flame corona that flickers with its light, and a safe shadow atlas clear.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B03-01, RR-045 LOW src/urender/Lights.cpp:89: drawsDirectly keeps
+    its own copy of ubundle::litDirectly's rule and does not exclude
+    cone-0 spot effects; Lights.h's directLights comment lists only two
+    exclusions but the code has absorbed strip lights and special-lit
+    brightness-0 volume lights too; fix: make drawsDirectly call
+    ubundle::litDirectly plus its own brightness-0 fog-volume case (keep
+    the shape sample in shapeOf consistent); update the Lights.h comment
+    to point at drawsDirectly as the rule; add a cone-0 test.
+  - RL-033 LOW src/urender/Lights.cpp:204: coronaInstances uses
+    flickerOf for a steady light that a flame names, while drawnLights
+    uses flameFlickerOf, so the corona does not breathe with its light;
+    fix: extract one flicker-for-light helper used by both, or state in
+    Lights.h that coronas ignore flames.
+  - RL-035 LOW src/urender/Shadows.cpp:106-108: ShadowAtlas::clear
+    counts down by 1024 in unsigned arithmetic; an atlasSize not a
+    multiple of LARGEST_SHADOW_TILE wraps and loops (near) forever; the
+    rule is only a comment in Shadows.h; fix: loop on size_ /
+    LARGEST_SHADOW_TILE counts, or assert/static_assert the multiple.
+  Verify: unit tests on drawsDirectly against litDirectly (cone-0
+  spotlight), on the corona brightness of a flame-named light, and a
+  static_assert or test for the atlas size; device tier green.
+  **Layman:** Small lighting fixes: a lamp glow that matches its flickering flame, and no hidden copy of the rule for which lights are drawn.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0563] **ugame: the weapons file reader accepts bad settings and a saved file does not read back the same.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B12-03, RL-043, RR-066 LOW src/ugame/WeaponSet.cpp:796: write
+    drops repress/spin-up without wind-up, so parse(write(s)) refuses or
+    differs (INV-2); write each when set, add a round-trip test.
+  - RC-B12-04 LOW src/ugame/WeaponSet.cpp:752: parse accepts a cyclic
+    split-into chain, which grows shots without bound in one tick;
+    refuse cycles.
+  - RC-B12-05 LOW src/ugame/Game.cpp:396: a Throw weapon's alt always
+    runs as a teleport; parse should refuse a non-Teleport alt.
+  - RL-045 LOW src/ugame/WeaponSet.cpp:316: double-spread-max defaults
+    to spread-max with no check it is at least double-spread; refuse or
+    raise the default.
+  - RC-B12-06, RL-042, RR-064 LOW src/ugame/Game.cpp:1289: stateHash
+    leaves out fireHeld/altHeld (which decide the next tick) and other
+    Body fields, against Game.h:198; hash them or narrow the claim.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** A hand-edited weapons file can hold settings the game misreads, and the replay check misses some state.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ugame.
+
+- 📋 [UTA-0564] **uinput: a stick dead zone of 1 divides by zero.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B12-07 LOW src/uinput/Input.cpp:18: a dead zone of 1 divides by
+    zero and NaN reaches the frame; clamp the zone below 1.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** Setting the controller dead zone to its maximum breaks the stick input.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: uinput.
+
+- 📋 [UTA-0565] **uaudio: the mixer passes broken numbers through and ducks other sounds a little too long.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B13-03 LOW src/uaudio/Mixer.cpp:295: NaN or inf passes the
+    limiter, against INV-8; output silence for a non-finite peak.
+  - RL-051 LOW src/uaudio/Mixer.cpp:253: a Speech loop that ends
+    mid-block keeps the other groups ducked for the whole block.
+  Verify: each fix lands with a test that fails before it (write-test),
+  and the unit and device tiers pass on the matrix.
+  **Layman:** In rare cases the sound mixer could output noise, or keep other sounds quieter for a moment too long.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: uaudio.
+
+- 📋 [UTA-0566] **CI scripts and hooks: handle spaces, missing ssh, partial unzips and multi-config builds.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B18-04 LOW .githooks/pre-commit:44: staged paths with spaces
+    skipped; read -z.
+  - RC-B18-05 LOW scripts/ci-matrix.sh:127: git bundle stderr discarded;
+    keep it.
+  - RC-B18-06 LOW scripts/ci-matrix.sh:112: missing ssh reads as
+    unreachable; check ssh and scp.
+  - RC-B18-08 LOW scripts/ccache-windows.sh:20: partial unzip reused
+    forever; unzip then mv.
+  - RL-069 LOW scripts/ci.sh:408: race step ignores a multi-config
+    generator; pass --config/-C.
+  - RL-070 LOW scripts/std-includes.sh:69: // in a string cuts the line,
+    hiding a call.
+  Verify: Shellcheck; stage a doc with a space in its name; run
+  ci-matrix with ssh absent; ci.sh race step with Ninja Multi-Config.
+  **Layman:** Small faults in the build scripts hide the cause of a failure or skip files; fix them.
+  Kind: fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ci, hooks.
+
+- 📋 [UTA-0567] **Dependencies: bump SDL3, Catch2, CI actions, ccache and stb; Jolt and the Vulkan SDK with care.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - CD-01 LOW CMakeLists.txt:369: SDL3 release-3.4.16, upstream 3.4.22;
+    bump.
+  - CD-02 LOW CMakeLists.txt:322: Jolt v5.6.0, upstream v5.7.0; bump
+    with determinism tests.
+  - CD-03 LOW tests/CMakeLists.txt:7: Catch2 v3.16.0, upstream v3.16.1;
+    bump, fix holds line.
+  - CD-04 LOW .github/workflows/ci.yml:190: install-vulkan-sdk-action
+    v1.6.0, upstream v1.8.1.
+  - CD-05 LOW .github/workflows/ci.yml:192: Vulkan SDK 1.4.357.0, newest
+    1.4.363.1; bump deliberately.
+  - CD-06 LOW scripts/ccache-windows.sh:15: ccache 4.14.1, upstream
+    4.14.4; bump with sha256.
+  - CD-07 LOW .github/workflows/ci.yml:365: upload-artifact v7.0.1,
+    upstream v7.0.2.
+  - CD-08 LOW third_party/stb/README.md:21: stb behind upstream; diff
+    stb_image.h, take fixes.
+  Verify: Full matrix green after each bump; Jolt with the determinism
+  tests; stb diff read for decoder fixes.
+  **Layman:** Several libraries the game uses have newer versions; update them, testing the risky ones.
+  Kind: fix.
+  Source: check-dependencies-2026-12-03.
+  Lanes: dependencies.
+
+- 📋 [UTA-0568] **Test support helpers accept or silently mangle bad input; make them refuse it.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RC-B18-09 LOW tests/support/MovementRecording.cpp:132: out-of-range
+    number cast to int is undefined; refuse it.
+  - RC-B18-10 LOW tests/support/MovementRecording.cpp:109: refuse a
+    negative D tick.
+  - RC-B18-11 LOW tests/support/MovementRecording.cpp:248: refuse END
+    while a W/P/G line awaits its T row.
+  - RC-B18-12 LOW tests/support/UnrealPackageBuilder.cpp:124: throw on
+    values the form cannot hold.
+  - RC-B18-13 LOW tests/support/UnrealPackageBuilder.cpp:733: throw on a
+    bad slot.
+  - RC-B18-14 LOW tests/support/UnrealPackageBuilder.cpp:845: refuse a
+    negative zone.
+  - RC-B18-15 LOW tests/support/FCoordsPort.h:85: add in unsigned (wrap
+    as the engine does).
+  Verify: a unit test per helper feeding the bad value sees a refusal or
+    throw.
+  **Layman:** The helper code that builds and reads test files lets bad values through, which could make a test check the wrong thing.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: review-code.
+
+- 📋 [UTA-0569] **Core timing, jobs, numeric, file-system and audio tests: close gaps where a regression would stay green.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-01 HIGH tests/unit/FixedTickTest.cpp:87: stall check grades only
+    the 8-tick cap; after the stall advance half a tick on the same
+    clock, expect 0 ticks and blend 0.5.
+  - RT-02 HIGH tests/CMakeLists.txt:358: -O0 also hits
+    NumericContractTest.cpp, which must run optimised; exclude it, then
+    prove red with -ffast-math.
+  - RT-03 MEDIUM tests/unit/CoreJobsTest.cpp:274: ran is destroyed
+    before jobs drains a job writing it (undefined behaviour); declare
+    ran first.
+  - RT-20 MEDIUM tests/unit/CoreFileSystemTest.cpp:440: all XDG
+    variables share one dir; give each its own and check each result.
+  - RT-21 MEDIUM tests/unit/MixerTest.cpp:55: count the over-aligned new
+    overloads too.
+  - RT-47 LOW tests/unit/CoreMd5Test.cpp:4: only the 62-byte string
+    spills; correct the comment.
+  Verify: for each, mutate the code under test as the finding says and
+    see the case go red (RT-02: add -ffast-math, run red, then pass);
+    RT-03 under ASan.
+  **Layman:** Some basic tests of timing, background jobs, maths settings, folders and sound would not notice if the code they check broke.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0570] **Bundle reader tests: make each refusal case prove which rule refused, and compare every decoded field.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-06 MEDIUM tests/unit/BundleMalformedTest.cpp:307: payload under
+    MIN_ROOM is refused before the holes bound is read; pad past 20
+    bytes.
+  - RT-07 MEDIUM tests/unit/BundleMalformedTest.cpp:239 (and
+    BundleTextureTest.cpp:190): refused() checks the code only; require
+    a message fragment per case.
+  - RT-09 MEDIUM tests/unit/BundleFlamesTest.cpp:189,
+    BundleLampsTest.cpp:285: message check is a shared prefix; match
+    each rule's own text.
+  - RT-50 LOW tests/unit/BundleLampsTest.cpp:241: golden decode skips
+    fields; compare every field or the re-encoded bytes.
+  - RT-51 LOW tests/unit/BundleMoversTest.cpp:154: sway fields
+    uncompared and zero; set non-zero values and compare.
+  Verify: ./scripts/mutation-probe.py on the ubundle subject; each
+    removed rule is killed by its own case.
+  **Layman:** The tests for reading saved map files accept the wrong reason for a refusal, so a broken check can hide behind another one.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0571] **Bake and material tests: compare content, not counts, and keep the developer's own data folder out of them.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-08 MEDIUM tests/unit/MaterialGenerateTest.cpp:705: end rows
+    equal, so wrap is ungraded; use distinct end rows.
+  - RT-10 MEDIUM tests/unit/BakeLampsTest.cpp:362: GEOM/FLAM/LITE
+    compared by count; compare content as BakeSunTest.cpp:234 does, all
+    channels.
+  - RT-11 MEDIUM tests/unit/BakeFireStillTest.cpp:98: 20 types hash
+    alike; pick spark bytes that make every type differ.
+  - RT-12 MEDIUM tests/unit/BakeTest.cpp:861: no reason fragment for the
+    two Model sections; assert one.
+  - RT-13 MEDIUM tests/unit/BakeReplacementTest.cpp:173: REQUIRE both,
+    compare r, g and b as :115-118 do.
+  - RT-32 MEDIUM tests/unit/BakeCliTest.cpp:117: bake reads the
+    developer's data folder; point XDG_DATA_HOME at the TempDir.
+  Verify: apply each finding's mutation and see its case go red;
+    BakeCliTest with a planted replacement in the real data folder stays
+    green.
+  **Layman:** Several map-baking tests compare only sizes or one colour, and some read the developer's own settings folder.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0572] **Device tier harness: run every GPU case under the validation layer, widen header isolation, check a timing flake.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-04 MEDIUM tests/device/ComputeFixture.cpp:27 (+2):
+    Gpu::create(false) runs with no validation layer; turn it on and
+    fail on a missing layer.
+  - RT-05 MEDIUM tests/unit/RenderHeaderIsolationTest.cpp:17: include
+    every urender header used outside src/urender (Placement.h too).
+  - RT-34 MEDIUM tests/device/RenderShadowTest.cpp:210: raw timing
+    comparison; measure flake rate, then compare a margin or work
+    counts.
+  Verify: a deliberate barrier error in runCompute fails its cases; a Vk
+    type in Placement.h fails the isolation build; RT-34 looped 50 times
+    under ctest -j.
+  **Layman:** A few graphics tests run without the safety checker, one build check misses a file, and one timing check may fail at random.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0573] **Device tests that check "nothing changed" need a control proving the feature was drawn at all.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-22 MEDIUM tests/device/RenderGrassTest.cpp:196: no-change check
+    with no control; show the same grass draws inside range.
+  - RT-23 MEDIUM tests/device/RenderLightTimeTest.cpp:133: also check
+    the time advances between two draws.
+  - RT-24 MEDIUM tests/device/RenderSurfaceFlagsTest.cpp:500: add the
+    colour guard the sibling at :479 uses.
+  - RT-25 MEDIUM tests/device/RenderShadowMaskTest.cpp:164: add a
+    control showing a mask change is read.
+  - RT-52 LOW tests/device/RenderFireReplayTest.cpp:112: count only;
+    check the uploaded picture is the replay.
+  - RT-53 LOW tests/device/RenderRefractionTest.cpp:295: add a control
+    that the pool reads the scene copy.
+  Verify: apply each finding's mutation on lavapipe with
+    VK_VALIDATION_VALIDATE_SYNC=true; each case goes red.
+  **Layman:** Some graphics tests only check that nothing changed, which also passes if the feature never drew.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0574] **Real-asset tests: count what was compared, so a builder that silently drops maps or rows cannot pass.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-26 LOW tests/real/RealMaterialsTest.cpp:243: a census named as a
+    check; rename it or assert one disagreement.
+  - RT-27 MEDIUM tests/real/RealMovementTest.cpp:209: assert a floor on
+    compared rows.
+  - RT-28 MEDIUM tests/real/RealWeaponTest.cpp:1203: early return leaves
+    fields at zero; grade or mark them not compared.
+  - RT-29 MEDIUM tests/real/RealCollisionTest.cpp:211: count the
+    drop-outs and bound them.
+  - RT-30 MEDIUM tests/real/RealBodyCollisionTest.cpp:91: check each
+    named run is present.
+  - RT-35 MEDIUM tests/real/RealMeshTest.cpp:79: gate the exact counts
+    on UTA_REFERENCE_INSTALL.
+  - RT-38 LOW tests/real/RealActorsTest.cpp:186 and 6 more:
+    zero-violation checks with no floor; assert the population examined
+    is non-zero.
+  - RT-39 LOW tests/real/RealBakeTest.cpp:99: map identity is content;
+    check md5 and size first.
+  Verify: make each builder emit nothing (or drop rows) and run the
+    real-asset tier filtered by tag; each case goes red.
+  **Layman:** The tests run on the real game files could pass while quietly checking nothing, because they never count what they compared.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0575] **Client and tool CLI tests: add positive controls and exact matches where a refusal or substring passes too easily.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-15 MEDIUM tests/unit/PathSeedsTest.cpp:675: add
+    REQUIRE_FALSE(proposal.nodes.empty()).
+  - RT-16 MEDIUM tests/unit/ShotCliTest.cpp:57: build the folder with
+    writeCapture.
+  - RT-17 MEDIUM tests/unit/BoundScanTest.cpp:147: split the two bad
+    indices; probe Scan.cpp:57 under --asan.
+  - RT-18 MEDIUM tests/unit/ClientCaptureTest.cpp:227: root captures one
+    level down and assert nothing appears outside.
+  - RT-19 MEDIUM tests/unit/ClientCliTest.cpp:165: add an accepted
+    --baker-version and check the error text.
+  - RT-43 LOW tests/unit/PathSeedsTest.cpp:474: assert status and
+    reason.
+  - RT-45 LOW tests/unit/BoundScanTest.cpp:186: count the output lines.
+  - RT-48 LOW tests/unit/DumpCliTest.cpp:1178: match the value with its
+    delimiter.
+  Verify: apply each finding's mutation and see the case go red; RT-17
+    also under --asan.
+  **Layman:** Tests for the viewer and command-line tools accept too much, so some broken behaviour would still pass.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0576] **Game rule tests: grade the seeded rates and positions exactly and bound the one unbounded loop.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-14 MEDIUM tests/unit/GameTest.cpp:1303: assert the seeded
+    hard-hit count.
+  - RT-40 LOW tests/unit/GameTest.cpp:484: accepts two burst points;
+    narrow to the one the fixture gives.
+  - RT-42 LOW tests/unit/GameTest.cpp:815: bound the loop and REQUIRE
+    four shots.
+  - RT-44 LOW tests/unit/MovementTest.cpp:136: test all four directions
+    or narrow the comment.
+  Verify: change the hard-hit rate, drop the burst inset, break round
+    spending; each case goes red quickly.
+  **Layman:** A few game-rule tests check loosely, so a changed rule or a stuck loop would not be caught cleanly.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0577] **Test harness: use SKIP where cases now pass silently, isolate the guard test from git, bump Catch2.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-31 MEDIUM tests/unit/ShotCliTest.cpp:264 (MixerTest.cpp:326,
+    ClientMapListTest.cpp:476): SKIP does report as skipped; replace
+    WARN-and-return with SKIP and drop the false comment.
+  - RT-46 LOW tests/unit/CoreFileSystemTest.cpp:356 (+:372, :390):
+    SUCCEED does not stop the case; use SKIP.
+  - RT-33 MEDIUM tests/guard/quarantine-guard-test.sh:42: unset GIT_*
+    and isolate global config before git runs.
+  - RT-36 LOW tests/unit (148 names, e.g. BakeTest.cpp:941): names break
+    the no-comma rule; rename, or drop the rule.
+  - RT-49 LOW tests/scripts/ut_tour_test.py:77: assert checks is
+    non-empty first.
+    bump and update docs/dependency-holds.md.
+  Verify: ctest reports the formerly WARNed cases as skipped where they
+    cannot run; the guard test passes with GIT_INDEX_FILE exported; full
+    unit tier green on Catch2 v3.16.1.
+  **Layman:** Some tests report a pass when they really checked nothing; this makes them report a skip instead, and tidies the test setup.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests, check-dependencies.
+
+- 📋 [UTA-0578] **Tests read optional results without checking them first; add the checks so a failure fails instead of crashing.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RT-37 LOW tests/unit/BundleFormatTest.cpp:590 and 23 more sites: ->
+    on an optional or expected with no REQUIRE first; add
+    REQUIRE(has_value) (or check size) at each.
+  Verify: clang-tidy bugprone-unchecked-optional-access over the listed
+    files reports nothing; a forced refusal fails the case.
+  **Layman:** In about two dozen places a test reads a result without first checking there is one, so a fault could crash or pass by luck.
+  Kind: test.
+  Source: review-tests-2026-12-03, check-code-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0579] **ubake: measure, then cut, the lighting bake cost of testing every light at every ray hit.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X06-01 HIGH src/ubake/LightProbes.cpp:199: Every probe ray hit
+    loops over all baked lights (lightAt is called for each; only the
+    shadow ray is skipped on a zero). Fix: light grid by bounding
+    sphere, candidates sorted by index, sun always included (output
+    bit-identical).
+  - RC-X06-04 MEDIUM src/ubake/ShadowMask.cpp:439: A texel size that
+    turns out not to pack is fully ray-traced then discarded. Fix: early
+    stop once packed area passes atlasLimit^2.
+  - RC-X06-05 MEDIUM src/ubake/ShadowMask.cpp:262: Every chart tests
+    every light, calling originAt per test, repeated at each coarsening.
+    Fix: shared light grid for candidates.
+  - RC-X06-08 LOW src/ubake/LightProbes.cpp:261: Two or three
+    string-keyed map lookups through std::function per ray hit, though
+    the answer depends only on the batch. Fix: per-batch arrays built
+    once.
+  - RC-X06-09 LOW src/ubake/ShadowMask.cpp:215: Ray origins (originAt)
+    are recomputed for every light of a chart though they do not depend
+    on the light. Fix: compute origins once per chart (memory cost to
+    weigh).
+  - RC-X06-10 LOW src/ubake/ShadowMask.cpp:327: Shadow-mask work is cut
+    into fixed groups of 16 charts in index order, unordered by cost,
+    leaving threads idle at the end. Fix: order by chart area or use
+    smaller groups.
+  Verify: measure first with ut-bake phase times on DM-FoT-SimpleX
+  before and after; drop any finding that measures small; bundle bytes
+  unchanged.
+  **Layman:** A map's first bake may take longer than it needs, because the lighting step checks every light everywhere.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0580] **urender: measure, then cut, the per-frame CPU costs the review found in shadows, coronas and command recording.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X01-01 HIGH src/urender/Frame.cpp:1625: every redrawn shadow tile
+    records every opaque level draw item with no reach cull; fix:
+    measure first; cull items whose world box misses the light's reach
+    sphere (boxReaches with worldBox); needs models and light passed in.
+  - RC-X01-02 MEDIUM src/urender/Frame.cpp:2394: frame is serial:
+    acquire wait, CPU prep, record, submit-and-wait; no CPU/GPU overlap;
+    fix: measure first; two frames in flight with per-frame host buffers
+    (large change).
+  - RC-X01-03 MEDIUM src/urender/Frame.cpp:2281: shapeOf hashes the
+    whole bundle sample every frame; fix: measure first; carry a load
+    generation number; hash only on address or generation change.
+  - RC-X01-06 MEDIUM src/urender/Frame.cpp:2035: recordBatches rebinds
+    pipeline, front face, depth bias and constants per item across four
+    passes; fix: measure first; per-pass item lists built at upload;
+    skip redundant binds.
+  - RC-X01-08 LOW src/urender/Frame.cpp:2393: resolution controller's
+    measured time includes command recording; fix: start the timer after
+    recording (amend UTA-0051 §4.4).
+  - RC-X01-09 LOW src/urender/Frame.cpp:2856: overlay buffer reallocated
+    whenever its pixel count changes; acquire creates and destroys a
+    fence every frame; fix: measure first; keep a large-enough buffer
+    and offset the white run; reuse a fence.
+  - RC-X01-04, RR-047 MEDIUM src/urender/Shadows.cpp:243:
+    ShadowPlanner::plan's cached path copies the whole plan and
+    re-builds light lists every frame; the shortcut duplicates the
+    moved-mover redraw test of the full path with no stated reason; fix:
+    extract one 'does a moved mover reach this light' helper used by
+    both paths with a one-line reason on the shortcut; if measured
+    worthwhile, avoid the plan copy and cache directLights.
+  - RC-X01-05 MEDIUM src/urender/Lights.cpp:191: coronaInstances does
+    placementAt, two resolvedProperty scans (string-folding each record)
+    and a material lookup per corona light every frame; fix: resolve
+    scale and skin once at upload (sampling placements in shapeOf);
+    compute only flicker per frame.
+  Verify: measure first with ut-bench frame at --render-scale 0.6667 per
+  map, A/B in one cc-job; keep each change only where the frame time
+  drops, else drop the lead with the figures.
+  **Layman:** Find out whether the processor work done for every frame can be trimmed so the game runs more smoothly.
+  Kind: perf.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0581] **ubake: measure, then cut, waits and repeated scans in material making, imports and sway.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X06-03 MEDIUM src/ubake/Bake.cpp:1146: materials are made in
+    barrier groups of 4, each group waiting for its slowest texture.
+    Fix: sliding window of 4, collect in id order (memory bound kept).
+  - RC-X06-06 MEDIUM src/ubake/Bake.cpp:205: each import lookup scans
+    every export of the target package and folds a string per candidate,
+    also on cached picks. Fix: index exports by folded name once per
+    opened package.
+  - RC-X06-07 MEDIUM src/ubake/Sway.cpp:107: Sway slicing visits every
+    piece at every cutting plane (and weighting scans every outline
+    segment), so cost may grow faster than the piece count on large
+    water or cloth. Fix: split only pieces whose span crosses the plane;
+    grid the outline segments.
+  Verify: measure first with ut-bake phase times on a large map before
+  and after; drop any that measure small; bundle bytes unchanged.
+  **Layman:** Parts of the bake may wait or repeat work for no reason, making the first load slower.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0582] **ubundle: measure, then speed up, reading a baked map on one thread.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X04-02 MEDIUM src/ubundle/Bundle.cpp:220: Whole-map section
+    decode (incl. every TEXS LZ4 decode) runs on one thread. Fix: decode
+    sections or textures in parallel after the table validates, keep
+    cross-checks after the join.
+  - RC-X04-03 MEDIUM src/ubundle/TextureSection.cpp:149: Per-level
+    resize in TEXS zero-fills, copies the base level when the vector
+    grows, and leaves ~2x capacity. Fix: reserve expectedBlockBytes up
+    front (also helps B08-02 if checked against stored bytes).
+  - RC-X04-11 LOW src/ubundle/ShadowMaskSection.cpp:113: SMSK validation
+    builds an error string per vertex even on the success path. Fix:
+    build the string only on failure.
+  Verify: measure map load time on the largest bundle before and after;
+  drop any that measure small; the ubundle tests pass.
+  **Layman:** Loading a baked map may take longer than needed because it is read on one thread.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ubundle.
+
+- 📋 [UTA-0583] **ufire: measure, then trim, the per-texel divisions in the fire simulation.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X05-04 MEDIUM src/ufire/Fire.cpp:79: Fire::spread does two
+    integer modulo per texel per step. Fix: peel first/last column out
+    of the inner loop; result must stay byte-identical (INV-3).
+  Verify: time Fire::spread before and after; output must stay
+  byte-identical (the fire replay tests pass).
+  **Layman:** Animated fire textures may cost a little more each frame than needed.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ufire.
+
+- 📋 [UTA-0584] **urender: measure map-open costs: pipeline building with no cache, one wait per buffer upload, and the sky capture.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X01-07 LOW src/urender/Frame.cpp:2298: sky capture draws
+    6x(layers+1) full-size frames, each submit-and-wait, at level start;
+    fix: measure first; draw captures at SKY_FACE_SIZE and batch in one
+    submission.
+  - RC-X04-06 MEDIUM src/urender/Pipelines.cpp:212: no VkPipelineCache;
+    about 33 pipelines are created serially on every map open; fix:
+    measure first; persist one VkPipelineCache under the cache dir;
+    batch or thread creation.
+  - RC-X04-07 MEDIUM src/urender/Resources.cpp:138: each Buffer::upload
+    makes its own staging buffer, submit and fence wait; fix: measure
+    first; record all buffer copies into one gpu.run.
+  Verify: time map open (ut-ants or ut-bench, same map, A/B in one
+  cc-job) before and after; keep a change only where open time drops
+  measurably.
+  **Layman:** Find out whether maps could open faster by reusing prepared graphics work and batching uploads.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0585] **urender shaders: measure the scene-pass leads: chart loop, haze ring, tile blend, cluster transform, shadow discard, grass velocity.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X02-01 MEDIUM src/urender/shaders/surface_light.glsl:80: chart
+    waterfall loop serialises distinct charts per wave; fix: measure
+    first; measure chart divergence per wave; only then consider
+    per-lane pair loops or sorting.
+  - RC-X02-03 MEDIUM src/urender/shaders/scene.frag:340:
+    per-frame-constant haze ring recomputed per pixel; fix: measure
+    first; precompute the 16 ring colours once per frame (compute pass
+    or UBO) and index them.
+  - RC-X02-06 MEDIUM src/urender/shaders/scene.frag:435: tileBlendAt
+    computed for every pixel, used only when shuffled; fix: measure
+    first; guard with `shuffled` and zero-initialise the TileBlend
+    otherwise.
+  - RC-X02-07 MEDIUM src/urender/shaders/cluster.comp:86: light view
+    transform repeated per cluster; fix: measure first; transform each
+    light once in the prepare loop (:62-67) into a view-space buffer,
+    read it in the cull loop.
+  - RC-X02-08 LOW src/urender/shaders/shadow.frag:15: one
+    discard-capable shadow pipeline for all draws; fix: measure first;
+    specialise a no-discard variant for unmasked draws.
+  - RC-X03-01 MEDIUM src/urender/shaders/grass.vert:99: velocity target
+    written with no consumer at High; grass.vert computes a second
+    bladePoint for it; fix: measure first; build scene pipelines without
+    the velocity write (or mask 0) when no readback and scale < 1, and
+    skip the previous-position work in grass.vert.
+  Verify: per lead, a throwaway shader probe or UTA-0436 switch timed
+  with ut-bench frame at --render-scale 0.6667 on the UTA-0352 maps;
+  keep only changes that save time and keep the device tier green.
+  **Layman:** Find out whether parts of the main drawing work for every pixel can be skipped or done once, to save frame time.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0586] **urender shaders: measure the fog, liquid, FSR and FXAA leads before changing them.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X03-02 MEDIUM src/urender/shaders/fsr_easu.frag:25: FSR1
+    EASU/RCAS use the 32-bit path (FSR_EASU_F, FSR_RCAS_F) and recompute
+    FsrEasuCon/FsrRcasCon per pixel; fix: measure first; try the _H
+    paths (needs shaderFloat16) and host-built constants; check RADV
+    shaderstats.
+  - RC-X03-03 MEDIUM src/urender/shaders/fog_scatter.comp:119:
+    fog_scatter walks every cluster light and loads each only to skip
+    unshadowed ones; fix: measure first; cluster.comp lists shadowed
+    lights and the flashlight first with a stored count.
+  - RC-X03-04 MEDIUM src/urender/shaders/fog_scatter.comp:90:
+    fog_scatter history-copy workgroups run at the lighting path's
+    register occupancy; fix: measure first; split into a lit kernel over
+    the lit groups and a slim copy kernel if VGPRs limit waves.
+  - RC-X03-05 MEDIUM src/urender/shaders/fog_integrate.comp:35:
+    fog_integrate does 64 sequential imageLoads per column at low wave
+    count; fix: measure first; batch loads (e.g. 8 at a time) before
+    accumulating; carry sliceDepth(k+1).
+  - RC-X03-06 MEDIUM src/urender/shaders/liquid.glsl:155: liquid slope
+    costs three liquidHeight evaluations (6 value noises) per pixel;
+    fix: analytic value-noise slope, then refit LIQUID_TILT.
+  - RC-X03-07 MEDIUM src/urender/shaders/fog_scatter.comp:136: fog
+    volume-light loop visits every volume light per froxel and
+    recomputes colour and glow per light; fix: measure first; precompute
+    colour*glow on host; cull lights per workgroup.
+  - RC-X03-08 LOW src/urender/shaders/fxaa.frag:84: FXAA edge search
+    reads two lumaAt per side per step, recomputing luma per tap; fix:
+    measure first; one bilinear midpoint read; luma in alpha.
+  Verify: ut-bench frame per-step times (fog, post) at --render-scale
+  0.6667, A/B in one cc-job on the UTA-0352 maps; RenderFogTest and the
+  device tier stay green.
+  **Layman:** Find out whether the fog, liquids and image-sharpening steps can be made cheaper without changing how they look.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0587] **core: the thread that hands out jobs sits idle while it waits; measure, then let it help.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X06-02 MEDIUM src/core/Jobs.cpp:203: the submitting thread idles
+    in wait() while the pool is hw-1; have it run queued jobs. Measure
+    first.
+  Verify: measure each cost first (ut-bench or a timed run, same job for
+  A and B); fix only what shows, and drop the rest with its figure.
+  **Layman:** The baker may leave one processor core idle; measure first, then put it to work.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: core.
+
+- 📋 [UTA-0588] **unav: the trigger wiring list can grow very large on a crafted map; measure, then cap it.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B11-01 MEDIUM src/unav/Build.cpp:380: wiring edges are events x
+    tag-sharers, each with its own string, stored twice; unbounded on a
+    crafted map. Measure first, then cap or index strings.
+  Verify: measure each cost first (ut-bench or a timed run, same job for
+  A and B); fix only what shows, and drop the rest with its figure.
+  **Layman:** A specially made map could make route building use a lot of memory; measure first.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: unav.
+
+- 📋 [UTA-0589] **uworld: four collision costs to measure, led by sweeps that test every mover.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X05-02 MEDIUM src/uworld/BodyCollision.cpp:240: every sweep
+    visits every mover and blocker with no bounds test; add a box
+    reject. Measure first.
+  - RC-X05-03 MEDIUM src/ugame/Game.cpp:866: projectile moves run the
+    full body sweep with its overlap checks; a projectile-only cast must
+    keep the starts-in-solid rule. Measure first.
+  - RC-X05-05 LOW src/uworld/CollisionQuery.cpp:56: one heap allocation
+    per trace; reuse a buffer. Measure first.
+  - RC-X05-06 LOW src/uworld/BodyCollision.cpp:309: a turning mover
+    rebuilds its Jolt mesh mid-tick; dormant until movers turn. Measure
+    first.
+  Verify: measure each cost first (ut-bench or a timed run, same job for
+  A and B); fix only what shows, and drop the rest with its figure.
+  **Layman:** Collision checks may do more work than needed each tick; measure before changing anything.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: uworld.
+
+- 📋 [UTA-0590] **ut-ants: five start-up and per-frame costs to measure, led by three bakes before the launcher draws.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X04-01, RC-B14-06 MEDIUM apps/ut-ants/main.cpp:872: three ut-bake
+    runs in series (two in the launcher constructor) before the launcher
+    draws; run them off the UI thread. Measure first.
+  - RC-X04-05 MEDIUM apps/ut-ants/main.cpp:960: decoded texture blocks
+    stay in RAM all session after upload; free them unless a re-upload
+    needs them. Measure RSS first.
+  - RC-X05-01 MEDIUM apps/ut-ants/Walker.cpp:329: landing projection
+    re-simulates up to 170 ticks every frame while falling; project less
+    often. Measure first.
+  - RC-X04-08 LOW apps/ut-ants/Launcher.cpp:696: bake state is
+    re-statted per visible row per draw; cache it. Measure first.
+  - RC-X04-09 LOW apps/ut-ants/main.cpp:480: first walk parses weapons
+    and builds weapon sounds mid-play; likely tiny. Measure first.
+  Verify: measure each cost first (ut-bench or a timed run, same job for
+  A and B); fix only what shows, and drop the rest with its figure.
+  **Layman:** The game may start slowly and keep memory it no longer needs; measure first, then fix what is real.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0591] **upkg: measure, then stop holding unused lightmap bytes for the whole bake.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X06-11 LOW src/upkg/Geometry.cpp:393: Lightmap bytes are copied
+    into Model::lightBits and held for the whole bake though only
+    ut-dump reads them. Fix: measure first: heaptrack on a large map;
+    keep a view into the package bytes if the copy is large.
+  Verify: measure peak memory of a large bake before and after; drop if
+  small; ut-dump output unchanged.
+  **Layman:** The baker keeps some data in memory that it never uses.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: upkg.
+
+- 📋 [UTA-0592] **ut-bench: measure the game tick and check view settling before trusting frame timings.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-X05-07 LOW tools/ut-bench: nothing times the game tick or walker;
+    measure, add a workload if not small.
+  - RL-064 LOW tools/ut-bench/Frame.cpp:34: 4 settle frames vs ut-shot
+    10; measure drift, raise if needed.
+  Verify: Measure first: per-frame cost of frames 5 to 10 per view; tick
+  and walker time on a busy map. Drop either if small.
+  **Layman:** The benchmark tool may time frames before they settle and never times the game logic; measure both.
+  Kind: perf.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-bench.
+
+- 📋 [UTA-0593] **ubake: correct five code comments that describe portals, grass inputs and refusals wrongly.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B06-07 RR-001 HIGH src/ubake/Charts.h:45: Charts.h's chartsOf
+    comment says a lit chart lacks PF_Portal; the code deliberately
+    keeps portals lit (UNLIT_FLAGS omits PF_PORTAL, UTA-0164 4.2 /
+    UTA-0352). Fix: drop PF_Portal from the header list (or say portals
+    are lit).
+  - RC-B07-10 RR-004 RL-018 LOW src/ubake/Grass.cpp:192: Grass.h says
+    plantGrass reads GEOM/MATS and 'any may be absent', but plantAt
+    dereferences bundle.geometry and bundle.materials unchecked (tools
+    flag the same two lines). Fix: say GEOM and MATS are required;
+    better: also return an empty Planted when either is absent, which
+    costs two lines and settles the tool hit.
+  - RR-159 LOW src/ubake/Movers.h:56: Movers.h docs for pivotSpaceOf and
+    buildMover list only the zero-MainScale refusal, but the code also
+    refuses a non-finite MainScale or PrePivot. Fix: add 'or a MainScale
+    or PrePivot that is not finite' to both.
+  - RL-015 LOW src/ubake/Geometry.h:62: PF_PORTAL is documented 'a zone
+    portal, never drawn' but Charts.cpp says the renderer draws and
+    lights a portal that is not invisible, and buildGeometry skips only
+    PF_INVISIBLE. Fix: reword to 'a zone portal; drawn unless also
+    invisible'.
+  - RR-151 LOW src/ubake/LightProbes.h:76: bakedLights' doc omits that
+    absorbed strip lights are dropped. Fix: add 'not an absorbed strip
+    light (UTA-0162)'.
+  Verify: re-read each comment against the code it describes; the build
+  is unchanged.
+  **Layman:** A few notes in the baker code say the opposite of what the code does.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0594] **upkg, umap, umat and urecipe: correct eight comments that miscount or misdescribe what the code does.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B09-02 LOW src/upkg/Package.h:58: Package.h says every reference
+    reachable from an opened Package is in range, but references read
+    from object data (Level, Model, Class property values, LodMesh
+    textures) are unvalidated. Fix: narrow to 'every reference in the
+    import and export tables'; fix Package.h:12-15 and :58 and
+    docs/specs/UTA-0003 § 4.6 together.
+  - RC-B10-06 RR-017 MEDIUM src/urecipe/Recipe.h:167: Recipe.h parse doc
+    omits that a material's replacement needs version 10 (and
+    Recipe.cpp's file header omits grade and replacement); the
+    version-per-feature rule is hand-kept in about seven places. Fix:
+    add the version-10 clause to parse's doc and grade/replacement to
+    Recipe.cpp's header; better: one list at versionOf, others point to
+    it.
+  - RR-018 MEDIUM src/urecipe/Recipe.h:181: bakeDigest's doc claims to
+    list the full byte order but leaves out section tag lines, the lamp
+    fitting count and the text terminators the code writes. Fix: add
+    tags, fitting count and terminators to the listed order.
+  - RR-019 MEDIUM src/umat/CuratedMaterials.cpp:5: CuratedMaterials.cpp
+    header points to tests/real/RealInstallTest.cpp for INV-8's census;
+    it lives in RealMaterialsTest.cpp. Fix: change the path.
+  - RR-124 RR-125 LOW src/umap/Rooms.cpp:11: Rooms.cpp's 'three ways
+    NO_ROOM' and Rooms.h's 'six cases' undercount: a fourth way is an
+    in-range zone no leaf names (table entry NO_ROOM, reachable via
+    node.iZone), and Rooms.h:138's grouping differs again. Fix: name the
+    fourth case; drop the number or point at one list (UTA-0493 § 4 'six
+    cases' too).
+  - RR-126 LOW src/umap/Rooms.h:19: Rooms.h says every consumer starts
+    at roomForZone, but that is both a raw public field (unguarded,
+    table at most 64 entries) and a private guarded function. Fix: say
+    consumers start at roomAt/zoneNumberAt, or note the field is
+    unguarded.
+  - RR-129 LOW src/urecipe/Recipe.h:20: Recipe.h says MaterialAssignment
+    mirrors CuratedOverride 'upscale aside', but replacement also has no
+    counterpart. Fix: say 'upscale and replacement aside'.
+  - RR-130 LOW src/umat/Generate.cpp:24: Generate.cpp comment says
+    chains is in generate(); it is in generateScaled, and chains' order
+    is hand-kept with no check. Fix: say generateScaled and note
+    hand-kept order.
+  Verify: re-read each comment against the code it describes; the build
+  is unchanged.
+  **Layman:** Notes in the file readers and recipe code are out of date or count things wrongly.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: upkg, umap, umat, urecipe.
+
+- 📋 [UTA-0595] **urender: correct the comments in Frame, Renderer, Pipelines and ShaderTypes that no longer match the code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B01-04, RR-038 LOW src/urender/Renderer.h:133: Frame.cpp header
+    stage list omits 1.5 grass, 2.75 shapes and the coronas in 2.5;
+    Renderer.h GpuPass doc (lines 132-133) omits coronas; fix: add 1.5,
+    2.75 and coronas to the Frame.cpp header; add UTA-0321's coronas to
+    the GpuPass doc.
+  - RR-005 MEDIUM src/urender/Renderer.h:72: Config::linearOutput doc
+    says it changes no other stage, and setLinearOutput doc says it does
+    what linearOutput does from create; both false; fix: list what
+    linearOutput changes (exposure, tone map, grade, FXAA only at
+    create) in both docs and the spec quote.
+  - RR-037 LOW src/urender/Frame.cpp:160: EXPOSURE's 48-line comment is
+    a fit history; the current 5.03 and how to refit it are not stated;
+    fix: two lines on what 5.03 is and the refit method; move history to
+    its own file and link.
+  - RR-175 LOW src/urender/Frame.cpp:703: comment says the sky texture
+    is the last in the scene set's array; occlusion, shadow mask and
+    sky-layer lights follow it; fix: say 'the array's texture after the
+    materials'.
+  - RR-177 LOW src/urender/Frame.cpp:1278: box = {} for a mover with no
+    vertices has no why-comment; fix: one-line why-comment.
+  - RR-040 MEDIUM src/urender/Pipelines.h:9: Pipelines.h header says
+    only refraction breaks 'pipeline is a function of polyFlags', and
+    counts six scene pipelines, but UTA-0451 glossy pipelines are chosen
+    by material too; fix: name glossy as a second exception and count
+    its six pipelines.
+  - RR-179 LOW src/urender/ShaderTypes.h:624: ShaderTypes.h comment
+    cites a coronaPipeline function that does not exist; fix: point
+    comment at createScenePipelines.
+  - RR-180 LOW src/urender/Pipelines.cpp:106: comment says 'the two kept
+    back' but RESERVED is 4; fix: say 'the four kept back'.
+  - RR-181 LOW src/urender/Pipelines.cpp:633: createScenePipelines doc
+    omits glossy, corona and grass pipelines; Pipelines.h says tier sets
+    only parallax steps though it picks water, tile, caustics,
+    refraction, grass, specular; fix: list every pipeline made and say
+    tier selects features.
+  - RC-B03-02 LOW src/urender/ShaderTypes.h:387: ShaderTypes.h Zone
+    comment says the shader turns zone ambient bytes into light, but
+    UTA-0292 withdrew that; no shader reads them; fix: say the three
+    ambient fields are carried for layout only and no shader reads them.
+  Verify: re-read each corrected comment against the code it describes;
+  no code changes, so the build alone gates it.
+  **Layman:** Fixes notes in the drawing code that describe it wrongly, so the next person to change it is not misled.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0596] **README.md still describes the game as before weapons, sound and the recipe versions that shipped.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - L-01 MEDIUM README.md:42: "no weapons and no monsters yet"
+    contradicts :184; reword
+  - L-02 MEDIUM README.md:190: "no sound" is stale (UTA-0467, UTA-0480);
+    reword
+  - L-04 MEDIUM README.md:69: "next comes moving and shooting" already
+    shipped; update the status
+  - L-05 MEDIUM README.md:243: says three third-party pieces,
+    third_party/ holds four (fsr1); add it
+  - VD-03 MEDIUM README.md:144,164: recipe example header "recipe 1" is
+    refused for replacement and [grade]; use header 10
+  Verify: read the five lines against the shipped roadmap items; bake
+    the README recipe example with replacement = false and see it
+    accepted.
+  **Layman:** The front page tells newcomers things that are no longer true, such as "no weapons yet".
+  Kind: doc-fix.
+  Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0597] **CHANGELOG.md [Unreleased] misses 18 shipped user-visible items and holds two stale or contradictory lines.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - L-20 MEDIUM CHANGELOG.md: 18 shipped ids have no entry (UTA-0273,
+    0448, 0017, 0457, 0020, 0021, 0022, 0377, 0205, 0463, 0464, 0461,
+    0462, 0498, 0508, 0509, 0513, 0075); add entries with changelog_log
+  - VD-02 MEDIUM CHANGELOG.md:224-226: says highlights are Ultra-only;
+    UTA-0451 moved them to High (Tiers.h:107); rewrite and add the entry
+  - L-03 LOW CHANGELOG.md:195-196: "no sound" contradicts :130 in the
+    same release; drop the clause
+  Verify: grep CHANGELOG.md for each id; changelog_query lint
+    release:true lists none of the 18 as shipped_not_cited.
+  **Layman:** The release notes leave out finished features and still say highlights are Ultra-only.
+  Kind: doc-fix.
+  Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0598] **SECURITY.md is still the empty template in a public repository that reads untrusted map and package files.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - F-07,RC-B10-07 MEDIUM SECURITY.md:15-30: trust boundaries, supported
+    versions and reporting sections unfilled; fill from the design, or
+    delete the file if no boundary is claimed
+  Verify: read SECURITY.md: each of the three sections holds content,
+    and the reporting route is private.
+  **Layman:** The security policy page says nothing, so a finder has no way to report a problem privately.
+  Kind: doc-fix.
+  Source: check-doc-facts-2026-12-03, review-code-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0599] **docs/specs: bring four baker spec passages up to date with the shipped code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+    omits uta_ufire; CMakeLists links and asserts it. Fix: doc wrong,
+    code right: add uta_ufire (UTA-0286) to
+    docs/specs/UTA-0011-map-baker.md section 4.1 link list.
+    lack --replacements, --no-replacements and skippedReplacements. Fix:
+    doc wrong, code right: amend UTA-0011 section 4.8 (synopsis and
+    report fields) or point to UTA-0181.
+  - RC-B06-08 LOW docs/specs/UTA-0156:256: UTA-0156 section 4.5 still
+    says the point falloff stays SurrealEngine's; code and UTA-0112 4.3
+    use UT99's falloff. Fix: update the paragraph to point at UTA-0112
+    4.3 / UTA-0187.
+  - RC-B06-09 LOW docs/specs/UTA-0256:155: UTA-0256 section 4.3 step 3
+    says a lamp's mesh is checked and not copied; Lamps.cpp copies it
+    into lamp.shape. Fix: amend the spec sentence.
+  Verify: re-read each amended passage against the cited code;
+  check-doc-facts on the edited specs is clean.
+  **Layman:** Four design documents describe the baker the way it used to work.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03.
+  Lanes: ubake, docs.
+
+- 📋 [UTA-0600] **urender: correct the light, shadow, geometry, overlay and shader comments that misstate their code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B03-03, RR-044, RL-032 LOW src/urender/Lights.cpp:18:
+    cycleSeconds returns (period+1)/32, so period 32 is 33/32 s, but its
+    comment says the default 32 is one second; fix: say period 31 is one
+    second and that +1 avoids a zero-length cycle.
+  - RR-184 LOW src/urender/Geometry.cpp:76-90: Geometry.cpp PF_PORTAL
+    comment carries fourteen lines of history around a one-clause rule;
+    fix: keep one line: a portal is drawn because in UT99 it is the
+    visible surface; move history….
+  - RR-185 LOW src/urender/Geometry.h:48-52: Geometry.h surfaceVertices
+    comment is layered changes; first sentences say every mover gets
+    white and MASK_NO_CHART, the last says a still mover…; fix: state
+    the current rule once: GEOM and still movers take AOCC/SMSK, other
+    movers white….
+  - RR-186 LOW src/urender/Geometry.cpp:135-136: Geometry.cpp
+    empty-surfaceVertices guard comment says a zero-byte buffer cannot
+    be created, but Buffer::upload pads to 16 bytes, which is why…; fix:
+    drop the guard and comment (check no test relies on the one-vertex
+    result).
+  - RR-187 LOW src/urender/Overlay.cpp:65-66: Overlay.cpp crosshair
+    comment names the black edge among the constants but the edge is
+    computed inside layOutCrosshair, not a constant; fix: drop 'and the
+    black edge' or name the edge.
+  - RR-188 LOW src/urender/Shadows.h:114-118: Shadows.h shadowTileSize
+    doc keeps the history of the old screen-size sizing after the
+    one-line rule; fix: keep 'reads the light alone, so a still level
+    keeps its tiles'.
+  - RR-189 LOW src/urender/Grass.h:37: Grass.h repeats the tuned literal
+    reach values (1536, 2560) that live in Grass.cpp; fix: give the
+    ratios only and leave values to the code.
+  - RR-191 LOW src/urender/Shadows.cpp:55-57: lookAlong doc comment
+    names forward and up, but the parameters are forwardIn and upHint
+    (forward/up are locals); fix: use upHint/forwardIn in the comment.
+  - RR-053 LOW src/urender/shaders/cluster.comp:28: cluster.comp
+    shared-memory comment ties the 16 KiB limit to workgroup width only,
+    not CLUSTER_CAPACITY; fix: name CLUSTER_CAPACITY in the comment and
+    add a pointer from its definition.
+  - RL-039 LOW src/urender/shaders/fog_scatter.comp:38-39:
+    fog_scatter.comp comment says waterShafts' mean is about 1 (pow(n,6)
+    ~1/7 over even n) but n is bunched near 0.5; fix: fix the comment
+    (mean about 0.3) or normalise the 7.0 factor deliberately and
+    refit….
+  - RL-040 LOW src/urender/shaders/water.glsl:114-115: water.glsl's
+    'pow(1-|x|,8) averages 1/9 over an even x' assumes uniform x, but
+    x=2*noise-1 bunches near 0, so CAUSTIC_LIGHT is not the mean it
+    claims; fix: correct comment to measured mean, or rescale
+    CAUSTIC_LIGHT if the stated meaning matters.
+  Verify: re-read each comment against its code; RL-039/RL-040 means
+  re-derived numerically and quoted; build green.
+  **Layman:** Fixes notes in the lighting, shadow and shader code that are wrong or buried under old history.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0601] **Specs UTA-0014, UTA-0015 and UTA-0055: bring three statements in line with the renderer as built.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+    INV-1 omit uta_ufire from the permitted link set that CMake
+    enforces; fix: amend the spec's permitted list to include uta_ufire
+    (UTA-0286).
+  - RC-B04-04 LOW src/urender/shaders/scene.frag:494: modulated surfaces
+    return before fog, against UTA-0015 4.3 'every surface is fogged';
+    fix: amend UTA-0015 4.3 to except PF_MODULATED (pointing at
+    UTA-0271); leave code.
+    WATER_AMPLITUDE as 3 units in 4.5 and 2 units in Starting values and
+    section 6; also names swayOffset where code has swayAt; fix: settle
+    one value in UTA-0055 (user decides 2 or 3) and rename swayOffset to
+    swayAt; amend the spec, keep code.
+  Verify: check-doc-facts on the three specs; each amended sentence
+  matches the cited code.
+  **Layman:** Updates three design documents so they describe the renderer as it really works.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0602] **Specs UTA-0011, UTA-0012, UTA-0014 and UTA-0121: add what the code builds and writes.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+    and UTA-0011 link lists omit uta_ufire; amend specs.
+  - RC-B15-04 LOW tools/ut-dump/Cli.cpp:1952: UTA-0012 4.4 key list
+    omits embedded keys; amend spec.
+    Suspects.cpp; amend spec.
+  Verify: check-doc-facts on the three specs; each named file or key
+  exists in the code.
+  **Layman:** Three design documents leave out parts the code really has; add them.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0603] **README.md leaves gaps in the build and first-run steps: PATH, Windows shell, UT edition, test label, map file, macOS.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RR-1 LOW README.md:122-128: bare ut-bake and ut-ants used, never put
+    on PATH; give the paths
+  - RR-2 LOW README.md:99-112: no Windows shell or prompt named for .sh
+    scripts and Ninja
+  - RR-3 LOW README.md:76: which Unreal Tournament edition or patch
+    (469) is needed
+  - RR-4 LOW README.md:115-118: add the ctest label for the real-install
+    tests
+  - RR-9 LOW README.md:127,172: where map files sit and what the baked
+    file is called
+  - RR-13 LOW README.md:78: say whether macOS is supported
+  Verify: a reader with nothing but the README can build, bake one map
+    and open it; verify-instructions run clean.
+  **Layman:** A new reader following the README gets stuck on small unstated steps before the first bake.
+  Kind: doc-fix.
+  Source: review-readme-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0604] **README.md uses terms it never explains: Monster Hunt, bake report, map notes, screenshot tool, capture folder, bug reporting.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RR-5 LOW README.md:5,14,70: Monster Hunt never defined; add one
+    plain line
+  - RR-6 LOW README.md:149,163: "the bake report" has no pointer to
+    where it is read
+  - RR-7 LOW README.md:205: "the map's notes" has no path; mention
+    --notes
+  - RR-8 LOW README.md:212: "the screenshot tool" (ut-shot) is not
+    introduced
+  - RR-10 LOW README.md:204-215: no capture folder path for Linux or
+    Windows
+  - RR-11 LOW README.md:157-165: how to find a texture's group and name;
+    shares a fix with RR-6
+  - RR-12 LOW README.md:208-215: where to send a capture or report a
+    problem
+  Verify: search the README for each term and find a definition or path
+    within one paragraph.
+  **Layman:** The README names things a newcomer cannot find, such as where a capture is saved.
+  Kind: doc-fix.
+  Source: review-readme-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0605] **Three specs name files or folders that do not exist: UTA-0112, UTA-0256 and UTA-0049.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - F-01,F-02,F-03 LOW
+    docs/specs/UTA-0112-baked-light-probes.md:82,682,872: Trace.cpp and
+    src/ubake/CollisionQuery.cpp are gone; point at
+    src/uworld/CollisionQuery.cpp
+  - F-04 LOW docs/specs/UTA-0256-added-lamps.md:191:
+    DM-ArcaneTemple.recipe is dm-arcanetemple.recipe
+  - C-02 LOW docs/specs/UTA-0049-numeric-contract.md:338: src/usim does
+    not exist; name src/uworld and src/ugame
+  Verify: doc_citations over the three specs reports no missing path.
+  **Layman:** Some design documents point at file names that have moved or are spelled wrong.
+  Kind: doc-fix.
+  Source: check-doc-facts-2026-12-03, review-ledger-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0606] **Seven specs disagree with the code they describe: link lists, a bundle kind, a recorder order, a number and a flag list.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - RC-B08-06 LOW
+    docs/specs/UTA-0008-bundle-container-and-origin.md:765: INV-12 and
+    4.10 refuse kind other than 0 or 1; BundleKind::Sounds = 2 exists
+  - RC-B19-09 LOW docs/specs/UTA-0456-movement-recorder.md:95: row
+    logged first; code sets input, fires, then logs
+  - RC-B02-06 LOW docs/specs/UTA-0014-vulkan-draw-path.md 4.1, INV-1:
+    link set omits uta_ufire
+  - RC-B05-05 LOW docs/specs/UTA-0011-map-baker.md:103: link list omits
+    uta_ufire
+  - RC-B05-06 LOW docs/specs/UTA-0011-map-baker.md 4.8: lacks
+    --replacements and skippedReplacements
+  - RC-B04-03 LOW
+    docs/specs/UTA-0055-swaying-cloth-and-water.md:139,156:
+    WATER_AMPLITUDE 3 and 2; shader is 3
+  - RC-B17-11 LOW docs/specs/UTA-0121-bot-path-seeds.md 4.1-4.2: file
+    list omits Suspects and Maps lookup
+  Verify: re-read each section against the cited code; spec_lint and the
+    spec-pair tests stay green.
+  **Layman:** A few design documents describe the code in ways the code no longer matches.
+  Kind: doc-fix.
+  Source: review-code-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0607] **Ten specs carry a wrong or unreadable Status line: seven say "spec draft" though built, three use free prose.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - L-06..L-12 LOW docs/specs/UTA-0040:3, 0055:4, 0129:3, 0156:3,
+    0162:3, 0164:3, 0181:4: "spec draft" but shipped; set the Status
+  - F-09 LOW docs/specs/UTA-0113:4, 0467:4, 0480:4: Status is "built
+    (date)" plus prose; use the lifecycle word, move the prose
+  Verify: spec_lint reports no header_status_unknown; each Status
+    matches its roadmap item.
+  **Layman:** Some finished designs are still labelled drafts.
+  Kind: doc-fix.
+  Source: review-ledger-2026-12-03, check-doc-facts-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0608] **Seven planned roadmap items still say they are blocked by work that has shipped.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - L-13..L-19 LOW UTA-0076, 0090, 0023, 0092, 0114, 0352, 0379 (store,
+    not ROADMAP.md): Blocked-by names only shipped ids; annotate or
+    reword each at the store
+  Verify: roadmap_query body_match "Blocked-by" shows none of the seven
+    naming a shipped id.
+  **Layman:** Some waiting items look stuck when what they waited for is finished.
+  Kind: doc-fix.
+  Source: review-ledger-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0609] **docs/dependency-holds.md is out of date: Catch2 is no longer the latest and the ubuntu-24.04 hold is due for a retest.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+    latest; v3.16.1 exists
+  - CD-09 LOW docs/dependency-holds.md:25-29: ubuntu-26.04 looks
+    generally available; retest the hold and set a new date
+  Verify: the file names the current Catch2 release and a retest date
+    after 2026-12-03.
+  **Layman:** The note on held-back tools is stale and one hold should be tested again.
+  Kind: doc-fix.
+  Source: check-dependencies-2026-12-03.
+  Lanes: docs.
+
+- 📋 [UTA-0610] **ut-record: fix the recording header, share the game launcher, and split the long input routine.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-010 HIGH tools/ut-record/UTARec/Classes/UTARec.uc:26: W row
+    header lists 10 fields, code writes 11.
+  - RR-100 MEDIUM tools/ut-record/ut-record.py:196: launch() duplicates
+    ut-compare; move into ut_original.py.
+  - RR-101 MEDIUM tools/ut-record/UTARec/Classes/UTARec.uc:37: MaxSteps
+    limit kept in four places.
+  - RR-102 MEDIUM tools/ut-record/UTARec/Classes/UTARecPawn.uc:57:
+    comment says turning is out of scope; it is not.
+  - RR-103 MEDIUM tools/ut-record/UTARec/Classes/UTARec.uc:413:
+    InputTick 162 lines, SKIP path copied six times; split.
+  Verify: Compile UTARec.u; MovementRecording reader agrees with the
+  header; one recording run in scratch.
+  **Layman:** The recorder describes its own file format wrongly and repeats code; fix the description and tidy it.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-record.
+
+- 📋 [UTA-0611] **upkg: tidy the package reader: shared helpers, clearer names and current comments.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-016 RR-163 MEDIUM src/upkg/Texture.h:37: Three hand-kept copies
+    of the spark layout (upkg::Spark, ubundle::FireSpark, ufire::Spark);
+    only one says a new field goes in all three; Bundle.h FireSpark doc
+    names only ufire::Spark (RR-163). Fix: repeat the line on every copy
+    (moving to uta_core would change UTA-0286's declared type).
+  - RR-117 LOW src/upkg/Geometry.cpp:36: Duplicate readVector (and
+    readBox/BOX_BYTES) copies in Geometry.cpp, Mesh.cpp and inline in
+    Properties.cpp. Fix: move into ReadSupport.h.
+  - RR-119 LOW src/upkg/Geometry.h:110: BspSurf/Vert fields pBase,
+    vNormal, vTextureU/V are table indexes but read as values; no
+    comment names the table. Fix: comment only, not a rename.
+  - RR-120 LOW src/upkg/Mesh.cpp:25: Mesh reader's error text still says
+    'a LodMesh' (OWNER, nameAt) although it also reads plain Mesh since
+    UTA-0450. Fix: build owner text from className.
+  - RR-121 LOW src/upkg/Geometry.h:179: Geometry.h carries a history
+    paragraph about why leaves was once absent (also at Geometry.h:160
+    and Geometry.cpp:400). Fix: drop to the ROADMAP bullet (document
+    rule: keep no history).
+  - RR-122 LOW src/upkg/ByteReader.cpp:25: ByteReader's constructor
+    silently clamps a start position past the end; undocumented. Fix:
+    one-line comment (noexcept, cannot refuse).
+  - RR-123 RL-008 LOW src/upkg/Mesh.cpp:274: readLodMesh has no explicit
+    branch for a sizeless export (siblings return empty or refuse with a
+    reason); it falls through to a 'package ends early' refusal. Fix:
+    explicit data.empty() branch with its reason.
+  Verify: build and unit tests pass; behaviour unchanged.
+  **Layman:** The code that reads original game files has copied helpers and unclear notes that slow the next change.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: upkg.
+
+- 📋 [UTA-0612] **ubake: make the main bake function easier to follow: one test for a look, one light-set builder.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-020 RL-010 MEDIUM src/ubake/Bake.cpp:921: "carries its own look"
+    is tested three ways (class at :921, made look at :931, record fire
+    at :1180); and UTA-0293 4.1 item 2 says grass excludes a pane but
+    :931 has no pane check and tests the liquid look, not the class.
+    Fix: compute one value in makeVariant; also decide whether grass
+    should refuse a pane, then align code or spec 4.1.
+  - RR-021 MEDIUM src/ubake/Bake.cpp:1503: propMaterial rebuilds the
+    skinSites key inline instead of calling the skinKey lambda. Fix:
+    call skinKey(skin).
+  - RR-022 MEDIUM src/ubake/Bake.cpp:1596: the light-probe section of
+    bake builds three light sets (probe, on, lamp) with different sun
+    and restored-lamp rules across ~90 lines. Fix: move into one
+    function returning LightProbes.
+  - RR-023 MEDIUM src/ubake/Bake.cpp:925: MadeVariant, an 18-field
+    struct with same-typed neighbours, is filled by position. Fix:
+    designated initializers (already used at :98).
+  - RR-091 MEDIUM tools/ut-bake/Cli.cpp:261: doc comment about `listed`
+    and byTextureOmitted sits on storedBytes, which has no such
+    parameter; it describes writeResult. Fix: move comment onto
+    writeResult.
+  Verify: build and unit tests pass; a re-bake of a reference map gives
+  the same bundle bytes.
+  **Layman:** The central baking code repeats one test three ways and fills a large record by position, which invites mistakes.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake, ut-bake.
+
+- 📋 [UTA-0613] **ubake: share the copied corner reader, path walk and rotation in the geometry and prop code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-025 MEDIUM src/ubake/Hide.cpp:36: The node-corner reading loop
+    (iVertPool -> verts -> points) exists in six drifted copies with
+    different bad-index policies. Fix: one shared reader in Geometry.h,
+    each caller keeping its own skip-or-refuse policy.
+  - RR-026 RL-020 MEDIUM src/ubake/Props.cpp:59: Props has its own
+    export-path walk (foldedExportPath) that stops silently on a broken
+    or looping outer chain, unlike detail::pathOfExport used by Actors
+    and Sounds; it can match the wrong export. Fix: compare pathOfExport
+    against the whole path as SoundFinder does; check the folding of
+    both sides first since foldedExportPath folds.
+  - RR-027 MEDIUM src/ubake/Props.cpp:127: UT's Y*P*R rotation is
+    hand-written at several sites (Props rotated, StillMovers placed,
+    uworld BodyCollision, ut-export Scene). Fix: one core rotation next
+    to cosineOf; it must keep the exact operation order, since bake
+    bytes and hashes depend on it.
+  - RR-154 RL-017 LOW src/ubake/Hide.cpp:107: The Step 2 comment and
+    Hide.h/Geometry.h Cover doc say the cover is a 'drawn' surface, but
+    the search never checks PF_INVISIBLE, so a cover can land on a
+    surface UT99 never draws; Drawing::draw does not check it either.
+    Fix: filter PF_INVISIBLE in step 2 (refuse 'has no drawn polygon')
+    so the code matches the three comments, rather than weakening the
+    comments.
+  - RR-155 LOW src/ubake/Geometry.cpp:211: The 0.99 coverage threshold
+    for portal-hidden nodes has no stated reason. Fix: named constant
+    with a one-line reason (find the reason in UTA-0310 first).
+  - RR-156 LOW src/ubake/Geometry.cpp:459: The loop variable 'node' at
+    the sway step is a Drawn, not a upkg::BspNode as it is earlier in
+    the same function. Fix: rename to polygon or item.
+  - RR-158 LOW src/ubake/Props.cpp:35: NOT_MADE's doc says 'a wedge
+    placeProp has not yet made a vertex for' but mergeGeometry reuses it
+    for a different meaning. Fix: word it as 'a vertex slot not yet
+    filled'.
+  Verify: build and unit tests pass; a re-bake of a reference map gives
+  the same bundle bytes.
+  **Layman:** The same small routines are written several times in the geometry code and have drifted apart.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0614] **ubake: share copied helpers and clarify comments in the lighting bake.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-024 RL-014 RL-024 MEDIUM src/ubake/LightProbes.cpp:317: An
+    actor's Location is resolved in four places and the copies diverge
+    on non-finite values (Actors.cpp zeroes them, UTA-0403; probeReachOf
+    and Grass accept them). In… Fix: zero non-finite parts in
+    probeReachOf as Actors.cpp does and reword UTA-0112 INV-12; a shared
+    helper is…
+  - RR-145 LOW src/ubake/SurfaceRays.cpp:165: The BVH walk (thread-local
+    stack, prune, inner-node push, leaf loop) is written three times:
+    nearest, walkInFront, blocked. Fix: one traversal template with
+    prune and leaf callbacks (nearest tie rule needs a best-t prune
+    callback; check…
+  - RR-146 LOW src/ubake/LightProbes.cpp:37: positionOf is copied three
+    times (LightProbes, SurfaceRays private; Charts public). Fix: delete
+    the private copies, call charts::positionOf.
+  - RR-147 LOW src/ubake/TileKind.h:4: TileKind.h says the file changes
+    only for picture-judgement tuning, but it also holds tileSurfaces, a
+    BSP walk restating buildGeometry's UV mapping. Fix: move
+    tileSurfaces beside buildGeometry or fix the header (best folded
+    with RC-B07-09's fix).
+  - RR-148 LOW src/ubake/TileKind.cpp:17: TileKind.cpp SIDE comment
+    reads as if step 3 and the autocorrelation work at SIDE; they work
+    at HALF. Fix: say step 4 at SIDE, step 3 and autocorrelation at
+    HALF.
+  - RR-149 LOW src/ubake/ShadowMask.cpp:95: seenShare's `offset` is a
+    sample number 0-3, and an unnamed 4.0 must equal bakeTexels' 2x2
+    sample count. Fix: rename to sample and name the samples-per-texel
+    constant once.
+  - RR-150 LOW src/ubake/LightModel.cpp:205: A spot light with cone 0
+    returns no light with no stated reason; line 206's 1-c would divide
+    by zero there. Fix: one-clause comment naming the rule.
+  - RR-152 LOW src/ubake/LightProbes.cpp:153: Comments say
+    cosPolynomial/sineOfUnits are LightModel.h's; LightModel.h only
+    re-exports core/Angles.h's, and its line 16 carries history ('as
+    before'). Fix: name core/Angles.h and drop 'as before'.
+  - RR-153 LOW src/ubake/Strips.cpp:21: LT_BACKDROP_LIGHT is defined
+    four times (Strips.cpp, LightProbes.cpp, ubundle/LightSection.cpp,
+    urender/Lights.h) and not beside the LE_* constants in Bundle.h.
+    Fix: put it in Bundle.h and delete copies (urender must include it).
+  - RR-157 LOW src/ubake/TextureCache.cpp:204: TextureCache::store ends
+    with a no-op `if (!write) return;` and a 'best effort, as above'
+    comment pointing at nothing in the function. Fix: plain call plus a
+    comment pointing at the header's 'a failure is ignored'.
+  Verify: build and unit tests pass; a re-bake of a reference map gives
+  the same bundle bytes.
+  **Layman:** The lighting bake has copied helpers and unclear numbers that make it harder to change safely.
+  Kind: refactor.
+  Source: review-readability-2026-12-03, review-code-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0615] **ubundle: one place for repeated formulas and current comments in the bundle format code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B08-04 RR-029 MEDIUM src/ubundle/Bundle.h:858: write()'s doc
+    lists the fixed section order but stops at PSKY, omitting VEGE,
+    PROP, SNDS, GRAD. Fix: point to Bundle.cpp's one list or complete
+    it.
+  - RR-028 MEDIUM src/ubundle/Bundle.cpp:86: Comment on KNOWN_IDS lists
+    places a new section must be added but omits write's validation
+    block, the Bundle field and Sections.h. Fix: list every place incl.
+    the write validator.
+  - RR-030 MEDIUM src/ubundle/Bundle.h:52: Version-history comment says
+    no .utab exists, 0.1.0 not cut; stale now that 0.1.0 is released.
+    Fix: move history out, keep current rule.
+  - RR-031 RL-028 MEDIUM src/ubundle/TextureSection.cpp:37: Mip-level
+    byte-size formula is written twice (levelSizes 32-bit,
+    expectedBlockBytes 64-bit with zero guard) and levelSizes is 32-bit
+    by reliance on the 8192 edge cap. Fix: one helper both use; keep
+    expectedBlockBytes signature (UTA-0052).
+  - RR-032 MEDIUM src/ubundle/SunSection.cpp:61: The sun's shadow-mask
+    light index (lights + lamps) is computed by hand in four places.
+    Fix: one named helper in Bundle.h.
+  - RR-033 MEDIUM src/ubundle/PropSection.cpp:4: PropSection header says
+    props are handed over as 'a mover standing still' but still is left
+    0, contradicting the still flag's meaning. Fix: reword to 'a mover
+    that never moves but is not charted'.
+  - RR-034 MEDIUM src/ubundle/GeometrySection.cpp:87: Comment in
+    validateGeometry has no subject ('A read vertex's are always zero')
+    and cites UTA-0156 whose zone check has moved. Fix: name the field
+    or delete.
+  Verify: build and unit tests pass; bundle bytes unchanged.
+  **Layman:** The map file code repeats a few formulas and has out-of-date notes, so a new section is easy to get wrong.
+  Kind: refactor.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubundle.
+
+- 📋 [UTA-0616] **urender: replace hand-kept lists and duplicated rules in Frame and Pipelines with one source each.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-006 MEDIUM src/urender/Frame.cpp:267-422: shapeOf is a hand-kept
+    mirror of everything the uploaders read, and no uploader points back
+    to it; fix: one-line pointer to shapeOf in each uploader that feeds
+    it.
+  - RR-039 LOW src/urender/Frame.cpp:1908-1909: recordFlames sets LOAD
+    on colours 1 and 2 only and silently relies on recordTranslucent
+    having set colour 0 and depth to LOAD in the shared SceneTargets;
+    fix: set every attachment's loadOp in recordFlames (or comment the
+    dependency).
+  - RR-173, RR-174 LOW src/urender/Frame.cpp:2154: recordFullTargetPass
+    name says full target though two callers draw a region; its
+    upscaleInputPass bool means 'write FSR gamma-2.0 input', and is true
+    for the FXAA pass writing antialiased; fix: rename bool to
+    writesFsrInput; function name optional.
+  - RR-176 LOW src/urender/Renderer.h:141: GPU_PASS_NAMES is a hand-kept
+    list; a name omitted on adding a pass compiles as an empty string;
+    fix: static_assert that the last name is non-empty, or build names
+    from one list.
+  - RR-041 MEDIUM src/urender/Pipelines.cpp:402: forward pass target
+    formats and count (3) are hand-kept in scenePipeline, flamePipeline
+    and grassPipeline; fix: one helper/constant returning the forward
+    formats and count, used by all three.
+  - RR-043 LOW src/urender/Pipelines.cpp:834: every pipeline is listed
+    by hand in the members, the destructor and named(); fix: destroy by
+    iterating named() (null-checked), or cross-reference comments.
+  - RR-178 LOW src/urender/Pipelines.cpp:391: the keep-target-alpha
+    blend (src ZERO, dst ONE) is written three times; fix: shared base
+    blend attachment keeping alpha.
+  - RR-183 LOW src/urender/Pipelines.cpp:947: Pipelines::statistics
+    nests seven deep and its two continues in the switch skip a value,
+    not a pipeline; fix: move per-statistic formatting into a function
+    returning optional<string>.
+  Verify: behaviour unchanged: the build, the unit tier and the device
+  tier on Mesa's CPU driver stay green; each removed copy grep-checked
+  to have one home.
+  **Layman:** Tidies the drawing code so a change made in one place cannot silently miss its copies elsewhere.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0617] **urender shaders: name the shared noise and clock, and make the bloom, shape and corona fall-through cases explicit.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-055, RR-194 MEDIUM src/urender/shaders/flame.glsl:54:
+    flameNoise/flameHash live in flame.glsl but are the project's shared
+    value noise (water, liquid, fog, variation, scene), so a flame
+    retune silently changes them and voids the liquid fit (RR-194:
+    flameSeconds/flameNoise are the shared clock and noise but named for
+    flames; same root cause.); fix: comment listing users at both
+    functions, or move to a neutral noise include keeping names.
+  - RR-058 LOW src/urender/shaders/fog.glsl:51: fog.glsl
+    VOLUME_GLOW_SCALE/VOLUME_FOG_SCALE sit under 19 lines of sweep
+    scores incl. past values, with no line saying what they scale; fix:
+    one line per constant (glow into scattering, volumeFog into
+    extinction); move table to the history doc.
+  - RR-197 LOW src/urender/shaders/water.glsl:66: waterSeesSky and
+    waterProbeReflection also serve glass (scene.frag:546-547) but only
+    GLASS_R0's comment says so; fix: comment at each helper naming the
+    glass use.
+  - RR-198 LOW src/urender/shaders/liquid.glsl:151: liquidAt's local
+    drift and liquidHeight's drift parameter are always LIQUID_DRIFT;
+    fix: use LIQUID_DRIFT inside liquidHeight, drop the parameter.
+  - RR-199 LOW src/urender/shaders/bloom.frag:22: bloom.frag declares
+    only modes 0 and 2; mode 1 (BLOOM_DOWNSAMPLE) is the unnamed else,
+    so a new mode silently runs the plain downsample; fix: declare
+    BLOOM_DOWNSAMPLE and branch by name.
+  - RR-200 LOW src/urender/shaders/shape.vert:97: shape.vert treats
+    cylinder as the fall-through; a new host shape kind would draw as a
+    cylinder; fix: declare CYLINDER = 2 and test by name.
+  - RR-201 LOW src/urender/shaders/corona.frag:15: corona.frag's
+    coronaPicture is a material record index, but 'picture' elsewhere
+    means a texture index; fix: rename to coronaMaterial (vertex input
+    already uses that name).
+  - RR-tool:shadowed-builtin:src/urender/shaders/corona.vert:85 LOW
+    src/urender/shaders/corona.vert:85: corona.vert declares local
+    `distance`, shadowing GLSL's built-in distance() in main; fix:
+    rename to eyeDistance.
+  Verify: picture unchanged: the device tier on Mesa's CPU driver stays
+  green (its image comparisons cover the touched shaders); RADV
+  shaderstats shows no register growth for scene.frag.
+  **Layman:** Tidies the effect shaders so a retune or a new case cannot change other effects by accident.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0618] **ugame: split the two longest functions and share code written out several times.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-061 MEDIUM src/ugame/Game.cpp:840: fly is a 229-line function
+    with nested loops and mixed exits; extract the body-hit and
+    surface-strike blocks, keeping replay hashes and mutation anchors.
+  - RR-202 LOW src/ugame/Game.cpp:529: fireBody is 192 lines; extract
+    the charge branch.
+  - RR-204, RR-072 LOW src/ugame/Game.cpp:218: fire mode by index is
+    written out in several places (also
+    apps/ut-ants/WeaponSounds.cpp:19), with differing alt checks; add
+    one Weapon accessor.
+  - RR-205 LOW src/ugame/Game.cpp:439: the same Fire cue push is written
+    three times; one local helper.
+  - RR-210 LOW src/ugame/Fire.cpp:292: UT99 forward/right/up axes are
+    computed by hand in several places; one helper.
+  - RR-211 LOW src/ugame/WeaponSet.cpp:369: an else branch silently
+    means instant-hit, beam or melee in reader and writer; name the set.
+  - RR-212 LOW src/ugame/WeaponSet.cpp:180: name tables tie to enums by
+    position only; add size checks and a comment on each enum.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Break up the longest game-rule functions and remove copied code so it is easier to change safely.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ugame.
+
+- 📋 [UTA-0619] **ut-ants: remove eight hand-kept copies and long blocks, led by a holds table sized by hand.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-008, RR-243 MEDIUM apps/ut-ants/Console.h:106: Holds::left_ is
+    sized 9 by hand apart from HELD, so a tenth action overruns it; size
+    it from one list (HELD order also decides which wins, unstated).
+  - RR-075 LOW apps/ut-ants/Launcher.cpp:831: SDL start and window
+    sizing copied from main.cpp and already drifted (the gamepad gap);
+    share the init part.
+  - RR-078 LOW apps/ut-ants/Launcher.cpp:176: the run-ut-bake-then-read
+    sequence is written three times with differing error handling; one
+    helper.
+  - RR-079 LOW apps/ut-ants/Cli.cpp:142: parseArguments repeats
+    given-twice and needs-value checks per option; one helper.
+  - RR-080 LOW apps/ut-ants/main.cpp:296: Viewer start.camera is the
+    live camera, not the start pose; rename.
+  - RR-081 LOW apps/ut-ants/DevCommands.cpp:32: each command writes its
+    usage twice, already drifted; build the error from usage.
+  - RR-082 LOW apps/ut-ants/Walker.cpp:260: Walker::update tick loop is
+    62 lines with two continues at the bottom; extract.
+  - RR-083 LOW apps/ut-ants/Walker.h:186: zoomLevel_ holds seconds but
+    is used as a level; split speed from depth.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Remove copied code in the game program so a later change cannot get one copy wrong.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0620] **ut-dump: share the repeated section setup, property merge, ancestry walk and number writer.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-084 MEDIUM tools/ut-dump/Cli.cpp:1247: four section writers
+    repeat the same setup; one shared helper.
+  - RR-085 MEDIUM tools/ut-dump/Cli.cpp:569: defaults-then-actor merge
+    hand-written five times, diverged; one view.
+  - RR-086 MEDIUM tools/ut-dump/Cli.cpp:592: class ancestry walk and
+    cache written three times; share one.
+  - RR-247 LOW tools/ut-dump/Cli.cpp:1084: number-or-null written ten
+    ways, some unchecked; one helper.
+  - RR-248 LOW tools/ut-dump/Cli.cpp:1265: hand-rolled ancestry test;
+    call ubundle::isOrDescendsFrom.
+  - RR-256 LOW tools/ut-dump/Cli.cpp:907: writeActorWiring is 161 lines
+    of four jobs; split it.
+  - RR-257 LOW tools/ut-dump/Cli.cpp:1: one 2250-line file mixes CLI and
+    section writers; split.
+  Verify: Build and run the unit tier; ut-dump output on three maps
+  byte-identical before and after.
+  **Layman:** The map-inspection tool repeats the same logic in many places; share it so fixes land once.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-dump.
+
+- 📋 [UTA-0621] **ut-dump: correct misplaced or wrong comments and misleading names.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-087 MEDIUM tools/ut-dump/Cli.cpp:1023: writeExits comment sits on
+    levelActorSlots; move it.
+  - RR-088 MEDIUM tools/ut-dump/Cli.cpp:10: scope note says no second
+    decoder; writeScale is one; fix the note.
+  - RR-089 MEDIUM tools/ut-dump/Cli.cpp:662: writeMonsters comment omits
+    the unresolved-pawn exemption.
+  - RR-249 LOW tools/ut-dump/Cli.cpp:1978: usage marks
+    --install|--system required; parser does not.
+  - RR-250 LOW tools/ut-dump/Cli.cpp:152: comment points "above" to code
+    far below; name dumpPackage.
+  - RR-251 LOW tools/ut-dump/Cli.cpp:1756: comment names surfaces.nodes;
+    the key is nodePolygons.
+  - RR-252 LOW tools/ut-dump/Cli.cpp:411: section banner is history;
+    replace or delete.
+  - RR-253 LOW tools/ut-dump/Embedded.cpp:54: free() shadows the C name;
+    rename isClear.
+  - RR-254 LOW tools/ut-dump/Embedded.cpp:22: ROW is a divisor; rename,
+    state 512 as SPACING*ROW.
+  - RR-255 LOW tools/ut-dump/Cli.cpp:660: local pawns counts monsters;
+    rename.
+  Verify: Build; unit tier green; no behaviour change.
+  **Layman:** Some notes and names in the map-inspection tool are wrong or in the wrong place; fix them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-dump.
+
+- 📋 [UTA-0622] **ut-bench and ut-shot: share size and number checks, and fix names and comments that mislead.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-092 MEDIUM tools/ut-bench/Cli.h:45: SCHEMA claims both workloads;
+    rename BAKE_SCHEMA.
+  - RR-093 MEDIUM tools/ut-bench/Frame.cpp:343: draw lambda bool ignored
+    by every caller; use it or drop it.
+  - RR-094 LOW tools/ut-bench/Frame.cpp:438: "twice" hand-typed; print
+    DISTURBED_OVER_MEDIAN.
+  - RR-095 MEDIUM tools/ut-shot/Cli.cpp:46: frame-size limit check in
+    three tools; one in common/Camera.h.
+  - RR-264 LOW tools/ut-bench/Frame.cpp:48: whole-string number read
+    written four ways; one reader.
+  - RR-267 LOW tools/ut-bench/main.cpp:1: header names only the bake
+    workload.
+  - RR-097 LOW tools/ut-shot/Cli.h:61: file number described as input
+    line; it counts cameras.
+  - RR-266 LOW tools/ut-shot/Cli.cpp:17: trim comment omits carriage
+    returns.
+  Verify: Build; unit tier green; ut-bench frame JSON keys unchanged.
+  **Layman:** The benchmark and screenshot tools copy checks and carry wrong notes; share and correct them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-bench, ut-shot.
+
+- 📋 [UTA-0623] **ut-export: one mover id function, an explained option list, and a light-type table tied to its enum.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-098 MEDIUM tools/ut-export/Path.cpp:208: mover node id hand-built
+    at three sites; one function.
+  - RR-099 MEDIUM tools/ut-export/main.cpp:65: second hand-kept option
+    list, no comment (also ut-mix).
+  - RR-272 LOW tools/ut-export/Scene.cpp:617: TYPES[] tied to enum order
+    silently; switch or comment.
+  Verify: Build; ExportSceneTest green; exported .glb identical on one
+  map.
+  **Layman:** The export tool builds the same name in three places; build it once.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-export.
+
+- 📋 [UTA-0624] **ut-tour: a session object instead of a closure over four lists, and stated ordering.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-104 MEDIUM tools/ut-tour/ut-tour.py:155: run_tour long, closure
+    mutates four lists; a session class.
+  - RR-105 MEDIUM tools/ut-tour/checks.py:57: check_landed depends on
+    route.py order unstated.
+  - RR-280 LOW tools/ut-tour/ut-tour.py:183: first holds the second
+    reply; rename.
+  Verify: tests/scripts/ut_tour_test.py green.
+  **Layman:** The walk-through tool is hard to follow in one long function; split it.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-tour.
+
+- 📋 [UTA-0625] **Developer scripts: name magic numbers and fix docstrings that misstate exits.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-109 MEDIUM scripts/class-census.py:295: skip_properties magic
+    numbers; name them.
+  - RR-283 LOW scripts/map-analyser.py:345: comment would falsify the
+    docstring at :65.
+  - RR-284 LOW scripts/map-analyser.py:133: bare 20 camera lift; named
+    constant.
+  - RR-285 LOW scripts/mutation-probe.py:41: docstring exit-0 rule omits
+    broken mutants.
+  Verify: Run class-census and map-analyser on one map: output
+  unchanged.
+  **Layman:** Some helper scripts use unexplained numbers and wrong notes; explain them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: scripts.
+
+- 📋 [UTA-0626] **umap, umat and urecipe: small readability fixes to names, constants and comments.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-128 LOW src/umap/Build.cpp:439: umap lattice check 'axis == 1 &&
+    total > MAX_COLUMNS' has no comment saying total is then the column
+    count. Fix: short comment.
+  - RR-131 LOW src/urecipe/Lookup.cpp:39: isPresent treats any status
+    error other than not-found as present (so an unreadable player
+    recipe fails loudly); undocumented, easy to 'simplify' away. Fix:
+    one-line why comment.
+  - RR-132 LOW src/urecipe/Recipe.cpp:44: urecipe digestOf parses 64 hex
+    digits into bytes and computes no digest; umat::detail::digestOf
+    really hashes. Fix: rename e.g. sha256FromHex.
+  - RR-133 LOW src/umat/Enlarge.cpp:142: Enlarge's '>> 16' silently
+    depends on ONE = 1 << 16 with no shared constant. Fix: name the
+    shift once, derive ONE and the shift.
+  - RR-134 LOW src/umat/Generate.cpp:53: The 'power of two, at most
+    MAX_TEXTURE_EDGE' check is written in three places (Generate.cpp,
+    Material.cpp, Enlarge.cpp) and the RGBA byte-count check repeats.
+    Fix: one shared helper.
+  - RR-135 LOW src/umat/Material.h:1: Material.h holds
+    Image/compress/upscaleFactor/budget code while struct Material is in
+    Generate.h; file name misleads. Fix: rename or move, but specs pin
+    the name (changes two specs).
+  - RL-009 LOW src/umat/CuratedMaterials.cpp:265: A curated note string
+    ends with a space ('fordtext.metals.pumppanel-03 '). Fix: trim the
+    space (seed entries are replaced not edited per header; a note edit
+    changes no behaviour).
+  Verify: build and unit tests pass; behaviour unchanged.
+  **Layman:** A handful of small naming and comment fixes make the material and recipe code easier to follow.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: umap, umat, urecipe.
+
+- 📋 [UTA-0627] **ubake and ut-bake: small readability fixes to names, comments and copied code in the bake pipeline.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-136 RL-011 LOW src/ubake/Bake.cpp:752: makeVariant finds the
+    palette with its own loop keeping the last matching property;
+    objectProperty keeps the first, so a texture with two Palette
+    properties could resolve differently. Fix: keep the Format check,
+    use objectProperty for the palette.
+  - RR-137 LOW src/ubake/Name.cpp:131: the "0x01 and digest else 0x00"
+    name-hash encoding and the sorted closure loop are written four
+    times (Name.cpp three times, Sounds.cpp once). Fix: one
+    addOptionalDigest and one addClosure helper shared by both; hash
+    bytes must not change.
+  - RR-138 LOW src/ubake/Bake.cpp:80: naming() in Bake.cpp only adds
+    "baking <map>" to an error, but reads as computing a bake name next
+    to Name.h. Fix: rename (withMapContext).
+  - RR-139 LOW src/ubake/Bake.cpp:1130: comment says peak memory stays
+    near one variant, but IN_FLIGHT=4. Fix: say near IN_FLIGHT variants.
+  - RR-140 LOW src/ubake/Bake.h:69: Bake.h repeats the clearance step
+    list that setCameraClearance holds. Fix: point at
+    setCameraClearance.
+  - RR-141 LOW src/ubake/Name.cpp:24: foldedImports comment is mostly
+    history of the replaced walk; the live rule (feeds the bake name,
+    any change renames every bake) is left last. Fix: lead with the
+    rule, move history to the commit.
+  - RR-142 LOW src/ubake/CMakeLists.txt:52: CMake error message lists
+    allowed libraries mixed with history and lacks a comma after
+    uta_uworld; a third hand-kept copy of the list. Fix: plain ordered
+    list, no history.
+  - RR-143 LOW src/ubake/Name.cpp:76: the default budget is left out of
+    the fitted name with no reason stated at the code. Fix: one line
+    giving the reason (UTA-0367 keeps names unchanged at the default;
+    Name.h:97).
+  - RR-144 LOW src/ubake/Install.cpp:199: magic 9 is the length of
+    "firstrun=" two lines up. Fix: take size from the key literal.
+  - RR-268 LOW tools/ut-bake/Cli.cpp:73: help text hand-types "4 GB"
+    copy of TEXTURE_CACHE_CAP_BYTES. Fix: print from constant.
+  - RR-269 LOW tools/ut-bake/Cli.cpp:547: OverBudget branch re-runs
+    enforceBudget only for its message and prints "over budget" on the
+    pass branch with no comment. Fix: add a comment (the pass branch is
+    a fallback; after --fit-budget the re-measure can disagree with
+    fits).
+  - RL-023 LOW src/ubake/Actors.cpp:213: missingPackage is folded but
+    missingClass is stored as upkg gives it, unfolded; may be intended
+    but nothing says so. Fix: decide the rule, then fold both or add a
+    one-line comment saying class names stay as spelled.
+  Verify: build and unit tests pass; bake names and bundle bytes
+  unchanged.
+  **Layman:** Small tidy-ups in the baking code: clearer names, current comments and fewer copies.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake, ut-bake.
+
+- 📋 [UTA-0628] **ubundle: small comment, name and shared-helper fixes across the section readers.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B08-05 LOW src/ubundle/Bundle.h:891: readBaker's doc says every
+    descriptor in the prefix is checked as read checks them; it stops at
+    BAKR and skips order, duplicate and tiling rules. Fix: say only each
+    descriptor up to BAKR has its fields checked.
+  - RR-160 LOW src/ubundle/Sections.h:10: Sections.h spec-reference list
+    lacks GRAD and PROP.
+  - RR-161 LOW src/ubundle/Codec.h:175: runWithin doc says 'the two
+    graph validators' but it has four-plus callers. Fix: drop the caller
+    list.
+  - RR-162 LOW src/ubundle/Codec.h:153: readString doc says 'the three
+    strings this format carries' but it has many call sites. Fix: drop
+    the count.
+  - RR-164 LOW src/ubundle/Sky.cpp:58: In paintedSkyLight the Schlick
+    term c is shadowed by the loop's channel index c. Fix: rename the
+    Schlick term.
+  - RR-165 LOW src/ubundle/Bundle.h:418: The doc block for struct Light
+    sits above the STRIP constants, not above the struct. Fix: move the
+    block.
+  - RR-166 LOW src/ubundle/Bundle.h:770: Bundle.baker doc says printable
+    ASCII but validateBaker refuses space (0x20). Fix: say 0x21 to 0x7E,
+    no space.
+  - RR-167 LOW src/ubundle/GeometrySection.cpp:18: MIN_GEOMETRY_BATCH
+    doc comment adds to 16 but value is 24; only a trailing history note
+    explains the extra 8. Fix: list the pan rate in the doc, drop
+    history note.
+  - RR-168 LOW src/ubundle/CollisionSection.cpp:34: The 0-or-1 byte
+    reader is written separately in many section files. Fix: shared flag
+    reader in Codec.h taking the prefix.
+  - RR-169 LOW src/ubundle/PlacementSection.cpp:270: Error messages
+    spell enum ranges by hand beside checks that use constants. Fix:
+    build ranges from constants; BundleGeometryTest.cpp:456 matches
+    substring so same text passes.
+  - RR-170 LOW src/ubundle/MoverSection.cpp:70: chartedVertexOwners
+    returns a message fragment with a trailing space, not owners. Fix:
+    rename to say it is message wording.
+  - RR-171 LOW src/ubundle/AddedLamps.cpp:59: addLayer and the
+    switched-size check silently skip on mismatch with no comment saying
+    empty means no record; LightProbeSection reads sunSeen/skySeen with
+    literal 4. Fix: one clause at each check; use a named constant for
+    4.
+  Verify: build and unit tests pass; bundle bytes unchanged.
+  **Layman:** Small tidy-ups in the map file code: notes that match the code and fewer copies.
+  Kind: refactor.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ubundle.
+
+- 📋 [UTA-0629] **urender shaders: share the repeated scene formulas and fix misplaced or missing comments in scene and grass shaders.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-049 LOW src/urender/shaders/scene.frag:561-677: scene.frag main's
+    lit branch (~115 lines) mixes three light sources, sun, probes and
+    two colour paths; fix: extract lit branch into a function only if
+    shaderstats shows no register change; else add a short comment map
+    of the paths.
+  - RR-050 LOW src/urender/shaders/scene.frag:633: comments in
+    scene.frag lit branch sit above the wrong lines; `reflectance` is a
+    plain alias of reflectanceBase; fix: move each comment to its line
+    and replace uses of `reflectance` with reflectanceBase.
+  - RR-051 LOW src/urender/shaders/scene.frag:670: display-power rule
+    written out separately five-plus times; light terms at
+    scene.frag:670-671 could drift from the colour formula; fix: compute
+    shownDirect once before the specular branch and reuse it in colour
+    and lightTerms (check VGPR count).
+  - RR-054 LOW src/urender/shaders/scene.vert:43: scene.vert's 16.0 is
+    ubake SWAY_CELL_UNITS with no comment saying so; fix: comment that
+    16 is ubake::SWAY_CELL_UNITS.
+  - RR-056 LOW src/urender/shaders/grass.frag:70: fog-volume lookup with
+    its half-slice offset copied in grass.frag:70, flame.frag:31 and
+    scene.frag:692; fix: one fogVolumeAt(viewDepth) helper in fog.glsl
+    with the offset comment.
+  - RR-057 LOW src/urender/shaders/grass.vert:75: grass strip constants
+    (3.0, 6u, corner/3+corner%3) assume 7 points, while
+    VERTICES_PER_BLADE=15 counts draw corners; fix: name STRIP_POINTS
+    (7) and derive 3.0, 6u and 15 from it; comment Grass.h.
+  - RR-193 LOW src/urender/shaders/types.glsl:218: UTA-0263 flame
+    comment sits above GrassClump instead of FlameInstance; fix: move
+    line 218 above FlameInstance.
+  - RR-195 LOW src/urender/shaders/surface_light.glsl:26: Rec.709 luma
+    weights written out five times; fix: one LUMA constant in a shared
+    include.
+  - RR-196 LOW src/urender/shaders/post.frag:15: post.frag's PostBlock
+    head has no 'change together' note, though fxaa.frag and
+    fsr_easu.frag carry one; fix: add the same note above post.frag's
+    block (or share an include).
+  Verify: picture unchanged: the device tier on Mesa's CPU driver stays
+  green (its image comparisons cover the touched shaders); RADV
+  shaderstats shows no register growth for scene.frag.
+  **Layman:** Tidies the shader code so shared formulas live in one place and a new case cannot slip through unnoticed.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0630] **urender: split MaterialSet::upload, link the device feature lists, and name the overlay and placement magic.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-042 LOW src/urender/Device.cpp:385: REQUIREMENTS table
+    (Device.cpp:33) and the feature-enable chain (Device.cpp:389-410)
+    are twin hand lists with nothing linking them; fix: comment at
+    REQUIREMENTS naming Gpu::create's enable chain as its twin.
+  - RR-046 LOW src/urender/Materials.cpp:208-419: MaterialSet::upload is
+    a 212-line function doing six jobs and building gpu::Material in
+    three separate initialiser lists; fix: extract the record loop and
+    build records from one helper starting from defaults.
+  - RR-182 LOW src/urender/ShaderTypes.h:5: ShaderTypes.h header
+    promises every struct size and field offset is asserted, but
+    GrassConstants and some reserved/pad fields have no offsetof
+    asserts; fix: add offsetof asserts for the missing fields (or reword
+    the header).
+  - RL-030 LOW src/urender/Device.cpp:336-341: every vkCreateInstance
+    failure is reported as NotFound 'no loader, or no driver', including
+    extension-not-present and out-of-memory; fix: map result codes (OOM,
+    extension/layer missing, incompatible driver) to their own
+    errors/messages.
+  - RR-048 LOW src/urender/Overlay.cpp:95: the one-pixel letter gap is a
+    bare +1 in three places (Overlay.cpp 95, 121, 181) and removed as '-
+    scale' in two width sums, while the line gap is a named constant;
+    fix: add GLYPH_GAP constant and one advanceOf(scale) helper;
+    textWidth helper for columns*advance-scale.
+  - RR-190 LOW src/urender/Placement.cpp:45: Placement.cpp radical() is
+    the radical inverse (Halton) but named like a square root; fix:
+    rename to radicalInverse.
+  Verify: behaviour unchanged: the build, the unit tier and the device
+  tier on Mesa's CPU driver stay green; each removed copy grep-checked
+  to have one home.
+  **Layman:** Tidies the graphics-card setup and texture-loading code so it is easier to change safely.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0631] **core: four places where the code is harder to follow than it needs to be.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-012, RR-110, RR-237 LOW src/core/Ascii.h:1: Ascii.h claims to be
+    the one ASCII fold, but FileSystem.cpp:131 and
+    apps/ut-ants/Console.cpp:20 keep their own; route both through it.
+  - RR-111 LOW src/core/FileSystem.cpp:124: redundant using-declaration
+    with a stale comment; delete both.
+  - RR-114 LOW src/core/Timing.h:51: Node::parent names ROOT/ADOPTED
+    defined only in Timing.cpp, and its default 0 is a real index; say
+    where they live.
+  - RR-116 LOW src/core/Jobs.cpp:16: comment says UTA_LOG contains its
+    own throw now: history word and unclear; reword.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Tidy a few confusing spots in the shared core code so later changes are safer.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: core.
+
+- 📋 [UTA-0632] **ugame: correct eleven misleading comments and names.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-059, cppcheck:shadowVariable:src/ugame/Game.cpp:912 LOW
+    src/ugame/Game.cpp:912: inner Vec3 met hides the outer double met in
+    fly; rename it.
+  - RR-062 LOW src/ugame/Game.cpp:544: the BioRifle Count comment reads
+    as the other branch; reword.
+  - RR-063 LOW src/ugame/Game.cpp:95: pressed in switchWeapon means
+    put-down started this tick; rename.
+  - RR-067 LOW src/ugame/Fire.h:66: comments say a met shot is a combo
+    or a disc, leaving out shells that can be shot down.
+  - RR-068 LOW src/ugame/WeaponSet.h:30: ChargeScales comment leaves out
+    projectile damage and splash.
+  - RR-069 LOW src/ugame/Fire.cpp:473: distance in the melee case is a
+    factor, not a length; rename.
+  - RR-206 LOW src/ugame/Game.cpp:734: ROLL_MIN above ROLL_MAX looks
+    like a typo; say it is a wrapped negative.
+  - RR-207 LOW src/ugame/Game.cpp:1: tick-order comment leaves out
+    waves, guided-shell recovery and the time-scale step.
+  - RR-213, RR-214, RR-215 LOW src/ugame/Fire.cpp:262: stacked spreadOf
+    comments (262), the Eightball comment above the flak branch (290)
+    and a header claiming no fixed numbers (1-3); tidy all three.
+  - RR-218 LOW src/ugame/WeaponSet.cpp:689: open used unchecked, safe
+    only because ini::Reader refuses keys before a section; say so.
+  - RR-219 LOW src/ugame/Fire.cpp:387: local turned in deflect hides the
+    file function turned(); rename.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Fix comments and names in the game rules that would mislead the next person to change them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03, check-code-2026-12-03.
+  Lanes: ugame.
+
+- 📋 [UTA-0633] **uinput and uui: correct two comments and share one repeated test.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B12-08, RR-065 LOW src/uinput/Input.h:24: Action comment says
+    held actions come before Dodge, but Wheel follows it; reword.
+  - RR-203 LOW src/uinput/Input.cpp:85: the once-per-press test is
+    written three times; add a named predicate.
+  - RR-208 LOW src/uui/Platforming.h:22: says the body is halfHeight
+    tall; it is half the height.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Fix two misleading comments in the controls code and remove one repeated check.
+  Kind: refactor.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: uinput, uui.
+
+- 📋 [UTA-0634] **uworld: correct six misleading comments and names in movement and collision.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-070 LOW src/uworld/Movement.h:111: tick doc says a stuck body
+    keeps its physics, but dodge and jump set Falling; name the cases.
+  - RR-071 LOW src/uworld/BodyCollision.cpp:67: comment names one twin
+    of rotationOf; a third copy is in tools/ut-export/Scene.cpp.
+  - RR-221, RR-222 LOW src/uworld/BodyCollision.cpp:42: comments copy
+    derived numbers (4 units at :42, the private OVERLAP at
+    BodyCollision.h:100); name the constants.
+  - RR-223 LOW src/uworld/BodyCollision.cpp:399: two locals named rest
+    four lines apart in slide(); rename one.
+  - RR-224 LOW src/uworld/Movement.cpp:253: no dodge while ducking has
+    no comment naming the original rule.
+  - RR-225 LOW src/uworld/Teleporters.h:65: Teleporter::height holds a
+    half height; rename.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Fix comments and names in the movement code that would mislead the next person to change it.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: uworld.
+
+- 📋 [UTA-0635] **uaudio: state six unstated rules and copied numbers in the mixer and sound reader.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B13-05 LOW src/uaudio/Mixer.h:17: thread-safety note leaves out
+    startLoop, setLoop and stats.
+  - RR-073 LOW src/uaudio/Mixer.cpp:163: stop calls setLoop(0,0) only
+    for its ramp and gain; say so.
+  - RR-074 LOW src/uaudio/Mixer.cpp:269: release == 0 means a 0 dB dip,
+    not a divide guard; say so.
+  - RR-227, RR-228 LOW apps/ut-ants/MapSounds.h:52: comments copy 64
+    from Mixer::MAX_VOICES (also src/uaudio/Wav.h:27); name the
+    constant.
+  - RR-229 LOW src/uaudio/Wav.cpp:73: error text types out the rate
+    limits instead of using the constants.
+  - RR-230 LOW src/uaudio/Wav.cpp:66: non-PCM gets UnsupportedVersion,
+    other refusals MalformedData, with no stated rule.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Explain a few hidden rules in the sound code and stop copying numbers by hand.
+  Kind: refactor.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: uaudio.
+
+- 📋 [UTA-0636] **unav: pull the deeply nested Tag and Event parsing into its own function.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-127 LOW src/unav/Build.cpp:316: buildWiringGraph parses Tag/Event
+    inline four levels deep; extract a helper.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Make one hard-to-read part of the route builder easier to follow.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: unav.
+
+- 📋 [UTA-0637] **ut-ants: correct eight stale or misplaced comments and names.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RC-B14-09, RR-226, RR-076 LOW apps/ut-ants/Audio.h:14: Audio.h says
+    weapon sounds are still to come; the installIsUsable comment at
+    main.cpp:63 sits above loadSounds.
+  - RR-231 LOW apps/ut-ants/MapSounds.cpp:79: the 64.0f pitch divisor
+    and +1.0f radius are unexplained; name and comment them.
+  - RR-232 LOW apps/ut-ants/Launcher.cpp:198: weaponSounds() reads as a
+    getter but runs a bake; rename.
+  - RR-233, RR-234 LOW apps/ut-ants/main.cpp:286: Viewer comment counts
+    two methods of six (286); two stacked comments sit above the wrong
+    blocks (813).
+  - RR-235 LOW apps/ut-ants/CMakeLists.txt:3: file-list comments leave
+    out MapSounds.cpp and WeaponSounds.cpp; point at the list instead.
+  - RR-240 LOW apps/ut-ants/MapList.h:64: says an unexpected verdict
+    names the exit code; the message does not.
+  - RR-241 LOW apps/ut-ants/StandIns.h:34: shapes doc leaves out
+    Redeemer waves and the two skips.
+  - RR-244 LOW apps/ut-ants/Console.cpp:297: Script::frame strips CR
+    again without saying it covers streamFeed.
+  Verify: build and the unit tier stay green; replay hashes and mutation
+  anchors (scripts/mutations/) unchanged where code moves.
+  **Layman:** Fix comments in the game program that are out of date or in the wrong place.
+  Kind: refactor.
+  Source: review-code-2026-12-03, review-readability-2026-12-03.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0638] **ut-paths: one schema per output, accurate comments, and a shared command-line preamble.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-258 LOW tools/ut-paths/Cli.cpp:32: one SCHEMA for two files, a
+    third hard-coded; one per file.
+  - RR-259 LOW tools/ut-paths/Cli.cpp:368: guarded comment says runMap
+    only; it is generic.
+  - RR-260 LOW tools/ut-paths/Suspects.cpp:32: join list made both ways
+    without saying why.
+  - RR-261 LOW tools/ut-paths/Seeds.h:45: Route enum undocumented,
+    confusable with NoRoute::Mover.
+  - RR-262 LOW tools/ut-paths/Cli.cpp:531: CLI preamble copied in three
+    tools; share it in tools/common.
+  - RR-263 LOW tools/ut-paths/Cli.cpp:253: local maps means "is the Maps
+    folder"; rename.
+  - RC-B17-10, RR-090 LOW tools/ut-paths/Cli.h:6: header names
+    ut-paths-summary.json; suspect mode writes ut-paths-spots.json.
+  Verify: Build; unit tier green; ut-paths outputs unchanged on one map.
+  **Layman:** Small naming and comment problems in the route tool would mislead the next person; fix them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03, review-code-2026-12-03.
+  Lanes: ut-paths.
+
+- 📋 [UTA-0639] **ut-ref and ut-mix: name the mix targets once and fix comments that misdescribe the code.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-096 LOW tools/ut-ref/Reference.h:82: Score::indirect comment
+    omits later bounces.
+  - RR-265 LOW tools/ut-ref/Reference.cpp:198: refBounce holds the first
+    bounce only; rename refFirst.
+  - RR-270 LOW tools/ut-ref/main.cpp:147: cores-2 workers with no reason
+    given.
+  - RR-271 LOW tools/ut-mix/main.cpp:112: mix targets typed in three
+    places; named constants.
+  - RR-273 LOW tools/ut-mix/Library.cmake:7: "rule 2" without naming
+    docs/design.md.
+  Verify: Build; unit tier green; RealMixTest reads the shared
+  constants.
+  **Layman:** Two measuring tools have notes and numbers kept in several places; keep each once.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-ref, ut-mix.
+
+- 📋 [UTA-0640] **ut-record: small comment, docstring and helper fixes.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-274 LOW tools/ut-record/UTARec/Classes/UTARec.uc:591: T row
+    formats physics inline; use PhysicsName.
+  - RR-275 LOW tools/ut-record/UTARec/Classes/UTARec.uc:482: view-shake
+    clearing copied, differing fields unexplained.
+  - RR-276 LOW tools/ut-record/ut-record.py:97: comment names four of
+    eight DIRECTIVES.
+  - RR-277 LOW tools/ut-record/ut-record.py:396: --map missing from the
+    docstring options.
+  - RR-278 LOW tools/ut-record/ut-record.py:381: K=1 passed with no
+    reason.
+  Verify: Compile UTARec.u; T rows unchanged in a sample recording.
+  **Layman:** A few notes in the recorder are incomplete; complete them.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ut-record.
+
+- 📋 [UTA-0641] **CI scripts and CMake files: comments that match the code, and compiler versions written once.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+  kept on this machine only):
+  - RR-106 LOW scripts/ci-matrix.sh:190: comment says CMake asks for
+    these exports; it asks two.
+  - RR-107 LOW scripts/ci-matrix.sh:85: compiler versions hand-typed in
+    four places; derive.
+  - RR-281 LOW scripts/ci.sh:284: compiler comment sits above the cache
+    block; move it.
+  - RR-282 LOW scripts/ci.sh:15: --docs header omits the bundle-origin
+    skip.
+    of the link list, with history.
+    MapSounds.cpp, WeaponSounds.cpp; point at tests.
+  Verify: ./scripts/ci.sh --docs and check-legs.sh green; configure
+  succeeds.
+  **Layman:** Notes in the build scripts disagree with what they do; make them agree.
+  Kind: refactor.
+  Source: review-readability-2026-12-03.
+  Lanes: ci, cmake.
+
+- 📋 [UTA-0642] **Test tidy-ups from static analysis: shadowed names, a dead value and a typo.**
+  Verified findings of the 2026-12-03 full review (docs/reviews/local/,
+    kept on this machine only):
+  - check-code LOW tests/real/RealWeaponTest.cpp:676 (+6): locals shadow
+    outer names (theirs map vs tick); rename.
+  - check-code LOW tests/unit/BakeSoundsTest.cpp:313: dead first value
+    of grown; drop it.
+  - check-code LOW tests/unit/PackageContentTest.cpp:1211: "seeked" ->
+    "sought".
+  Verify: cppcheck and typos no longer report these lines; unit tier
+    green.
+  **Layman:** Small clean-ups in test code so it is easier to read.
+  Kind: refactor.
+  Source: check-code-2026-12-03.
+  Lanes: check-code.
+
 ## 0.3.0 — Monsters, bots and Deathmatch
 
 Monsters resolved by ancestry, combat bots on the maps' own waypoints, and
@@ -25423,6 +28252,13 @@ docs/standards/versioning-overrides.md. Closes S8.
   Fog is now past the bound this lead set out from (ArchNemesis 2.57 at 73246cb's
   parent to 1.27), and no listed fog lead remains. Moving it needs a new lead, not this
   one retried. Opaque is ArchNemesis' largest step (8.2 of its worst view, 2026-10-30).
+  2026-12-03 full review (docs/reviews/local/, this machine only): four
+  performance leads land here and are covered by this item, not filed
+  again: RC-X02-02 the uber-shader inlines softShadowOf four times and
+  skyAt three, so its worst path sets the register count; RC-X02-04 the
+  same eight probe corner lookups repeat up to three times per pixel;
+  RC-X02-05 the parallax march makes dependent serial height reads;
+  RC-X02-09 no measurement since the fixes shows the High budget missed.
   **Layman:** Six of the 127 test maps still stutter below 60 fps at 4K; find what each one costs and cut it.
   Kind: perf.
   Source: in-session-2026-10-11.

@@ -1,0 +1,8 @@
+
+{"claim":"src/urender failed-run layouts: tracked image layouts diverge from the GPU after a failed Gpu::run (RC-B01-03)","logged_by":"cc-session","rationale":"Gpu::run latches failedAfterRecording_ after a failed submit, so the tracked layouts are never trusted again (src/urender). Verified 2026-12-03.","review_kind":"cold-eyes","timestamp":"2026-12-03"}
+
+{"claim":"tools/ut-ref batchOf dereferences before begin when the first batch does not start at index 0 (RC-B16-10)","logged_by":"cc-session","rationale":"The geometry reader refuses batches that do not tile from index 0 (src/ubundle/GeometrySection.cpp), so the case cannot reach ut-ref. Verified 2026-12-03.","review_kind":"cold-eyes","timestamp":"2026-12-03"}
+
+{"claim":"ubundle putCompressedTexture slices blocks by levelSizes without checking them (RL-027)","logged_by":"cc-session","rationale":"Sizes are validated before encode on the only call path; encodeTextures is internal to the bundle writer. Verified 2026-12-03.","review_kind":"cold-eyes","timestamp":"2026-12-03"}
+
+{"claim":"urender Swapchain::acquire returns an error without marking the swapchain stale (RL-031)","logged_by":"cc-session","rationale":"Reachable only on device loss, which the renderer does not survive by design. Verified 2026-12-03.","review_kind":"cold-eyes","timestamp":"2026-12-03"}

@@ -15,6 +15,7 @@ extend-ignore-re = [
 [default.extend-identifiers]
 # Unreal Engine's own names, as its packages spell them.
 EX_NativeParm = "EX_NativeParm"
+NativeParm = "NativeParm"  # UnrealScript's own spelling, as in scripts/class-census.py
 
 [default.extend-words]
 ue = "ue"          # Unreal Engine
@@ -39,3 +40,6 @@ nevers = "nevers"      # scripts/docs-only.sh's array of "never" patterns
 hom = "hom"            # hom-census.cpp, a scratch tool's file name
 metalness = "metalness"  # the rendering term, as glTF spells it
 froms = "froms"          # BakeOcclusionTest.cpp, the plural of its struct From
+Shepperd = "Shepperd"    # Shepperd's method, the matrix-to-quaternion algorithm
+optin = "optin"          # clang-tidy's optin.* check family
+perpose = "perpose"      # a file name quoted in the roadmap

@@ -69,6 +69,47 @@ Read site by site on 2026-10-16 (`UTA-0374`); each row names the files read.
 | bandit | `B108` | `tools/ut-compare/**` | As ruff's `S108`. |
 | semgrep | `python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args` | `scripts/**`, `tools/ut-compare/**` | A list-form `subprocess.run` of a fixed binary, no shell. |
 
+Read site by site on 2026-12-03 (the full review); each row names the files read.
+
+| Tool | Rule | Paths | Why it is not a defect here |
+|---|---|---|---|
+| clang-tidy | `bugprone-unchecked-optional-access` | `src/ugame/WeaponSet.cpp`, `src/ugame/Game.cpp`, `src/uworld/Teleporters.cpp`, `apps/ut-ants/main.cpp`, `apps/ut-ants/WeaponSounds.cpp`, `src/urecipe/Recipe.cpp`, `tools/ut-bake/Cli.cpp`, `src/ubake/Movers.cpp`, `tools/ut-export/**` | A required key, section or member is engaged before the access, by a contract the check cannot see (a required key's reader refuses its absence; the caller checks first; guards across a lambda). |
+| cppcheck | `uninitMemberVarNoCtor` | `src/core/IniText.h`, `src/ugame/Game.h`, `src/ugame/Fire.h`, `src/ugame/WeaponSet.cpp`, `src/urender/Frame.cpp`, `apps/ut-ants/StandIns.h`, `apps/ut-ants/main.cpp`, `src/umat/**`, `src/urecipe/Recipe.cpp`, `src/ubake/ShadowMask.cpp`, `src/ubake/Geometry.cpp`, `tools/ut-export/**` | Aggregates built only from full brace initialisers. |
+| clang-tidy | `bugprone-assignment-in-if-condition` | `tools/**` | Assign-and-test of an optional in an option parser, marked by double parentheses. |
+| clang-tidy | `bugprone-float-loop-counter` | `src/ubake/Geometry.cpp`, `apps/ut-ants/Walker.cpp`, `tools/ut-dump/Embedded.cpp`, `tools/ut-mix/Scenario.cpp` | Steps that are exact in a double (whole numbers, powers of two), or counts with a wide margin. |
+| clang-tidy | `clang-analyzer-security.FloatLoopCounter` | `src/ubake/Geometry.cpp`, `apps/ut-ants/Walker.cpp`, `tools/ut-dump/Embedded.cpp`, `tools/ut-mix/Scenario.cpp` | As the row above. |
+| clang-tidy | `bugprone-macro-parentheses` | `src/core/Error.h` | `UTA_TRY`'s arguments are a declaration and an identifier, which cannot be parenthesised. |
+| clang-tidy | `bugprone-branch-clone` | `src/ugame/Game.cpp` | Two empty branches on purpose: nothing asked, and too little ammo fires nothing. |
+| clang-tidy | `bugprone-random-generator-seed` | `src/uworld/Teleporters.h`, `tests/**` | A fixed seed so a run repeats; game simulation and tests, not security. |
+| clang-tidy | `bugprone-empty-catch` | `src/core/Log.cpp` | The logger has nowhere to report its own failure (its INV-3). |
+| clang-tidy | `bugprone-unhandled-exception-at-new` | `src/core/Log.cpp` | One start-up allocation, leaked on purpose; failing there ends the process. |
+| clang-tidy | `bugprone-incorrect-roundings` | `apps/ut-ants/Launcher.cpp` | The operand is never negative and the result is clamped. |
+| clang-tidy | `clang-analyzer-optin.performance.Padding` | `src/ugame/WeaponSet.h`, `src/ugame/Game.h`, `apps/ut-ants/Walker.h` | A handful of objects per process; reordering would split commented groups. |
+| clang-tidy | `bugprone-optional-value-conversion` | `apps/ut-ants/Console.cpp` | Correct after its check; nothing to gain. |
+| clang-tidy | `bugprone-inc-dec-in-conditions` | `apps/ut-ants/Console.cpp` | `&&` orders the decrement; well defined. |
+| clang-tidy | `bugprone-exception-escape` | `apps/ut-ants/main.cpp` | An escaping `bad_alloc` ends the process either way. |
+| clang-tidy | `bugprone-integer-division` | `tests/unit/RenderSkyTest.cpp` | The integer row index of a 3x2 atlas, on purpose. |
+| clang-tidy | `bugprone-std-exception-baseclass` | `tests/unit/CoreJobsTest.cpp` | The case throws a non-exception on purpose, to test INV-11. |
+| clang-tidy | `bugprone-unchecked-string-to-number-conversion` | `tests/unit/ExportSceneTest.cpp` | `sscanf`'s count is REQUIREd and the values are then checked. |
+| clazy | `clazy-range-loop-reference` | `tests/unit/DumpCliTest.cpp` | A range of string literals; a string is built either way. |
+| cppcheck | `legacyUninitvar` | `apps/ut-ants/Walker.cpp`, `tests/unit/GameTest.cpp` | Initialised in its declaration; cppcheck misreads the initialiser. |
+| cppcheck | `uninitMemberVarPrivate` | `apps/ut-ants/Walker.h` | The one constructor sets both. |
+| cppcheck | `knownConditionTrueFalse` | `src/ubake/SurfaceRays.cpp` | A visit callback returning "stop walking" after setting its flag. |
+| cppcheck | `constParameterCallback` | `src/urecipe/Recipe.cpp`, `tests/**` | One setter signature shared by a table of callbacks. |
+| cppcheck | `returnTempReference` | `tests/**` | A span over the package's own storage. |
+| cppcheck | `functionStatic` | `src/uaudio/Mixer.cpp`, `tools/ut-export/Scene.cpp` | Private helpers; style only. |
+| cppcheck | `passedByValue` | `src/uinput/Input.cpp`, `src/uaudio/Mixer.cpp`, `src/uui/Platforming.cpp` | Small values, copied once; the codebase passes points by value. |
+| cppcheck | `constVariableReference` | `src/ugame/Game.cpp`, `tests/**` | The ammo it names is spent later in the tick, so const would mislead. |
+| cppcheck | `constParameterReference` | `tests/**` | Style in test code. |
+| ruff | `E501` | `tools/**`, `tests/scripts/**` | Line length; the project has no Python line limit. |
+| ruff | `E741` | `tools/**` | A short-scope `l`. |
+| ruff | `S603` | `tools/**` | Argument lists with no shell, no untrusted input. |
+| ruff | `S607` | `tools/**` | As S603. |
+| ruff | `S108` | `tools/**` | Probing X11's fixed socket paths; nothing is created. |
+| ruff | `E402` | `tools/**` | The import must follow a path set-up. |
+| ruff | `B905` | `tools/**` | Lists equal in length by construction. |
+| bandit | `B108` | `tools/common/**` | As ruff's S108. |
+
 **cppcheck needs `-D__has_cpp_attribute(x)=0`**, set in
 `audit-config.json`. Without it, Catch2's headers stop analysis of every
 test file at a syntax error (`UTA-0374`).
