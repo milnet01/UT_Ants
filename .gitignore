@@ -116,3 +116,6 @@ compile_commands.json
 # Python bytecode, written beside scripts/ when a scratch tool imports one of
 # them. Transient; an untracked file here fails the in-place push gate.
 __pycache__/
+
+# Local review reports: kept on this machine, never committed.
+docs/reviews/local/
