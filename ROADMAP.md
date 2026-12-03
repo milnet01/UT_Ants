@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=643 -->
+<!-- ants-roadmap-id-high-water: UTA=644 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22826,6 +22826,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     equalsIgnoringAsciiCase.
   Verify: write-test a red test per finding, green after the fix; the
   upkg unit tests and the real-asset tier for meshes pass.
+  Fixed locally 2026-12-03 in 52913e7; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The reader for original game files mishandles a few unusual but valid or slightly odd files.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -22876,6 +22879,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     whose node or iSurf leaves its table, like the node loop does.
   Verify: write-test a red test per finding; re-bake a map with cloth
   movers and props and compare; the ubake unit tests pass.
+  Fixed locally 2026-12-03 in 61fb553; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** A few map objects are baked slightly wrong, such as swaying doors or bad numbers in props.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -22923,6 +22929,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     in or derive from GEOM batches.
   Verify: write-test a red test per finding, green after the fix; the
   ubake unit tests and the shadow-mask device tests pass.
+  Fixed locally 2026-12-03 in 102f727; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Some rare cases in the lighting bake can go wrong, such as a stale cached texture or a lost mover position.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23337,6 +23346,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     or add an error member on failure.
   Verify: BakeCliTest cases for each option pair and the write failure;
   a replacements test with an unreadable folder; all unit tests pass.
+  Fixed locally 2026-12-03 in 8026105; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The baking tool accepts some contradictory options silently and can stop or report failures unclearly.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23351,6 +23363,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     `refused` before checkKindSections.
   Verify: a test where an encoder refuses and the kind check also fails
   expects the encoder message; the ubundle tests pass.
+  Fixed locally 2026-12-03 in 97a51e4; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** When a map file cannot be written, the message can name the wrong reason.
   Kind: fix.
   Source: review-readability-2026-12-03.
@@ -25443,9 +25458,22 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Found while fixing UTA-0535, which covers standard error and the log.
   The tools' JSON on standard output is not yet covered. Details are kept
   out of this public bullet; see the local ledger for 2026-12-03.
+  Fixed locally 2026-12-03 in 7572dd7; unit tier green (1635 cases), sweep 2cd8611.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Some tool output could still carry hidden terminal characters from a map file.
   Kind: security.
   Source: in-session-2026-12-03.
+
+- 📋 [UTA-0644] **ubake: tile questions leave out the recipe's covers, which the level geometry draws.**
+  Found next door while fixing UTA-0543 (RC-B07-09): tileSurfaces now
+  skips what buildGeometry skips, but still leaves out the recipe's covers
+  (UTA-0109 § 4.6), which buildGeometry draws. Not raised by the review.
+  Verify: a recipe cover on a tiled material counts in its tile question.
+  **Layman:** The baker's check of which floor and wall pictures repeat misses a few surfaces a map recipe adds.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
