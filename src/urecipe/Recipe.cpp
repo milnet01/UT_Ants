@@ -16,8 +16,12 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <numeric>
+#include <optional>
 #include <span>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace uta::urecipe {
 namespace {
@@ -112,10 +116,12 @@ Result<void> setLampKey(Recipe& recipe, std::string_view key, const std::string&
         lamp.light = value;
     } else if (key == "fitting") {
         if (wordsOf(value).empty()) return refuse(line, "fitting names no brush: leave the key out instead");
+        // A set, not a scan of the list: a long line must not cost its square
+        // (UTA-0533). `fitting` is given once a lamp, so the list starts empty.
+        std::unordered_set<std::string_view> seen;
         for (const std::string_view word : wordsOf(value)) {
             if (!isObjectName(word)) return refuse(line, std::format("'{}' is not an actor's name", word));
-            if (std::ranges::find(lamp.fitting, word) != lamp.fitting.end())
-                return refuse(line, std::format("the fitting names {} twice", word));
+            if (!seen.insert(word).second) return refuse(line, std::format("the fitting names {} twice", word));
             lamp.fitting.emplace_back(word);
         }
     } else if (key == "at") {
@@ -159,10 +165,11 @@ Result<void> setSwitchOffKey(Recipe& recipe, std::string_view key, const std::st
     std::vector<std::string>& lights = recipe.switchedOff;
     if (key != "lights") return refuse(line, std::format("[switch-off] has no key '{}'", key));
     if (wordsOf(value).empty()) return refuse(line, "lights names no light");
+    // A set, as for a lamp's fitting (UTA-0533); `lights` is given once.
+    std::unordered_set<std::string_view> seen;
     for (const std::string_view word : wordsOf(value)) {
         if (!isObjectName(word)) return refuse(line, std::format("'{}' is not an actor's name", word));
-        if (std::ranges::find(lights, word) != lights.end())
-            return refuse(line, std::format("[switch-off] names {} twice", word));
+        if (!seen.insert(word).second) return refuse(line, std::format("[switch-off] names {} twice", word));
         lights.emplace_back(word);
     }
     return {};
@@ -365,9 +372,9 @@ Result<std::string> openGrade(Recipe& recipe, std::string_view, std::span<const 
 
 Result<std::string> openMaterial(Recipe& recipe, std::string_view name, std::span<const std::size_t>,
                                  std::size_t line) {
+    // A repeat is refused by parse once every section is read: a scan here
+    // would cost the square of the material count (UTA-0533).
     UTA_TRY(std::string texture, textureOf(name, line));
-    if (std::ranges::find(recipe.materials, texture, &MaterialAssignment::texture) != recipe.materials.end())
-        return refuse(line, std::format("[material {}] is given twice", texture));
     recipe.materials.push_back(MaterialAssignment{.texture = texture});
     return texture;
 }
@@ -443,6 +450,24 @@ constexpr std::array<Kind, 8> KINDS{{
 }};
 constexpr std::size_t MAP = 0;
 static_assert(KINDS[MAP].keyword == "map");
+constexpr std::size_t MATERIAL = 1;
+static_assert(KINDS[MATERIAL].keyword == "material");
+
+/// The first [material NAME] in the file that repeats an earlier one: sorted
+/// once rather than scanned per section. `lines` is where each opened, in the
+/// order the materials were read.
+std::optional<std::pair<std::size_t, std::string_view>> firstRepeat(const std::vector<MaterialAssignment>& materials,
+                                                                     std::span<const std::size_t> lines) {
+    std::vector<std::size_t> order(materials.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, {}, [&](std::size_t i) -> const std::string& { return materials[i].texture; });
+    std::optional<std::size_t> first;
+    for (std::size_t k = 1; k < order.size(); ++k)
+        if (materials[order[k]].texture == materials[order[k - 1]].texture && (!first || order[k] < *first))
+            first = order[k];
+    if (!first) return std::nullopt;
+    return std::pair{lines[*first], std::string_view(materials[*first].texture)};
+}
 
 /// The kind a heading opens, and the name it gives; nullopt for no kind.
 std::optional<std::pair<std::size_t, std::string_view>> kindOf(std::string_view heading) {
@@ -508,6 +533,8 @@ Result<Recipe> parse(std::string_view text) {
     // setMapKey refuses an empty `file`, so an empty map name means none.
     if (recipe.map.empty()) return refuse(opened[MAP].front(), "[map] has no `file`");
     UTA_CHECK(sectionComplete());
+    if (const auto repeat = firstRepeat(recipe.materials, opened[MATERIAL]))
+        return refuse(repeat->first, std::format("[material {}] is given twice", repeat->second));
     // Every section naming the map's actors, places or textures needs the
     // map's digest: those mean nothing in another file. The first such
     // kind, in KINDS order, is the one refused, at its first section.

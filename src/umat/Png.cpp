@@ -21,8 +21,9 @@
 // maths library, which the baker may not (docs/design.md, Determinism).
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
-// A malformed file must not abort the bake; every failure returns null.
-#define STBI_ASSERT(x) ((void)0)
+// STBI_ASSERT is left as stb's assert (UTA-0533): a no-op in a release build,
+// where a malformed file returns null and never aborts the bake, and live in a
+// debug or sanitizer build, so a fuzzer can find an assert a file reaches.
 // STBI_MAX_DIMENSIONS is left at stb's default on purpose: lowered to the
 // texture edge cap, stbi_info would refuse an oversize header as unreadable,
 // and decodePng's own check below says why it is refused.

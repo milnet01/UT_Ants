@@ -174,6 +174,9 @@ TEST_CASE("INV-2: every refusal names its line", "[urecipe][format]") {
         {"an unknown material key", head + "[material a.b]\nshiny = true\n", 5},
         {"a repeated key", head + "file = dm-x\n", 4},
         {"a repeated material", head + "[material a.b]\n[material A.B]\n", 5},
+        // UTA-0533: two repeats; the refusal names the first repeat in the file.
+        {"repeated materials out of order",
+         head + "[material x.y]\n[material a.b]\n[material c.d]\n[material c.d]\n[material x.y]\n", 7},
         {"a repeated map section", head + "[map]\n", 4},
         {"a byte out of range", head + "[material a.b]\nbase-roughness = 256\n", 5},
         {"a negative byte", head + "[material a.b]\nparallax-depth = -1\n", 5},
