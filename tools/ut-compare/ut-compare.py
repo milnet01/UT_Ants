@@ -19,7 +19,8 @@ Options:
   --no-volumetric     draw the original without its volumetric lighting
   --fov DEGREES       replace every camera's fov
   --out DIR           where the frames go (default ~/.cache/ut-ants/compare/<map>-<time>)
-  --work DIR          where the install copy lives (default ~/.cache/ut-ants/compare/install)
+  --work DIR          where the install copy lives (default ~/.cache/ut-ants/compare/install);
+                      refused inside the install
   --build DIR         this project's build tree (default ./build)
 
 NOTHING IN THE LIVE INSTALL IS WRITTEN. The tool writes to --work and --out,
@@ -56,6 +57,7 @@ from ut_original import (
     headless_env,
     prepare_copy,
     read_only,
+    refuse_work_in_install,
     set_ini,
 )
 
@@ -179,6 +181,7 @@ def main():
     width, height = (size or "1920x1080").split("x")
     tier = tier or "ultra"
     install = args.install.resolve()
+    refuse_work_in_install(args.work.resolve(), install)
     if not (install / "Maps" / f"{map_name}.unr").exists():
         fail(f"no map {map_name}.unr in {install / 'Maps'}")
     for tool in ("Xvfb", "magick", "bwrap"):

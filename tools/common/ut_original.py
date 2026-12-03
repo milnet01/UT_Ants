@@ -118,14 +118,31 @@ def read_only(install):
     return prefix + ["--"]
 
 
+def refuse_work_in_install(work, install):
+    """Fail when the install copy `work` is the live `install` or inside it:
+    the copy is written, so the install would be. Both paths resolved."""
+    if work == install or install in work.parents:
+        fail(f"--work {work} is inside the install {install}, which is never written")
+
+
 def compile_package(name, source, copy, system, install):
     """Build `<name>.u` from `source/Classes/*.uc` into the copy with the game's
     own compiler, when any source is newer than the package."""
     sources = sorted((source / "Classes").glob("*.uc"))
+    if not sources:
+        fail(f"no .uc sources in {source / 'Classes'}")
     package = system / f"{name}.u"
     if package.exists() and package.stat().st_mtime >= max(s.stat().st_mtime for s in sources):
         return
+    lines = (system / "UnrealTournament.ini").read_text(errors="replace").splitlines()
+    first = next((i for i, l in enumerate(lines) if l.startswith("EditPackages=")), None)
+    if first is None:
+        fail(f"{system / 'UnrealTournament.ini'} has no EditPackages= line to compile {name} against")
     package.unlink(missing_ok=True)
+    # prepare_copy links the install's own <name> folder, if it has one;
+    # deleting through that link would delete the live classes.
+    if (copy / name).is_symlink():
+        (copy / name).unlink()
     classes = copy / name / "Classes"
     if classes.exists():
         shutil.rmtree(classes)  # a class deleted from the source must not be compiled
@@ -133,8 +150,6 @@ def compile_package(name, source, copy, system, install):
     for s in sources:
         shutil.copy2(s, classes / s.name)
     make_ini = system / f"Make{name}.ini"
-    lines = (system / "UnrealTournament.ini").read_text(errors="replace").splitlines()
-    first = next(i for i, l in enumerate(lines) if l.startswith("EditPackages="))
     lines = [l for l in lines if not l.startswith("EditPackages=")]
     lines[first:first] = [f"EditPackages={p}" for p in STOCK_PACKAGES + [name]]
     make_ini.write_text("\n".join(lines) + "\n")

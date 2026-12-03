@@ -285,6 +285,10 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME "${uta_inputs_rule}"
              COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/input_checks_test.py")
     set_tests_properties("${uta_inputs_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
+    set(uta_original_rule "UTA-0556: ut-record and ut-compare never write the live install")
+    add_test(NAME "${uta_original_rule}"
+             COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/original_game_tools_test.py")
+    set_tests_properties("${uta_original_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 else()
     message(STATUS "No Python 3: the ut-tour driver's test (UTA-0065) is not registered")
 endif()

@@ -265,25 +265,26 @@ function bool PickUp(UTARecPawn P, string ClassName)
 }
 
 // The target launches IncomingClass at the player's centre, from just
-// outside its own cylinder.
-function LaunchIncoming(UTARecPawn P)
+// outside its own cylinder. False, the run skipped, when the class does not load.
+function bool LaunchIncoming(UTARecPawn P)
 {
 	local class<Projectile> C;
 	local vector Dir;
 	local Projectile Pr;
 
 	if (IncomingClass == "" || Target == None)
-		return;
+		return true;
 	C = class<Projectile>(DynamicLoadObject(IncomingClass, class'Class'));
 	if (C == None)
 	{
 		log("UTAREC SKIP "$RunName$" no projectile "$IncomingClass);
-		return;
+		return false;
 	}
 	Dir = Normal(P.Location - Target.Location);
 	Pr = Target.Spawn(C, Target,, Target.Location + 30 * Dir, rotator(Dir));
 	if (Pr != None)
 		Pr.Instigator = Target;
+	return true;
 }
 
 // N: put down the weapon in hand and raise the carried one, as a number key does.
@@ -543,7 +544,12 @@ function string InputTick(UTARecPawn P, float DeltaTime)
 	if (Tick == 0)
 	{
 		StartTime = Level.TimeSeconds;
-		LaunchIncoming(P);
+		if (!LaunchIncoming(P))
+		{
+			Phase = 0;
+			Index++;
+			return "-";
+		}
 	}
 	if (Level.TimeSeconds - StartTime >= EndTime)
 	{

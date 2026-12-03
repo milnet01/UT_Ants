@@ -16,7 +16,8 @@ Options:
   --rates R,...      frame-rate caps (default 30,60,85,120,200)
   --out DIR          where recordings go (default ~/.cache/ut-ants/movement/<time>);
                      refused inside this repository
-  --work DIR         the install copy (default ~/.cache/ut-ants/record/install)
+  --work DIR         the install copy (default ~/.cache/ut-ants/record/install);
+                     refused inside the install
   --calibrate        hold real keys with xdotool and report K, the value a held
                      key leaves in its axis (spec section 4.6)
   --starts MAP       print the map's player starts, to choose poses from
@@ -75,6 +76,7 @@ from ut_original import (
     headless_env,
     prepare_copy,
     read_only,
+    refuse_work_in_install,
     set_ini,
 )
 
@@ -113,6 +115,13 @@ class Run:
 RUN_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 
 
+def as_number(where, text):
+    try:
+        return float(text)
+    except ValueError:
+        fail(f"{where}: {text} is not a number")
+
+
 def read_runs(path):
     runs, run = [], None
     for number, raw in enumerate(path.read_text().splitlines(), 1):
@@ -130,7 +139,7 @@ def read_runs(path):
             if len(fields) != 7:
                 fail(f"{where}: a run line is: run <name> <map> <x> <y> <z> <yaw>")
             for value in fields[3:]:
-                float(value)
+                as_number(where, value)
             # The name becomes a file name and the map goes into the game's
             # URL, where '?' starts an option (UTA-0537).
             if not RUN_NAME.fullmatch(fields[1]):
@@ -146,10 +155,12 @@ def read_runs(path):
             if len(fields) != 2 or fields[0] in run.directives:
                 fail(f"{where}: one {fields[0]} <value> a run")
             if fields[0] in ("aim", "target", "side", "turn"):
-                float(fields[1])
+                as_number(where, fields[1])
             run.directives[fields[0]] = fields[1]
         elif fields[0] == "end":
-            run.end = float(fields[1])
+            if len(fields) != 2:
+                fail(f"{where}: an end line is: end <seconds>")
+            run.end = as_number(where, fields[1])
             if not run.steps or run.steps[0][0] != 0:
                 fail(f"{where}: run {run.name} must start at 0")
             if run.end <= run.steps[-1][0]:
@@ -157,7 +168,7 @@ def read_runs(path):
             runs.append(run)
             run = None
         else:
-            t, keys = float(fields[0]), fields[1] if len(fields) > 1 else "-"
+            t, keys = as_number(where, fields[0]), fields[1] if len(fields) > 1 else "-"
             if keys != "-" and not set(keys) <= KEYS:
                 fail(f"{where}: keys are F B L R J D W P A N < > ^ _, or -")
             if run.steps and t <= run.steps[-1][0]:
@@ -204,7 +215,12 @@ def pin_settings(system, rate):
 
 
 def launch(copy, system, install, map_name, log, ini_lines, deadline_seconds, while_running=None):
-    """Run the client on a private display until UTAREC DONE, and return the log's UTAREC lines."""
+    """Run the client on a private display until UTAREC DONE, and return the log's UTAREC lines.
+
+    With runs to record, one must begin or be skipped within 30 s of the
+    mutator's first line (spec section 6): a match that never starts holds
+    the player waiting."""
+    has_runs = any(l.startswith("Runs[") for l in ini_lines)
     (system / f"{PACKAGE}.ini").write_text(f"[{PACKAGE}.{PACKAGE}]\n" + "".join(l + "\n" for l in ini_lines))
     log.unlink(missing_ok=True)
     display = free_display()
@@ -223,11 +239,17 @@ def launch(copy, system, install, map_name, log, ini_lines, deadline_seconds, wh
             cwd=system, env=headless_env(copy, display), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         started = time.time()
         done = False
+        mutator_started = None
         while time.time() < started + deadline_seconds and client.poll() is None:
             time.sleep(1)
             text = log.read_text(errors="replace") if log.exists() else ""
             if "UTAREC" not in text and time.time() > started + 90:
                 break  # the map never loaded, or the mutator never ran
+            if "UTAREC" in text and mutator_started is None:
+                mutator_started = time.time()
+            if (has_runs and mutator_started is not None and time.time() > mutator_started + 30
+                    and not any(f"UTAREC {m}" in text for m in ("1 BEGIN", "SKIP", "DONE", "NOK"))):
+                fail(f"no run began within 30 s of the mutator starting (spec section 6); see {log}")
             if while_running and "UTAREC CAL READY" in text:
                 while_running(display)
                 while_running = None
@@ -352,7 +374,8 @@ def record(args, install, copy, system, out):
 
 def calibrate(args, install, copy, system, out):
     """Hold forward, then strafe right, with real key events; report K."""
-    if not shutil.which("xdotool"):
+    xdotool = shutil.which("xdotool")  # run as found: the child's PATH is narrower
+    if not xdotool:
         fail("xdotool is not installed; calibration needs it")
     measured = {}
     for rate in args.rates:
@@ -362,15 +385,15 @@ def calibrate(args, install, copy, system, out):
             env = {"DISPLAY": display, "PATH": "/usr/bin:/bin"}
             # A bare X server has no window manager: keys go to the window
             # under the pointer, and the game's window fills the screen.
-            moved = subprocess.run(["xdotool", "mousemove", str(int(SIZE[0]) // 2), str(int(SIZE[1]) // 2)],
+            moved = subprocess.run([xdotool, "mousemove", str(int(SIZE[0]) // 2), str(int(SIZE[1]) // 2)],
                                    check=False, env=env, capture_output=True, text=True, timeout=20)
             if moved.returncode != 0:
                 fail(f"xdotool cannot reach the display: {moved.stderr.strip()}")
             time.sleep(4)  # past the match's start
             for key in ("w", "d"):
-                subprocess.run(["xdotool", "keydown", key], env=env, check=True)
+                subprocess.run([xdotool, "keydown", key], env=env, check=True)
                 time.sleep(1)
-                subprocess.run(["xdotool", "keyup", key], env=env, check=True)
+                subprocess.run([xdotool, "keyup", key], env=env, check=True)
                 time.sleep(0.5)
 
         lines = launch(copy, system, install, args.map, out / f"calibrate-{rate}.log",
@@ -417,6 +440,8 @@ def main():
     args.rates = [int(r) for r in args.rates.split(",")]
 
     install = args.install.resolve()
+    copy = args.work.resolve()
+    refuse_work_in_install(copy, install)
     for tool in ("Xvfb", "bwrap"):
         if not shutil.which(tool):
             fail(f"{tool} is not installed")
@@ -427,7 +452,6 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     started = time.time()
-    copy = args.work.resolve()
     system = prepare_copy(install, copy)
     compile_package(PACKAGE, HERE / PACKAGE, copy, system, install)
     failed = []

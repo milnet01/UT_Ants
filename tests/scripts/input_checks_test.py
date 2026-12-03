@@ -1,7 +1,9 @@
 """UTA-0537: two developer scripts refuse bad input with their own message
 instead of misbehaving. Run: python3 -I -B tests/scripts/input_checks_test.py"""
 
+import contextlib
 import importlib.util
+import io
 import sys
 import tempfile
 import types
@@ -76,6 +78,24 @@ class RunNames(unittest.TestCase):
 
     def test_a_semicolon_in_a_directive_is_refused(self):
         self.refused("run walk DM-Deck16 1 2 3 0\nweapon a;b\n0 W\nend 1\n")
+
+    def test_a_malformed_number_is_refused_naming_its_line(self):
+        # UTA-0556: a message with the file and line, not a traceback.
+        for text in ("run walk DM-A 1 x 3 0\n0 W\nend 1\n", "run walk DM-A 1 2 3 0\naim up\n0 W\nend 1\n",
+                     "run walk DM-A 1 2 3 0\nnow W\nend 1\n", "run walk DM-A 1 2 3 0\n0 W\nend soon\n",
+                     "run walk DM-A 1 2 3 0\n0 W\nend\n"):
+            with self.subTest(text=text):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    try:
+                        self.runs(text)
+                    except SystemExit:
+                        pass
+                    except Exception as e:  # noqa: BLE001 - the defect is any traceback
+                        self.fail(f"a traceback, not a message: {e!r}")
+                    else:
+                        self.fail("not refused")
+                self.assertIn("runs.txt:", err.getvalue())
 
 
 if __name__ == "__main__":
