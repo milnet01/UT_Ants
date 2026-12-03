@@ -317,12 +317,12 @@ TEST_CASE("UTA-0101: Title and Author are written as UTF-8 from both credit expo
     INFO(result.out);
     REQUIRE(result.code == 0);
     // Windows-1252 decoded; UTF-8 kept; 0x99 is Windows-1252's trade mark; 0x81
-    // is undefined there and falls back to Latin-1.
+    // is undefined there and falls back to Latin-1, a C1 control, so escaped.
     CHECK(result.out.find("\"levelInfo\": {\"title\": \"Caf\xC3\xA9 \xC2\xB7 Test\", "
                           "\"author\": \"J\xC3\xBCrgen\"}")
           != std::string::npos);
     CHECK(result.out.find("\"levelSummary\": {\"title\": \"Summary\xE2\x84\xA2\", "
-                          "\"author\": \"X\xC2\x81\"}")
+                          "\"author\": \"X\\u0081\"}")
           != std::string::npos);
 }
 

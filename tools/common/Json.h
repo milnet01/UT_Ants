@@ -89,21 +89,29 @@ inline std::string utf8FromEightBit(std::string_view text) {
 
 /// `text` as a JSON string: the escapes JSON requires, plus the C0 range, which
 /// a package or file name can contain and which would otherwise emit invalid
-/// JSON.
+/// JSON, and the C1 range -- UTA-0643. JSON allows C1 raw, but U+009B is a
+/// one-byte CSI that a terminal printing the output would obey.
 ///
 /// Bytes that are not valid UTF-8 are repaired first -- UTA-0202. JSON is UTF-8
 /// by definition (RFC 8259 SS 8.1), and UE1 hands us 8-bit names and text with
 /// no declared encoding, so a byte copied through makes the whole file
 /// unreadable rather than the one string. Text that is already valid UTF-8 is
-/// written byte for byte, so the repair changes only output that was invalid.
+/// written byte for byte apart from the escapes, so the repair changes only
+/// output that was invalid.
 inline void writeJsonString(std::ostream& out, std::string_view text) {
     std::string repaired;
     if (!isUtf8(text)) {
         repaired = detail::utf8FromEightBit(text);
         text = repaired;
     }
+    const auto escape = [&out](unsigned char point) {
+        char buf[7];
+        std::snprintf(buf, sizeof buf, "\\u%04x", point);
+        out << buf;
+    };
     out << '"';
-    for (const char raw : text) {
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char raw = text[i];
         const auto ch = static_cast<unsigned char>(raw);
         switch (ch) {
         case '"': out << "\\\""; break;
@@ -113,9 +121,12 @@ inline void writeJsonString(std::ostream& out, std::string_view text) {
         case '\t': out << "\\t"; break;
         default:
             if (ch < 0x20) {
-                char buf[7];
-                std::snprintf(buf, sizeof buf, "\\u%04x", ch);
-                out << buf;
+                escape(ch);
+            } else if (ch == 0xC2 && static_cast<unsigned char>(text[i + 1]) < 0xA0) {
+                // U+0080 to U+009F. The text is valid UTF-8 by now, so a
+                // continuation byte follows the 0xC2 lead.
+                escape(static_cast<unsigned char>(text[i + 1]));
+                ++i;
             } else {
                 out << raw;
             }

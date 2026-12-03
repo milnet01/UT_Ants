@@ -102,9 +102,21 @@ TEST_CASE("UTA-0202: a byte Windows-1252 defines is decoded as Windows-1252") {
 }
 
 TEST_CASE("UTA-0202: a byte Windows-1252 leaves undefined falls back to Latin-1") {
-    CHECK(payload("\x81") == "\xc2\x81");
-    CHECK(payload("\x8d") == "\xc2\x8d");
-    CHECK(payload("\x9d") == "\xc2\x9d");
+    // Latin-1 makes each of these a C1 control, which UTA-0643 then escapes.
+    CHECK(payload("\x81") == "\\u0081");
+    CHECK(payload("\x8d") == "\\u008d");
+    CHECK(payload("\x9d") == "\\u009d");
+}
+
+TEST_CASE("UTA-0643: the C1 range is escaped") {
+    // U+009B is a one-byte CSI: a terminal reading the raw bytes C2 9B starts
+    // an escape sequence, as it would for ESC [. JSON allows it raw; a name
+    // from a map must not get to rewrite the terminal the JSON is printed on.
+    CHECK(payload("a\xc2\x9b" "2Jb") == "a\\u009b2Jb");
+    CHECK(payload("\xc2\x80") == "\\u0080");          // the first C1 control
+    CHECK(payload("\xc2\x9f") == "\\u009f");          // the last
+    CHECK(payload("\xc2\xa0") == "\xc2\xa0");          // U+00A0 is text, kept
+    CHECK(payload("\xc4\x9b") == "\xc4\x9b");          // U+011B shares the 9B byte, kept
 }
 
 TEST_CASE("UTA-0202: a string is repaired whole rather than per byte") {
