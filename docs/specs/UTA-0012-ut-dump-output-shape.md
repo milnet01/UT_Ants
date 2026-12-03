@@ -123,7 +123,8 @@ ut-dump (--install <root> | --system <dir>) [--nav-graph] [--wiring-graph] [--wi
   point that does not read, or a file that does not open, is a usage error.
 - `--embedded` adds `embedded` (§ 4.7g, UTA-0522).
 - The exit code is 0 when every package was attempted, including packages
-  that did not open. 2 is a usage error, with no output on stdout.
+  that did not open. 1 is output that could not be written, said on stderr
+  (UTA-0553). 2 is a usage error, with no output on stdout.
 
 ### 4.2 The envelope
 
@@ -402,8 +403,10 @@ applies; where neither stores a scale, it is unit with no shear.
   `vertices` are in brush space, in stored order. `flags` is the polygon's
   authored `PolyFlags`, not the built surface's (§ 4.5). `texture` is an
   object name, or `null`. A brush storing no `Brush`, or a `None` one, has
-  `polygons` `[]`. Where the Polys do not read, `polygons` is `null` and
-  `polygonsError` says why; otherwise `polygonsError` is `null`.
+  `polygons` `[]`. Where the Polys do not read, or the `Brush` comes from
+  a class default in another package, which is not read (UTA-0553),
+  `polygons` is `null` and `polygonsError` says why; otherwise
+  `polygonsError` is `null`.
 - `blockers` holds every actor whose chain reaches `BlockAll`,
   `BlockPlayer` or `BlockMonsters`, with `collisionRadius`,
   `collisionHeight`, `bBlockActors` and `bBlockPlayers`, each `null` where

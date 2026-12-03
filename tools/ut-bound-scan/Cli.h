@@ -15,9 +15,9 @@
 
 namespace uta::boundscan {
 
-/// `args` excludes the program name: an optional `--tolerance <units>`
-/// (default 2), then one or more maps or folders; a folder stands for the
-/// `.unr` files directly inside it, in name order.
+/// `args` excludes the program name: one or more maps or folders, and at
+/// most one `--tolerance <units>` (default 2) anywhere among them; a folder
+/// stands for the `.unr` files directly inside it, in name order.
 ///
 /// Standard output, per map, one line per finding, then one summary line:
 ///

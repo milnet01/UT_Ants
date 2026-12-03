@@ -5,6 +5,7 @@
 #include "Scan.h"
 
 #include "common/Json.h"
+#include "common/Options.h"
 #include "core/FileSystem.h"
 #include "core/Md5.h"
 #include "ubake/Bake.h"
@@ -158,28 +159,32 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     constexpr std::string_view USAGE =
         "usage: ut-bound-scan [--tolerance <units>] <map.unr | folder>...\n";
     double tolerance = 2;
-    std::size_t first = 0;
-    if (!args.empty() && args[0] == "--tolerance") {
-        if (args.size() < 2) {
+    std::vector<std::string_view> targets;
+    tools::OptionValues values("ut-bound-scan", args, err);
+    for (std::size_t a = 0; a < args.size(); ++a) {
+        if (args[a] != "--tolerance") {
+            targets.push_back(args[a]);
+            continue;
+        }
+        const std::optional<std::string_view> text = values.take(a);
+        if (!text) {
             err << USAGE;
             return 2;
         }
-        const std::string_view text = args[1];
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), tolerance);
-        if (error != std::errc{} || end != text.data() + text.size() || !(tolerance >= 0)) {
+        const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), tolerance);
+        if (error != std::errc{} || end != text->data() + text->size() || !(tolerance >= 0)) {
             err << "ut-bound-scan: --tolerance wants a number of world units, 0 or more\n";
             return 2;
         }
-        first = 2;
     }
-    if (first >= args.size()) {
+    if (targets.empty()) {
         err << USAGE;
         return 2;
     }
 
     bool refused = false;
-    for (std::size_t a = first; a < args.size(); ++a) {
-        const stdfs::path path{std::string(args[a])};
+    for (const std::string_view target : targets) {
+        const stdfs::path path{std::string(target)};
         std::error_code ignored;
         if (stdfs::is_directory(path, ignored)) {
             std::error_code listing;

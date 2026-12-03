@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -186,4 +187,38 @@ TEST_CASE("A map that cannot be read is one refused line", "[ut-bound-scan]") {
     CHECK(result.out.starts_with(R"({"kind":"refused","map":"DM-Missing.unr","reason":)"));
     CHECK(result.out.find("md5") == std::string::npos);
     CHECK(result.out.ends_with("}\n"));
+}
+
+TEST_CASE("UTA-0553: a box with a coordinate that is not finite is invalid, never clean", "[ut-bound-scan]") {
+    // Every coordinate, since a comparison with NaN is false and a box open to
+    // infinity holds everything: either would otherwise count as checked and
+    // clean. (An infinity pointing inwards inverts the box, reported as such.)
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    for (int coordinate = 0; coordinate < 6; ++coordinate) {
+        for (const float bad : {std::numeric_limits<float>::quiet_NaN(), coordinate < 3 ? -inf : inf}) {
+            INFO("coordinate " << coordinate << " is " << bad);
+            uta::upkg::Box box = boxTo(300);
+            uta::upkg::Vector3& corner = coordinate < 3 ? box.min : box.max;
+            (coordinate % 3 == 0 ? corner.x : coordinate % 3 == 1 ? corner.y : corner.z) = bad;
+            const auto scan = scanModel(rootOverSquare(Link::Front, box), 2);
+            REQUIRE(scan.findings.size() == 1);
+            CHECK(scan.findings[0].kind == Kind::Invalid);
+            CHECK(scan.findings[0].valid);
+            CHECK(scan.invalid == 1);
+            CHECK(scan.checked == 0);
+        }
+    }
+}
+
+TEST_CASE("UTA-0553: --tolerance is read anywhere, once", "[ut-bound-scan]") {
+    const auto twice = run({"--tolerance", "2", "--tolerance", "3", "DM-Missing.unr"});
+    CHECK(twice.code == 2);
+    CHECK(twice.out.empty());
+    CHECK(twice.err.find("ut-bound-scan: --tolerance is given twice") != std::string::npos);
+    const auto after = run({"no-such-dir/DM-Missing.unr", "--tolerance", "2"});
+    CHECK(after.code == 1);
+    CHECK(after.out.starts_with(R"({"kind":"refused","map":"DM-Missing.unr","reason":)"));
+    CHECK(after.out.find('\n') + 1 == after.out.size()); // one line: neither option word is a map
+    CHECK(run({"no-such-dir/DM-Missing.unr", "--tolerance", "-1"}).code == 2);
+    CHECK(run({"no-such-dir/DM-Missing.unr", "--tolerance"}).code == 2);
 }

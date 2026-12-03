@@ -30,9 +30,9 @@ struct LightingCounts {
 [[nodiscard]] LightingCounts countLighting(const upkg::Model& model);
 
 /// `args` excludes the program name. Writes one JSON document to `out` and
-/// warnings to `err`. Returns 0 on a run, 2 when the arguments were wrong. A
-/// package that does not open is reported inside the document, not by the
-/// return value.
+/// warnings to `err`. Returns 0 on a run, 1 when `out` could not be
+/// written, 2 when the arguments were wrong. A package that does not open is
+/// reported inside the document, not by the return value.
 [[nodiscard]] int runCli(std::span<const std::string_view> args, std::ostream& out,
                          std::ostream& err);
 

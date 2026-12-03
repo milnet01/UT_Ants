@@ -463,7 +463,7 @@ const uta::upkg::ExportEntry* firstExportOf(const uta::upkg::Package& package,
                                             std::string_view className) {
     for (const auto& entry : package.exports()) {
         const auto name = package.objectName(entry.objectClass);
-        if (name.has_value() && *name == className) return &entry;
+        if (name.has_value() && asciiFolded(*name) == asciiFolded(className)) return &entry;
     }
     return nullptr;
 }
@@ -479,7 +479,7 @@ const uta::upkg::ExportEntry* levelInfoOf(const uta::upkg::Package& package,
             continue;
         const uta::upkg::ExportEntry& entry = package.exports()[slot.index()];
         const auto name = package.objectName(entry.objectClass);
-        if (name.has_value() && *name == "LevelInfo") return &entry;
+        if (name.has_value() && asciiFolded(*name) == "levelinfo") return &entry;
     }
     return nullptr;
 }
@@ -1383,7 +1383,7 @@ void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const 
     // A brush that stores no Brush, or a None one, is an empty brush: no
     // polygons, and nothing failed to read (UT_MonsterHunt, 2026-10-15).
     const auto found = props.find({"brush", 0});
-    if (found == props.end() || found->second.origin != &map) {
+    if (found == props.end()) {
         out << ", \"polygons\": [], \"polygonsError\": null";
         return;
     }
@@ -1393,6 +1393,9 @@ void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const 
         out << ", \"polygons\": [], \"polygonsError\": null";
         return;
     }
+    // Its indices belong to that package, not to the map (UTA-0553).
+    if (found->second.origin != &map)
+        return refuse("the Brush is a class default in another package, which ut-dump does not read");
     const auto exports = map.exports();
     if (brush->kind() != uta::upkg::ObjectReferenceKind::Export || brush->index() >= exports.size())
         return refuse("the Brush is not an export of the map");
@@ -1847,7 +1850,7 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
     const uta::upkg::ExportEntry* levelExport = nullptr;
     for (const auto& object : package->exports()) {
         const auto className = package->objectName(object.objectClass);
-        if (className.has_value() && *className == "Level") {
+        if (className.has_value() && asciiFolded(*className) == "level") {
             levelExport = &object;
             break;
         }
@@ -2054,6 +2057,15 @@ int usage(std::ostream& err) {
     return 2;
 }
 
+/// 0 once everything reached `out`, else 1 after saying so on `err`: a
+/// closed pipe or a full disk must not pass as a whole dump (UTA-0553).
+int written(std::ostream& out, std::ostream& err) {
+    out.flush();
+    if (out) return 0;
+    err << "ut-dump: could not write the output\n";
+    return 1;
+}
+
 } // namespace
 
 LightingCounts countLighting(const upkg::Model& model) {
@@ -2233,7 +2245,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             dumpPackage(package, file, resolver, sections, true);
             out << oneLine(package.str()) << '\n' << std::flush;
         }
-        return 0;
+        return written(out, err);
     }
 
     out << "{\n \"schema\": " << SCHEMA << ",\n \"packages\": [\n";
@@ -2243,7 +2255,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         first = false;
     }
     out << "\n ]\n}\n";
-    return 0;
+    return written(out, err);
 }
 
 } // namespace uta::dump

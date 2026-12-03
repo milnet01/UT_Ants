@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace uta::boundscan {
 
@@ -101,7 +102,9 @@ Scan scanModel(const upkg::Model& model, double tolerance) {
             scan.findings.push_back(finding);
             continue;
         }
-        if (!box.valid) {
+        const bool finite = std::isfinite(box.min.x) && std::isfinite(box.min.y) && std::isfinite(box.min.z)
+                            && std::isfinite(box.max.x) && std::isfinite(box.max.y) && std::isfinite(box.max.z);
+        if (!box.valid || !finite) {
             finding.kind = Kind::Invalid;
             ++scan.invalid;
             scan.findings.push_back(finding);

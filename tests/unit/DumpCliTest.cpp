@@ -1898,3 +1898,76 @@ TEST_CASE("UTA-0522: --embedded lists each placed monster, item and decoration w
     REQUIRE(plain.code == 0);
     CHECK(plain.out.find("\"embedded\"") == std::string::npos);
 }
+
+TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so", "[dump]") {
+    const TempDir dir;
+    const fs::path mapPath = writeMap(dir, inv11Map());
+    const std::string system = (dir.path() / "System").string();
+    for (const bool ndjson : {false, true}) {
+        INFO("ndjson " << ndjson);
+        std::vector<std::string> args{"--system", system, mapPath.string()};
+        if (ndjson) args.insert(args.begin(), "--ndjson");
+        const std::vector<std::string_view> views(args.begin(), args.end());
+        std::ostringstream out;
+        out.setstate(std::ios::badbit); // a closed pipe or a full disk
+        std::ostringstream err;
+        CHECK(uta::dump::runCli(views, out, err) == 1);
+        CHECK(err.str().find("ut-dump: could not write the output") != std::string::npos);
+    }
+}
+
+TEST_CASE("UTA-0553: Level, LevelInfo and LevelSummary are matched whatever their stored case", "[dump]") {
+    const TempDir dir;
+    MapBuilder map;
+    map.addActorOfClass("Engine", "levelinfo", {strProperty("Title", "Lower info")});
+    map.addObject("Engine", "LEVELSUMMARY", "LevelSummary", {strProperty("Title", "Upper summary")});
+    std::vector<std::uint8_t> bytes = map.build();
+    // The builder names the level's class "Level"; store it as "level", a
+    // name record of length 6 with its terminating zero.
+    const std::vector<std::uint8_t> stored{6, 'L', 'e', 'v', 'e', 'l', 0};
+    const auto at = std::search(bytes.begin(), bytes.end(), stored.begin(), stored.end());
+    REQUIRE(at != bytes.end());
+    REQUIRE(std::search(at + 1, bytes.end(), stored.begin(), stored.end()) == bytes.end());
+    *(at + 1) = 'l';
+    for (const auto& [stem, packageBytes] : installPackages())
+        writeFile(dir.path() / "System" / (stem + ".u"), packageBytes);
+    const fs::path path = dir.path() / "Maps" / "MH-Lower.unr";
+    writeFile(path, bytes);
+
+    const Run result = run({"--system", (dir.path() / "System").string(), path.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    CHECK(result.out.find("\"level\": null") == std::string::npos);
+    CHECK(result.out.find(R"("levelInfo": {"title": "Lower info")") != std::string::npos);
+    CHECK(result.out.find(R"("levelSummary": {"title": "Upper summary")") != std::string::npos);
+}
+
+TEST_CASE("UTA-0553: a Brush only another package's class defaults store is reported unread, not empty",
+          "[dump]") {
+    const TempDir dir;
+    Packer shapes;
+    const std::int32_t brushClass = shapes.addClass("Brush");
+    const std::int32_t shape = shapes.addClass("ShapeHolder");
+    shapes.addClass("ShapedBrush", brushClass, {objectProperty("Brush", shape)});
+    shapes.addClass("NoneBrush", brushClass, {objectProperty("Brush", 0)});
+    MapBuilder map;
+    map.addActorOfClass("Shapes", "ShapedBrush").addActorOfClass("Shapes", "NoneBrush");
+    const fs::path mapPath = writeMap(dir, map);
+    writeFile(dir.path() / "System" / "Shapes.u", shapes.build());
+
+    const Run result = run({"--system", (dir.path() / "System").string(), "--brushes", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    const std::size_t shaped = result.out.find(R"("name": "ShapedBrush0", )");
+    REQUIRE(shaped != std::string::npos);
+    const std::size_t next = result.out.find(R"("name": ")", shaped + 1);
+    CHECK(result.out.find(R"("polygons": null, "polygonsError": "the Brush is a class default in another )"
+                          R"(package, which ut-dump does not read")",
+                          shaped)
+          < next);
+    // A None default is still an empty brush.
+    const std::size_t none = result.out.find(R"("name": "NoneBrush1", )");
+    REQUIRE(none != std::string::npos);
+    CHECK(result.out.find(R"("polygons": [], "polygonsError": null})", none)
+          < result.out.find(R"("name": ")", none + 1));
+}

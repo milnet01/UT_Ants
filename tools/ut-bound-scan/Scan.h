@@ -30,7 +30,8 @@ enum class Kind {
     /// measured: GAME-0187 patched TheBoat's 956 of these and the picture
     /// did not change.
     Inverted,
-    /// A well-formed box the file flags not valid.
+    /// A well-formed box the file flags not valid, or one with a coordinate
+    /// that is not finite (UTA-0553).
     Invalid,
 };
 
@@ -60,8 +61,8 @@ struct Scan {
 };
 
 /// Every node reached from node 0 whose render bound misses the drawn geometry
-/// under it by more than `tolerance` world units, or is inverted or flagged
-/// not valid. A node with no drawn geometry under it, or no render bound, is
+/// under it by more than `tolerance` world units, or is inverted, flagged
+/// not valid or not finite. A node with no drawn geometry under it, or no render bound, is
 /// not reported. Indices outside their tables are read as absent.
 [[nodiscard]] Scan scanModel(const upkg::Model& model, double tolerance);
 
