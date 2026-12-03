@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <atomic>
 #include <random>
 #include <stdexcept>
@@ -16,6 +17,7 @@
 #include <sstream>
 #include <system_error>
 
+#include "core/FileSystem.h"
 #include "core/Log.h"
 
 using uta::LogCategory;
@@ -33,6 +35,40 @@ public:
     ~SinkScope() { Logger::instance().clearSinks(); }
     SinkScope(const SinkScope&) = delete;
     SinkScope& operator=(const SinkScope&) = delete;
+};
+
+/// Points the platform's log directory somewhere for one test, then restores
+/// what was there.
+class StateDirScope {
+public:
+#ifdef _WIN32
+    static constexpr const char* kVariable = "LOCALAPPDATA";
+#else
+    static constexpr const char* kVariable = "XDG_STATE_HOME";
+#endif
+    explicit StateDirScope(const std::string& value) {
+        if (const char* previous = std::getenv(kVariable)) {
+            had_ = true;
+            previous_ = previous;
+        }
+        set(value.c_str());
+    }
+    ~StateDirScope() { set(had_ ? previous_.c_str() : nullptr); }
+    StateDirScope(const StateDirScope&) = delete;
+    StateDirScope& operator=(const StateDirScope&) = delete;
+
+private:
+    static void set(const char* value) {
+#ifdef _WIN32
+        _putenv_s(kVariable, value ? value : "");
+#else
+        if (value) ::setenv(kVariable, value, 1);
+        else ::unsetenv(kVariable);
+#endif
+    }
+
+    bool had_ = false;
+    std::string previous_;
 };
 
 }  // namespace
@@ -305,4 +341,38 @@ TEST_CASE("sanitised shows every control byte as an escape and leaves the rest a
     CHECK(uta::sanitised("\xf5\x80\x80\x80") == "\\xf5\\x80\\x80\\x80");
     // A letter cut short by the end of the view, though its bytes go on past it.
     CHECK(uta::sanitised(std::string_view("\xe2\x80\x9c", 2)) == "\\xe2\\x80");
+}
+
+// UTA-0547: Logger has no default sink, so a program that installs none drops
+// every line. installProgramSinks is a program's startup: the console, and a
+// file in the platform's log directory -- which does not exist on a first run.
+TEST_CASE("installProgramSinks writes to a file it creates the directory for", "[core][log]") {
+    namespace sfs = std::filesystem;
+
+    static const unsigned long long salt = std::random_device{}();
+    const sfs::path root = sfs::temp_directory_path() / ("uta-log-program-" + std::to_string(salt));
+    const StateDirScope state(root.string());
+    const auto directory = uta::fs::logDirectory();
+    REQUIRE(directory.has_value());
+    REQUIRE_FALSE(sfs::exists(*directory));
+
+    {
+        const SinkScope scope;
+        const auto installed = uta::installProgramSinks("uta-log-test");
+        REQUIRE(installed.has_value());
+        LogCategory cat{"program", LogLevel::Trace};
+        UTA_LOG(cat, LogLevel::Warning, "reached the program's log file");
+    }
+
+    std::string written;
+    {
+        std::ifstream in(*directory / "uta-log-test.log");
+        std::stringstream buffer;
+        buffer << in.rdbuf();
+        written = buffer.str();
+    }
+    std::error_code ec;
+    sfs::remove_all(root, ec);
+
+    CHECK(written.find("reached the program's log file") != std::string::npos);
 }

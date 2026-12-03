@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <numeric>
@@ -286,4 +287,32 @@ TEST_CASE("a job helped along inside wait is destroyed without the pool's lock",
     // The job the destructor submitted may still be queued; the destructor of
     // `jobs` drains it. Reaching here is the assertion.
     CHECK(ran.load() >= 1);
+}
+
+// UTA-0547: a handle from another pool is completed by that pool, whose
+// condition variable this one never hears. wait() still blocks until the job
+// has run, rather than returning early and letting the caller read results
+// the job has not written yet.
+TEST_CASE("waiting on another pool's handle blocks until its job has run", "[core][jobs]") {
+    // Before the pools: the owner's destructor drains the job, which reads these.
+    std::atomic<bool> release{false};
+    std::atomic<bool> finished{false};
+
+    JobSystem owner(1);
+    JobSystem other(1);
+    const JobHandle handle = owner.submit([&release, &finished] {
+        while (!release.load()) std::this_thread::yield();
+        finished.store(true);
+    });
+
+    std::thread releaser([&release] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        release.store(true);
+    });
+    other.wait(handle);
+    const bool ranBeforeReturn = finished.load();
+    releaser.join();
+
+    CHECK(ranBeforeReturn);
+    CHECK(handle.done());
 }

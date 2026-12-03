@@ -72,9 +72,9 @@ private:
         /// Which JobSystem submitted this. A handle carries no owner
         /// otherwise, and both branches of wait() sleep on the waiting
         /// system's own condition variable -- so waiting on a foreign handle
-        /// would block until something unrelated happened to wake it, and on
-        /// an idle system, forever. A worker parked that way never returns to
-        /// its loop, so the destructor's join never returns either.
+        /// there would block until something unrelated happened to wake it,
+        /// and on an idle system, forever. wait() sleeps on done itself for
+        /// a foreign handle instead (UTA-0547).
         ///
         /// Not owning, and never dereferenced: it is compared and nothing
         /// else, so a handle outliving its system stays safe.
@@ -121,7 +121,8 @@ public:
     ///
     /// Called from a worker thread, this runs pending jobs while it waits
     /// instead of blocking, so a job that waits on a job cannot deadlock the
-    /// pool -- including on a pool of one worker (INV-10).
+    /// pool -- including on a pool of one worker (INV-10). A handle from
+    /// another JobSystem blocks until that system has run its job.
     void wait(const JobHandle& handle);
 
     [[nodiscard]] unsigned workerCount() const noexcept {

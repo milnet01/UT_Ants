@@ -619,21 +619,53 @@ Result<std::filesystem::path> resolveUnder(const std::filesystem::path& root,
     for (auto it = candidate.begin(); it != candidateIt; ++it) prefix /= *it;
     for (; candidateIt != candidate.end(); ++candidateIt) {
         prefix /= *candidateIt;
-        if (std::filesystem::symlink_status(prefix, ec).type() == std::filesystem::file_type::symlink)
+        const auto status = std::filesystem::symlink_status(prefix, ec);
+        if (status.type() == std::filesystem::file_type::symlink)
             return fail(ErrorCode::InvalidArgument,
                         utf8(relative) + " passes an unresolved symlink under " + utf8(root));
+        // An element that could not be inspected might be a link, so it is
+        // refused (UTA-0547). Not on ec alone: a name not created yet is
+        // not_found WITH ec set, and is the ordinary case here.
+        if (!std::filesystem::status_known(status))
+            return fail(ErrorCode::IoFailure,
+                        "cannot inspect " + utf8(prefix) + " under " + utf8(root) + ": " + ec.message());
     }
 
     return candidate;  // not const: a const local cannot be moved out
 }
 
+// On Windows, MSVC's own conversions throw on ill-formed text -- a lone
+// surrogate in a name, bad UTF-8 from a JSON file -- against INV-3. The Win32
+// calls with no flags put U+FFFD in its place instead (UTA-0547). Text longer
+// than an int can count is no path, and converts to nothing.
 std::string utf8(const std::filesystem::path& path) {
+#ifdef _WIN32
+    const std::wstring& wide = path.native();
+    if (wide.empty() || wide.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return {};
+    const int wideLength = static_cast<int>(wide.size());
+    const int length = WideCharToMultiByte(CP_UTF8, 0, wide.data(), wideLength, nullptr, 0, nullptr, nullptr);
+    if (length <= 0) return {};
+    std::string text(static_cast<std::size_t>(length), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), wideLength, text.data(), length, nullptr, nullptr);
+    return text;
+#else
     const std::u8string text = path.u8string();
     return {text.begin(), text.end()};
+#endif
 }
 
 std::filesystem::path pathFromUtf8(std::string_view text) {
+#ifdef _WIN32
+    if (text.empty() || text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return {};
+    const int textLength = static_cast<int>(text.size());
+    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), textLength, nullptr, 0);
+    if (length <= 0) return {};
+    std::wstring wide(static_cast<std::size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), textLength, wide.data(), length);
+    return std::filesystem::path(std::move(wide));
+#else
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
+#endif
 }
 
 }  // namespace uta::fs

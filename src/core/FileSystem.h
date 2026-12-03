@@ -99,17 +99,20 @@ namespace detail {
 /// synced at all does not, and the rename goes ahead. 0 is no error.
 [[nodiscard]] bool syncErrorRefuses(int error) noexcept;
 
-/// readFile's open: the file at `path` opened for reading, refusing anything
-/// but a regular file as InvalidArgument. The refusal is made on the opened
-/// file itself, so a FIFO or a device swapped in after a status check can
-/// neither block the open nor be read (UTA-0407). The caller closes the file.
+/// readFile's open: the file at `path` opened for reading. On POSIX it
+/// refuses anything but a regular file as InvalidArgument, on the opened file
+/// itself, so a FIFO or a device swapped in after a status check can neither
+/// block the open nor be read (UTA-0407). On Windows it makes no type check
+/// and relies on readFile's status check before it. The caller closes the file.
 [[nodiscard]] Result<std::FILE*> openForReading(const std::filesystem::path& path);
 
 }  // namespace detail
 
 /// A path as UTF-8, which is what SDL, JSON and the command lines this project
 /// builds expect. path::string() is the ANSI code page on Windows, so a name
-/// outside it arrives garbled (UTA-0221).
+/// outside it arrives garbled (UTA-0221). Neither this nor pathFromUtf8
+/// throws on ill-formed text: on Windows each bad unit becomes U+FFFD, and
+/// on POSIX the bytes pass through as they are (UTA-0547).
 [[nodiscard]] std::string utf8(const std::filesystem::path& path);
 
 /// A path from UTF-8 text, such as SDL_GetBasePath's or a JSON string's.

@@ -7,7 +7,9 @@
 #include <exception>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <system_error>
+#include <utility>
 
 namespace uta {
 
@@ -230,6 +232,29 @@ Result<LogSink> fileSink(const std::filesystem::path& path) {
         printLine(stream.get(), record);
         (void)std::fflush(stream.get());
     }};
+}
+
+Result<void> installProgramSinks(std::string_view program) {
+    // The console first, so a program whose log file cannot open still logs.
+    Logger::instance().addSink(consoleSink());
+
+    UTA_TRY(const std::filesystem::path directory, fs::logDirectory());
+    const std::filesystem::path path = directory / fs::pathFromUtf8(std::string(program) + ".log");
+
+    // A first run has no log directory: fileSink says NotFound, and only then
+    // is the directory made and the open tried again.
+    auto sink = fileSink(path);
+    if (!sink && sink.error().code() == ErrorCode::NotFound) {
+        std::error_code ec;
+        std::filesystem::create_directories(directory, ec);
+        if (ec)
+            return fail(ErrorCode::IoFailure,
+                        "cannot create the log directory " + fs::utf8(directory) + ": " + ec.message());
+        sink = fileSink(path);
+    }
+    if (!sink) return std::unexpected(sink.error());
+    Logger::instance().addSink(std::move(*sink));
+    return {};
 }
 
 }  // namespace uta

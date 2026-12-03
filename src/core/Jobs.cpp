@@ -137,6 +137,8 @@ void JobSystem::runJob(Job& job) noexcept {
         job.state->done.store(true, std::memory_order_release);
     }
     cv_.notify_all();
+    // For a waiter on another JobSystem, which sleeps on the flag itself.
+    job.state->done.notify_all();
 }
 
 void JobSystem::workerLoop() {
@@ -164,15 +166,13 @@ void JobSystem::workerLoop() {
 void JobSystem::wait(const JobHandle& handle) {
     if (handle.done()) return;
 
-    // A handle from another JobSystem is completed by that system's condition
-    // variable, never this one, so waiting here would block until something
-    // unrelated woke us -- on an idle pool, forever. Say so and return rather
-    // than hang: a worker parked this way never returns to its loop, and the
-    // destructor's join would then never return either.
+    // A handle from another JobSystem is completed under that system's
+    // condition variable, never this one, so sleeping on ours would block
+    // until something unrelated woke us -- on an idle pool, forever. Sleep on
+    // the handle's own flag instead, which runJob notifies (UTA-0547): the
+    // caller is told the job has run only once it has.
     if (handle.state_ != nullptr && handle.state_->owner != this) {
-        UTA_LOG(logCore, LogLevel::Error,
-                "wait() was given a JobHandle from a different JobSystem; "
-                "returning without waiting");
+        handle.state_->done.wait(false, std::memory_order_acquire);
         return;
     }
 

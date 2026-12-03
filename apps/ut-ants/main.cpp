@@ -861,6 +861,10 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
 } // namespace
 
 int main(int argc, char** argv) {
+    // UTA-0547: with no sink, every log line is dropped.
+    if (const auto logged = uta::installProgramSinks("ut-ants"); !logged)
+        std::cerr << "ut-ants: logging to the console only: " << uta::sanitised(logged.error().message()) << "\n";
+
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const auto options = parseArguments(args, std::cerr);
     if (!options) {

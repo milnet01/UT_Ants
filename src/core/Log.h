@@ -141,6 +141,13 @@ private:
 /// The code is errorCodeFromErrno's, so a missing directory is NotFound.
 [[nodiscard]] Result<LogSink> fileSink(const std::filesystem::path& path);
 
+/// A program's startup (UTA-0547): consoleSink, then a fileSink appending to
+/// `<program>.log` in fs::logDirectory(), creating that directory where it is
+/// missing. Logger has no default sink, so a program that skips this drops
+/// every line. The console sink stays installed when the file cannot be
+/// opened; the Error says why, for the program to print.
+[[nodiscard]] Result<void> installProgramSinks(std::string_view program);
+
 /// core's own category.
 extern LogCategory logCore;
 

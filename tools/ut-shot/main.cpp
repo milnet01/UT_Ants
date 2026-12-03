@@ -96,6 +96,7 @@ void reportLights(const uta::ubundle::Bundle& bundle) {
 } // namespace
 
 int main(int argc, char** argv) {
+    uta::Logger::instance().addSink(uta::consoleSink()); // UTA-0547: no sink drops every log line
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const auto options = uta::shot::parseOptions(args, std::cerr);
     if (!options) return 2;

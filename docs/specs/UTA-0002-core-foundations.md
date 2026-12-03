@@ -233,6 +233,11 @@ public:
 /// Opens `path` for append, once, and says why when it cannot.
 [[nodiscard]] Result<LogSink> fileSink(const std::filesystem::path& path);
 
+/// A program's startup: consoleSink, then fileSink on <program>.log in
+/// fs::logDirectory(), creating that directory on NotFound. The console
+/// sink stays when the file fails; the Error says why.
+[[nodiscard]] Result<void> installProgramSinks(std::string_view program);
+
 }  // namespace uta
 
 /// The only way a part logs. The level test happens before the format
@@ -280,7 +285,10 @@ blind.
 **Both shipped sinks escape control bytes** (CWE-117). Message text carries
 filesystem paths now and package bytes once `upkg` lands.
 
-A program's startup installs the sinks; nothing else does.
+A program's startup installs the sinks; nothing else does. `Logger` has
+no default sink, so a program that installs none drops every line
+(UTA-0547): the game calls `installProgramSinks`, and each tool installs
+`consoleSink` alone, its caller already holding its standard error.
 
 ### 4.4 Filesystem — `src/core/FileSystem.h`
 
@@ -445,7 +453,8 @@ public:
 
     /// Block until `handle`'s job has run. Called from a worker thread,
     /// this runs pending jobs while it waits instead of blocking, so a
-    /// job that waits on a job cannot deadlock the pool.
+    /// job that waits on a job cannot deadlock the pool. A handle from
+    /// another JobSystem blocks on its own completion flag (UTA-0547).
     void wait(const JobHandle& handle);
 
     [[nodiscard]] unsigned workerCount() const noexcept;

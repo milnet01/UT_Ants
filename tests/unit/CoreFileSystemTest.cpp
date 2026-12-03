@@ -688,3 +688,18 @@ TEST_CASE("UTA-0229: a device error at sync refuses the save and an unsupported 
     CHECK_FALSE(uta::fs::detail::syncErrorRefuses(EINVAL));
     CHECK_FALSE(uta::fs::detail::syncErrorRefuses(ENOTSUP));
 }
+
+#ifdef _WIN32
+// UTA-0547, INV-3: MSVC's own path conversions throw on ill-formed text. Bad
+// UTF-8 in, or a lone surrogate out, becomes U+FFFD instead.
+TEST_CASE("ill-formed text converts to U+FFFD rather than throwing", "[core][fs]") {
+    std::filesystem::path fromBad;
+    REQUIRE_NOTHROW(fromBad = uta::fs::pathFromUtf8("a\xff" "b"));
+    CHECK(fromBad.native() == L"a\uFFFDb");
+
+    const std::filesystem::path loneSurrogate(std::wstring{L'a', static_cast<wchar_t>(0xD800), L'b'});
+    std::string text;
+    REQUIRE_NOTHROW(text = uta::fs::utf8(loneSurrogate));
+    CHECK(text == "a\xEF\xBF\xBD" "b");
+}
+#endif

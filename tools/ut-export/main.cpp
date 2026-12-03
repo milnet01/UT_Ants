@@ -46,6 +46,7 @@ int write(const std::string& path, std::span<const std::byte> bytes) {
 } // namespace
 
 int main(int argc, char** argv) {
+    uta::Logger::instance().addSink(uta::consoleSink()); // UTA-0547: no sink drops every log line
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     uta::tools::OptionValues values("ut-export", args, std::cerr);
     std::string map, bundlePath, out, lightMaterials;
