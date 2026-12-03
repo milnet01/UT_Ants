@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=644 -->
+<!-- ants-roadmap-id-high-water: UTA=645 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22963,6 +22963,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   zone list; a linear capture at render scale 2/3 keeps values above 1
   and is not anti-aliased), then the device tier on Mesa's CPU driver
   with VK_VALIDATION_VALIDATE_SYNC=true reports no sync error.
+  Fixed locally 2026-12-03 in 306925e; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  One part waits on the user: below render scale 1 the linear capture
+  still goes through the upscaler input, so it is clipped to 0-1 and
+  gamma-encoded (as Config::linearOutput does). Choice: draw the capture
+  at scale 1, or document it as clipped. apps/ut-ants/main.cpp's "output
+  stage off" comment follows that choice.
   **Layman:** Fixes three small mistakes in how the game draws each frame, one of which can spoil the raw-light screenshots used for tuning.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23010,6 +23018,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   limit checks by reading the refusal text on a device that reports a
   small limit (Mesa's CPU driver values) and the device tier staying
   green.
+  Fixed locally 2026-12-03 in 5ce867e; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Makes the game refuse clearly, instead of misbehaving, on graphics cards or drivers that cannot do what it needs.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23038,6 +23049,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   present with specularOn), one with the camera under water behind glass
   and beside a flame outside water; device tier green on Mesa's CPU
   driver.
+  Fixed locally 2026-12-03 in a365cd7; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Shiny metal under special lighting gets its shine back, and glass and flames stop looking wrong when the camera is under water.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23395,6 +23409,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: unit tests on drawsDirectly against litDirectly (cone-0
   spotlight), on the corona brightness of a flame-named light, and a
   static_assert or test for the atlas size; device tier green.
+  Fixed locally 2026-12-03 in 49fd464; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Small lighting fixes: a lamp glow that matches its flickering flame, and no hidden copy of the rule for which lights are drawn.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25474,6 +25491,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: ubake.
+
+- 📋 [UTA-0645] **urender: check the remaining Vulkan list calls the way UTA-0545 fixed the extension list.**
+  Found next door while fixing UTA-0545 (RC-B02-03, RC-B02-04):
+  in src/urender/Device.cpp, offersShaderStatistics ignores the result
+  of its vkEnumerateDeviceExtensionProperties calls, and layerInstalled,
+  describe and familyOf do not retry on VK_INCOMPLETE. The enumerated<T>
+  helper UTA-0545 added covers both. Not raised by the review.
+  Verify: each call goes through enumerated<T>; unit and device tiers pass.
+  **Layman:** A few start-up checks of the graphics card could misread a failure as a missing feature.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
