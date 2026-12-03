@@ -158,6 +158,10 @@ std::vector<stdfs::path> mapsIn(const stdfs::path& folder, std::error_code& list
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) {
     constexpr std::string_view USAGE =
         "usage: ut-bound-scan [--tolerance <units>] <map.unr | folder>...\n";
+    if (tools::asksForHelp(args)) {
+        err << USAGE;
+        return 0;
+    }
     double tolerance = 2;
     std::vector<std::string_view> targets;
     tools::OptionValues values("ut-bound-scan", args, err);

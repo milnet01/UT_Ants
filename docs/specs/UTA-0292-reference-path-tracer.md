@@ -154,6 +154,9 @@ little-endian floats, row 0 at the top. Per pixel, each a luma:
 | 3 | sky: channel 1's sum over hits that are `viaSky` or `paintedSky` (UTA-0350) |
 | 4 | 1 where the eye ray's first surface is lit and lets no light through (`LIGHT_PASSES_FLAGS`), else 0, and channels 0–3 are 0 |
 
+`depth` runs from 1 to 64 (`MAX_DEPTH`); each bounce is one more call
+deep, so a deeper one is refused with the usage (UTA-0555).
+
 A material the bundle uses and the file lacks takes `DEFAULT_ALBEDO` and no
 own light, as the bake's lookups do. The sky view is `ubundle::skyViewOf`.
 Each pixel's random numbers are seeded from its coordinates alone.
@@ -161,7 +164,9 @@ Each pixel's random numbers are seeded from its coordinates alone.
 `score` reads `<ref prefix>-<n>.f32` and `<shot prefix>-<n>-light.pfm` for
 `n` below `views`, splits each view into 8×8 blocks, and keeps a block where
 at least 48 pixels are lit in both: channel 4 set, and the two terms not both
-0. Each block's values are means over those pixels. It prints one row per
+0. A `.f32` file longer or shorter than `width × height × 5` floats is
+refused, as a missing one is (UTA-0555). Each block's values are means over
+those pixels. It prints one row per
 view and a mean row: the reference's and the renderer's mean light; the
 total, direct and indirect gaps (mean absolute block difference over the
 reference's mean), the indirect term set against first bounce, sky and

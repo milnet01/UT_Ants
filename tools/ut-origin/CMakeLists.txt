@@ -7,4 +7,4 @@
 # Cli.cpp is the command line as a function; tests/CMakeLists.txt compiles it
 # into the unit tests too, as it does ut-bake's.
 add_executable(ut-origin main.cpp Cli.cpp)
-target_link_libraries(ut-origin PRIVATE uta_ubundle)
+target_link_libraries(ut-origin PRIVATE uta_ubundle uta_tools_common)

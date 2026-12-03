@@ -165,6 +165,7 @@ add_executable(uta_unit_tests
     unit/ToolsJsonTest.cpp
     unit/WavTest.cpp
     unit/MixerTest.cpp
+    unit/MixScenarioTest.cpp
     unit/SoundBankTest.cpp
     unit/SpatialTest.cpp
     unit/WeaponSetTest.cpp
@@ -200,6 +201,9 @@ target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-bound-scan
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-shot/Cli.cpp")
 # And ut-ref's tracer and scorer -- UTA-0292.
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-ref/Reference.cpp")
+# And ut-mix's scenario, on a fake install -- UTA-0555.
+include("${PROJECT_SOURCE_DIR}/tools/ut-mix/Library.cmake")
+target_link_libraries(uta_unit_tests PRIVATE uta_mix)
 # And ut-export's scene and camera path -- UTA-0476.
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-export/Scene.cpp"
                                       "${PROJECT_SOURCE_DIR}/tools/ut-export/Path.cpp")
@@ -246,6 +250,19 @@ if(TARGET ut-origin)
              COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/guard/quarantine-guard-test.sh"
                      "${PROJECT_SOURCE_DIR}" "$<TARGET_FILE:ut-origin>")
     set_tests_properties("${uta_guard_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
+endif()
+
+# UTA-0555: the measuring tools answer --help, and ut-ref refuses a depth past
+# its cap and a reference file of the wrong size. These live in each tool's
+# main.cpp, so the built binaries are run.
+if(TARGET ut-export AND TARGET ut-mix AND TARGET ut-shot AND TARGET ut-bound-scan AND TARGET ut-origin
+   AND TARGET ut-ref)
+    set(uta_tools_rule "UTA-0555: the measuring tools answer --help and ut-ref refuses bad depths and sizes")
+    add_test(NAME "${uta_tools_rule}"
+             COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/guard/tool-arguments-test.sh" "${CMAKE_CURRENT_BINARY_DIR}"
+                     "$<TARGET_FILE:ut-export>" "$<TARGET_FILE:ut-mix>" "$<TARGET_FILE:ut-shot>"
+                     "$<TARGET_FILE:ut-bound-scan>" "$<TARGET_FILE:ut-origin>" "$<TARGET_FILE:ut-ref>")
+    set_tests_properties("${uta_tools_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
 
 # UTA-0540: the documentation-only check never passes a code change as docs.

@@ -100,6 +100,7 @@ int main(int argc, char** argv) {
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     const auto options = uta::shot::parseOptions(args, std::cerr);
     if (!options) return 2;
+    if (options->help) return 0;
 
     uta::urender::Config config;
     config.width = options->width;

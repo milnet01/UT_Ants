@@ -16,6 +16,7 @@
 #include "upkg/Geometry.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstdint>
 #include <limits>
@@ -179,6 +180,16 @@ TEST_CASE("ut-bound-scan refuses arguments it cannot use", "[ut-bound-scan]") {
     CHECK(run({"--tolerance", "2"}).code == 2);
     CHECK(run({"--tolerance", "two", "map.unr"}).code == 2);
     CHECK(run({"--tolerance", "-1", "map.unr"}).code == 2);
+}
+
+TEST_CASE("UTA-0555: ut-bound-scan answers --help with its usage", "[ut-bound-scan]") {
+    for (const std::vector<std::string>& args :
+         {std::vector<std::string>{"--help"}, {"-h"}, {"DM-Map.unr", "--help"}}) {
+        const Run help = run(args);
+        CHECK(help.code == 0);
+        CHECK(help.out.empty());
+        CHECK_THAT(help.err, Catch::Matchers::ContainsSubstring("usage: ut-bound-scan"));
+    }
 }
 
 TEST_CASE("A map that cannot be read is one refused line", "[ut-bound-scan]") {

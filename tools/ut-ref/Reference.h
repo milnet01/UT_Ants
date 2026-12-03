@@ -28,6 +28,11 @@
 
 namespace uta::ref {
 
+/// The deepest `depth` trace takes (UTA-0555). Each bounce is one more call
+/// of radiance deep, so a depth past this is refused rather than risk a
+/// worker thread's stack.
+constexpr int MAX_DEPTH = 64;
+
 /// SS 4.4's channels, per pixel, in this order.
 enum Channel : std::size_t { DIRECT, FIRST, LATER, SKY, LIT, CHANNELS };
 

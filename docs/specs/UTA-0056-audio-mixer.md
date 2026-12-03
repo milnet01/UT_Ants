@@ -283,6 +283,7 @@ allows for a tool.
 | A clip freed while its voice plays | Undefined. § 4.3 makes the caller call `stopAll` first |
 | The game thread holds the stream lock too long | The device underruns and a gap is heard. Each lock covers only `play` calls |
 | `ut-mix` cannot find a named sound | Exits non-zero, naming the package and the sound |
+| The announcer's line is no longer than the duck's 50 ms attack | `ut-mix` exits non-zero, naming the sound: § 4.7 result 1 has no frames to measure (UTA-0555) |
 
 ## 7. Tests
 

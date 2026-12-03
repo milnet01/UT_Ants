@@ -68,10 +68,14 @@ struct Options {
     /// Set by --from-capture: read the cameras from this file rather than from
     /// standard input, the folder's camera.txt being the view it recorded.
     std::optional<std::string> cameraFile;
+    /// --help or -h was given: the usage is written and nothing is drawn
+    /// (UTA-0555).
+    bool help = false;
 };
 
 /// `args` excludes the program name. Returns the options, or nothing after
-/// writing the usage or the reason to `err`. --from-capture reads the folder's
+/// writing the usage or the reason to `err`; --help or -h writes the usage
+/// and returns options with `help` set. --from-capture reads the folder's
 /// details.txt from disk, as ut-origin's command line reads its file.
 [[nodiscard]] std::optional<Options> parseOptions(std::span<const std::string_view> args,
                                                   std::ostream& err);

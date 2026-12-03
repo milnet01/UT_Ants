@@ -38,7 +38,7 @@ void usage() {
            "x y z pitch yaw roll horizontalFovDegrees; blank lines are skipped. Writes\n"
            "<out prefix>-<n>.f32 for the n-th camera, from 0,\n"
            "width x height x 5 little-endian floats, row 0 at the top: per pixel the\n"
-           "direct light, the first bounce, later bounces to <depth>, sky light, and\n"
+           "direct light, the first bounce, later bounces to <depth> (1 to 64), sky light, and\n"
            "1 where the pixel is a lit surface -- each a luma, as ut-shot --light-terms\n"
            "writes its own. The material light file is ut-bake --light-materials'.\n"
            "\n"
@@ -65,7 +65,8 @@ std::vector<float> readFloats(const std::string& path, std::size_t count) {
     std::ifstream in(path, std::ios::binary);
     std::vector<float> out(count);
     in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(count * sizeof(float)));
-    if (!in) out.clear();
+    // A longer file is another size's reference, not this one's (UTA-0555).
+    if (!in || in.peek() != std::ifstream::traits_type::eof()) out.clear();
     return out;
 }
 
@@ -95,7 +96,8 @@ int trace(std::vector<std::string_view> args) {
     std::uint32_t width = 0, height = 0;
     int samples = 0, depth = 0;
     if (args.size() != 7 || !number(args[2], width) || !number(args[3], height) || !number(args[4], samples)
-        || !number(args[5], depth) || !usableSize(width, height) || samples < 1 || depth < 1) {
+        || !number(args[5], depth) || !usableSize(width, height) || samples < 1 || depth < 1
+        || depth > ref::MAX_DEPTH) {
         usage();
         return 2;
     }

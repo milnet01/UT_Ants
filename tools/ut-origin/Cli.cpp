@@ -3,6 +3,7 @@
 #include "Cli.h"
 #include "core/Log.h"
 
+#include "common/Options.h"
 #include "ubundle/Bundle.h"
 
 #include <array>
@@ -16,8 +17,13 @@
 namespace uta::origin {
 
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) {
+    constexpr std::string_view USAGE = "usage: ut-origin <bundle.utab>\n";
+    if (tools::asksForHelp(args)) {
+        err << USAGE;
+        return 0;
+    }
     if (args.size() != 1) {
-        err << "usage: ut-origin <bundle.utab>\n";
+        err << USAGE;
         return 2;
     }
     const std::string name(args[0]);

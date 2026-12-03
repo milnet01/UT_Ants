@@ -19,6 +19,12 @@
 
 namespace uta::tools {
 
+/// True when any argument is --help or -h (UTA-0555). The tool then writes
+/// its usage and exits 0, as ut-bake and ut-bench do.
+[[nodiscard]] inline bool asksForHelp(std::span<const std::string_view> args) {
+    return std::ranges::any_of(args, [](std::string_view arg) { return arg == "--help" || arg == "-h"; });
+}
+
 class OptionValues {
 public:
     /// `tool` opens each refusal written on `err`: "ut-bake: --recipe is given twice".

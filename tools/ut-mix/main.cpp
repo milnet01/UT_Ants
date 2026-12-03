@@ -68,6 +68,10 @@ const char* verdict(bool met) { return met ? "met" : "MISSED"; }
 int main(int argc, char** argv) {
     uta::Logger::instance().addSink(uta::consoleSink()); // UTA-0547: no sink drops every log line
     const std::vector<std::string_view> args(argv + 1, argv + argc);
+    if (uta::tools::asksForHelp(args)) {
+        std::cerr << USAGE;
+        return 0;
+    }
     uta::tools::OptionValues values("ut-mix", args, std::cerr);
     std::string install, out;
     uta::uaudio::Settings settings;

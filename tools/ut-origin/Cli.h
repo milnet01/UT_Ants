@@ -20,7 +20,7 @@ namespace uta::origin {
 /// `args` excludes the program name and is one path. Standard output is one
 /// word: `authored`, `derived` or `unreadable`; standard error says why a file
 /// was unreadable. Returns 0 for `authored`, 1 for anything else, and 2 when
-/// the arguments were wrong.
+/// the arguments were wrong. --help or -h writes the usage and returns 0.
 [[nodiscard]] int runCli(std::span<const std::string_view> args, std::ostream& out,
                          std::ostream& err);
 

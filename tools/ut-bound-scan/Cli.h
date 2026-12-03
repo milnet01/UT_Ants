@@ -31,7 +31,7 @@ namespace uta::boundscan {
 /// "-" where the node has no surface or the surface names none.
 ///
 /// Returns 0 when every map was scanned, 1 when any was refused, and 2 when
-/// the arguments were wrong.
+/// the arguments were wrong. --help or -h writes the usage and returns 0.
 [[nodiscard]] int runCli(std::span<const std::string_view> args, std::ostream& out,
                          std::ostream& err);
 

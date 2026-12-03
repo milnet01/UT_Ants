@@ -14,6 +14,7 @@
 #include "ut-origin/Cli.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstddef>
 #include <filesystem>
@@ -107,4 +108,13 @@ TEST_CASE("ut-origin refuses a file that does not exist", "[origin]") {
 TEST_CASE("ut-origin takes exactly one path", "[origin]") {
     CHECK(run({}).code == 2);
     CHECK(run({"one.utab", "two.utab"}).code == 2);
+}
+
+TEST_CASE("UTA-0555: ut-origin answers --help with its usage", "[origin]") {
+    for (const std::string flag : {"--help", "-h"}) {
+        const Run help = run({flag});
+        CHECK(help.code == 0);
+        CHECK(help.out.empty());
+        CHECK_THAT(help.err, Catch::Matchers::ContainsSubstring("usage: ut-origin"));
+    }
 }

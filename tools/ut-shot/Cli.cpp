@@ -114,6 +114,11 @@ CaptureDetails parseCaptureDetails(std::string_view text) {
 
 std::optional<Options> parseOptions(std::span<const std::string_view> args, std::ostream& err) {
     Options options;
+    if (tools::asksForHelp(args)) {
+        usage(err);
+        options.help = true;
+        return options;
+    }
     std::optional<std::string> captureFolder;
     std::size_t index = 0;
     tools::OptionValues values("ut-shot", args, err);

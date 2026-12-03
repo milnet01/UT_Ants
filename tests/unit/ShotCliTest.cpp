@@ -163,6 +163,17 @@ TEST_CASE("UTA-0199: an unknown option is refused rather than taken for a bundle
     CHECK_THAT(parsed.err, Catch::Matchers::ContainsSubstring("--scale"));
 }
 
+TEST_CASE("UTA-0555: --help asks for the usage and nothing is drawn", "[shot]") {
+    for (const std::vector<std::string>& args :
+         {std::vector<std::string>{"--help"}, {"-h"}, {"--tier", "low", "--help"}}) {
+        const auto parsed = parse(args);
+        REQUIRE(parsed.options.has_value());
+        CHECK(parsed.options->help);
+        CHECK_THAT(parsed.err, Catch::Matchers::ContainsSubstring("usage: ut-shot"));
+    }
+    CHECK_FALSE(parse({"map.utab", "320", "240", "out"}).options->help);
+}
+
 TEST_CASE("UTA-0199: a zero width is refused rather than drawn", "[shot]") {
     CHECK_FALSE(parse({"map.utab", "0", "240", "out"}).options.has_value());
     CHECK_FALSE(parse({"map.utab", "320", "0", "out"}).options.has_value());

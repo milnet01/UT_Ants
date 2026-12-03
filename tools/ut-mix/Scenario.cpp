@@ -80,6 +80,10 @@ Result<Rendered> renderFlakAnnouncer(const std::filesystem::path& install, const
     const std::size_t speechStart = frameAt(SPEECH_AT_SECONDS);
     const auto speechFrames =
         static_cast<std::size_t>(std::ceil(static_cast<double>(speech.frames()) * Mixer::RATE / speech.rate));
+    // SS 4.7 result 1 is measured after the duck's attack; a line no longer
+    // than the attack leaves nothing to measure (UTA-0555).
+    if (speechFrames <= frameAt(ATTACK_SECONDS))
+        return fail(ErrorCode::MalformedData, "Announcer.uax's cd5min is no longer than the duck's 50 ms attack");
     events.push_back({speechStart, &speech, Group::Speech});
     std::ranges::stable_sort(events, {}, &Event::frame);
 

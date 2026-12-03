@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# UTA-0555: the measuring tools answer --help with their usage and exit 0, and
+# ut-ref refuses a depth past its cap and a reference file of the wrong size.
+# Each check lives in a tool's main.cpp, so the built binaries are run.
+#
+# Usage: tool-arguments-test.sh <work dir> <ut-export> <ut-mix> <ut-shot>
+#        <ut-bound-scan> <ut-origin> <ut-ref>
+set -Euo pipefail
+
+work=$1/tool-arguments
+shift
+rm -rf "$work"
+mkdir -p "$work"
+failures=0
+
+fail() {
+    printf 'FAIL: %s\n' "$1" >&2
+    failures=$((failures + 1))
+}
+
+# $1 the exit status wanted, $2 what the case shows, then the command.
+expect() {
+    local want=$1 what=$2 got=0
+    shift 2
+    "$@" >"$work/out" 2>&1 </dev/null || got=$?
+    if [[ $got -eq $want ]]; then
+        printf 'ok: %s\n' "$what"
+    else
+        fail "$what -- exit $got, wanted $want"
+    fi
+}
+
+for tool in "${@:1:5}"; do
+    name=$(basename "$tool" .exe)
+    for flag in --help -h; do
+        expect 0 "$name $flag exits 0" "$tool" "$flag"
+        grep -q "usage: $name" "$work/out" || fail "$name $flag prints no usage"
+    done
+done
+
+ref=$6
+expect 2 "ut-ref trace refuses a depth of 65" \
+    "$ref" trace "$work/none.utab" "$work/none.txt" 1 1 1 65 "$work/ref"
+expect 1 "ut-ref trace takes a depth of 64 on to the bundle" \
+    "$ref" trace "$work/none.utab" "$work/none.txt" 1 1 1 64 "$work/ref"
+
+# One 1 x 1 view: a light-terms PFM of one pixel, and references of exactly
+# five floats, one float more, and one less.
+printf 'PF\n1 1\n-1.0\n' >"$work/shot-0-light.pfm"
+head -c 12 /dev/zero >>"$work/shot-0-light.pfm"
+head -c 20 /dev/zero >"$work/exact-0.f32"
+head -c 24 /dev/zero >"$work/long-0.f32"
+head -c 16 /dev/zero >"$work/short-0.f32"
+expect 0 "ut-ref score reads a reference of width x height x 5 floats" "$ref" score "$work/exact" "$work/shot" 1 1 1
+expect 1 "ut-ref score refuses a reference longer than its size" "$ref" score "$work/long" "$work/shot" 1 1 1
+expect 1 "ut-ref score refuses a reference shorter than its size" "$ref" score "$work/short" "$work/shot" 1 1 1
+
+rm -rf "$work"
+if [[ $failures -gt 0 ]]; then
+    printf '%d case(s) failed\n' "$failures" >&2
+    exit 1
+fi
