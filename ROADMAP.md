@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=645 -->
+<!-- ants-roadmap-id-high-water: UTA=648 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -23078,6 +23078,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     FileSystem.h:102 promises; add the type check or narrow the comment.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in c420670; unit 1646/1646, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  The Windows-only text conversion and its test were not built here; the
+  MSVC leg of the push gate is their first run. Every tool now prints
+  info-level log lines on standard error.
   **Layman:** The game throws away its own warning messages, and a few rare file and threading cases go wrong.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23103,6 +23109,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     parse.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in ef6f399; unit 1650/1650, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  [combo] gains an optional ammo key (the shock combo's 2 is extra).
   **Layman:** A few weapon rules are slightly wrong, such as an empty beam gun still making its firing sound.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23121,6 +23131,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     wired as literal text; treat None as empty after a census.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in 8dcf149; unit 1653/1653, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  Baker revision 88: every map re-bakes.
   **Layman:** Some map points that bots will use to find their way are lost or linked wrongly.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -23141,6 +23155,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     tiny.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in d6f3f2f; unit 1656/1656, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  The new teleport hash constant was measured with GCC; the matrix shows
+  whether Clang and MSVC agree.
   **Layman:** Teleporters may behave slightly differently on Windows and Linux, and two rare collision cases go wrong.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23159,6 +23178,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     fail to read, the second status message hides the first; append.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in f9efe78; unit 1656/1656, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  RC-B14-03 dismissed: cmake/utf8.manifest (UTA-0221) makes the Windows
+  narrow encoding UTF-8.
   **Layman:** The map list ignores the no-gamepad switch, may fail on Windows names with accents, and can hide an error.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23188,6 +23212,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     static_asserts leave out Return, Backspace and Grave; add them.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in b1ba154; unit 1658/1658, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** A handful of small game-window bugs, such as scripted runs stalling while the window is minimised.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23311,6 +23338,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: map-analyser on a baked map shows no error row; run
   mutation-probe for uaudio and ubundle: every mutant applies; send
   SIGHUP mid-run: tree clean.
+  Seen while fixing UTA-0565 (2026-12-03): mutation-probe uaudio also
+  reports "the step from the frame count" NOT-UNIQUE and "the cap counts
+  every clip's voices" NOT-APPLIED. Fix both anchors with INV-5's.
   **Layman:** Some testing scripts no longer match the code and quietly do nothing; bring them back in line.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23438,6 +23468,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     Body fields, against Game.h:198; hash them or narrow the claim.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in 0e84b17; unit 1661/1661, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  The INV-5 pinned hash moved; measured with GCC, confirmed on the matrix.
   **Layman:** A hand-edited weapons file can hold settings the game misreads, and the replay check misses some state.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23450,6 +23484,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     zero and NaN reaches the frame; clamp the zone below 1.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in 36d3790; unit 1663/1663, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  A dead zone that is itself NaN still passes the clamp; UTA-0120's menu
+  should offer at most 0.99.
   **Layman:** Setting the controller dead zone to its maximum breaks the stick input.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -23464,6 +23503,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     mid-block keeps the other groups ducked for the whole block.
   Verify: each fix lands with a test that fails before it (write-test),
   and the unit and device tiers pass on the matrix.
+  Fixed locally 2026-12-03 in a643152; unit 1665/1665, sweep dc6e012.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** In rare cases the sound mixer could output noise, or keep other sounds quieter for a moment too long.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25505,6 +25547,50 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: urender.
+
+- 📋 [UTA-0646] **uworld: a sweep past a pillar corner can lose the whole move, and a jump pad at MaxAngle 90 launches nothing.**
+  Found next door while fixing UTA-0550 (2026-12-03); not raised by the
+  review.
+  - sweep's cast from the start and its cast from SKIN back disagree: at
+    (-10.205, -13.605, 39), moving (0.164, -0.115, 0) past a pillar
+    corner, the first hits at fraction 0.54, the second meets nothing,
+    and the body travels 0.
+  - Teleporters.cpp: a pad whose MaxAngle is 90 now has an infinite
+    tangent and launches nothing (before UTA-0550 it launched at a huge
+    speed). Clamp the angle below 90.
+  Verify: a BodyCollisionTest case at that point moves the body; a
+  TeleportersTest case at MaxAngle 90 launches.
+  **Layman:** A player brushing a pillar corner can stop dead, and a rare jump pad setting throws nobody.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: uworld.
+
+- 📋 [UTA-0647] **ut-dump and ut-paths: check three navigation leads found while fixing UTA-0549.**
+  Found next door while fixing UTA-0549 (2026-12-03); not raised by the
+  review.
+  - ut-dump counts more navigation nodes than actors whose class reaches
+    NavigationPoint on AS-Overlord (1247 against 254), CTF-Niven (195
+    against 146) and CTF-Nucleus (448 against 325).
+  - tools/ut-paths/Seeds.cpp eventsOf reads events its own way; check
+    that an Event of None counts as no event, as unav now does.
+  - tests/real/RealInstallTest.cpp keeps its own class lookup, which may
+    miss UT 469's UnrealI-to-UnrealShare remap (upkg::resolveClass).
+  Verify: each lead explained or fixed, with a test where fixed.
+  **Layman:** Three places where map tools may count or read navigation points differently from the game.
+  Kind: investigate.
+  Source: review-code-2026-12-03.
+  Lanes: unav, tools.
+
+- 📋 [UTA-0648] **ut-ants: a file name with an unpaired UTF-16 surrogate throws on Windows; use fs::utf8.**
+  Found next door while fixing UTA-0551 (2026-12-03); not raised by the
+  review. On MSVC, path::string() throws on such a name, where fs::utf8
+  puts U+FFFD in its place. Sites: apps/ut-ants MapList.cpp, main.cpp,
+  Console.cpp and Capture.cpp.
+  Verify: those sites call fs::utf8; the MSVC leg passes.
+  **Layman:** A badly named file on Windows could crash the map list instead of showing a placeholder character.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: ut-ants.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
