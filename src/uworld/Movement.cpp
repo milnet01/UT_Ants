@@ -214,12 +214,16 @@ MoveState walk(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     if (floor.fraction < 1 && !floor.startsInside && !walkable(rules, floor)) {
         // A wall whose foot leans out stops the probe before the floor under
         // a body walking beside it: step SKIN off the wall and look again.
+        // A normal with no level part points off no wall: no step (UTA-0550).
         const Vec3 off = flat(floor.normal);
-        const Vec3 nudged = end + off * (SKIN / length(off));
-        const BodyHit again = world.sweep(size, nudged, nudged + reach);
-        if (walkable(rules, again)) {
-            end = nudged;
-            floor = again;
+        const double offLength = length(off);
+        if (offLength > 1e-9) {
+            const Vec3 nudged = end + off * (SKIN / offLength);
+            const BodyHit again = world.sweep(size, nudged, nudged + reach);
+            if (walkable(rules, again)) {
+                end = nudged;
+                floor = again;
+            }
         }
     }
     s.location = end;

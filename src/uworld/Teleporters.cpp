@@ -2,6 +2,7 @@
 
 #include "uworld/Teleporters.h"
 
+#include "core/Angles.h"
 #include "core/Ascii.h"
 
 #include <algorithm>
@@ -27,10 +28,18 @@ const PropertyRecord* resolved(std::string_view name, ubundle::ValueKind kind, c
 }
 
 /// A heading as a unit vector in the horizontal plane: UT's vector(Rotator)
-/// with pitch 0.
+/// with pitch 0, its yaw a whole number of units, as a Rotator's is.
 Vec3 headingOf(double yaw) noexcept {
-    const double angle = yaw * (2 * std::numbers::pi / 65536);
-    return {std::cos(angle), std::sin(angle), 0};
+    const auto units = static_cast<std::int32_t>(std::llround(std::fmod(yaw, 65536.0)));
+    return {core::cosineOf(units), core::sineOf(units), 0};
+}
+
+/// UT's FRand, in [0, 1), from the raw generator. Each standard library has
+/// its own distributions, and a run must repeat on every compiler
+/// (docs/design.md, Determinism); the engine is the standard's.
+double unitDraw(std::minstd_rand& pick) {
+    constexpr double SPAN = double(std::minstd_rand::max() - std::minstd_rand::min()) + 1;
+    return double(pick() - std::minstd_rand::min()) / SPAN;
 }
 
 bool finite(const Vec3& v) noexcept { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
@@ -265,7 +274,7 @@ std::optional<Arrival> Teleporters::touch(const BodyWorld& world, const BodySize
             if (j != i && list_[j].tag == source.url) destinations.push_back(j);
         if (destinations.empty()) continue;
         const Teleporter& dest =
-            list_[destinations[std::uniform_int_distribution<std::size_t>(0, destinations.size() - 1)(pick_)]];
+            list_[destinations[pick_() % destinations.size()]];
         // A jump pad's Accept refuses every arrival.
         if (dest.jumpPad || !world.fits(size, dest.location)) continue;
 
@@ -298,7 +307,6 @@ std::optional<Arrival> Teleporters::touch(const BodyWorld& world, const BodySize
 namespace {
 
 // swJumpPad's own constants, as its source spells them.
-constexpr double DEGREE_TO_RADIAN = 0.01745329252;
 constexpr double DEGREE_TO_UROT = 182.04444444;
 constexpr double UROT_TO_DEGREE = 0.00549316;
 /// The player's team: PlayerReplicationInfo's "255 = None for player".
@@ -307,20 +315,42 @@ constexpr std::uint8_t PLAYER_TEAM = 255;
 /// UnrealScript's FClamp.
 double clampTo(double v, double low, double high) noexcept { return v < low ? low : (v > high ? high : v); }
 
-/// A rotator component from a radian angle: an int, so truncated.
-std::int32_t urot(double radians) noexcept {
-    return static_cast<std::int32_t>(radians * (32768 / std::numbers::pi));
+/// `base` to the power `exponent`, for `base` above 0, from +, *, / and
+/// exact scalings alone: std::pow is the platform's (docs/design.md,
+/// Determinism). ln base comes from its mantissa's atanh series, and e^z
+/// from 2^n times a Taylor series for what is left, within ln 2 / 2 of 0.
+double powerOf(double base, double exponent) noexcept {
+    constexpr double LN2 = std::numbers::ln2;
+    int e = 0;
+    double m = std::frexp(base, &e); // base = m 2^e exactly, m in [1/2, 1)
+    if (m < std::numbers::sqrt2 / 2) {
+        m *= 2;
+        --e;
+    }
+    const double t = (m - 1) / (m + 1); // |t| < 0.18: ln m = 2 atanh t
+    const double t2 = t * t;
+    double series = 0;
+    for (int k = 21; k >= 1; k -= 2) series = series * t2 + 1.0 / k;
+    const double z = exponent * (2 * t * series + e * LN2);
+    if (!(z > -1200)) return 0; // and a NaN
+    if (z > 1200) return std::numeric_limits<double>::infinity();
+    const double n = std::round(z / LN2);
+    const double r = z - n * LN2;
+    double grown = 1;
+    for (int k = 16; k >= 1; --k) grown = 1 + grown * r / k;
+    return std::ldexp(grown, static_cast<int>(n));
 }
 
-double radians(std::int32_t rot) noexcept { return rot * (std::numbers::pi / 32768); }
-
-/// UnrealScript's VRand: a random unit vector.
+/// UnrealScript's VRand: a point drawn in the cube until it falls in the
+/// unit ball, as a direction. Its draws come x, y, z, in that order.
 Vec3 randomUnit(std::minstd_rand& pick) {
-    std::normal_distribution<double> normal;
     for (;;) {
-        const Vec3 v{normal(pick), normal(pick), normal(pick)};
-        const double len = length(v);
-        if (len > 1e-9) return v * (1 / len);
+        const double x = 2 * unitDraw(pick) - 1;
+        const double y = 2 * unitDraw(pick) - 1;
+        const double z = 2 * unitDraw(pick) - 1;
+        const Vec3 v{x, y, z};
+        const double squared = dot(v, v);
+        if (squared <= 1 && squared > 1e-18) return v * (1 / std::sqrt(squared));
     }
 }
 
@@ -360,9 +390,9 @@ std::optional<Arrival> Teleporters::launch(std::size_t pad, const BodyWorld& wor
     targetAt.z += jump.targetZOffset;
 
     const Vec3 delta = targetAt - origin;
-    const double distance = std::hypot(delta.x, delta.y);
-    const std::int32_t pitchToTarget = urot(std::atan2(delta.z, distance));
-    const std::int32_t yawToTarget = urot(std::atan2(delta.y, delta.x));
+    const double distance = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    const std::int32_t pitchToTarget = core::angleOf(distance, delta.z);
+    const std::int32_t yawToTarget = core::angleOf(delta.x, delta.y);
     const double gravity = -rules.gravityZ;
 
     // GetAngle.
@@ -371,7 +401,7 @@ std::optional<Arrival> Teleporters::launch(std::size_t pad, const BodyWorld& wor
     case 0: // AM_Random
         wanted = jump.angleRand == 0
                      ? jump.angle
-                     : std::uniform_real_distribution<double>(jump.angle, jump.angle + jump.angleRand)(pick_);
+                     : jump.angle + jump.angleRand * unitDraw(pick_);
         break;
     case 1: // AM_Extremes: JumpAngle + AngleRand first, then each in turn
         extremeSwitch_[pad] = !extremeSwitch_[pad];
@@ -387,21 +417,23 @@ std::optional<Arrival> Teleporters::launch(std::size_t pad, const BodyWorld& wor
     const double least =
         clampTo(double(static_cast<std::int32_t>(pitchToTarget * UROT_TO_DEGREE)) + 1, jump.minAngle, jump.maxAngle);
     if (least > angle) {
-        const double alpha = 1 - std::pow(1 - least / jump.maxAngle, jump.minAngleCurve);
+        const double alpha = 1 - powerOf(1 - least / jump.maxAngle, jump.minAngleCurve);
         angle = clampTo(least + (jump.maxAngle - least) * jump.minAngleFinder * alpha, jump.minAngle, jump.maxAngle);
     }
 
-    const double tangent = std::tan(angle * DEGREE_TO_RADIAN);
+    // The rotator's pitch, whole units: the speed is for the arc it launches on.
+    const auto pitch = static_cast<std::int32_t>(angle * DEGREE_TO_UROT);
+    const double tangent = core::sineOf(pitch) / core::cosineOf(pitch);
     double speed = distance * std::sqrt(gravity * (tangent * tangent + 1) / (2 * (distance * tangent - delta.z)));
     if (speed == 0) speed = rules.jumpZ;
     // UT would launch a NaN velocity where the arc has no solution; this
     // launches nothing.
     if (!std::isfinite(speed)) return std::nullopt;
-    const double pitch = radians(static_cast<std::int32_t>(angle * DEGREE_TO_UROT));
-    const double yaw = radians(yawToTarget);
     Arrival launched;
     launched.location = location;
-    launched.velocity = Vec3{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)} * speed;
+    const double level = core::cosineOf(pitch);
+    launched.velocity =
+        Vec3{level * core::cosineOf(yawToTarget), level * core::sineOf(yawToTarget), core::sineOf(pitch)} * speed;
     launched.launched = true;
     return launched;
 }

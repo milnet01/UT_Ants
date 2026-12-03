@@ -359,6 +359,9 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
                                                                    place, JPH::SubShapeIDCreator(),
                                                                    JPH::SubShapeIDCreator(), again);
             });
+            // UTA-0550: meeting nothing from before the start to the end,
+            // nothing is in the way; the touch only made Jolt stop at once.
+            if (!again.HadHit()) return BodyHit{};
             // Met before `from`, it is behind the body, not the surface it touches.
             if (again.HadHit() && again.mHit.mFraction * (moveLength + SKIN) >= SKIN) {
                 hit = &again.mHit;

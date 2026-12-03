@@ -10,8 +10,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdint>
 #include <cmath>
 #include <numbers>
+#include <random>
 
 using uta::test::blocks::box;
 using uta::test::blocks::solidBlocks;
@@ -651,4 +655,71 @@ TEST_CASE("UTA-0527: PlayerDest's Accept runs Teleporter's, then sets the view t
     REQUIRE(straight);
     CHECK(straight->yaw == 16384);
     CHECK(near(straight->velocity, {300, 20, -50}));
+}
+
+TEST_CASE("UTA-0550: a destination is picked by the raw generator, so every compiler picks the same") {
+    // Each standard library has its own uniform_int_distribution; the
+    // engine itself is the standard's, the same everywhere.
+    const BodyWorld world = floorWorld();
+    const BodySize size;
+    Teleporters teleporters({teleporter({0, 0, 40}, "a", "b"), teleporter({1000, 0, 40}, "b", ""),
+                             teleporter({-1000, 0, 40}, "b", ""), teleporter({0, 1000, 40}, "b", "")});
+    std::minstd_rand engine{1};
+    const std::array<double, 3> xs{1000, -1000, 0};
+    for (int i = 0; i < 30; ++i) {
+        CHECK_FALSE(teleporters.touch(world, size, {200, 200, 40}, {}, 0)); // step out
+        const auto arrival = teleporters.touch(world, size, {0, 0, 40}, {}, 0);
+        REQUIRE(arrival);
+        CHECK(arrival->location.x == xs[engine() % 3]);
+    }
+}
+
+TEST_CASE("UTA-0550: a fixed run of teleports and jump-pad launches hashes to one constant") {
+    // No std distribution and no platform maths library: each compiler's
+    // differ, and the simulation gives the same bits on all of them
+    // (docs/design.md, Determinism).
+    const BodyWorld world = floorWorld();
+    const BodySize size;
+    std::uint64_t hash = 14695981039346656037ULL; // FNV-1a
+    const auto mix = [&](double v) {
+        const auto bits = std::bit_cast<std::uint64_t>(v);
+        for (int k = 0; k < 8; ++k) {
+            hash ^= (bits >> (8 * k)) & 0xff;
+            hash *= 1099511628211ULL;
+        }
+    };
+    const auto mixArrival = [&](const uta::uworld::Arrival& a) {
+        for (const double v : {a.location.x, a.location.y, a.location.z, a.velocity.x, a.velocity.y, a.velocity.z, a.yaw})
+            mix(v);
+    };
+
+    // Turned by both yaws, the speed along the old heading along the new.
+    Teleporters teleporters({teleporter({0, 0, 40}, "a", "b", 3000), teleporter({1000, 0, 40}, "b", "", 12345),
+                             teleporter({-1000, 0, 40}, "b", "", 40000)});
+    for (int k = 0; k < 8; ++k) {
+        CHECK_FALSE(teleporters.touch(world, size, {200, 200, 40}, {}, 0)); // step out
+        const auto arrival =
+            teleporters.touch(world, size, {0, 0, 40}, {300.0 - 37 * k, 20.0 + 11 * k, -50}, 7000.0 * k + 0.75);
+        REQUIRE(arrival);
+        mixArrival(*arrival);
+    }
+
+    // AM_Random with a random target offset, aimed above the jump angle's
+    // line so the curve raises it, at the ground below each target.
+    for (const Vec3 target : {Vec3{100, 30, 400}, Vec3{-600, 400, 0}, Vec3{300, -900, 120}}) {
+        Teleporter pad = jumpPad({0, 0, 24}, target, 40);
+        pad.jumpPad->angleRand = 25;
+        pad.jumpPad->targetRand = {48, 32, 16};
+        pad.jumpPad->minAngleCurve = 2.5;
+        pad.jumpPad->traceGround = target.z > 100;
+        Teleporters pads({pad});
+        for (int k = 0; k < 4; ++k) {
+            const auto launched = pads.touch(world, size, {10, -5, 39}, {}, 0, {}, 2);
+            REQUIRE(launched);
+            mixArrival(*launched);
+            CHECK_FALSE(pads.touch(world, size, {300, 300, 39}, {}, 0, {}, 0)); // step off
+        }
+    }
+    INFO("hash " << hash);
+    CHECK(hash == 13248538905497543501ULL);
 }

@@ -396,3 +396,27 @@ TEST_CASE("UTA-0479: a body touching a wall steps back only where it fits") {
     CHECK(world.fits(BODY, move.end));
     CHECK(move.end.x == at.x);
 }
+
+TEST_CASE("UTA-0550: a touching body whose second cast meets nothing is not stopped") {
+    // Touching a pillar's upright edge and moving past it, Jolt stops the
+    // cast at its start, with a normal from the overlap: here straight up,
+    // a floor's. The cast from SKIN back along the move meets nothing, so
+    // nothing is in the way and the whole move is made.
+    const auto world = worldOf({box({0, 0, -200}, {100, 100, 200})});
+    struct Case {
+        Vec3 at, delta;
+    };
+    constexpr double X = -0.11471528727020974, Y = 0.1638304088577982; // 0.2 at 125 degrees
+    for (const auto& [at, delta] : {Case{{-13.6048, -10.2036, 0}, {X, Y, 0.06}}, Case{{-13.6048, -10.2036, 0}, {X, Y, -0.2}},
+                                    Case{{-13.60504, -10.20378, 0}, {X, Y, 0}},
+                                    Case{{-13.60528, -10.20396, 0}, {X, Y, 0.2}}}) {
+        CAPTURE(at.x, at.y, at.z, delta.x, delta.y, delta.z);
+        const Vec3 back = at - delta * (SKIN / std::sqrt(dot(delta, delta)));
+        REQUIRE(world.fits(BODY, back));
+        REQUIRE(world.sweep(BODY, back, at + delta).fraction == 1); // the second cast meets nothing
+        const auto hit = world.sweep(BODY, at, at + delta);
+        CHECK(hit.fraction == 1);
+        CHECK_FALSE(hit.startsInside);
+        CHECK(world.fits(BODY, at + delta));
+    }
+}
