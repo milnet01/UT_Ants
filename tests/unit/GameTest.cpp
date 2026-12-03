@@ -183,6 +183,9 @@ TEST_CASE("INV-7: a mode with too little ammo fires nothing and changes nothing"
         std::vector<MoveCommand> nothing(2);
         nothing[1].yaw = 32768;
         for (int k = 0; k < 40; ++k) tick(world, stock(), RULES, idle, nothing, DT);
+        // UTA-0563: the held trigger is in the hash; let it go on both.
+        tick(world, stock(), RULES, held, nothing, DT);
+        tick(world, stock(), RULES, idle, nothing, DT);
         CHECK(stateHash(held) == stateHash(idle));
         CHECK(held.shots.empty());
         CHECK(held.bodies[1].health == 1e9);
@@ -797,6 +800,9 @@ TEST_CASE("SS 4.9: a press's press-ammo is spent at once, with no shot", "[ugame
     std::vector<MoveCommand> none(2);
     none[1].yaw = 32768;
     hold(world, set, empty, 1);
+    tick(world, set, RULES, idle, none, DT);
+    // UTA-0563: the held trigger is in the hash; let it go on both.
+    tick(world, set, RULES, empty, none, DT);
     tick(world, set, RULES, idle, none, DT);
     CHECK(stateHash(empty) == stateHash(idle));
     CHECK(before != stateHash(idle)); // the tick itself is counted
@@ -1830,8 +1836,8 @@ TEST_CASE("INV-5: a scripted fight is the same at every frame rate and on every 
     // UTA-0108 landedZ; UTA-0493 painClock; UTA-0468 the lock, the second gun and the seeking,
     // each of which moved the pin and nothing else; UTA-0501 the switch's two waits; UTA-0502 `next`;
     // UTA-0465 the Redeemer, carried but never raised, and the steering and wave fields: with them
-    // out, the old pin returned.
-    CHECK(reference.back() == 2842529306317246047u);
+    // out, the old pin returned. UTA-0563 the aim, held triggers, size and hit inset.
+    CHECK(reference.back() == 1761434846028361282u);
 }
 
 // UTA-0020: the weapon wheel's time scale, and what it lists and picks.
@@ -1893,6 +1899,26 @@ TEST_CASE("UTA-0020 INV-2: the wheel bit changes nothing but the time scale", "[
         REQUIRE(stateHash(reset) == stateHash(shut));
     }
     CHECK(slowed); // the bit was read, so the run says something
+}
+
+TEST_CASE("UTA-0563 INV-5: the held triggers, the aim, the size and the hit inset are in the hash", "[ugame][game]") {
+    // fireHeld and altHeld decide whether the next tick's command is a press.
+    const Game game = duel(stock(), "enforcer", 600);
+    const std::vector<std::pair<std::string_view, void (*)(Body&)>> edits{
+        {"fireHeld", [](Body& body) { body.fireHeld = !body.fireHeld; }},
+        {"altHeld", [](Body& body) { body.altHeld = !body.altHeld; }},
+        {"yaw", [](Body& body) { body.yaw += 1; }},
+        {"pitch", [](Body& body) { body.pitch += 1; }},
+        {"radius", [](Body& body) { body.size.radius += 1; }},
+        {"halfHeight", [](Body& body) { body.size.halfHeight += 1; }},
+        {"hitInset", [](Body& body) { body.hitInset += 1; }},
+    };
+    for (const auto& [field, change] : edits) {
+        CAPTURE(field);
+        Game changed = game;
+        change(changed.bodies[0]);
+        CHECK(stateHash(changed) != stateHash(game));
+    }
 }
 
 TEST_CASE("UTA-0020 INV-4: the time scale and a body's human are in the hash", "[ugame][game]") {

@@ -313,7 +313,8 @@ Result<void> readFire(FireMode& mode, Keys& keys) {
     if (mode.doubleSpreadGrow > 0) {
         UTA_TRY(const std::optional<std::uint32_t> max,
                 keys.number("double-spread-max", !mode.spreadGrow, mode.doubleSpread, SPREAD_MAX));
-        mode.doubleSpreadMax = max.value_or(mode.spreadMax);
+        // A default below the base cone would cut it (Fire.cpp's spreadOf).
+        mode.doubleSpreadMax = max.value_or(std::max(mode.spreadMax, mode.doubleSpread));
     }
     UTA_CHECK(readCharge(mode, keys));
     UTA_TRY(const std::optional<Entry> rule, keys.take("rule", false));
@@ -754,6 +755,18 @@ Result<WeaponSet> parse(std::string_view text) {
                                                                       weapon.name, weapon.name));
     for (const auto& [name, line] : projectileRefs)
         if (!set.projectile(name)) return refuse(line, std::format("there is no [projectile {}]", name));
+    // A split's pieces fly in the tick they are born, so a chain of splits
+    // that comes back round would split without end in one tick. A chain
+    // still splitting after as many steps as there are kinds has come back.
+    for (const Projectile& first : set.projectiles) {
+        const Projectile* at = &first;
+        for (std::size_t steps = 0; at->strike == Strike::Split; ++steps) {
+            if (steps == set.projectiles.size())
+                return refuse(*projectileLines.find(first.name),
+                              std::format("[projectile {}] splits into a chain that comes back round", first.name));
+            at = set.projectile(at->splitInto);
+        }
+    }
     // SS 4.10: a throw's disc settles, and a teleport goes to a throw's disc.
     for (const Weapon& weapon : set.weapons) {
         const std::size_t line = *weaponLines.find(weapon.name);
@@ -766,6 +779,10 @@ Result<WeaponSet> parse(std::string_view text) {
                 return refuse(line, std::format("[weapon {}] teleports, but its primary does not throw", weapon.name));
             if (mode != &weapon.primary && mode->archetype == Archetype::Throw)
                 return refuse(line, std::format("[weapon {}] throws from its alt; only a primary throws", weapon.name));
+            // Game.cpp runs a throwing weapon's alt as a teleport, whatever it says.
+            if (mode != &weapon.primary && weapon.primary.archetype == Archetype::Throw &&
+                mode->archetype != Archetype::Teleport)
+                return refuse(line, std::format("[weapon {}] throws, but its alt does not teleport", weapon.name));
             // SS 4.11: a guide steers what it launches.
             if (mode->archetype == Archetype::Guide && set.projectile(mode->projectile)->steer <= 0)
                 return refuse(line, std::format("[weapon {}] guides [projectile {}], which has no steer",
@@ -797,9 +814,10 @@ std::string fireText(std::string_view weapon, std::string_view which, const Fire
     if (mode.spreadGrow > 0) out += std::format("spread-grow = {}\nspread-max = {}\n", mode.spreadGrow, mode.spreadMax);
     out += std::format("double-spread = {}\ndouble-spread-grow = {}\n", mode.doubleSpread, mode.doubleSpreadGrow);
     if (mode.doubleSpreadGrow > 0) out += std::format("double-spread-max = {}\n", mode.doubleSpreadMax);
-    if (mode.windUp > 0)
-        out += std::format("repress = {}\nspin-up = {}\n", decimal(mode.repress), decimal(mode.spinUp));
-    if (mode.spinUp > 0) out += std::format("spin-refire = {}\n", decimal(mode.spinRefire));
+    // Each read whether or not the mode winds up, so each is written whenever set.
+    if (mode.repress > 0) out += std::format("repress = {}\n", decimal(mode.repress));
+    if (mode.spinUp > 0)
+        out += std::format("spin-up = {}\nspin-refire = {}\n", decimal(mode.spinUp), decimal(mode.spinRefire));
     if (mode.charge)
         out += std::format("charge-time = {}\ncharge-min = {}\ncharge-max = {}\ncharge-step = {}\n"
                            "charge-step-last = {}\ncharge-scales = {}\n",

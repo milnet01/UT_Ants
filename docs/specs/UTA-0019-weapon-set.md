@@ -224,8 +224,9 @@ along the surface; `bounce-off` of its speed off it, give or take
 `bounce-off-random`; `bounce-gravity`, the gravity it falls at from its
 first bounce), **stick**
 (Bio's glob, exploding after `fuse`), or **split** into another kind
-(the flak shell). `combo` names what an instant hit on it sets off; a
-kind with `shot-down-radius` cannot have one, and is refused. A `combo`'s
+(the flak shell); a chain of splits that comes back to a kind already
+in it is refused, since pieces fly in the tick they are born. `combo`
+names what an instant hit on it sets off; a kind with `shot-down-radius` cannot have one, and is refused. A `combo`'s
 `ammo` is what that hit spends on top of its own shot's, and nothing when
 less is left (`ShockRifle.ProcessTraceHit`).
 `expire` says whether it explodes or vanishes when its `lifetime` ends
@@ -255,7 +256,8 @@ projectile kind's `seek-every` and `seek-acceleration` steer it at the
 body it was fired at. A weapon's `double-delay` lets a second copy double
 it (§ 4.9, Enforcer); each of its modes may give `double-spread`,
 `double-spread-grow` and `double-spread-max`, the spread both guns use
-then. A weapon that doubles may not charge or beam.
+then; `double-spread-max` left out is `spread-max`, or `double-spread`
+where that is wider. A weapon that doubles may not charge or beam.
 
 A new archetype is a code change; a new weapon built from existing
 archetypes is not. That is the line § 3 item 3 draws.
@@ -570,7 +572,8 @@ strike and three weapon-file keys carry it:
   has flown more than `recall-after` (0.8 s). A throw waits until
   `rethrow` (0.5 s) has passed since the last throw's time plus
   `throw-wait` (0.1 s), or since the last recall.
-- **`teleport`**, the alt, moves the thrower to its disc: to the disc's
+- **`teleport`**, the alt, moves the thrower to its disc (a throwing
+  weapon's alt is a teleport or nothing): to the disc's
   centre, or `land-up` (40) above it once it rests. The thrower then falls,
   its horizontal speed zeroed and its vertical speed kept. Every other
   live body its cylinder then overlaps dies (Engine `Pawn.EncroachedBy`,

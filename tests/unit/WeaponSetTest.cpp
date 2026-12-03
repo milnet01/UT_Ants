@@ -261,6 +261,31 @@ TEST_CASE("INV-2: the small set parses and reads back from write", "[ugame][weap
     CHECK(uta::ugame::write(*again) == written);
 }
 
+TEST_CASE("UTA-0563 INV-2: repress and spin-up read back without a wind-up", "[ugame][weapons]") {
+    // Each is read whether or not the mode winds up; one alone, then the other.
+    std::string repressOnly = edited("wind-up = 0.25\n", "");
+    const std::string_view spin = "spin-up = 0.5\nspin-refire = 0.2\n";
+    repressOnly.replace(repressOnly.find(spin), spin.size(), "");
+    for (const std::string& text : {edited("wind-up = 0.25\n", ""), repressOnly}) {
+        const auto set = uta::ugame::parse(text);
+        REQUIRE(set.has_value());
+        REQUIRE(set->weapons[1].alt->windUp == 0);
+        CHECK(set->weapons[1].alt->repress == 0.8);
+        const auto again = uta::ugame::parse(uta::ugame::write(*set));
+        REQUIRE(again.has_value());
+        CHECK(*again == *set);
+    }
+}
+
+TEST_CASE("UTA-0563: a double-spread-max left out is never below double-spread", "[ugame][weapons]") {
+    // spread-max 1756 is below this double-spread; a default cutting the base cone would be 1756.
+    const auto set = uta::ugame::parse(edited("spread-max = 1756", "spread-max = 1756\ndouble-spread = 2000"));
+    REQUIRE(set.has_value());
+    CHECK(set->weapons[0].primary.doubleSpread == 2000);
+    CHECK(set->weapons[0].primary.doubleSpreadMax == 2000);
+    CHECK(uta::ugame::parse(SMALL)->weapons[0].primary.doubleSpreadMax == 1756); // the default otherwise
+}
+
 TEST_CASE("INV-2: a decimal is written so it reads back exactly", "[ugame][weapons]") {
     auto set = uta::ugame::parse(SMALL).value();
     set.weapons[0].primary.refire = 1.0 / 3.0;
@@ -308,6 +333,14 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
          "there is no [projectile bal]"},
         {"a missing split kind", edited("split-into = chunk", "split-into = chunks"), "[projectile shell]",
          "there is no [projectile chunks]"},
+        // UTA-0563: a split chain that comes back round splits without end in one tick.
+        {"a kind that splits into itself", edited("split-into = chunk", "split-into = shell"), "[projectile shell]",
+         "splits into a chain that comes back round"},
+        {"two kinds that split into each other",
+         edited("strike = bounce\nbounces = 2\nbounce-keep = 0.6\nbounce-off = 0.3\nbounce-off-random = 0.2\n"
+                "bounce-gravity = 0.5",
+                "strike = split\nsplit-into = shell\nsplit-count = 2"),
+         "[projectile shell]", "splits into a chain that comes back round"},
         {"a missing combo", edited("combo = boom", "combo = bom"), "[projectile ball]", "there is no [combo bom]"},
         {"a shot-down kind with a combo", edited("combo = boom", "combo = boom\nshot-down = 5\nshot-down-radius = 10"),
          "[projectile ball]", "both shot-down-radius and a combo"},
@@ -637,6 +670,11 @@ TEST_CASE("UTA-0466: a Translocator's keys parse and read back; its refusals nam
              "rethrow = 0.5\nthrow-wait = 0.1\nrecall-after = 0.8",
              "archetype = projectile\nrefire = 0.1\nammo = 0\nprojectile = disc"),
          "[weapon translocator]", "its primary does not throw"},
+        // UTA-0563: Game.cpp runs a throwing weapon's alt as a teleport.
+        {"a throw whose alt does not teleport",
+         hop("archetype = teleport\nrefire = 0.1\nammo = 0\nland-up = 40",
+             "archetype = projectile\nrefire = 0.1\nammo = 0\nprojectile = disc"),
+         "[weapon translocator]", "its alt does not teleport"},
         {"a throw with no recall-after", hop("recall-after = 0.8\n", ""), "[fire translocator primary]",
          "has no `recall-after`"},
         {"a settling kind with no bounce-off", hop("bounce-off = 0.3\n", ""), "[projectile disc]",

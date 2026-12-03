@@ -1345,6 +1345,14 @@ std::uint64_t stateHash(const Game& game) {
         addDouble(body.guideClock);
         add(static_cast<std::uint64_t>(body.guideYaw));
         add(static_cast<std::uint64_t>(body.guidePitch));
+        // UTA-0563: the held triggers decide whether the next command presses.
+        add(static_cast<std::uint64_t>(body.yaw));
+        add(static_cast<std::uint64_t>(body.pitch));
+        add(body.fireHeld ? 1 : 0);
+        add(body.altHeld ? 1 : 0);
+        addDouble(body.size.radius);
+        addDouble(body.size.halfHeight);
+        addDouble(body.hitInset);
     }
     add(game.shots.size());
     for (const Shot& shot : game.shots) {
