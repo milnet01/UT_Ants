@@ -18,7 +18,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -493,4 +495,27 @@ TEST_CASE("UTA-0405: None, Vector and Rotator are matched ignoring case", "[pack
     const auto* rotator = std::get_if<uta::upkg::Rotator>(&(*properties)[1].value);
     REQUIRE(rotator != nullptr);
     CHECK(rotator->roll == 30);
+}
+
+TEST_CASE("UTA-0541: a Byte, Object, Class or Name whose tag declares no bytes keeps them undecoded", "[package-properties][uta-0541]") {
+    // review-code 2026-12-03: each of these decodes at its own width -- a byte,
+    // or a compact index -- so a tag declaring fewer took its value from the
+    // next property's tag, as a Vector did before UTA-0362.
+    for (const auto type : {uta::test::PropertyType::Byte, uta::test::PropertyType::Object,
+                            uta::test::PropertyType::Class, uta::test::PropertyType::Name}) {
+        INFO("type " << static_cast<int>(type));
+        TaggedPropertyWriter writer;
+        writer.addInt(NAME_FIRST, 777).addRaw(NAME_MIDDLE, type, {}).addInt(NAME_LAST, -777);
+
+        const std::vector<std::uint8_t> bytes = packageWithObject(writer.build(NAME_NONE)).build();
+        const auto package = Package::open(asBytes(bytes));
+        REQUIRE(package.has_value());
+        const auto properties = readProperties(*package, package->exports()[0]);
+        REQUIRE(properties.has_value());
+        REQUIRE(properties->size() == 3);
+        const auto* raw = std::get_if<std::span<const std::byte>>(&(*properties)[1].value);
+        REQUIRE(raw != nullptr);
+        CHECK(raw->empty());
+        CHECK(std::get<std::int32_t>((*properties)[2].value) == -777);
+    }
 }

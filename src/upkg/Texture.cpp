@@ -85,7 +85,8 @@ bool boolProperty(const std::vector<Property>& properties, const Package& packag
                   std::string_view wanted) {
     for (const Property& property : properties) {
         const Result<std::string_view> name = package.name(property.nameIndex);
-        if (!name.has_value() || *name != wanted) {
+        // Ignoring case, as UE1 compares names (UTA-0405).
+        if (!name.has_value() || !equalsIgnoringAsciiCase(*name, wanted)) {
             continue;
         }
         if (const auto* flag = std::get_if<bool>(&property.value)) {

@@ -1282,3 +1282,45 @@ TEST_CASE("a Level export with no serialised data is refused", "[upkg]") {
     CHECK(level.error().code() == ErrorCode::MalformedData);
     CHECK(level.error().message().find("no serialised data") != std::string_view::npos);
 }
+
+TEST_CASE("UTA-0541: bHasComp is matched ignoring case", "[upkg][uta-0541]") {
+    // review-code 2026-12-03: UE1 compares names ignoring case (UTA-0405), so a
+    // package may spell the property `bhascomp`; its second chain is still read.
+    const std::vector<std::uint8_t> pixels{0x01u, 0x02u, 0x03u, 0x04u};
+    TaggedPropertyWriter writer;
+    writer.addBool(NAME_HASCOMP, true);
+    std::vector<std::uint8_t> data = writer.build(NAME_NONE);
+    appendU8(data, 1);
+    appendMip(data, 61, 0, pixels, 2, 2);
+    appendU8(data, 2);
+    appendMip(data, 61, 0, pixels, 2, 2);
+    appendMip(data, 61, 0, pixels, 1, 1);
+
+    UnrealPackageBuilder builder;
+    builder.setPackageVersion(61)
+        .addName("None")
+        .addName("TheObject")
+        .addName("Class")
+        .addName("ItemName")
+        .addName("WAV")
+        .addName("bhascomp")
+        .addName("Texture");
+    ImportEntry import;
+    import.classPackage = NAME_NONE;
+    import.className = NAME_CLASS_WORD;
+    import.objectName = NAME_CLASS_NAME;
+    builder.addImport(import);
+    ExportEntry entry;
+    entry.objectName = NAME_OBJECT;
+    entry.objectClass = -1; // import 0
+    entry.serialData = data;
+    builder.addExport(entry);
+    const std::vector<std::uint8_t> bytes = builder.build();
+    const auto package = Package::open(asBytes(bytes));
+    REQUIRE(package.has_value());
+
+    const auto texture = uta::upkg::readTexture(*package, package->exports()[0]);
+    if (!texture.has_value()) FAIL(texture.error().message());
+    CHECK(texture->mips.size() == 1);
+    CHECK(texture->compressedMips.size() == 2);
+}

@@ -13,8 +13,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <set>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -145,4 +147,54 @@ TEST_CASE("UTA-0341 INV-14: a Mesh reads as the same faces as a LodMesh", "[upkg
     CHECK(old->wedges.size() == distinct.size());
     CHECK(old->wedges.size() < 36);
     CHECK_FALSE(uta::upkg::readLodMesh(*package, exportNamed(*package, "Padded")).has_value());
+}
+
+TEST_CASE("UTA-0541: a mesh class is matched ignoring case and another class is InvalidArgument", "[upkg][mesh][uta-0541]") {
+    // review-code 2026-12-03: UE1 compares names ignoring case, and ubake's prop
+    // lookup already folds the class name before handing the export here. A
+    // class that is not a mesh is the caller's mistake, as readTexture says.
+    MapBuilder map;
+    const std::int32_t texture = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    const MeshSpec cube = cubeMesh(texture);
+    map.addRawExport("Engine", "lodmesh", "Lower", map.lodMeshBytes(cube));
+    map.addRawExport("Engine", "MESH", "Upper", map.lodMeshBytes(cube, false));
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+
+    for (const std::string_view name : {"Lower", "Upper"}) {
+        INFO(name);
+        const auto mesh = uta::upkg::readLodMesh(*package, exportNamed(*package, name));
+        if (!mesh.has_value()) FAIL(mesh.error().message());
+        CHECK(mesh->faces.size() == 12);
+    }
+    const auto skin = uta::upkg::readLodMesh(*package, exportNamed(*package, "Skin"));
+    REQUIRE_FALSE(skin.has_value());
+    CHECK(skin.error().code() == uta::ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("UTA-0541: a LodMesh whose Tris is not empty is refused", "[upkg][mesh][uta-0541]") {
+    // review-code 2026-12-03: a LodMesh draws from Faces, and Tris was empty in
+    // every stock one (SS 4.2). Read as well, the Tris triangles took the first
+    // wedges and materials, so every index in Faces named the wrong entry and
+    // still passed the range checks.
+    MapBuilder map;
+    const std::int32_t texture = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    const MeshSpec cube = cubeMesh(texture);
+    // A Mesh's bytes, whose Tris holds the cube, then a LodMesh's own tables:
+    // the LodMesh's bytes from where the Mesh part they share ends. Both Tris
+    // counts take one byte, so the two parts differ by the records alone.
+    const std::vector<std::uint8_t> asMesh = map.lodMeshBytes(cube, false);
+    const std::vector<std::uint8_t> asLod = map.lodMeshBytes(cube);
+    const std::size_t trisRecords = 20 * cube.faces.size();
+    std::vector<std::uint8_t> both = asMesh;
+    both.insert(both.end(), asLod.begin() + static_cast<std::ptrdiff_t>(asMesh.size() - trisRecords), asLod.end());
+    map.addRawExport("Engine", "LodMesh", "Both", both);
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+
+    const auto mesh = uta::upkg::readLodMesh(*package, exportNamed(*package, "Both"));
+    REQUIRE_FALSE(mesh.has_value());
+    CHECK(std::string{mesh.error().message()}.find("Tris") != std::string::npos);
 }

@@ -28,7 +28,10 @@ using uta::asciiFolded;
 /// root, whose name is the package's.
 Result<std::string_view> importPackageName(const Package& package,
                                            ObjectReference reference) {
-    for (std::size_t step = 0; step < MAX_ANCESTRY_DEPTH; ++step) {
+    // Package::open refused a chain that loops (UTA-0376), so a chain visits
+    // each import at most once: the table's size bounds it, not the class
+    // ancestry cap (UTA-0541).
+    for (std::size_t step = 0; step <= package.imports().size(); ++step) {
         if (reference.kind() != ObjectReferenceKind::Import) {
             return std::unexpected(malformed(
                 "an import's outer chain leaves the import table before reaching a root"));

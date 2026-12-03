@@ -67,7 +67,9 @@ struct LodMesh {
 };
 
 /// SS 4.2: a `LodMesh` export, or a `Mesh` (UTA-0450), whose triangles in
-/// Tris become the same faces, wedges and materials. Refuses another class,
+/// Tris become the same faces, wedges and materials. Refuses another class
+/// (InvalidArgument; the class name is matched ignoring case), a LodMesh whose
+/// Tris is not empty,
 /// an export it does not consume to the last byte, a Verts count that is not
 /// FrameVerts times AnimFrames, and a face, wedge or material index outside
 /// its table.

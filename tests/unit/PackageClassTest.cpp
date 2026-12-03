@@ -343,3 +343,30 @@ TEST_CASE("UTA-0206: an actor class UnrealI lacks is found in UnrealShare") {
     CHECK(site->resolved.package == &*unrealShare);
     CHECK(site->resolved.entry == &unrealShare->exports()[0]);
 }
+
+TEST_CASE("UTA-0541: an import's outer chain deeper than any class ancestry still reaches its package") {
+    // review-code 2026-12-03: the walk to an import's package borrowed the
+    // ancestry cap of 64, so a valid chain of 70 groups was refused as one that
+    // does not terminate. Package::open has already refused a chain that loops.
+    UnrealPackageBuilder builder;
+    builder.addName("None");    // 0
+    builder.addName("Core");    // 1
+    builder.addName("Package"); // 2
+    builder.addName("Class");   // 3
+    builder.addName("Deep");    // 4
+    builder.addName("Group");   // 5
+    builder.addName("Thing");   // 6
+    constexpr std::int32_t DEPTH = 70;
+    builder.addImport(ImportEntry{1, 2, 0, 4}); // import 0: the package
+    for (std::int32_t i = 1; i < DEPTH; ++i) builder.addImport(ImportEntry{1, 2, -i, 5}); // inside import i - 1
+    builder.addImport(ImportEntry{1, 3, -DEPTH, 6}); // the class, inside the deepest group
+    const std::vector<std::uint8_t> bytes = builder.build();
+    const auto map = Package::open(asBytes(bytes));
+    REQUIRE(map.has_value());
+
+    const auto site = resolveClass(*map, "dm-test", ObjectReference{-(DEPTH + 1)}, answering("", nullptr));
+    if (!site.has_value()) FAIL(site.error().message());
+    CHECK(site->end == AncestryEnd::PackageMissing);
+    CHECK(site->package == "deep");
+    CHECK(site->name == "Thing");
+}

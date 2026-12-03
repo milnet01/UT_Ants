@@ -6,6 +6,7 @@
 
 #include "upkg/Mesh.h"
 
+#include "core/Ascii.h"
 #include "upkg/ByteReader.h"
 #include "upkg/ReadSupport.h"
 
@@ -109,9 +110,14 @@ Result<void> readSequences(const Package& package, ByteReader& reader, LodMesh& 
 /// SS 4.2 item 3's Tris, as faces: each triangle's three corners become
 /// wedges, one per distinct vertex and texture coordinate, and its PolyFlags
 /// and texture slot a material, one per distinct pair, in first-seen order.
-/// A LodMesh's Tris is empty; a Mesh draws from it (UTA-0450).
-Result<void> readTris(ByteReader& reader, LodMesh& mesh) {
+/// A LodMesh's Tris is empty, and one that is not is refused: its faces
+/// index Faces' own wedges and materials (UTA-0541). A Mesh draws from it
+/// (UTA-0450).
+Result<void> readTris(ByteReader& reader, LodMesh& mesh, bool lod) {
     UTA_TRY(const std::int32_t count, readCount(reader, TRI_BYTES, "triangles"));
+    if (lod && count != 0)
+        return std::unexpected(detail::malformed("a LodMesh holds " + std::to_string(count)
+                                                 + " triangles in Tris, which only a Mesh draws from"));
     std::map<std::tuple<std::uint16_t, std::uint8_t, std::uint8_t>, std::uint16_t> wedgeOf;
     std::map<std::pair<std::uint32_t, std::int32_t>, std::uint16_t> materialOf;
     const auto index = [](auto& table, const auto& key, auto& into, auto&& value) -> Result<std::uint16_t> {
@@ -147,7 +153,7 @@ Result<void> readTris(ByteReader& reader, LodMesh& mesh) {
 }
 
 /// SS 4.2 items 1 to 4: UMesh's fields, all of a Mesh.
-Result<void> readMeshPart(const Package& package, ByteReader& reader, LodMesh& mesh) {
+Result<void> readMeshPart(const Package& package, ByteReader& reader, LodMesh& mesh, bool lod) {
     UTA_TRY(mesh.bounds, readBox(reader));
     UTA_CHECK(reader.skip(SPHERE_BYTES));
 
@@ -159,7 +165,7 @@ Result<void> readMeshPart(const Package& package, ByteReader& reader, LodMesh& m
         mesh.vertices.push_back(unpackMeshVertex(packed));
     }
     UTA_CHECK(skipLazyOffset(reader));
-    UTA_CHECK(readTris(reader, mesh));
+    UTA_CHECK(readTris(reader, mesh, lod));
     UTA_CHECK(readSequences(package, reader, mesh));
     UTA_CHECK(skipLazyOffset(reader));
     UTA_CHECK(skipTable(reader, CONNECT_BYTES, "connects"));
@@ -276,15 +282,17 @@ std::array<std::int16_t, 3> unpackMeshVertex(std::uint32_t packed) noexcept {
 
 Result<LodMesh> readLodMesh(const Package& package, const ExportEntry& entry) {
     UTA_TRY(const std::string_view className, package.objectName(entry.objectClass));
-    const bool lod = className == "LodMesh";
-    if (!lod && className != "Mesh")
-        return std::unexpected(detail::malformed("a " + std::string{className} + " export is not a mesh"));
+    // Ignoring case, as UE1 compares names and ubake's prop lookup does; any
+    // other class is the caller's mistake, as readTexture refuses one.
+    const bool lod = equalsIgnoringAsciiCase(className, "LodMesh");
+    if (!lod && !equalsIgnoringAsciiCase(className, "Mesh"))
+        return std::unexpected(Error(ErrorCode::InvalidArgument, "a " + std::string{className} + " export is not a mesh"));
     UTA_TRY(const PropertyList list, readPropertyList(package, entry));
     UTA_TRY(const std::span<const std::byte> data, package.serialBytes(entry));
     ByteReader reader{data, list.nativeOffset};
 
     LodMesh mesh;
-    UTA_CHECK(readMeshPart(package, reader, mesh));
+    UTA_CHECK(readMeshPart(package, reader, mesh, lod));
     // UTA-0450: a Mesh ends where a LodMesh's own tables begin.
     if (lod) UTA_CHECK(readLodPart(reader, mesh));
     UTA_CHECK(detail::expectConsumed(reader, OWNER));
