@@ -25,6 +25,7 @@ using upkg::Package;
 constexpr std::string_view NAVIGATION_POINT = "NavigationPoint";
 constexpr std::string_view TAG_PROPERTY = "Tag";
 constexpr std::string_view EVENT_PROPERTY = "Event";
+constexpr std::string_view NONE_NAME = "None";
 
 /// No node holds this position, so it is what an export index maps to when the
 /// actor is not a node. `nodes` can never be this long: it is bounded by the
@@ -80,13 +81,8 @@ Result<bool> descendsFromNavigationPoint(const Package& package, const ExportEnt
     UTA_TRY(const std::string_view className, package.objectName(actor.objectClass));
     const bool imported = actor.objectClass.kind() == ObjectReferenceKind::Import;
 
-    // SS 4.3: fold the package name to lower case BEFORE calling the resolver.
-    // `readAncestry` folds for its own calls, but this call is outside it, so
-    // the fold is this builder's own and nothing else performs it. Skip it and
-    // `BotPack` misses `BotPack.u` on a case-sensitive filesystem: every actor
-    // of a class in that package fails the descent test, its nodes vanish, its
-    // reach specs are then discarded as naming non-nodes, and the result is a
-    // nearly empty graph with no error, on Linux only.
+    // The cache key's package, folded as `resolveClass` folds it for the
+    // resolver, so one package spelled two ways is one entry.
     std::string home;
     if (imported) {
         UTA_TRY(home, importPackageName(package, actor.objectClass));
@@ -103,37 +99,19 @@ Result<bool> descendsFromNavigationPoint(const Package& package, const ExportEnt
     }
 
     // `readAncestry` is entered from a class EXPORT, and a stock map actor's
-    // class is an IMPORT -- `Engine.PathNode`, not a class in the map. `upkg`
-    // exposes no call for that resolution, so SS 4.3 makes it this builder's
-    // own step.
-    const Package* classHome = nullptr;
-    const ExportEntry* classExport = nullptr;
-    if (!imported) {
-        // In range because `Package::open` validated every reference in the
-        // tables -- UTA-0003 INV-6.
-        classHome = &package;
-        classExport = &package.exports()[actor.objectClass.index()];
-    } else if (!home.empty()) {
-        UTA_TRY(const Package* const resolved, resolver(home));
-        if (resolved != nullptr) {
-            for (const ExportEntry& candidate : resolved->exports()) {
-                // `readClass` refuses a class export with no serialised data,
-                // so one is no use as a walk's entry.
-                if (!isClassExport(candidate) || candidate.serialSize == 0) {
-                    continue;
-                }
-                UTA_TRY(const std::string_view name, resolved->name(candidate.objectName));
-                if (sameName(name, className)) {
-                    classHome = resolved;
-                    classExport = &candidate;
-                    break;
-                }
-            }
-        }
-    }
+    // class is an IMPORT -- `Engine.PathNode`, not a class in the map.
+    // `resolveClass` finds it as `readAncestry` finds a parent, under UT 469's
+    // UnrealI-to-UnrealShare remap too (UTA-0206, UTA-0549).
+    UTA_TRY(const upkg::ClassSite site,
+            upkg::resolveClass(package, home, actor.objectClass, resolver));
+    const Package* const classHome = site.resolved.package;
+    const ExportEntry* const classExport = site.resolved.entry;
 
     bool descends = false;
-    if (classHome != nullptr && classExport != nullptr) {
+    // `readClass` refuses a class export with no serialised data, so one is no
+    // walk's entry: the actor is not a node, whether the class is imported or
+    // the map's own (UTA-0549).
+    if (classHome != nullptr && classExport != nullptr && classExport->serialSize != 0) {
         // An ancestry that ends PackageMissing or ClassMissing is a SUCCESSFUL
         // end (UTA-0005 INV-7): the actor is simply not a navigation node, and
         // SS 6 keeps the row. A MalformedData end is a different fact and
@@ -325,6 +303,11 @@ Result<WiringGraph> buildWiringGraph(const Package& package) {
             }
             UTA_TRY(const std::string_view value,
                     package.name(std::get<upkg::NameRef>(property.value).index));
+            // None is UE1's empty name: a cleared Tag or Event is stored as
+            // None and carries nothing, so it neither tags nor fires (UTA-0549).
+            if (sameName(value, NONE_NAME)) {
+                continue;
+            }
             if (isTag) {
                 // Actor.Tag is one name, not an array, so a well-formed list
                 // carries one Tag record at most. Should a damaged list carry

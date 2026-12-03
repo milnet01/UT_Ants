@@ -379,3 +379,102 @@ TEST_CASE("SS 4.7: edges are grouped by source, and nodeOf is the only bridge", 
     // A position out of range is empty rather than undefined behaviour.
     CHECK(uta::unav::edgesFrom(graph, 999u).empty());
 }
+
+namespace {
+
+/// A level with no actors and no reach specs: these cases are about nodes.
+const uta::upkg::Level NO_SPECS = [] {
+    uta::upkg::Level level;
+    return level;
+}();
+
+/// A package holding only class exports, each `{name, parent}` with the parent
+/// an export position or -1 for a root, closed so a resolver can hand it out.
+std::vector<std::uint8_t> classPackage(const std::vector<std::string>& names,
+                                       const std::vector<std::pair<std::int32_t, std::int32_t>>& classes) {
+    UnrealPackageBuilder builder;
+    builder.addName("None");
+    for (const std::string& name : names) {
+        builder.addName(name);
+    }
+    for (const auto& [nameIndex, parent] : classes) {
+        addClass(builder, nameIndex, parent < 0 ? 0 : refTo(static_cast<std::uint32_t>(parent)));
+    }
+    return builder.build();
+}
+
+} // namespace
+
+TEST_CASE("UTA-0549: an actor's class imported from UnrealI is found under UT 469's remap",
+          "[unav]") {
+    // A map names `UnrealI.FooNode`; UnrealI holds no such class and
+    // UnrealShare does, as for the stock classes UT 469 moved (UTA-0206).
+    // readAncestry follows the remap, so the node filter must too, or the node
+    // vanishes and every reach spec at it is discarded as naming a non-node.
+    const std::vector<std::uint8_t> unrealIBytes = classPackage({"Other"}, {{1, -1}});
+    const std::vector<std::uint8_t> unrealShareBytes =
+        classPackage({"NavigationPoint", "FooNode"}, {{2, 1}, {1, -1}});
+    const auto unrealI = Package::open(asBytes(unrealIBytes));
+    const auto unrealShare = Package::open(asBytes(unrealShareBytes));
+    REQUIRE(unrealI.has_value());
+    REQUIRE(unrealShare.has_value());
+    const PackageResolver install = [&](std::string_view name) -> uta::Result<const Package*> {
+        if (name == "unreali") return &*unrealI;
+        if (name == "unrealshare") return &*unrealShare;
+        return nullptr;
+    };
+
+    UnrealPackageBuilder builder;
+    builder.addName("None");    // 0
+    builder.addName("UnrealI"); // 1
+    builder.addName("Core");    // 2
+    builder.addName("Package"); // 3
+    builder.addName("Class");   // 4
+    builder.addName("FooNode"); // 5
+    builder.addName("Node1");   // 6
+    ImportEntry home;
+    home.classPackage = 2;
+    home.className = 3;
+    home.objectName = 1;
+    builder.addImport(home); // import 0: the package UnrealI
+    ImportEntry fooNode;
+    fooNode.classPackage = 2;
+    fooNode.className = 4;
+    fooNode.outer = -1; // import 0
+    fooNode.objectName = 5;
+    builder.addImport(fooNode); // import 1: UnrealI.FooNode
+    addActor(builder, 6, -2);   // export 0, of class import 1
+    const std::vector<std::uint8_t> bytes = builder.build();
+    const auto map = Package::open(asBytes(bytes));
+    REQUIRE(map.has_value());
+
+    const auto graph = buildNavGraph(*map, NO_SPECS, install);
+    REQUIRE(graph.has_value());
+    REQUIRE(graph->nodes.size() == 1);
+    CHECK(graph->nodes[0].exportIndex == 0u);
+    CHECK(graph->nodes[0].className == "FooNode");
+}
+
+TEST_CASE("UTA-0549: a map-local class with no data makes no node and refuses nothing",
+          "[unav]") {
+    // An imported class with no serialised data is skipped (readClass refuses
+    // one), so a map-local one is skipped too: the actor is not a node, and the
+    // rest of the graph still builds.
+    UnrealPackageBuilder builder;
+    builder.addName("None");   // 0
+    builder.addName("Hollow"); // 1
+    builder.addName("Thing");  // 2
+    addActor(builder, 2, refTo(1)); // export 0, of class export 1
+    ExportEntry hollow;
+    hollow.objectClass = 0; // null: a class export
+    hollow.objectName = 1;  // and no serialised data
+    builder.addExport(hollow);
+    const std::vector<std::uint8_t> bytes = builder.build();
+    const auto map = Package::open(asBytes(bytes));
+    REQUIRE(map.has_value());
+    REQUIRE(map->exports()[1].serialSize == 0u);
+
+    const auto graph = buildNavGraph(*map, NO_SPECS, NOTHING_AVAILABLE);
+    REQUIRE(graph.has_value());
+    CHECK(graph->nodes.empty());
+}

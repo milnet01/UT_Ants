@@ -205,9 +205,9 @@ namespace {
 // 87: UTA-0543 keeps a mover's own location in its reach whatever key 0
 // holds, and asks tile questions of drawn surfaces alone. The fixture has
 // neither case, so only BAKR, which names the revision, moved the digest.
-constexpr std::uint32_t RECORDED_UNDER = 87;
+constexpr std::uint32_t RECORDED_UNDER = 88;
 constexpr std::string_view GOLDEN =
-    "2f9b745948a6934d6ab5b7923fbe85d408a23c9c1ba823a6d87eabd6ab5e0621";
+    "baff2b40d75aa2f10d6f0bc5c18b2ee6b525c4b01d57cb83801b332f2ff89712";
 
 } // namespace
 

@@ -278,33 +278,29 @@ export of the literal class carries a `Paths` entry, and the set of
 subclasses does not close, so a name list cannot be complete. That is
 UTA-0005's walk and it is why this item is blocked by it.
 
-**One step of that walk is not UTA-0005's and must not be assumed.**
-`readAncestry` is entered from a **class export**, and a stock map actor's
-class is an **import** — `Engine.PathNode`, not a class in the map. So the
-builder first resolves the import to the class export that defines it: follow
-the import's outer chain to its root for the package name, resolve that
-package, and find the class export of that name in it. `upkg` exposes no such
-call, so this is the builder's own step.
+**One step of that walk is not `readAncestry`'s.** `readAncestry` is
+entered from a **class export**, and a stock map actor's class is an
+**import** — `Engine.PathNode`, not a class in the map. So the builder first
+resolves the import to the class export that defines it, with
+`upkg::resolveClass`, which finds it as `readAncestry` finds a parent: the
+package name folded to lower case before the resolver sees it, then UT 469's
+UnrealI-to-UnrealShare remap (UTA-0206). A lookup without the fold misses
+`BotPack.u` on a case-sensitive filesystem, and one without the remap misses
+a class an older map names under UnrealI; either way the actors' nodes vanish
+and their reach specs are discarded as naming non-nodes, with no error.
 
-**Fold the package name to lower case before calling the resolver.**
-`src/upkg/Class.h` states the contract: *"`readAncestry` folds the name to
-lower case before calling this, so a resolver may assume folded input and must
-not do an exact filesystem lookup on it"*. This builder calls the resolver
-**outside** `readAncestry`, so the fold is the builder's own and nothing else
-performs it. Skip it and `BotPack` misses `BotPack.u` on a case-sensitive
-filesystem: every actor of a class in that package fails the descent test, its
-nodes vanish, and its reach specs are then discarded as naming non-nodes — a
-nearly empty navigation graph, with no error, on Linux only, which this
-project treats as first-class.
+**A class export with no serialised data is no walk's entry**, whether it is
+imported or the map's own: `readClass` refuses one. Its actors are not nodes,
+and the rest of the graph still builds (UTA-0549).
 
-**It is not new code to design.** `tests/real/RealInstallTest.cpp` already does
-exactly this for UTA-0057's own tier-3 check, folding the name before it calls
-the resolver, and that is the shape to follow. Resolving it per class rather
-than per actor is what makes it affordable — a map holds thousands of actors of
-a few dozen classes.
+Resolving per class rather than per actor is what makes this affordable — a
+map holds thousands of actors of a few dozen classes.
 
 **Wiring graph:** every export carrying an explicit `Tag` or `Event`. No
-ancestry walk, per § 2.1's dead hypothesis.
+ancestry walk, per § 2.1's dead hypothesis. A `Tag` or `Event` whose value
+is `None` is not one: `None` is UE1's empty name, so a cleared `Tag` tags
+nothing and a cleared `Event` fires nothing (UTA-0549). The reference install
+stores 14 explicit `Event=None` values, in two maps (census, 2026-12-03).
 
 **The scan skips class exports, and skipping them is required rather than an
 optimisation.** `readProperties` in `src/upkg/Properties.h` *"refuses [a class
@@ -512,6 +508,7 @@ this file is a second place for a routing decision to live.
 | An actor's property list does not parse | Skipped and counted in `WiringGraph::propertiesUnread`, not a refusal (§ 4.5, UTA-0244) |
 | A **class** export is met while scanning for `Tag`/`Event` | Skipped, not propagated — § 4.3. `readProperties` refuses one with `InvalidArgument`, so a scan that does not skip it fails on any map defining its own classes |
 | A reach-spec endpoint that is `Null` or `Import` | Discarded and counted — § 4.2, § 4.5. Null endpoints are real content; an unguarded `index()` would silently alias them onto export 0 |
+| An actor's class is a class export with no serialised data | The actor is not a navigation node; nothing is refused — § 4.3 |
 | The ancestry walk cannot reach `NavigationPoint` because the install lacks a package | `AncestryEnd::PackageMissing`, which UTA-0005 INV-7 makes a successful end. The actor is not a navigation node and the reason is legible |
 | `readLevel` refuses the level | Propagated. This item adds no refusal of its own to a layout UTA-0057 owns |
 

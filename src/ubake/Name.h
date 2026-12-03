@@ -35,7 +35,7 @@ namespace uta::ubake {
 /// `ubake` itself, or any library src/ubake/CMakeLists.txt links it to.
 /// tests/unit/BakeGoldenTest.cpp fails a change without a bump, and a bump
 /// without re-recording its golden hash (INV-5).
-inline constexpr std::uint32_t BAKER_REVISION = 87; // 87 since UTA-0543 keeps a mover's base reach and drawn tile surfaces
+inline constexpr std::uint32_t BAKER_REVISION = 88; // 88 since UTA-0549 reads a None Tag or Event as none and remaps UnrealI nav classes
 
 /// "r<BAKER_REVISION>-f<ubundle::FORMAT_VERSION>-l<umat::libraryDigest()>",
 /// the revision and format in decimal, the digest as sixteen lower-case hex

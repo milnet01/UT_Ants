@@ -288,3 +288,43 @@ TEST_CASE("UTA-0244: an actor whose properties do not read is skipped and counte
     // And a map with nothing broken counts nothing.
     CHECK(graphOf(wiringFixture()).propertiesUnread == 0u);
 }
+
+TEST_CASE("UTA-0549: a Tag or Event of None is no tag and no event, as UE1 reads it",
+          "[unav]") {
+    // None is UE1's empty name. An actor whose Tag was cleared stores Tag=None,
+    // and one whose Event was cleared stores Event=None; read as text, the two
+    // would wire to each other, and a None Event alone would dangle.
+    UnrealPackageBuilder builder;
+    builder.addName("None");      // 0
+    builder.addName("Tag");       // 1
+    builder.addName("Event");     // 2
+    builder.addName("Class");     // 3
+    builder.addName("SomeClass"); // 4
+    builder.addName("Blank");     // 5
+    builder.addName("Silent");    // 6
+    builder.addName("Lamp");      // 7
+    builder.addName("LampTag");   // 8
+    ImportEntry import;
+    import.classPackage = NAME_NONE;
+    import.className = 3;
+    import.objectName = 4;
+    builder.addImport(import);
+
+    const auto add = [&](std::int32_t name, const TaggedPropertyWriter& properties) {
+        ExportEntry entry;
+        entry.objectClass = -1;
+        entry.objectName = name;
+        entry.serialData = properties.build(NAME_NONE);
+        builder.addExport(entry);
+    };
+    add(5, TaggedPropertyWriter{}.addName(1, NAME_NONE));            // Blank: Tag=None
+    add(6, TaggedPropertyWriter{}.addName(2, NAME_NONE));            // Silent: Event=None
+    add(7, TaggedPropertyWriter{}.addName(1, 8).addName(2, NAME_NONE)); // Lamp: a Tag, Event=None
+
+    const WiringGraph graph = graphOf(builder.build());
+    REQUIRE(graph.nodes.size() == 1);
+    CHECK(graph.nodes[0].exportIndex == 2u);
+    CHECK(graph.nodes[0].tag == "LampTag");
+    CHECK(graph.edges.empty());
+    CHECK(graph.dangling.empty());
+}
