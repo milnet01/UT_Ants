@@ -289,4 +289,20 @@ TEST_CASE("sanitised shows every control byte as an escape and leaves the rest a
     // three-byte letter the same byte is a continuation and is left alone.
     CHECK(uta::sanitised("a\x9b" "2J") == "a\\x9b2J");
     CHECK(uta::sanitised("\xe2\x80\x9c") == "\xe2\x80\x9c");
+    // UTA-0536: only a whole, valid UTF-8 letter passes. A byte that cannot
+    // start one -- a Latin-1 letter, an overlong or out-of-range lead -- does
+    // not license the bytes after it, so a C1 control behind it is escaped.
+    CHECK(uta::sanitised("\xe9\x9b" "2J") == "\\xe9\\x9b2J");
+    CHECK(uta::sanitised("\xc0\x9b") == "\\xc0\\x9b");
+    CHECK(uta::sanitised("\xf5\x9b") == "\\xf5\\x9b");
+    CHECK(uta::sanitised("\xe0\x9b\x80") == "\\xe0\\x9b\\x80");
+    CHECK(uta::sanitised("\xed\xa0\x80") == "\\xed\\xa0\\x80");
+    CHECK(uta::sanitised("\xe2\x80") == "\\xe2\\x80");
+    CHECK(uta::sanitised("caf\xe9") == "caf\\xe9");
+    CHECK(uta::sanitised("\xf0\x9f\x98\x80") == "\xf0\x9f\x98\x80");
+    CHECK(uta::sanitised("\xf0\x80\x80\x80") == "\\xf0\\x80\\x80\\x80");
+    CHECK(uta::sanitised("\xf4\x90\x80\x80") == "\\xf4\\x90\\x80\\x80");
+    CHECK(uta::sanitised("\xf5\x80\x80\x80") == "\\xf5\\x80\\x80\\x80");
+    // A letter cut short by the end of the view, though its bytes go on past it.
+    CHECK(uta::sanitised(std::string_view("\xe2\x80\x9c", 2)) == "\\xe2\\x80");
 }

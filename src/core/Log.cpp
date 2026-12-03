@@ -15,6 +15,40 @@ namespace uta {
 // initialisation order -- another global's constructor may log through it.
 constinit LogCategory logCore{"core"};
 
+namespace {
+
+/// The length of the valid UTF-8 letter `text` starts with, or 0 where it
+/// starts with none: overlong forms, surrogates and code points past U+10FFFF
+/// are not letters (RFC 3629 § 4).
+std::size_t utf8Length(std::string_view text) {
+    const auto at = [&text](std::size_t k) { return static_cast<unsigned char>(text[k]); };
+    const unsigned char lead = at(0);
+    std::size_t length = 0;
+    unsigned char low = 0x80;
+    unsigned char high = 0xbf;
+    if (lead >= 0xc2 && lead <= 0xdf) {
+        length = 2;
+    } else if (lead >= 0xe0 && lead <= 0xef) {
+        length = 3;
+        if (lead == 0xe0) low = 0xa0;
+        if (lead == 0xed) high = 0x9f;
+    } else if (lead >= 0xf0 && lead <= 0xf4) {
+        length = 4;
+        if (lead == 0xf0) low = 0x90;
+        if (lead == 0xf4) high = 0x8f;
+    } else {
+        return 0;
+    }
+    if (text.size() < length || at(1) < low || at(1) > high)
+        return 0;
+    for (std::size_t k = 2; k < length; ++k)
+        if (at(k) < 0x80 || at(k) > 0xbf)
+            return 0;
+    return length;
+}
+
+} // namespace
+
 /// Shared by both sinks, and by any program printing a name it did not
 /// choose: fixing one would half-fix it.
 std::string sanitised(std::string_view text) {
@@ -26,38 +60,38 @@ std::string sanitised(std::string_view text) {
         out += kHex[c >> 4];
         out += kHex[c & 0x0f];
     };
-    // The continuation bytes the current UTF-8 letter still expects.
-    int pending = 0;
-    for (std::size_t i = 0; i < text.size(); ++i) {
+    // Only a whole, valid UTF-8 letter passes as it is (UTA-0536). Any other
+    // byte at or above 0x80 is escaped: a lone Latin-1 letter, as a package
+    // name holds, or 0x80 to 0x9f, which an 8-bit terminal obeys as C1
+    // controls (review-code 2026-10-15). A bad lead licenses nothing after it.
+    for (std::size_t i = 0; i < text.size();) {
         const auto c = static_cast<unsigned char>(text[i]);
-        const auto next = i + 1 < text.size() ? static_cast<unsigned char>(text[i + 1]) : 0;
         if (c < 0x20 || c == 0x7f) {
             escape(c);
-            pending = 0;
-        } else if (c == 0xc2 && next >= 0x80 && next <= 0x9f) {
-            // A C1 control, U+0080 to U+009F, as UTF-8 spells it: U+009B is
-            // CSI, which a terminal obeys as it does ESC [ (UTA-0229). Only the
-            // pair is escaped; the same byte inside another letter is not C1.
-            escape(c);
-            escape(next);
             ++i;
-            pending = 0;
-        } else if (c >= 0x80 && c <= 0xbf) {
-            // A continuation byte. Where no letter expects one it stands alone,
-            // as a Latin-1 package name's 0x9b does, and an 8-bit terminal
-            // obeys 0x80 to 0x9f as C1 controls (review-code 2026-10-15).
-            if (pending > 0) {
-                --pending;
-                out += static_cast<char>(c);
-            } else if (c <= 0x9f) {
-                escape(c);
-            } else {
-                out += static_cast<char>(c);
-            }
-        } else {
-            pending = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
-            out += static_cast<char>(c);
+            continue;
         }
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+            ++i;
+            continue;
+        }
+        const std::size_t length = utf8Length(text.substr(i));
+        if (length == 0) {
+            escape(c);
+            ++i;
+            continue;
+        }
+        // A C1 control, U+0080 to U+009F, as UTF-8 spells it: U+009B is CSI,
+        // which a terminal obeys as it does ESC [ (UTA-0229).
+        const bool c1 = c == 0xc2 && static_cast<unsigned char>(text[i + 1]) <= 0x9f;
+        for (std::size_t k = 0; k < length; ++k) {
+            if (c1)
+                escape(static_cast<unsigned char>(text[i + k]));
+            else
+                out += text[i + k];
+        }
+        i += length;
     }
     return out;
 }
