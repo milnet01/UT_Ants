@@ -45,7 +45,7 @@ a retest, and either the hold lifts or the row moves up.
 Recorded so a later sweep does not re-derive them. All checked
 2026-09-07 by UTA-0071 and unchanged at 2026-09-12.
 
-- **Catch2** — pinned v3.16.0, which is the latest release.
+- **Catch2** — pinned v3.16.1, the latest release (checked 2026-12-03).
 - **`actions/checkout`** — pinned to the commit for v7.0.1, the latest,
   and the SHA pin is the form `security.md` wants.
 - **`cmake_minimum_required` 3.28** — a floor, not a hold.
