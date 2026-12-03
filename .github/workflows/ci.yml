@@ -187,7 +187,7 @@ jobs:
       # tests by running it at build time.
       - name: Install the Vulkan SDK
         if: runner.os == 'Windows' && steps.mode.outputs.mode == 'full'
-        uses: jakoch/install-vulkan-sdk-action@37effcfa045411f8bfbbda26df2fd1b3bf3436fa  # v1.6.0
+        uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8  # v1.8.1
         with:
           vulkan_version: 1.4.357.0
           install_runtime: true
