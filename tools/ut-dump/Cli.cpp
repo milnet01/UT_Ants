@@ -43,6 +43,7 @@
 #include <bit>
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
@@ -1713,8 +1714,11 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
         writeJsonString(out, nameOr(map, entry.objectClass));
         out << ", \"family\": \"" << family << "\", \"location\": ";
         writeLocation(out, location);
+        // A value past float's range is null, as a non-finite one is: narrowing
+        // it to float would be undefined (UTA-0534).
         const auto optionalNumber = [&out](const std::optional<double>& value) {
-            if (value.has_value()) writeNumber(out, *value);
+            if (value.has_value() && std::abs(*value) <= std::numeric_limits<float>::max())
+                writeNumber(out, static_cast<float>(*value));
             else out << "null";
         };
         out << ", \"drawScale\": ";

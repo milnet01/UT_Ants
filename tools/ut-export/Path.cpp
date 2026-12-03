@@ -242,7 +242,9 @@ std::vector<MoverTrack> moverTracks(const ubundle::Bundle& bundle, const Scene& 
         const Shift placed = placedAt < track.keys.size() ? track.keys[placedAt] : Shift{};
         for (Shift& key : track.keys)
             for (int k = 0; k < 3; ++k) key.move[k] -= placed.move[k], key.turn[k] -= placed.turn[k];
-        if (std::ranges::all_of(track.keys, &Shift::none)) continue;
+        // One key is nowhere to go, and shiftAt's loop between keys needs two
+        // (UTA-0534).
+        if (track.keys.size() < 2 || std::ranges::all_of(track.keys, &Shift::none)) continue;
         out.push_back(std::move(track));
     }
     return out;

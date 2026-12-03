@@ -411,6 +411,20 @@ TEST_CASE("ut-export lists no mover the scene does not hold or that has nowhere 
     CHECK(report.movingMovers == 0);
 }
 
+TEST_CASE("UTA-0534: ut-export lists no mover with a single key, which has nowhere to go", "[export]") {
+    // Placed at a key it does not have, so its one key is away from rest: the
+    // loop between keys would read a second key past the end of the list.
+    ub::Bundle b = threePointsInARow();
+    addRisingMover(b);
+    auto& properties = b.placements->actors.back().properties;
+    properties.front() = {"KeyPos", 0, ub::ValueKind::Vector, std::array<float, 3>{0, 0, 50}};
+    properties.push_back({"NumKeys", 0, ub::ValueKind::Byte, std::uint8_t{1}});
+    properties.push_back({"KeyNum", 0, ub::ValueKind::Byte, std::uint8_t{1}});
+    ex::PathReport report;
+    CHECK_THAT(pathOf(b, report), !Catch::Matchers::ContainsSubstring("\"nodes\""));
+    CHECK(report.movingMovers == 0);
+}
+
 TEST_CASE("ut-export's walkers tour the navigation graph and walk back", "[export]") {
     const ub::Bundle b = threePointsInARow();
     ex::Scene scene;
