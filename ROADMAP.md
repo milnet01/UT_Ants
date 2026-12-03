@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=642 -->
+<!-- ants-roadmap-id-high-water: UTA=643 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22590,6 +22590,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: a test feeds a tiny section whose levels claim the largest
   size and expects a refusal with no large allocation; the ubundle unit
   tests pass.
+  Fixed locally 2026-12-03 in 90f2558; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** A damaged or hostile map file could make the game reserve far more memory than the file is worth.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22618,6 +22621,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     Fix: walk only cells the triangle covers, or cap the work.
   Verify: one write-test red test per finding with a crafted fixture,
   each refused or bounded after the fix; the ubake unit tests pass.
+  Fixed locally 2026-12-03 in 6ecb1e4, 4e48255; unit and device tiers
+  green. Flips to shipped once the batch's push is green on GitHub's
+  matrix (CLAUDE.md: never on a local run).
   **Layman:** A damaged or hostile map file could make the baker hang, crash or misbehave instead of refusing the map.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22634,6 +22640,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     from a crafted map). Fix: check the graph once before sampling.
   Verify: a red test per finding with a crafted fixture, refused after
   the fix; the upkg and umap unit tests pass.
+  Fixed locally 2026-12-03 in d24ae5a; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** A damaged map file could pass bad numbers on, or make building its rooms take practically forever.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22650,6 +22659,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     check refuse the image instead.
   Verify: a recipe with many duplicate entries parses in bounded time; a
   bad PNG is refused, not decoded on; the umat and urecipe tests pass.
+  Fixed locally 2026-12-03 in 3853d49; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** A hostile recipe or picture file could make the baker very slow or skip a safety check.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22664,6 +22676,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     file narrowed to float out of range; bound it.
   Verify: Write a red test per finding with a crafted package (one-key
   mover track; out-of-range scaled number), fix, see both green.
+  Fixed locally 2026-12-03 in d147e31; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Two developer tools could misbehave on a damaged or unusual map file; make them refuse it cleanly.
   Kind: security.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -22680,6 +22695,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     same filter before printing.
   Verify: a test passes a name holding control characters and checks the
   printed message holds none; the bake CLI tests pass.
+  Fixed locally 2026-12-03 in 982208f; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Names inside a map file are printed as they are, so odd characters in them could garble the terminal.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22693,6 +22711,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     stray bytes.
   Verify: a unit test feeds the cleaner each stray byte class and
   expects it escaped; the CoreLog tests stay green.
+  Fixed locally 2026-12-03 in 4e4e31e; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Text from map files printed to the terminal is not fully cleaned, so a crafted file could garble some terminals.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22707,6 +22728,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     unbounded on bundle input; bound it.
   Verify: Feed each script a malformed input in scratch; it must refuse
   with a message and write nothing outside its own folders.
+  Fixed locally 2026-12-03 in c5f596c; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Two helper scripts trust their input files too much; make them check what they read.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22720,6 +22744,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Shellcheck the hook, commit a doc change, confirm no
   fixed-name file appears. The hook is a copy of the ~/.claude skeleton:
   send the fix to the claude-config session too.
+  Fixed locally 2026-12-03 in cd99e56; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The commit check writes a scratch file with a guessable name; give it a private one.
   Kind: security.
   Source: review-code-2026-12-03.
@@ -22758,6 +22785,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: tests/guard: a push range adding then removing a derived file
   is refused; a rename of src/x.cpp to docs/ runs the compiler legs; a
   path list without a final newline is read whole.
+  Fixed locally 2026-12-03 in 7180ee8; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The checks that guard each upload can miss a forbidden file or skip the compilers; close both gaps.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -24201,6 +24231,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     delete the file if no boundary is claimed
   Verify: read SECURITY.md: each of the three sections holds content,
     and the reporting route is private.
+  Fixed locally 2026-12-03 in 8d5d457; unit and device tiers green.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The security policy page says nothing, so a finder has no way to report a problem privately.
   Kind: doc-fix.
   Source: check-doc-facts-2026-12-03, review-code-2026-12-03.
@@ -25405,6 +25438,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: refactor.
   Source: check-code-2026-12-03.
   Lanes: check-code.
+
+- 📋 [UTA-0643] **Tools: filter text from map files on standard output too.**
+  Found while fixing UTA-0535, which covers standard error and the log.
+  The tools' JSON on standard output is not yet covered. Details are kept
+  out of this public bullet; see the local ledger for 2026-12-03.
+  **Layman:** Some tool output could still carry hidden terminal characters from a map file.
+  Kind: security.
+  Source: in-session-2026-12-03.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
