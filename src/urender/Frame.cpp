@@ -783,9 +783,11 @@ struct Renderer::Impl {
     FrameStats stats;
     /// UTA-0051 SS 4.3: chosen once, at create.
     Tier tier = Tier::Low;
-    /// UTA-0053: FXAA runs on this renderer's frames. Fixed at create, from the
-    /// tier; never under linearOutput, whose texels are compared exactly
-    /// (INV-10), nor lightTerms, whose output is data rather than a picture.
+    /// UTA-0053: FXAA's images are made for this renderer's frames. Fixed at
+    /// create, from the tier; off where the renderer is made with linearOutput,
+    /// whose texels are compared exactly (INV-10), or lightTerms, whose output
+    /// is data rather than a picture. A frame drawn after setLinearOutput(true)
+    /// skips FXAA too (recordOutput).
     bool antiAliasing = false;
     /// UTA-0053: the grade the output pass applies -- the bundle's, else
     /// SHARED_GRADE -- as PostConstants::grade; zero where the tier has no
@@ -1900,11 +1902,12 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     memoryBarrier(commands,
                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
                       | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
                       | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                   VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
-                      | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT);
+                      | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+                      | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
     targets.colours[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     targets.colours[2].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     if (coronaCount != 0) {
@@ -2122,11 +2125,13 @@ void Renderer::Impl::recordBloomLevel(VkCommandBuffer commands, Image& target, V
 /// region is tone mapped into FSR 1's input, which EASU upscales and RCAS
 /// sharpens into `output` (UTA-0154). An anti-aliased frame is tone mapped
 /// into FSR 1's input either way, and FXAA reads it: into `output` at full
-/// size, and otherwise into the copy EASU reads (UTA-0053).
+/// size, and otherwise into the copy EASU reads (UTA-0053). A frame under
+/// linearOutput skips FXAA, as UTA-0051 SS 4.4 says.
 void Renderer::Impl::recordOutput(VkCommandBuffer commands, VkExtent2D region) {
     hdr.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     const bool fullSize = region.width == config.width && region.height == config.height;
-    if (fullSize && !antiAliasing) {
+    const bool fxaa = antiAliasing && !config.linearOutput;
+    if (fullSize && !fxaa) {
         recordFullTargetPass(commands, output, pipelines->post(), postSet, false, region);
         return;
     }
@@ -2134,13 +2139,16 @@ void Renderer::Impl::recordOutput(VkCommandBuffer commands, VkExtent2D region) {
     // of the target is never read. FXAA reads no further.
     const VkExtent2D read{std::min(region.width + EASU_REACH, config.width),
                           std::min(region.height + EASU_REACH, config.height)};
-    recordFullTargetPass(commands, upscaleInput, pipelines->upscaleInput(), postSet, true, region, read);
-    upscaleInput.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    // Where FXAA's images exist but it is skipped, EASU's set still reads
+    // FXAA's copy, so the input is written there instead.
+    Image& input = antiAliasing && !fxaa ? antialiased : upscaleInput;
+    recordFullTargetPass(commands, input, pipelines->upscaleInput(), postSet, true, region, read);
+    input.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     if (fullSize) {
         recordFullTargetPass(commands, output, pipelines->fxaa(false), fxaaSet, false, region);
         return;
     }
-    if (antiAliasing) {
+    if (fxaa) {
         recordFullTargetPass(commands, antialiased, pipelines->fxaa(true), fxaaSet, true, region, read);
         antialiased.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
@@ -2557,7 +2565,10 @@ std::uint8_t Renderer::Impl::placeViewZone(gpu::FrameData& frame, const ubundle:
     const std::size_t zoneCount = bundle.zones ? bundle.zones->size() : 1;
     const std::uint8_t cameraZone = bundle.rooms ? ubundle::zoneAt(*bundle.rooms, camera.location, zoneCount) : 0;
     frame.cameraZone = cameraZone;
-    viewZone = bundle.zones ? (*bundle.zones)[cameraZone < bundle.zones->size() ? cameraZone : 0] : ubundle::Zone{};
+    // An empty ZONE list is no list, as upload treats it.
+    viewZone = bundle.zones && !bundle.zones->empty()
+                   ? (*bundle.zones)[cameraZone < bundle.zones->size() ? cameraZone : 0]
+                   : ubundle::Zone{};
     cameraPanSpeed = viewZone.panSpeed;
     frame.cameraUnderwater = viewZone.water; // UTA-0215 SS 4.3
     // UTA-0215 SS 4.8: the light the output stage shows as ViewFog. The tone map

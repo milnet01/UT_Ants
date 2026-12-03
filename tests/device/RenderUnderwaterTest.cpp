@@ -101,6 +101,20 @@ TEST_CASE("UTA-0215 INV-3 and INV-4: under water the wall fades by its depth and
     }
 }
 
+TEST_CASE("UTA-0544: an empty zone list draws as no zone list", "[device]") {
+    // Validation refuses an empty ZONE section, but an in-memory Bundle can
+    // hold one; upload already treats it as absent, and the view's zone must too.
+    removeDisplay();
+    Renderer renderer = requireRenderer(frameOf(160));
+    uta::ubundle::Bundle absent = wallAt(1200.0F, false);
+    absent.zones.reset();
+    uta::ubundle::Bundle empty = wallAt(1200.0F, false);
+    empty.zones = std::vector<uta::ubundle::Zone>{};
+    const Rgba none = centre(renderer, absent, 160);
+    const Rgba nothing = centre(renderer, empty, 160);
+    CHECK(nothing == none);
+}
+
 TEST_CASE("UTA-0215 INV-4: under water at the full output a far wall shows the water's colour through the tint", "[device]") {
     removeDisplay();
     // Exposure and the tone map apply here. Far off, the wall is gone and the

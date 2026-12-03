@@ -199,6 +199,60 @@ TEST_CASE("UTA-0053: an anti-aliased frame upscales", "[device]") {
     CHECK(near(pixelAt(*pixels, WIDTH, 2, 2), {0, 0, 0, 255}));
 }
 
+TEST_CASE("UTA-0544: linear output set after create skips anti-aliasing as the Config flag does", "[device]") {
+    // UTA-0051 SS 4.4: FXAA never runs under linearOutput. setLinearOutput
+    // promises what Config::linearOutput does from create (UTA-0014 SS 4.11),
+    // so a renderer made with FXAA on and switched to linear output draws the
+    // same bytes as one made linear: no softened stairs.
+    removeDisplay();
+    Config config;
+    config.width = WIDTH;
+    config.height = HEIGHT;
+    config.tier = uta::urender::Tier::Low;
+    auto switched = requireRenderer(config);
+    switched.setLinearOutput(true);
+    requireOk(switched.draw(whiteSquare(), rolled()));
+    const auto pixels = switched.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+
+    config.linearOutput = true;
+    auto made = requireRenderer(config);
+    requireOk(made.draw(whiteSquare(), rolled()));
+    const auto reference = made.readback();
+    if (!reference.has_value()) FAIL(reference.error().message());
+
+    const int between = betweenShades(*pixels);
+    CAPTURE(between, betweenShades(*reference));
+    CHECK(between == 0);
+    const bool same = *pixels == *reference;
+    CHECK(same);
+}
+
+TEST_CASE("UTA-0544: linear output set after create upscales as the Config flag does", "[device]") {
+    // Below scale 1 too, where EASU's input is FXAA's copy on a renderer made
+    // with FXAA: skipping it must not leave EASU reading that copy unwritten.
+    removeDisplay();
+    Config config;
+    config.width = WIDTH;
+    config.height = HEIGHT;
+    config.tier = uta::urender::Tier::Low;
+    config.fixedRenderScale = 0.5;
+    auto switched = requireRenderer(config);
+    switched.setLinearOutput(true);
+    requireOk(switched.draw(whiteSquare(), rolled()));
+    REQUIRE(switched.lastFrameStats().renderScale == 0.5);
+    const auto pixels = switched.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+
+    config.linearOutput = true;
+    auto made = requireRenderer(config);
+    requireOk(made.draw(whiteSquare(), rolled()));
+    const auto reference = made.readback();
+    if (!reference.has_value()) FAIL(reference.error().message());
+    const bool same = *pixels == *reference;
+    CHECK(same);
+}
+
 TEST_CASE("UTA-0053: the output stage applies the map's grade or else the shared one", "[device]") {
     struct Graded {
         const char* what;
