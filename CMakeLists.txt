@@ -366,7 +366,7 @@ if(UTA_BUILD_CLIENT)
     set(SDL_INSTALL OFF)
     FetchContent_Declare(SDL3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-        GIT_TAG        release-3.4.16 # pinned 2026-09-14; bumped by hand
+        GIT_TAG        release-3.4.22 # pinned 2026-12-03; bumped by hand
         GIT_SHALLOW    TRUE
         EXCLUDE_FROM_ALL
         SYSTEM)
