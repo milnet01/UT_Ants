@@ -40,6 +40,18 @@ a retest, and either the hold lifts or the row moves up.
 | Decided | 2026-09-12 |
 | Last retested | 2026-09-12 |
 
+### Jolt Physics
+
+| Field | Value |
+|---|---|
+| What | the physics library, fetched in the root `CMakeLists.txt` |
+| Held at | `v5.6.0` |
+| Broke at | `v5.7.0` |
+| What breaks | Nothing a test sees yet: at `v5.7.0` the unit label passes on GCC 14, `UTA-0457` INV-8's sweep hash included. But its release notes change collision detection: a `CastShape` that fails to converge, long thin triangles, near-degenerate triangles and `ConvexHullShape` faces. Map geometry has such triangles, and a change in collision needs a project decision. INV-9 against the original's movement was not run (it needs `UTA_MOVEMENT_RECORDINGS`), and INV-8 on MSVC needs the matrix. |
+| What would release it | A decision to take the new collision results, after INV-9 runs on `v5.7.0` and the matrix agrees on INV-8. |
+| Decided | 2026-12-03 |
+| Last retested | 2026-12-03 |
+
 ## Checked and not held
 
 Recorded so a later sweep does not re-derive them. All checked
