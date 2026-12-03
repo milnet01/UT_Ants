@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=648 -->
+<!-- ants-roadmap-id-high-water: UTA=650 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -22768,6 +22768,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Build 267c523 and HEAD in scratch, run --suspect-spots on
   MH-Miam (expect 16), bisect; add a real-asset check of the count; unit
   tests for the rest.
+  Fixed locally 2026-12-03 in f6f9402; unit 1666/1666. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  VD-01 dismissed: no code regression. The install's MH-Miam.unr (md5
+  6bebb34f) is UT_MonsterHunt's rebuilt copy, promoted 2026-11-25
+  (GAME-0298); 267c523 also gives 0 spots on it. The original
+  (work/relight/backup/MH-Miam.unr there, md5 0d86e07d) still gives 16 of
+  16 at HEAD. VD-04 and RC-B17-06 fixed; RC-B17-05 and RC-B17-07 dismissed.
   **Layman:** The tool that lists suspected holes in maps stopped finding the known holes on one map; find out why and fix it.
   Kind: fix.
   Source: verify-delivery-2026-12-03, review-code-2026-12-03.
@@ -23235,6 +23243,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     clean; treat non-finite bounds as invalid.
   Verify: A red test per finding (closed stdout, lower-case class name,
   NaN bound, repeated --tolerance), then green.
+  Fixed locally 2026-12-03 in 6922f70; unit 1671/1671. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  ut-dump: a class-default Brush from another package now gives
+  "polygons": null with an error, not [] (helper's choice; tell
+  UT_MonsterHunt).
   **Layman:** The map-inspection tools can report success after an error or miss a bad value; make them report it.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23256,6 +23270,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Red tests in ExportSceneTest for each case (no light pairs,
   NaN value, defaults-only keys, path refusal, size cap), then green;
   validate a .glb with a glTF validator.
+  Fixed locally 2026-12-03 in 616c0dc; unit 1675/1675. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  Not run: the item's glTF-validator check (no validator here). Non-finite
+  numbers in ut-export JSON are now null, not nan (tell ExperiRays).
   **Layman:** The tool that exports maps for other programs can write broken files in rare cases; fix those cases.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -23274,6 +23293,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     ut-bound-scan, ut-origin refuse --help; answer it.
   Verify: Red tests: over-long .f32, huge depth, short speech, --help on
   each tool returns usage and exit 0.
+  Fixed locally 2026-12-03 in 9018e68; unit 1681/1681. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  The new tests/guard/tool-arguments-test.sh runs six built tools under
+  bash; its first Windows run is the MSVC leg.
   **Layman:** Several measuring tools accept bad input silently or do not explain themselves; make them check and answer --help.
   Kind: fix.
   Source: review-code-2026-12-03, verify-delivery-2026-12-03.
@@ -23299,6 +23323,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Unit tests on ut_original.py with a fake install holding a
   linked package and a bad ini; --work inside the install refused; run
   one recording in scratch.
+  Fixed locally 2026-12-03 in 6b62764; unit 1682/1682. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The recorder that drives the original game could change the real game folder or crash unhelpfully; stop both.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23317,6 +23344,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     and the game, no summary.
   Verify: Extend tests/scripts/ut_tour_test.py: fake game crashing
   (-11), raising harness, SIGTERM; each gives exit 3 and a summary.
+  Fixed locally 2026-12-03 in 3c03027; unit 1682/1682. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** The automated walk-through tool can mislabel a crash as a normal failure; make its verdict honest.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23341,6 +23371,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Seen while fixing UTA-0565 (2026-12-03): mutation-probe uaudio also
   reports "the step from the frame count" NOT-UNIQUE and "the cap counts
   every clip's voices" NOT-APPLIED. Fix both anchors with INV-5's.
+  Fixed locally 2026-12-03 in 97068f7; unit 1683/1683. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  Also fixed three more stale ubundle anchors (compression, reserved
+  field, unknown id). mutation-probe uaudio 22/22, ubundle 55/57 (two
+  declared survivors).
   **Layman:** Some testing scripts no longer match the code and quietly do nothing; bring them back in line.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23359,6 +23395,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     ut-tour, common.
   Verify: A ubuntu-26.04 matrix run; check-dependencies reports no false
   "current release" claims.
+  Fixed locally 2026-12-03 in 4f5a839; unit 1683/1683. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  CD-11 fixed; CD-12 and the suppressions rows dismissed. CD-09 stays
+  open: retesting the ubuntu-24.04 hold needs a CI run on ubuntu-26.04,
+  so it waits for the push.
   **Layman:** Some notes about library versions go stale on their own; retest and reword them.
   Kind: fix.
   Source: check-dependencies-2026-12-03.
@@ -23528,6 +23570,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     hiding a call.
   Verify: Shellcheck; stage a doc with a space in its name; run
   ci-matrix with ssh absent; ci.sh race step with Ninja Multi-Config.
+  Fixed locally 2026-12-03 in 6714324; unit 1684/1684. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
   **Layman:** Small faults in the build scripts hide the cause of a failure or skip files; fix them.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23554,6 +23599,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     stb_image.h, take fixes.
   Verify: Full matrix green after each bump; Jolt with the determinism
   tests; stb diff read for decoder fixes.
+  Fixed locally 2026-12-03 in af6f126..8f77459 (eight commits); unit 1684/1684, device 186/186 on lavapipe with sync validation. Batch-5 sweep not yet run.
+  Flips to shipped once the batch's push is green on GitHub's matrix
+  (CLAUDE.md: never on a local run).
+  Seven bumps done: upload-artifact v7.0.2, install-vulkan-sdk-action
+  v1.8.1, Windows ccache 4.14.4, Catch2 v3.16.1, SDL3 3.4.22, stb 6b5799b,
+  Windows CI Vulkan SDK 1.4.363.1 (checked only by the matrix).
+  CD-02 Jolt waits on the user: v5.7.0 builds and passes unit (INV-8 hash
+  unchanged on GCC), but its notes say collision results change; INV-9
+  needs UTA_MOVEMENT_RECORDINGS. Hold recorded in docs/dependency-holds.md.
   **Layman:** Several libraries the game uses have newer versions; update them, testing the risky ones.
   Kind: fix.
   Source: check-dependencies-2026-12-03.
@@ -25591,6 +25645,40 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: ut-ants.
+
+- 📋 [UTA-0649] **Mutation files: fix the stale ugame and uaudio-loops anchors and guard every subject.**
+  Found while fixing UTA-0558 (2026-12-03): anchors that no longer
+  match, probably moved by UTA-0548 and UTA-0563.
+  - uaudio-loops INV-3 "a stopped loop keeps its slot": not found.
+  - ugame "a hold's shots not counted": found twice.
+  - ugame "a body hit is not moved in": not found.
+  - ugame INV-8 "a combo by the ball's centre" and "a combo by any
+    margin": not found.
+  tests/scripts/dev_scripts_test.py checks anchors for uaudio and ubundle
+  only; add every subject.
+  Verify: mutation-probe on each subject applies every mutant; the anchor
+  test covers all subjects.
+  **Layman:** Some automatic test-strength checks quietly stopped running after recent fixes; bring them back.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: scripts.
+
+- 📋 [UTA-0650] **Tools: answer --help everywhere, give true refusal reasons, and never leave half an output pair.**
+  Found next door while fixing UTA-0539, UTA-0554 and UTA-0555
+  (2026-12-03); not raised by the review.
+  - ut-ref, ut-dump, ut-paths and map-pic do not answer --help.
+  - ut-paths: an unreadable Maps/ folder is reported as "not a plain map
+    name"; runNamedFile (--map-file) ignores the file-check error and says
+    "no such map file".
+  - ut-export: a failed .xrpath.json write after the .glb leaves one file
+    of the pair.
+  - ut-ref readPfm ignores bytes after the data.
+  - scripts/std-includes.sh handles no block comments or raw strings.
+  Verify: a test per point, red first.
+  **Layman:** Small tool fixes: help text everywhere, honest error messages, and no half-written exports.
+  Kind: fix.
+  Source: review-code-2026-12-03.
+  Lanes: tools.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
