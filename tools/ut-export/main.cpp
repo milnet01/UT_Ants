@@ -114,14 +114,20 @@ int main(int argc, char** argv) {
               << "ut-export: " << scene->lights.size() << " lights (" << r.skippedSpots << " cone-0 spots left out), "
               << (scene->pairs ? scene->pairs->chart.size() : 0) << " light pairs (" << r.droppedPairs
               << " of the other lamp state dropped), " << r.bakedMovers << " movers put in world space\n";
-    if (const int status = write(out + ".glb", uta::tools::exporter::writeGlb(*scene)); status != 0) return status;
-
+    // Both outputs are built before either is written, so a refusal leaves
+    // no half of the pair behind (UTA-0554).
+    auto glb = uta::tools::exporter::writeGlb(*scene);
+    if (!glb) {
+        std::cerr << "ut-export: " << uta::sanitised(glb.error().message()) << "\n";
+        return 1;
+    }
     uta::tools::exporter::PathReport report;
     auto path = uta::tools::exporter::writeCameraPath(*bundle, *scene, pathOptions, report);
     if (!path) {
         std::cerr << "ut-export: no camera path: " << uta::sanitised(path.error().message()) << "\n";
         return 1;
     }
+    if (const int status = write(out + ".glb", *glb); status != 0) return status;
     std::cerr << "ut-export: " << report.walkers << " walkers over " << report.locatedNodes
               << " placed navigation points, " << report.tourStops << " tour stops, " << report.frames << " frames\n"
               << "ut-export: " << report.movingMovers << " movers move, in " << report.moverEntries

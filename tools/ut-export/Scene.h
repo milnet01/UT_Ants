@@ -114,7 +114,7 @@ struct Node {
     Vec3 scale{1, 1, 1};
 };
 
-/// SS 4.4's light pairs, one element each.
+/// SS 4.4's light pairs, one element each; never empty.
 struct LightPairs {
     std::vector<std::uint32_t> chart, light;
     std::vector<std::uint8_t> moverReach, allLit;
@@ -153,7 +153,8 @@ struct Scene {
 /// by default: LITE, and the recipe's added lamps with their fittings.
 /// Without, LITE and the map's own lights the recipe switched off. Pairs naming
 /// the other state's lamps are dropped, so no pair names a missing light. A
-/// recipe's sun is a directional light either way.
+/// recipe's sun is a directional light either way. A scene has no pairs where
+/// the bundle has no mask or no pair is left.
 ///
 /// No mesh is left without a vertex: ExperiRays' reader refuses one.
 ///
@@ -164,7 +165,12 @@ struct Scene {
 /// albedo as its base colour. Returns how many did; the rest stay white.
 std::size_t colourMaterials(Scene& scene, std::span<const ubake::MaterialLight> materials);
 
-/// `scene` as a glTF 2.0 binary file, laid out as SS 4.1 says.
-[[nodiscard]] std::vector<std::byte> writeGlb(const Scene& scene);
+/// The length of a glTF binary file whose JSON and binary chunks hold these
+/// many bytes before padding; none past the 2^32 - 1 bytes its header can say.
+[[nodiscard]] std::optional<std::uint32_t> glbLength(std::size_t jsonBytes, std::size_t binBytes) noexcept;
+
+/// `scene` as a glTF 2.0 binary file, laid out as SS 4.1 says. Refuses a
+/// scene too large for one (UTA-0554).
+[[nodiscard]] Result<std::vector<std::byte>> writeGlb(const Scene& scene);
 
 } // namespace uta::tools::exporter

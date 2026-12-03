@@ -9,6 +9,7 @@
 // NO TEST NAME CONTAINS A COMMA, AND NONE STARTS WITH A DASH -- BakeCliTest.cpp
 // says why.
 
+#include "ut-export/JsonNumbers.h"
 #include "ut-export/Path.h"
 #include "ut-export/Scene.h"
 #include "ubake/Geometry.h"
@@ -23,6 +24,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <numbers>
 #include <string>
 
@@ -61,6 +63,12 @@ ex::Scene build(const ub::Bundle& b, bool addedLamps = true) {
     auto scene = ex::buildScene(b, "ut:a:b", addedLamps);
     REQUIRE(scene.has_value());
     return *scene;
+}
+
+std::vector<std::byte> glbOf(const ex::Scene& s) {
+    auto glb = ex::writeGlb(s);
+    REQUIRE(glb.has_value());
+    return std::move(*glb);
 }
 
 const ex::Node& nodeWithId(const ex::Scene& s, const std::string& id) {
@@ -244,7 +252,7 @@ TEST_CASE("ut-export keys a scene by both files' hashes", "[export]") {
 TEST_CASE("ut-export frames a glTF binary file", "[export]") {
     ub::Geometry g;
     addTriangle(g, {vertex(0, 0, 0, 2), vertex(100, 0, 0, 2), vertex(0, 100, 0, 2)});
-    const std::vector<std::byte> glb = ex::writeGlb(build(levelWith(g)));
+    const std::vector<std::byte> glb = glbOf(build(levelWith(g)));
     const auto u32 = [&](std::size_t at) {
         std::uint32_t v = 0;
         std::memcpy(&v, glb.data() + at, 4);
@@ -263,6 +271,51 @@ TEST_CASE("ut-export frames a glTF binary file", "[export]") {
     CHECK_THAT(json, Catch::Matchers::ContainsSubstring("\"scene_key\":\"ut:a:b\""));
     CHECK(u32(20 + jsonLength + 4) == 0x004E4942u);
     CHECK(20 + jsonLength + 8 + u32(20 + jsonLength) == glb.size());
+}
+
+TEST_CASE("UTA-0554: ut-export refuses a glTF binary file past what its header can say", "[export]") {
+    constexpr std::size_t MOST = std::numeric_limits<std::uint32_t>::max();
+    CHECK(ex::glbLength(5, 0) == 12 + 8 + 8u);         // JSON padded to 4
+    CHECK(ex::glbLength(4, 1) == 12 + 8 + 4 + 8 + 4u); // and the binary chunk too
+    // The largest that fits: 2^32 - 4 bytes in all, the last 4-byte step below the limit.
+    CHECK(ex::glbLength(4, MOST - 35) == MOST - 3);
+    CHECK(!ex::glbLength(4, MOST - 34).has_value()); // pads past 2^32 - 1
+    CHECK(!ex::glbLength(MOST, 0).has_value());
+    CHECK(!ex::glbLength(4, std::numeric_limits<std::size_t>::max()).has_value()); // no wrap in the padding
+}
+
+TEST_CASE("UTA-0554: ut-export writes no light pairs where none is left", "[export]") {
+    // glTF gives an accessor a count of at least 1 and a buffer view a length
+    // of at least 1, so an empty set is no block at all.
+    ub::Geometry g;
+    addTriangle(g, {vertex(0, 0, 0), vertex(100, 0, 0), vertex(0, 100, 0)});
+    ub::Bundle b = levelWith(g);
+    b.shadowMask.emplace();
+    b.shadowMask->vertexChart = {0, 0, 0};
+    CHECK(!build(b).pairs.has_value()); // a mask with no pairs
+
+    ub::AddedLamp restoring; // of the state the default scene does not write
+    restoring.restores = true;
+    b.lamps = {restoring};
+    b.shadowMask->charts = {{0, 1, 1, 1}};
+    b.shadowMask->pairs = {{0, 0, 0, 0, {}}};
+    const ex::Scene s = build(b);
+    CHECK(s.report.droppedPairs == 1);
+    CHECK(!s.pairs.has_value());
+    const std::vector<std::byte> glb = glbOf(s);
+    REQUIRE(glb.size() > 20);
+    const std::string json(reinterpret_cast<const char*>(glb.data()) + 20, glb.size() - 20);
+    CHECK_THAT(json, !Catch::Matchers::ContainsSubstring("ut_light_pairs"));
+    CHECK_THAT(json, !Catch::Matchers::ContainsSubstring("\"count\":0"));
+    CHECK_THAT(json, !Catch::Matchers::ContainsSubstring("\"byteLength\":0"));
+}
+
+TEST_CASE("UTA-0554: ut-export writes a number that is not finite as JSON's null", "[export]") {
+    CHECK(ex::number(std::numeric_limits<float>::quiet_NaN()) == "null");
+    CHECK(ex::number(std::numeric_limits<float>::infinity()) == "null");
+    CHECK(ex::number(-std::numeric_limits<double>::infinity()) == "null");
+    CHECK(ex::number(1.5f) == "1.5");
+    CHECK(ex::list(std::array<float, 2>{2, std::numeric_limits<float>::quiet_NaN()}) == "[2,null]");
 }
 
 namespace {
@@ -371,6 +424,38 @@ TEST_CASE("ut-export turns a mover by its keys and eases only a glider", "[expor
     CHECK(w == Approx(std::sqrt(0.5)));
 }
 
+TEST_CASE("UTA-0554: ut-export takes a mover's keys from its class where the map sets none", "[export]") {
+    // Each key by UTA-0110 SS 4.6's order at its own array index: the actor's
+    // record, else its class's default.
+    ub::Bundle b = threePointsInARow();
+    addRisingMover(b);
+    auto& own = b.placements->actors.back().properties;
+    auto& defaults = b.placements->classes[0].defaults;
+    own.erase(own.begin()); // its KeyPos[1], now the class's alone
+    defaults.push_back({"KeyPos", 1, ub::ValueKind::Vector, std::array<float, 3>{0, 0, 200}});
+    ex::PathReport report;
+    std::string path = pathOf(b, report);
+    CHECK(report.movingMovers == 1);
+    CHECK_THAT(path, Catch::Matchers::ContainsSubstring("\"mover:42\":{\"translation\":[10,6,0],"));
+
+    // The actor's own key still beats its class's.
+    own.push_back({"KeyPos", 1, ub::ValueKind::Vector, std::array<float, 3>{0, 0, 100}});
+    path = pathOf(b, report);
+    CHECK_THAT(path, Catch::Matchers::ContainsSubstring("\"mover:42\":{\"translation\":[10,4,0],"));
+    CHECK_THAT(path, !Catch::Matchers::ContainsSubstring("\"mover:42\":{\"translation\":[10,6,0],"));
+
+    // A turn from the class too: half a turn of yaw at 3 s, open.
+    defaults.push_back({"KeyRot", 1, ub::ValueKind::Rotator, std::array<std::int32_t, 3>{0, 32768, 0}});
+    path = pathOf(b, report);
+    const std::string open = "\"mover:42\":{\"translation\":[10,4,0],\"rotation\":[";
+    const auto at = path.find(open);
+    REQUIRE(at != std::string::npos);
+    double x = 9, y = 9, z = 9, w = 9;
+    REQUIRE(std::sscanf(path.c_str() + at + open.size(), "%lf,%lf,%lf,%lf]", &x, &y, &z, &w) == 4);
+    CHECK(std::abs(y) == Approx(1));
+    CHECK(w == Approx(0).margin(1e-9));
+}
+
 TEST_CASE("ut-export moves a mover in world space by its displacement and counts its lost turns", "[export]") {
     ub::Bundle b = threePointsInARow();
     ub::MoverShape& mover = addRisingMover(b);
@@ -463,7 +548,7 @@ TEST_CASE("UTA-0494: ut-export lists no special-lit light in KHR_lights_punctual
     CHECK_FALSE(s.lights[0].punctual);
     CHECK(s.lights[1].punctual);
 
-    const std::vector<std::byte> glb = ex::writeGlb(s);
+    const std::vector<std::byte> glb = glbOf(s);
     std::uint32_t jsonLength = 0;
     std::memcpy(&jsonLength, glb.data() + 12, 4);
     const std::string json(reinterpret_cast<const char*>(glb.data()) + 20, jsonLength);
@@ -506,7 +591,7 @@ TEST_CASE("UTA-0496: ut-export classes a sky backdrop 4, a surface light passes 
     std::ranges::sort(classes);
     CHECK(classes == std::vector<std::uint8_t>{0, 4, 5});
 
-    const std::vector<std::byte> glb = ex::writeGlb(s);
+    const std::vector<std::byte> glb = glbOf(s);
     std::uint32_t jsonLength = 0;
     std::memcpy(&jsonLength, glb.data() + 12, 4);
     const std::string json(reinterpret_cast<const char*>(glb.data()) + 20, jsonLength);
@@ -529,7 +614,7 @@ TEST_CASE("UTA-0504: ut-export colours a material the light-materials file names
     CHECK(byName("brick").baseColor == std::array<double, 3>{0.25, 0.125, 0.5});
     CHECK(byName("stone").baseColor == std::array<double, 3>{1, 1, 1});
 
-    const std::vector<std::byte> glb = ex::writeGlb(s);
+    const std::vector<std::byte> glb = glbOf(s);
     std::uint32_t jsonLength = 0;
     std::memcpy(&jsonLength, glb.data() + 12, 4);
     const std::string json(reinterpret_cast<const char*>(glb.data()) + 20, jsonLength);

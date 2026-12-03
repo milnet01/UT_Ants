@@ -225,16 +225,25 @@ std::vector<MoverTrack> moverTracks(const ubundle::Bundle& bundle, const Scene& 
         MoverTrack track{&mover, !trsCarries(mover), {}, seconds("movetime", MOVE_TIME),
                          seconds("stayopentime", STAY_OPEN_TIME), byte("moverglidetype", 1) != 0};
         track.keys.resize(std::clamp<std::uint8_t>(byte("numkeys", NUM_KEYS), 1, MAX_KEYS));
-        for (const ubundle::PropertyRecord& record : actor->properties) {
-            if (record.arrayIndex >= track.keys.size()) continue;
-            const std::string name = ubake::detail::fold(record.name);
-            if (name == "keypos" && record.kind == ubundle::ValueKind::Vector) {
-                const auto& v = std::get<std::array<float, 3>>(record.value);
+        // Each key as resolvedRecord's order has it, at the key's own array
+        // index: the actor's record, else its class's default (UTA-0554).
+        const auto key = [&](std::string_view name, ubundle::ValueKind kind,
+                             std::size_t index) -> const ubundle::PropertyRecord* {
+            for (const auto* list : {&actor->properties, &defaults})
+                for (const ubundle::PropertyRecord& record : *list)
+                    if (record.arrayIndex == index && record.kind == kind && ubake::detail::fold(record.name) == name)
+                        return &record;
+            return nullptr;
+        };
+        for (std::size_t i = 0; i < track.keys.size(); ++i) {
+            if (const auto* record = key("keypos", ubundle::ValueKind::Vector, i)) {
+                const auto& v = std::get<std::array<float, 3>>(record->value);
                 if (std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]))
-                    track.keys[record.arrayIndex].move = {v[0], v[1], v[2]};
-            } else if (name == "keyrot" && record.kind == ubundle::ValueKind::Rotator) {
-                const auto& r = std::get<std::array<std::int32_t, 3>>(record.value);
-                track.keys[record.arrayIndex].turn = {double(r[0]), double(r[1]), double(r[2])};
+                    track.keys[i].move = {v[0], v[1], v[2]};
+            }
+            if (const auto* record = key("keyrot", ubundle::ValueKind::Rotator, i)) {
+                const auto& r = std::get<std::array<std::int32_t, 3>>(record->value);
+                track.keys[i].turn = {double(r[0]), double(r[1]), double(r[2])};
             }
         }
         // UT99's Mover.PostBeginPlay: the map placed it at key KeyNum.

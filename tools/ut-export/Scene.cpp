@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <optional>
 #include <sstream>
 #include <string_view>
 
@@ -441,7 +443,8 @@ Result<Scene> buildScene(const ubundle::Bundle& bundle, std::string sceneKey, bo
                 pairs.allLit.push_back(pair.x == ubundle::MASK_ALL_LIT && pair.y == ubundle::MASK_ALL_LIT ? 1 : 0);
             }
         }
-        scene.pairs = std::move(pairs);
+        // glTF gives an accessor at least one element: no pair left, no block.
+        if (!pairs.chart.empty()) scene.pairs = std::move(pairs);
     }
     return scene;
 }
@@ -481,7 +484,7 @@ public:
         return accessors_.size() - 1;
     }
 
-    std::vector<std::byte> finish(std::string json) const;
+    Result<std::vector<std::byte>> finish(std::string json) const;
 
     std::vector<std::string> views_, accessors_;
     std::vector<std::byte> bin_;
@@ -514,7 +517,10 @@ std::string nativeLight(const PunctualLight& light) {
     return o.str();
 }
 
-std::vector<std::byte> GlbWriter::finish(std::string json) const {
+Result<std::vector<std::byte>> GlbWriter::finish(std::string json) const {
+    const std::optional<std::uint32_t> total = glbLength(json.size(), bin_.size());
+    if (!total)
+        return fail(ErrorCode::InvalidArgument, "the scene passes the 4 GiB a glTF binary file can hold");
     while (json.size() % 4 != 0) json += ' ';
     std::vector<std::byte> bin = bin_;
     while (bin.size() % 4 != 0) bin.push_back(std::byte{0});
@@ -522,10 +528,9 @@ std::vector<std::byte> GlbWriter::finish(std::string json) const {
     const auto put32 = [&](std::uint32_t value) {
         for (int k = 0; k < 4; ++k) out.push_back(static_cast<std::byte>((value >> (8 * k)) & 0xFF));
     };
-    const std::size_t total = 12 + 8 + json.size() + (bin.empty() ? 0 : 8 + bin.size());
     put32(0x46546C67u); // "glTF"
     put32(2);
-    put32(static_cast<std::uint32_t>(total));
+    put32(*total); // each chunk is shorter, so no cast below wraps
     put32(static_cast<std::uint32_t>(json.size()));
     put32(0x4E4F534Au); // "JSON"
     for (const char ch : json) out.push_back(static_cast<std::byte>(ch));
@@ -556,7 +561,17 @@ std::size_t colourMaterials(Scene& scene, std::span<const ubake::MaterialLight> 
     return coloured;
 }
 
-std::vector<std::byte> writeGlb(const Scene& scene) {
+std::optional<std::uint32_t> glbLength(std::size_t jsonBytes, std::size_t binBytes) noexcept {
+    constexpr std::uint64_t MOST = std::numeric_limits<std::uint32_t>::max();
+    if (jsonBytes > MOST || binBytes > MOST) return std::nullopt; // and the sums below cannot wrap
+    const std::uint64_t json = jsonBytes, bin = binBytes;
+    const auto padded = [](std::uint64_t n) { return (n + 3) & ~std::uint64_t{3}; };
+    const std::uint64_t total = 12 + 8 + padded(json) + (bin == 0 ? 0 : 8 + padded(bin));
+    if (total > MOST) return std::nullopt;
+    return static_cast<std::uint32_t>(total);
+}
+
+Result<std::vector<std::byte>> writeGlb(const Scene& scene) {
     GlbWriter glb;
 
     std::vector<std::string> meshes;
