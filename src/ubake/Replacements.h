@@ -35,7 +35,8 @@ struct Replacement {
 /// folded name is in `packages` (folded names). Ascending by key, then by
 /// digest, an unreadable file first. An empty `folder`, or one that does not
 /// exist, holds none. A file that cannot be read is listed with no digest,
-/// never refused: the bake reports it (SS 4.5).
+/// never refused: the bake reports it (SS 4.5). IoFailure when `folder`, or
+/// a counted folder in it, cannot be listed to its end.
 [[nodiscard]] Result<std::vector<Replacement>> findReplacements(const std::filesystem::path& folder,
                                                                 const std::set<std::string>& packages);
 

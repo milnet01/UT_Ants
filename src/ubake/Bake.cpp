@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <exception>
 #include <span>
 #include <expected>
 #include <format>
@@ -1170,14 +1171,25 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
     for (std::size_t first = 0; first < ordered.size(); first += IN_FLIGHT) {
         const std::size_t count = std::min(IN_FLIGHT, ordered.size() - first);
         std::vector<std::optional<std::expected<MadeVariant, std::string>>> batch(count);
+        std::vector<std::string> causes(count); // what() of a job that threw
         const std::size_t threw = jobs.parallelFor(count, [&](std::size_t i) {
             const auto& [id, variant] = ordered[first + i];
-            batch[i].emplace(makeVariant(*variant->site, *id, variant->masked, locked, jobs, curated,
-                                         variant->assignment, textureCache, isFlame,
-                                         variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR,
-                                         variant->replacement));
+            try {
+                batch[i].emplace(makeVariant(*variant->site, *id, variant->masked, locked, jobs, curated,
+                                             variant->assignment, textureCache, isFlame,
+                                             variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR,
+                                             variant->replacement));
+            } catch (const std::exception& e) {
+                causes[i] = e.what();
+                throw; // the job system still counts and logs it
+            }
         });
-        if (threw != 0) return fail(ErrorCode::Unknown, "making a material threw");
+        // A job that threw left its slot empty. The first in id order is
+        // named, so the refusal does not depend on which job ran first.
+        for (std::size_t i = 0; threw != 0 && i < count; ++i)
+            if (!batch[i].has_value())
+                return fail(ErrorCode::Unknown, "making material " + *ordered[first + i].first + " threw"
+                                                    + (causes[i].empty() ? "" : ": " + causes[i]));
 #ifdef __GLIBC__
         // Measured: the working images are now allocated on worker threads,
         // and glibc keeps each thread's arena at its high water, so without

@@ -157,10 +157,14 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
     }
 
     if (parsed.help) return parsed;
+    if (parsed.replacements && parsed.noReplacements) {
+        err << "ut-bake: --replacements and --no-replacements are alternatives\n";
+        return std::nullopt;
+    }
     if (parsed.check.has_value() || parsed.gameTypes.has_value()) {
         if ((parsed.check && parsed.gameTypes) || parsed.install || parsed.out || parsed.map || parsed.force
             || parsed.textureCache || parsed.recipe || parsed.lightMaterials || parsed.fitBudget
-            || parsed.fullBudget || parsed.weaponSounds) {
+            || parsed.fullBudget || parsed.weaponSounds || parsed.replacements || parsed.noReplacements) {
             err << "ut-bake: " << (parsed.check ? "--check" : "--game-types")
                 << " takes an install and nothing else\n";
             return std::nullopt;
@@ -169,7 +173,8 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
     }
     if (parsed.weaponSounds.has_value()) {
         if (!parsed.install || !parsed.out || parsed.map || parsed.textureCache || parsed.recipe
-            || parsed.lightMaterials || parsed.fitBudget || parsed.fullBudget) {
+            || parsed.lightMaterials || parsed.fitBudget || parsed.fullBudget || parsed.replacements
+            || parsed.noReplacements) {
             err << "ut-bake: --weapon-sounds takes --install, --out and --force, and no map\n";
             return std::nullopt;
         }
@@ -516,15 +521,13 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
         out << ", \"fitted\": {\"upscaleRounds\": " << outcome->fitted->upscaleRounds
             << ", \"sourceRounds\": " << outcome->fitted->sourceRounds
             << ", \"fits\": " << (outcome->fitted->fits ? "true" : "false") << '}';
-    out << "}\n";
-
-    switch (outcome->verdict) {
-    case Verdict::Written:
-        if (args.lightMaterials) {
-            if (!outcome->result.has_value()) {
-                err << "ut-bake: the bake kept no material light to write\n";
-                return EXIT_FAILED;
-            }
+    // Written before the report closes, so a report saying "written" carries
+    // the error when the light file failed (UTA-0560).
+    std::optional<std::string> lightError;
+    if (outcome->verdict == Verdict::Written && args.lightMaterials) {
+        if (!outcome->result.has_value()) {
+            lightError = "the bake kept no material light to write";
+        } else {
             // Atomically, so a failure leaves the old file or none, never
             // half of one (UTA-0372).
             std::ostringstream text;
@@ -532,11 +535,22 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
             const std::string bytes = std::move(text).str();
             if (const auto written = uta::fs::writeFileAtomically(
                     uta::fs::pathFromUtf8(*args.lightMaterials), std::as_bytes(std::span(bytes)));
-                !written) {
-                err << "ut-bake: could not write " << uta::sanitised(*args.lightMaterials) << ": "
-                    << uta::sanitised(written.error().message()) << "\n";
-                return EXIT_FAILED;
-            }
+                !written)
+                lightError = "could not write " + std::string(*args.lightMaterials) + ": "
+                             + std::string(written.error().message());
+        }
+    }
+    if (lightError) {
+        out << ", \"error\": ";
+        writeJsonString(out, *lightError);
+    }
+    out << "}\n";
+
+    switch (outcome->verdict) {
+    case Verdict::Written:
+        if (lightError) {
+            err << "ut-bake: " << uta::sanitised(*lightError) << "\n";
+            return EXIT_FAILED;
         }
         if (outcome->fitted.has_value())
             err << "ut-bake: textures shrunk to fit the budget: " << outcome->fitted->upscaleRounds

@@ -70,6 +70,7 @@ maps it can reach and no others. A map's recipe can turn one replacement off.
 `std::filesystem::path replacements`; empty, the default, uses none, as
 `recipes` does. `ut-bake` passes `fs::dataDirectory() / "replacements"`,
 `--replacements <dir>` names another, and `--no-replacements` passes empty.
+The two together are refused, as is either in a form that bakes no map.
 Tests and the real-asset tier pass a folder of their own or none, so a
 developer's own pictures never reach a test.
 

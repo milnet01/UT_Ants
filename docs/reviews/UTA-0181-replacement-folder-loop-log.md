@@ -8,3 +8,4 @@ reviews), and building it is the review.
 
 | Loop | Date | Lanes | Q1 | Q2 | Q3 | Q4 | Outcome |
 |------|------|-------|----|----|----|----|---------|
+| impl | 2026-12-03 | none | – | – | – | – | UTA-0560 amended § 4.1: `--replacements` and `--no-replacements` together are refused, and either in a form that bakes no map. No reviewer dispatched: the gate is cancelled here. |

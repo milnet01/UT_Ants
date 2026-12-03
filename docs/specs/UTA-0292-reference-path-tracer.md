@@ -106,6 +106,8 @@ The file is text, one line per entry:
 space and written by `std::to_chars` in the shortest form that reads back to
 the same bits, with no locale. `ut-bake --light-materials <file>` writes it. The flag bakes
 afresh, as `--force` does, since a reused bake computes no material values.
+A file it cannot write adds an `error` member to the `written` report, and
+`ut-bake` exits 1.
 
 ### 4.3 The renderer's light terms (urender, ut-shot)
 

@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -200,4 +201,26 @@ TEST_CASE("UTA-0263 INV-4: flame sheets leave GEOM as FLAM records, crossed shee
         CHECK(result.skippedFlames[0].surface == 5);
         CHECK_FALSE(result.skippedFlames[0].reason.empty());
     }
+}
+
+TEST_CASE("UTA-0560: a material whose making throws is refused by its id and the cause", "[ubake][bake][uta0560]") {
+    // The flame lookup runs inside a material's job, so it is the seam that
+    // makes one throw.
+    Fixture fixture;
+    const std::int32_t torch = fixture.map.addTexture(TextureSpec{"Torch", "", picture(5), false});
+    fixture.map.addSurface(torch, 0).shapeSurface(acrossX(0, 32, 200, 64), {0, -1, 0});
+    MemoryPackages packages = memoryPackagesFor(fixture);
+    JobSystem jobs(2);
+    const detail::CuratedLookup nothingCurated = [](std::uint64_t) -> const uta::umat::CuratedOverride* {
+        return nullptr;
+    };
+    const detail::FlameLookup throws = [](std::uint64_t) -> bool { throw std::runtime_error("flame list broke"); };
+    const std::vector<std::byte> bytes = asByteVector(fixture.map.build());
+    const auto opened = uta::upkg::Package::open(bytes);
+    REQUIRE(opened.has_value());
+    const auto baked = detail::bake(*opened, MAP_NAME, packages.resolver(), jobs, nothingCurated,
+                                    uta::umat::TEXTURE_BUDGET_BYTES, nullptr, throws);
+    REQUIRE_FALSE(baked.has_value());
+    CHECK(baked.error().message().find("dm-fixture.torch") != std::string::npos);
+    CHECK(baked.error().message().find("flame list broke") != std::string::npos);
 }

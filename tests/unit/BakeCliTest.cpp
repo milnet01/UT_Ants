@@ -355,6 +355,42 @@ TEST_CASE("wrong arguments exit 2 and print nothing on standard output", "[ubake
     CHECK(says(help.err, "usage:"));
 }
 
+TEST_CASE("UTA-0560: the replacement options refuse each other and every form that bakes no map",
+          "[ubake][cli][uta0560]") {
+    // UTA-0181 SS 4.1: --replacements and --no-replacements are alternatives,
+    // and only a map bake reads either, so elsewhere one would be ignored.
+    const std::vector<std::vector<std::string>> wrong = {
+        {"--install", "i", "--out", "o", "--replacements", "r", "--no-replacements", "map"},
+        {"--check", "i", "--replacements", "r"},
+        {"--check", "i", "--no-replacements"},
+        {"--game-types", "i", "--replacements", "r"},
+        {"--game-types", "i", "--no-replacements"},
+        {"--install", "i", "--out", "o", "--weapon-sounds", "w", "--replacements", "r"},
+        {"--install", "i", "--out", "o", "--weapon-sounds", "w", "--no-replacements"},
+    };
+    for (const std::vector<std::string>& args : wrong) {
+        CAPTURE(args);
+        const Run result = run(args);
+        CHECK(result.code == 2);
+        CHECK(result.out.empty());
+        CHECK(says(result.err, "usage:"));
+    }
+}
+
+TEST_CASE("UTA-0560: a light file that cannot be written puts an error in the report", "[ubake][cli][uta0560]") {
+    const Install fixture;
+    // Its parent is a file, so no write can make it.
+    const fs::path blocker = fixture.dir.path() / "not-a-folder";
+    std::ofstream(blocker, std::ios::binary) << "x";
+    std::vector<std::string> args = fixture.bake();
+    args.insert(args.end() - 1, {"--light-materials", (blocker / "light.txt").string()});
+    const Run lit = run(args);
+    CHECK(lit.code == 1);
+    CHECK(isOneObject(lit.out));
+    CHECK(says(lit.out, "\"error\": "));
+    CHECK(says(lit.err, "light.txt"));
+}
+
 TEST_CASE("UTA-0372: a tile question's numbers are JSON numbers, or null", "[ubake][cli]") {
     using uta::ubake::detail::jsonNumber;
     CHECK(jsonNumber(0.1) == "0.1");
