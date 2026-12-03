@@ -263,6 +263,7 @@ struct Projectile {
 struct Combo {
     std::string name;
     double damage = 0, momentum = 0, splashRadius = 0;
+    std::uint32_t ammo = 0; ///< what the hit setting it off spends on top of its own shot's, if there is that much
     std::string sound; ///< played where it goes off; a baked sound's path or empty
     bool operator==(const Combo&) const = default;
 };

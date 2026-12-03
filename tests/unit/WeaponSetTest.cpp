@@ -309,6 +309,8 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
         {"a missing split kind", edited("split-into = chunk", "split-into = chunks"), "[projectile shell]",
          "there is no [projectile chunks]"},
         {"a missing combo", edited("combo = boom", "combo = bom"), "[projectile ball]", "there is no [combo bom]"},
+        {"a shot-down kind with a combo", edited("combo = boom", "combo = boom\nshot-down = 5\nshot-down-radius = 10"),
+         "[projectile ball]", "both shot-down-radius and a combo"},
         {"a fire before its weapon", edited("[fire gun primary]", "[fire gnu primary]"), "[fire gnu primary]",
          "there is no [weapon gnu] above this line"},
         {"a bad name", edited("[weapon hammer]", "[weapon Hammer]"), "[weapon Hammer]", "is not a [weapon] name"},

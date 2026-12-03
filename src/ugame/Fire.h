@@ -116,7 +116,8 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
 [[nodiscard]] int lockPick(const Tick& tick, int index, const FireMode& mode);
 
 /// SS 4.4's beam for one tick: ammo by the second, damage by the second.
-void beam(Tick& tick, int index, const FireMode& mode);
+/// False when it cannot be paid for, so nothing fired.
+[[nodiscard]] bool beam(Tick& tick, int index, const FireMode& mode);
 
 /// Whether a charging melee's segment touches anything now, which fires it.
 [[nodiscard]] bool meleeTouches(const Tick& tick, int index, const FireMode& mode);

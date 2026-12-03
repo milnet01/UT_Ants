@@ -275,10 +275,10 @@ std::uint32_t spreadOf(const Body& body, const FireMode& mode, bool second) {
 
 /// `count` projectiles of `kind` from `body`'s `start`, by `mode`'s rule.
 void launchAll(Tick& tick, int index, const FireMode& mode, std::uint32_t kind, std::uint32_t count,
-               const Vec3& start, double damageScale) {
+               const Vec3& start, double damageScale, bool second) {
     const Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
     if (mode.rule == FireRule::None) {
-        const std::uint32_t spread = spreadOf(body, mode, false);
+        const std::uint32_t spread = spreadOf(body, mode, second);
         for (std::uint32_t i = 0; i < count; ++i) {
             const std::int32_t yawOff = spreadDraw(tick.game, spread);
             const std::int32_t pitchOff = spreadDraw(tick.game, spread);
@@ -454,8 +454,13 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
                 knockDisc(tick, hit.shot, mode.damage * damageScale, aim * (mode.momentum * damageScale));
             else if (met != nullptr && met->shotDownRadius > 0)
                 hurtShot(tick, hit.shot, mode.damage * damageScale, stop);
-            else if (met != nullptr)
+            else if (met != nullptr) {
+                // ShockRifle.ProcessTraceHit's UseAmmo: on top of the shot's own,
+                // and nothing when too little is left; the combo goes off anyway.
+                const std::uint32_t more = tick.set.combo(met->combo)->ammo;
+                if (carried.ammo >= more) carried.ammo -= more;
                 setOffCombo(tick, hit.shot, index);
+            }
         }
         break;
     }
@@ -506,12 +511,12 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
         const auto kind = static_cast<std::uint32_t>(
             std::ranges::find(tick.set.projectiles, name, &Projectile::name) - tick.set.projectiles.begin());
         const std::size_t first = tick.spawned.size();
-        launchAll(tick, index, mode, kind, count, start, damageScale);
+        launchAll(tick, index, mode, kind, count, start, damageScale, second);
         if (locked)
             for (std::size_t i = first; i < tick.spawned.size(); ++i) tick.spawned[i].seeking = body.lockTarget;
         break;
     }
-    case Archetype::Beam: beam(tick, index, mode); break;
+    case Archetype::Beam: static_cast<void>(beam(tick, index, mode)); break;
     case Archetype::Throw:
     case Archetype::Teleport: break; // the Translocator's: Game.cpp's translocate (SS 4.10)
     case Archetype::Guide: {
@@ -529,12 +534,12 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
     }
 }
 
-void beam(Tick& tick, int index, const FireMode& mode) {
+bool beam(Tick& tick, int index, const FireMode& mode) {
     Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
     Carried& carried = body.weapons[static_cast<std::size_t>(body.weapon)];
     const bool begins = body.beamFor == 0;
     // INV-7: a press it cannot pay for starts nothing; a beam out of ammo stops.
-    if (begins ? carried.ammo < mode.pressAmmo + mode.ammo : mode.ammo > 0 && carried.ammo == 0) return;
+    if (begins ? carried.ammo < mode.pressAmmo + mode.ammo : mode.ammo > 0 && carried.ammo == 0) return false;
     if (begins) {
         carried.ammo -= mode.pressAmmo;
         body.beamSince = BEAM_NEVER_HIT;
@@ -570,13 +575,14 @@ void beam(Tick& tick, int index, const FireMode& mode) {
         body.beamHeld = 0;
         body.beamVictim = hit.body;
     }
-    if (hit.body < 0) return;
+    if (hit.body < 0) return true;
     body.beamSince = 0;
     body.beamHeld += tick.dt;
     if (body.beamHeld > mode.hitEvery) {
         hurt(hit.body, body.beamHeld);
         body.beamHeld = 0;
     }
+    return true;
 }
 
 } // namespace detail

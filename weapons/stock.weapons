@@ -673,6 +673,7 @@ sound = unrealshare.general.expl03  # script: ShockWave.SpawnEffects
 damage = 165               # script: ShockProj.SuperExplosion, Damage x 3
 momentum = 140000          # script: ShockProj.SuperExplosion, MomentumTransfer x 2
 splash-radius = 250        # script: ShockProj.SuperExplosion
+ammo = 2                   # script: ShockRifle.ProcessTraceHit, UseAmmo(2) on top of the shot's own
 sound = unrealshare.general.specialexpl  # default: ShockProj.ExploSound; script: ShockProj.SuperExplosion
 
 [wave redeemer-wave]

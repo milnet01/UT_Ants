@@ -511,6 +511,8 @@ Result<void> readProjectile(Projectile& projectile, Keys& keys, std::size_t head
     projectile.shotDownRadius = shotDownRadius.value_or(0);
     if (projectile.shotDownRadius > 0) {
         UTA_TRY(projectile.shotDown, need("shot-down", 0, AMOUNT_MAX));
+        // An instant hit on it would always shoot it down, never set the combo off.
+        if (!projectile.combo.empty()) return refuse(heading, "has both shot-down-radius and a combo; it can be only one");
     }
     UTA_TRY(const std::optional<std::string> wave, keys.name("wave", false));
     projectile.wave = wave.value_or("");
@@ -571,6 +573,8 @@ Result<void> readCombo(Combo& combo, Keys& keys) {
         UTA_TRY(const std::optional<double> value, keys.decimal(key, true, 0, AMOUNT_MAX));
         *field = *value;
     }
+    UTA_TRY(const std::optional<std::uint32_t> ammo, keys.number("ammo", false, 0, AMMO_MAX));
+    combo.ammo = ammo.value_or(0);
     UTA_TRY(combo.sound, keys.sound("sound"));
     return keys.finish(std::format("[combo {}]", combo.name));
 }
@@ -923,6 +927,7 @@ std::string write(const WeaponSet& set) {
     for (const Combo& combo : set.combos) {
         out += std::format("\n[combo {}]\ndamage = {}\nmomentum = {}\nsplash-radius = {}\n", combo.name,
                            decimal(combo.damage), decimal(combo.momentum), decimal(combo.splashRadius));
+        if (combo.ammo > 0) out += std::format("ammo = {}\n", combo.ammo);
         out += soundText("sound", combo.sound);
     }
     for (const Wave& wave : set.waves)

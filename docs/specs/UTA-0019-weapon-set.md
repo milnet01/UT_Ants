@@ -224,7 +224,10 @@ along the surface; `bounce-off` of its speed off it, give or take
 `bounce-off-random`; `bounce-gravity`, the gravity it falls at from its
 first bounce), **stick**
 (Bio's glob, exploding after `fuse`), or **split** into another kind
-(the flak shell). `combo` names what an instant hit on it sets off.
+(the flak shell). `combo` names what an instant hit on it sets off; a
+kind with `shot-down-radius` cannot have one, and is refused. A `combo`'s
+`ammo` is what that hit spends on top of its own shot's, and nothing when
+less is left (`ShockRifle.ProcessTraceHit`).
 `expire` says whether it explodes or vanishes when its `lifetime` ends
 (the grenade explodes), and `expire-up` how far above the shot that
 blast goes off (`UT_Grenade.Timer`'s 16). Striking a body,
@@ -486,7 +489,7 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   and grows 0.5 a shot to 3.4, starting again at each press. Accuracy
   `a` scatters the aim up to `a` × 500 at 10000: in angle units 208,
   then 260 a shot, at most 1756 (`spread-grow`, `spread-max`).
-- **Shock:** 40 damage, 60000. A hit on a ball spends 2 ammo and sets off
+- **Shock:** 40 damage, 60000. A hit on a ball spends 2 ammo more and sets off
   the combo: 165 damage, radius 250, momentum 140000. Recorded: 40.
 - **Pulse:** primary every 0.18 s, its start circling the muzzle. Alt
   spends 1 ammo every 0.24 s; the beam reaches 810 in 81-unit pieces.

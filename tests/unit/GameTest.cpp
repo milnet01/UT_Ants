@@ -3031,3 +3031,94 @@ TEST_CASE("UTA-0465: a wave hurts and pushes a body as it first reaches it, by d
     CHECK(hits[3] >= 1);
     CHECK(game.bodies[2].health == START_HEALTH);
 }
+
+TEST_CASE("UTA-0548: a beam that runs out of ammo goes off, and its loop with it", "[ugame][game][cues]") {
+    const BodyWorld world = arena();
+    const WeaponSet set = loopingSet();
+    Game game = duel(set, "pulse-gun", 1900);
+    const auto at = static_cast<std::size_t>(game.bodies[0].weapon);
+    // The press's round and one round of hold, gone by the 19th tick.
+    game.bodies[0].weapons[at].ammo = 2;
+    hold(world, set, game, 40, true);
+    REQUIRE(game.bodies[0].weapons[at].ammo == 0);
+    CHECK(game.bodies[0].beamFor == 0);
+    CHECK(loopingMode(set, game.bodies[0]) == -1);
+}
+
+TEST_CASE("UTA-0548: an instant hit that sets off a combo spends 2 more, when there are 2", "[ugame][game]") {
+    // ShockRifle.ProcessTraceHit: UseAmmo(2) on a ball, after the shot's own
+    // round; with fewer left it spends nothing and the combo still goes off.
+    const BodyWorld world = arena();
+    const WeaponSet& set = stock();
+    const auto ball = static_cast<std::uint32_t>(
+        std::ranges::find(set.projectiles, "shock-ball", &Projectile::name) - set.projectiles.begin());
+    for (const std::uint32_t start : {10u, 2u}) {
+        Game game = duel(set, "shock-rifle", 1900);
+        game.bodies[1].move.location.y = 500; // out of the line of fire
+        const auto at = static_cast<std::size_t>(game.bodies[0].weapon);
+        game.bodies[0].weapons[at].ammo = start;
+        const Vec3 eye = levelStart(primaryOf(set, "shock-rifle"));
+        game.shots.push_back(Shot{.kind = ball, .owner = 0, .location = {800, eye.y, eye.z}, .velocity = {},
+                                  .lifetime = set.projectiles[ball].lifetime});
+        hold(world, set, game, 1);
+        CAPTURE(start);
+        REQUIRE(std::ranges::count(game.events, Event::Kind::Combo, &Event::kind) == 1);
+        CHECK(game.bodies[0].weapons[at].ammo == (start == 10 ? 7u : 1u));
+    }
+}
+
+TEST_CASE("UTA-0548: a doubled gun's second projectile spreads by its own shots", "[ugame][game]") {
+    // The second gun's first shot of a hold takes the double spread alone,
+    // as an instant hit's does: grown by its own shots, not the first gun's.
+    const BodyWorld world = arena();
+    WeaponSet set = stock();
+    const auto at = static_cast<std::size_t>(weaponNamed(set, "enforcer"));
+    FireMode& gun = set.weapons[at].primary;
+    gun.archetype = Archetype::Projectile;
+    gun.projectile = "shock-ball";
+    gun.count = 1;
+    gun.spread = 0;
+    gun.doubleSpread = 0;
+    gun.doubleSpreadGrow = 4000;
+    gun.doubleSpreadMax = 60000;
+    REQUIRE(set.weapons[at].doubleDelay < gun.refire);
+    Game game = duel(set, "enforcer", 3000);
+    game.bodies[0].weapons[at].doubled = true;
+    std::vector<MoveCommand> commands(2);
+    commands[0].fire = true;
+    commands[1].yaw = 32768;
+    const Shot* second = nullptr;
+    for (int k = 0; k < 60 && second == nullptr; ++k) {
+        tick(world, set, RULES, game, commands, DT);
+        // The second gun fires from the other side: its start is left of the aim.
+        for (const Shot& shot : game.shots)
+            if (shot.location.y < 0) second = &shot;
+    }
+    REQUIRE(second != nullptr);
+    CHECK(std::abs(second->velocity.y) < 1e-9 * std::abs(second->velocity.x));
+}
+
+TEST_CASE("UTA-0548: a body moved onto a tall shot is met where the shot's own height first reaches it",
+          "[ugame][game]") {
+    // The re-trace of the shot's last move widens the body by the shot's
+    // half-height, as its forward move does: a Redeemer shell is 15 wide and
+    // 8 high. Falling straight onto the body's top, it meets it 8 above.
+    const BodyWorld world = arena();
+    const WeaponSet& set = stock();
+    const Projectile& kind = *set.projectile("redeemer-shell");
+    REQUIRE(!kind.splashFromMoved);
+    REQUIRE(detail::halfHeightOf(kind) != kind.radius);
+    const auto shell = static_cast<std::uint32_t>(&kind - set.projectiles.data());
+    Game game = duel(set, "enforcer", 600);
+    const Body& body = game.bodies[1];
+    const double top = STANDING + body.size.halfHeight;
+    const Vec3 previous{600, 0, top + 30}, at{600, 0, top + 5};
+    game.shots.push_back(Shot{.kind = shell, .owner = 0, .location = at, .velocity = {0, 0, -900},
+                              .previous = previous, .lifetime = 100, .age = DT});
+    tick(world, set, RULES, game, std::vector<MoveCommand>(2), DT);
+    const auto blast = std::ranges::find(game.events, Event::Kind::Explosion, &Event::kind);
+    REQUIRE(blast != game.events.end());
+    const double back = (30 - detail::halfHeightOf(kind)) / 25;
+    const double z = previous.z - 25 * (back - 0.001) - body.hitInset * body.size.radius;
+    CHECK(std::abs(blast->from.z - z) < 1e-3); // 7 off with the shot's radius in its height's place
+}

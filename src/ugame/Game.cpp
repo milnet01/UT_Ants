@@ -578,9 +578,9 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
         const FireMode* mode = which >= 0 ? modeOf(which) : nullptr;
         if (mode == nullptr) {
         } else if (mode->archetype == Archetype::Beam) {
-            detail::beam(tick, index, *mode);
             fired = true;
-            beamed = true;
+            // A beam out of ammo is off, so its store and its loop go with it.
+            beamed = detail::beam(tick, index, *mode);
         } else if (carried.ammo < mode->ammo) {
             // INV-7: too little ammo fires nothing and changes nothing.
         } else if (mode->charge) {
@@ -917,7 +917,7 @@ void fly(Tick& tick, std::size_t index) {
                     // inside it finds nothing, and the hit is on its side, towards
                     // the shot, not moved in. The shot does not move on.
                     const double back = entersCylinder(old, from, body.move.location, body.size.radius + kind.radius,
-                                                       body.size.halfHeight + kind.radius);
+                                                       body.size.halfHeight + detail::halfHeightOf(kind));
                     const Vec3 off = from - body.move.location;
                     const double away = uworld::length(off);
                     if (back > 0 && back <= 1) met = old + (from - old) * (back - HIT_EARLY) + inset;
