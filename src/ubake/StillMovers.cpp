@@ -30,13 +30,19 @@ std::optional<ubundle::Geometry> chartedGeometry(const ubundle::Geometry& level,
         const auto firstIndex = static_cast<std::uint32_t>(out->indices.size());
         const Vec3 location{mover.location[0], mover.location[1], mover.location[2]};
         const std::array<float, 3> unit{1, 1, 1};
+        const std::array<float, 3>& scale = mover.postScale;
+        // A zero part flattens the shape across its axis, which the renderer
+        // draws as a plane; the divided normal's limit is then that axis's
+        // part alone (UTA-0542).
+        const bool flat = scale[0] == 0 || scale[1] == 0 || scale[2] == 0;
+        const auto divided = [&](double part, float by) { return flat ? (by == 0 ? part : 0.0) : part / by; };
         for (ubundle::GeometryVertex vertex : mover.geometry.vertices) {
             const Vec3 p = placed(location, mover.rotation, mover.postScale,
                                   {vertex.position[0], vertex.position[1], vertex.position[2]});
             // A normal turns with the shape and divides by its scale, as a
             // plane does under a stretch, then is made unit again.
             Vec3 n = placed({}, mover.rotation, unit, {vertex.normal[0], vertex.normal[1], vertex.normal[2]});
-            n = {n.x / mover.postScale[0], n.y / mover.postScale[1], n.z / mover.postScale[2]};
+            n = {divided(n.x, scale[0]), divided(n.y, scale[1]), divided(n.z, scale[2])};
             const double length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
             if (length > 0) n = {n.x / length, n.y / length, n.z / length};
             vertex.position = {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z)};
@@ -44,8 +50,9 @@ std::optional<ubundle::Geometry> chartedGeometry(const ubundle::Geometry& level,
             out->vertices.push_back(vertex);
         }
         // A mirroring postScale turns each triangle's front to its back, so
-        // its winding swaps, as UTA-0119 SS 4.5 step 3 does for MainScale.
-        const bool mirrored = mover.postScale[0] * mover.postScale[1] * mover.postScale[2] < 0;
+        // its winding swaps, as UTA-0119 SS 4.5 step 3 does for MainScale. An
+        // odd count of negative parts, which a product can underflow past.
+        const bool mirrored = (scale[0] < 0) != ((scale[1] < 0) != (scale[2] < 0));
         for (std::size_t i = 0; i < mover.geometry.indices.size(); ++i) {
             const std::size_t corner = i % 3;
             const std::size_t from = mirrored && corner != 0 ? i + (corner == 1 ? 1 : -1) : i;

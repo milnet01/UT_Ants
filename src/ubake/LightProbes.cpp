@@ -313,11 +313,9 @@ std::optional<ProbeReach> probeReachOf(const ubundle::Placements& placements) {
         if (actor.classIndex >= placements.classes.size()) continue;
         const ubundle::ActorClass& actorClass = placements.classes[actor.classIndex];
         if (!ubundle::isOrDescendsFrom(actorClass, NAVIGATION_POINT)) continue;
-        const ubundle::PropertyRecord* const record =
-            detail::resolvedRecord("location", ubundle::ValueKind::Vector, actor.properties, actorClass.defaults);
-        const auto* const at = record == nullptr ? nullptr : std::get_if<std::array<float, 3>>(&record->value);
         // An actor with no Location of its own sits at the origin, as UT99 places it.
-        const Vec3 p = at == nullptr ? Vec3{0, 0, 0} : Vec3{(*at)[0], (*at)[1], (*at)[2]};
+        const std::array<float, 3> at = detail::finiteVector("location", actor.properties, actorClass.defaults);
+        const Vec3 p{at[0], at[1], at[2]};
         if (!reach) {
             reach = ProbeReach{p, p};
             continue;

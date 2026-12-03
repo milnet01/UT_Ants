@@ -190,7 +190,8 @@ namespace uta::ubake {
 **For each mover, in export order:**
 
 1. **`buildGeometry` over its `Model`**, with the lookup the bake's materials
-   step made. Its refusal refuses the bake, naming the actor.
+   step made, its cloth and water marks cleared: a mover's surfaces do not
+   sway (UTA-0055 § 4.1). Its refusal refuses the bake, naming the actor.
 2. **Each vertex's position `p` becomes `MainScale ⊙ (p − PrePivot)`**,
    componentwise, computed in double and stored as float. Its normal `n`
    becomes `n ⊘ MainScale`, normalised. Its `u` and `v` are kept:

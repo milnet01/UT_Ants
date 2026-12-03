@@ -360,7 +360,8 @@ void writeResult(std::ostream& out, const BakeResult& result, std::size_t listed
                 result.bundle.sounds ? storedBytes(*result.bundle.sounds) : 0, result.skippedSounds);
     // UTA-0055 SS 4.2: how the swaying surfaces were cut, and what the budget
     // left still.
-    out << ", \"sway\": {\"waterSlice\": " << result.sway.waterSlice << ", \"waterStill\": "
+    out << ", \"sway\": {\"waterSlice\": " << result.sway.waterSlice << ", \"clothSlice\": " << result.sway.clothSlice
+        << ", \"waterStill\": "
         << (result.sway.waterStill ? "true" : "false") << ", \"clothStill\": "
         << (result.sway.clothStill ? "true" : "false") << ", \"vertices\": " << result.sway.vertices << ", \"clothVertices\": " << result.sway.clothVertices
         << '}';

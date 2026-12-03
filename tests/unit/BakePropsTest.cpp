@@ -321,3 +321,43 @@ TEST_CASE("UTA-0510: a corona light's Skin is made a material under the path PLA
     // No corona, no picture: nothing else in the scene wears it.
     CHECK_FALSE(hasTexture(bakeLamp(false), "dm-fixture.flare:base"));
 }
+
+TEST_CASE("UTA-0542: a prop's Location PrePivot or DrawScale that is not finite reads as 0 or 1", "[ubake][props]") {
+    // As Actors Movers and Zones read such a part: Location (NaN, 0, 32) is
+    // (0, 0, 32), PrePivot (0, inf, 0) is the origin and a NaN DrawScale is 1.
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    Scene built = scene();
+    built.fixture.map.addActor("Prop1", built.propClass,
+                               {vectorProperty("Location", nan, 0, 32), vectorProperty("PrePivot", 0, inf, -inf),
+                                floatProperty("DrawScale", nan)});
+    const BakeResult result = bake(built);
+    REQUIRE(trianglesOf(result) == 12);
+    for (const auto& corner : cornersOf(result)) {
+        CHECK(std::abs(std::abs(corner[0]) - 16.0F) < 0.01F);
+        CHECK(std::abs(std::abs(corner[1]) - 16.0F) < 0.01F);
+        CHECK(std::abs(std::abs(corner[2] - 32.0F) - 16.0F) < 0.01F);
+    }
+}
+
+TEST_CASE("UTA-0341 SS 4.3: a prop's normals take in faces with no picture", "[ubake][props]") {
+    // The cube's top wears slot 1, which has no texture: its two faces are
+    // dropped, yet the top corners still lean up, as with every face drawn.
+    Scene built0 = scene();
+    MeshSpec mesh = cubeMesh(built0.skin);
+    mesh.faces[2].material = 1; // +z
+    mesh.faces[3].material = 1;
+    mesh.materials.push_back({0, 1});
+    mesh.textures.push_back(0);
+    Scene built = scene(&mesh);
+    built.fixture.map.addActor("Prop1", built.propClass, {vectorProperty("Location", 0, 0, 32)});
+    const BakeResult result = bake(built);
+    REQUIRE(trianglesOf(result) == 10);
+    std::size_t top = 0;
+    for (const auto& vertex : result.bundle.props->vertices) {
+        if (vertex.position[2] != 48.0F) continue;
+        ++top;
+        CHECK(vertex.normal[2] > 0.1F);
+    }
+    CHECK(top > 0);
+}

@@ -217,18 +217,16 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         const auto* const unlit = get("bunlit", ubundle::ValueKind::Bool);
         if (unlit != nullptr && std::get<bool>(unlit->value)) prop.addedFlags |= PF_UNLIT;
 
-        const auto vector = [&](std::string_view name) {
-            const auto* const record = get(name, ubundle::ValueKind::Vector);
-            return record == nullptr ? std::array<float, 3>{} : std::get<std::array<float, 3>>(record->value);
-        };
-        prop.location = vector("location");
-        prop.prePivot = vector("prepivot");
+        prop.location = detail::finiteVector("location", actor.properties, actorClass.defaults);
+        prop.prePivot = detail::finiteVector("prepivot", actor.properties, actorClass.defaults);
         const auto* const rotation = get("rotation", ubundle::ValueKind::Rotator);
         if (rotation != nullptr) prop.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
         const auto* const drawScale = get("drawscale", ubundle::ValueKind::Float);
         // Actor.uc's own default is 1; absent means Actor's defaults did not
-        // resolve, and a zero would draw nothing.
+        // resolve, and a zero would draw nothing. One that is not finite is 1
+        // too (UTA-0542).
         prop.drawScale = drawScale == nullptr ? 1.0F : std::get<float>(drawScale->value);
+        if (!std::isfinite(prop.drawScale)) prop.drawScale = 1.0F;
         out.props.push_back(std::move(prop));
     }
     return out;
@@ -268,18 +266,21 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
     std::vector<Face> faces;
     std::vector<Vec> normals(frameVerts, Vec{0, 0, 0});
     for (const upkg::MeshFace& meshFace : mesh.faces) {
+        std::array<std::uint16_t, 3> wedges = meshFace.wedges;
+        if (mirrored) std::swap(wedges[1], wedges[2]);
+        // Every face of the frame, drawn or not (SS 4.3), so a vertex's light
+        // does not hang on which skins were found. Area-weighted: the cross
+        // product's length is twice the area.
+        const auto at = [&](std::size_t k) { return world[mesh.wedges[wedges[k]].vertex]; };
+        const Vec n = cross(minus(at(1), at(0)), minus(at(2), at(0)));
+        for (const std::uint16_t wedge : wedges)
+            for (std::size_t k = 0; k < 3; ++k) normals[mesh.wedges[wedge].vertex][k] += n[k];
+
         const upkg::MeshMaterial& material = mesh.materials[meshFace.material];
         const std::uint32_t polyFlags = material.polyFlags | prop.addedFlags;
         const auto id = materials(prop.skins[meshFace.material], wantsMasked(polyFlags));
         if (!id.has_value()) continue;
-        Face face{meshFace.wedges, *id, polyFlags};
-        if (mirrored) std::swap(face.wedges[1], face.wedges[2]);
-        const auto at = [&](std::size_t k) { return world[mesh.wedges[face.wedges[k]].vertex]; };
-        // Area-weighted: the cross product's length is twice the area.
-        const Vec n = cross(minus(at(1), at(0)), minus(at(2), at(0)));
-        for (const std::uint16_t wedge : face.wedges)
-            for (std::size_t k = 0; k < 3; ++k) normals[mesh.wedges[wedge].vertex][k] += n[k];
-        faces.push_back(std::move(face));
+        faces.push_back(Face{wedges, *id, polyFlags});
     }
 
     // Batched by material and flags, faces in mesh order within each.

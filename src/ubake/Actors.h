@@ -12,6 +12,7 @@
 #include "upkg/Level.h"
 #include "upkg/Package.h"
 
+#include <array>
 #include <functional>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,13 @@ namespace detail {
 [[nodiscard]] const ubundle::PropertyRecord* resolvedRecord(std::string_view name, ubundle::ValueKind kind,
                                                             const std::vector<ubundle::PropertyRecord>& own,
                                                             const std::vector<ubundle::PropertyRecord>& defaults);
+
+/// A Vector property by resolvedRecord's order, else the origin. A part that
+/// is not finite reads as 0, so a crafted map's NaN or infinity reaches no
+/// vertex, zone lookup or probe box (UTA-0403, UTA-0542). The one home of
+/// that rule; a mover's PrePivot is refused instead (UTA-0217).
+[[nodiscard]] std::array<float, 3> finiteVector(std::string_view name, const std::vector<ubundle::PropertyRecord>& own,
+                                                const std::vector<ubundle::PropertyRecord>& defaults);
 
 /// UTA-0478 SS 4.4: the class a folded `<package>.<class>` path names, with
 /// its ancestry and merged defaults, as buildActors makes one for a placed

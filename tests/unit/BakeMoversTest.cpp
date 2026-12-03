@@ -108,7 +108,8 @@ const uta::upkg::ExportEntry* levelOf(const Package& map) {
 
 /// SS 4.6 steps 5, 6 and 9 over the level `bytes` holds: the placements, the
 /// movers found among them, and each one's shape.
-uta::Result<Outcome> moversOf(const std::vector<std::uint8_t>& bytes, MemoryPackages& packages) {
+uta::Result<Outcome> moversOf(const std::vector<std::uint8_t>& bytes, MemoryPackages& packages,
+                              const MaterialLookup& lookup = LOOKUP) {
     const auto map = Package::open(asBytes(bytes));
     REQUIRE(map.has_value());
     const uta::upkg::ExportEntry* const entry = levelOf(*map);
@@ -121,7 +122,7 @@ uta::Result<Outcome> moversOf(const std::vector<std::uint8_t>& bytes, MemoryPack
     Outcome out;
     for (const MoverSite& site : sites) {
         UTA_TRY(const uta::upkg::Model model, uta::upkg::readModel(*map, *site.model));
-        UTA_TRY(MoverShape shape, buildMover(site, model, actors.placements, LOOKUP));
+        UTA_TRY(MoverShape shape, buildMover(site, model, actors.placements, lookup));
         out.movers.push_back(site.placement);
         out.shapes.push_back(std::move(shape));
     }
@@ -586,4 +587,70 @@ TEST_CASE("UTA-0439 SS 4.3: a still mover is charted where the engine places it"
             CHECK(fc::dot(front, fc::Vec{n[0], n[1], n[2]}) > 0);
             CHECK(std::abs(std::sqrt(double(n[0]) * n[0] + double(n[1]) * n[1] + double(n[2]) * n[2]) - 1) < 1e-5);
         }
+}
+
+TEST_CASE("UTA-0055 SS 4.1: a mover's surfaces never sway", "[ubake][movers][sway]") {
+    // The tilted square faces up enough for water (|z| 0.71) and is two-sided
+    // for cloth, and every material made is both: drawn as a level surface it
+    // would be sliced and sway. Movers are None.
+    MapBuilder map;
+    BrushSpec square = tiltedSquare(map.importTexture("TexPkg", "", "Flag"));
+    square.polyFlags = uta::ubake::PF_TWO_SIDED;
+    const std::int32_t brush = map.addBrushModel(square);
+    map.addActor("Door0", map.importClass("Engine", "Mover"), {objectProperty("Brush", brush)});
+    const MaterialLookup swaying = [](uta::upkg::ObjectReference, bool) -> const SurfaceMaterial* {
+        static const SurfaceMaterial made{"made", 64.0, 64.0, true, true};
+        return &made;
+    };
+    MemoryPackages packages = installed();
+    const std::vector<std::uint8_t> bytes = map.build();
+    const auto outcome = moversOf(bytes, packages, swaying);
+    REQUIRE(outcome.has_value());
+    REQUIRE(outcome->shapes.size() == 1);
+    const auto& vertices = outcome->shapes[0].geometry.vertices;
+    CHECK(vertices.size() == 4); // unsliced
+    for (const auto& vertex : vertices) {
+        CHECK(vertex.sway == uta::ubundle::SwayKind::None);
+        CHECK(vertex.swayWeight == 0);
+    }
+}
+
+TEST_CASE("UTA-0439 SS 4.3: a zero postScale part gives a unit normal along that axis", "[ubake][movers]") {
+    // A zero part flattens the shape across its axis; the normal divided by
+    // it tends to that axis alone, the side the unscaled normal leans to.
+    MoverShape mover;
+    mover.still = 1;
+    mover.postScale = {2, 1, 0};
+    for (const std::array<float, 3> corner : {std::array<float, 3>{64, 0, 0}, {0, 64, 0}, {0, 0, 64}}) {
+        uta::ubundle::GeometryVertex vertex;
+        vertex.position = corner;
+        vertex.normal = {0.57735027f, 0.57735027f, 0.57735027f};
+        mover.geometry.vertices.push_back(vertex);
+    }
+    mover.geometry.indices = {0, 1, 2};
+    mover.geometry.batches = {uta::ubundle::GeometryBatch{"", 0, 0, 3}};
+    const auto charted = uta::ubake::chartedGeometry(uta::ubundle::Geometry{}, {mover});
+    REQUIRE(charted.has_value());
+    for (const auto& vertex : charted->vertices) CHECK(vertex.normal == std::array<float, 3>{0, 0, 1});
+}
+
+TEST_CASE("UTA-0439 SS 4.3: a mirroring postScale too small to multiply still swaps the winding",
+          "[ubake][movers]") {
+    // -1e-20 x 1e-20 x 1e-10 underflows a float to -0, which is not below 0;
+    // one negative part is a mirror whatever the product rounds to.
+    MoverShape mover;
+    mover.still = 1;
+    mover.postScale = {-1e-20f, 1e-20f, 1e-10f};
+    REQUIRE_FALSE(mover.postScale[0] * mover.postScale[1] * mover.postScale[2] < 0);
+    for (const std::array<float, 3> corner : {std::array<float, 3>{64, 0, 0}, {0, 64, 0}, {0, 0, 64}}) {
+        uta::ubundle::GeometryVertex vertex;
+        vertex.position = corner;
+        vertex.normal = {0, 0, 1};
+        mover.geometry.vertices.push_back(vertex);
+    }
+    mover.geometry.indices = {0, 1, 2};
+    mover.geometry.batches = {uta::ubundle::GeometryBatch{"", 0, 0, 3}};
+    const auto charted = uta::ubake::chartedGeometry(uta::ubundle::Geometry{}, {mover});
+    REQUIRE(charted.has_value());
+    CHECK(charted->indices == std::vector<std::uint32_t>{0, 2, 1});
 }

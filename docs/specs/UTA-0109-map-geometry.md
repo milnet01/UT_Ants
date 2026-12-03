@@ -366,7 +366,8 @@ version and its digest.
    node's polygon. It wears that node's surface and zone, and sways with
    it. Its points meet step 4's bound first, as a node's do (INV-12): the
    hidden brush's nodes may be invisible, so nothing else checks them
-   (UTA-0404).
+   (UTA-0404). A cover naming a node past the `Model`'s, or one whose
+   `iSurf` leaves its table, is refused (UTA-0542).
 
 Only drawing changes: collision, zones and the bakes' rays read the
 `Model` unchanged. A bake without a `[hide]` is unchanged, so

@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -314,4 +315,36 @@ TEST_CASE("UTA-0293 INV-14: a map past the clump limit keeps sparser grass", "[u
 
     // A floor under the limit keeps the plain grid.
     CHECK(plant(floorBundle()).spacing == uta::ubake::CLUMP_SPACING);
+}
+
+TEST_CASE("UTA-0542: a pickup Location part that is not finite reads as 0", "[ubake][grass]") {
+    using uta::ubundle::ValueKind;
+    Bundle bundle = floorBundle();
+    uta::ubundle::Placements placements;
+    uta::ubundle::ActorClass health;
+    health.path = "botpack.healthpack";
+    health.resolved = true;
+    health.ancestry = {"botpack.tournamenthealth", "engine.pickup", "engine.inventory", "engine.actor"};
+    placements.classes = {health};
+    uta::ubundle::ActorPlacement actor;
+    // (NaN, 256) stands at (0, 256), on the floor's edge.
+    actor.properties = {uta::ubundle::PropertyRecord{
+        "Location", 0, ValueKind::Vector, std::array<float, 3>{std::numeric_limits<float>::quiet_NaN(), 256, 0}}};
+    placements.actors = {actor};
+    bundle.placements = std::move(placements);
+
+    const auto planted = plant(bundle);
+    REQUIRE(planted.grass.has_value());
+    for (const auto& clump : planted.grass->clumps) CHECK(std::hypot(clump.base[0], clump.base[1] - 256.0) >= PICKUP_CLEAR);
+}
+
+TEST_CASE("greenMapOf refuses a picture holding fewer bytes than its size names", "[ubake][grass]") {
+    uta::umat::Image rgba;
+    rgba.width = 2;
+    rgba.height = 2;
+    rgba.channels = 4;
+    rgba.pixels.assign(15, std::byte{100});
+    CHECK_FALSE(uta::ubake::greenMapOf(rgba, 1.0).has_value());
+    rgba.pixels.assign(16, std::byte{100});
+    CHECK(uta::ubake::greenMapOf(rgba, 1.0).has_value());
 }

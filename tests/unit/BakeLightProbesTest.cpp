@@ -220,6 +220,21 @@ TEST_CASE("the probes' reach", "[ubake][probes]") {
         CHECK(reach->high.y == 50 + m);
         CHECK(reach->high.z == 400 + m);
     }
+    SECTION("a part that is not finite reads as 0") {
+        // UTA-0542: first, so a NaN would seed both corners.
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        placements.actors = {
+            ActorPlacement{1, "map.playerstart0", 0, {at(nan, 50, std::numeric_limits<float>::infinity())}},
+            ActorPlacement{2, "map.navigationpoint0", 2, {at(100, -200, 400)}},
+        };
+        const auto reach = probeReachOf(placements);
+        REQUIRE(reach.has_value());
+        const double m = PROBE_REACH_MARGIN;
+        CHECK(reach->low.x == 0 - m);
+        CHECK(reach->high.x == 100 + m);
+        CHECK(reach->low.z == 0 - m);
+        CHECK(reach->high.z == 400 + m);
+    }
 }
 
 TEST_CASE("a level with no navigation point reaches its own box", "[ubake][probes]") {

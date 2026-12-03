@@ -38,6 +38,7 @@ namespace uta::ubake {
 /// What sliceSway did to a map's moving surfaces -- UTA-0055 SS 4.2.
 struct SwayReport {
     double waterSlice = 0;
+    double clothSlice = 0;
     bool waterStill = false;
     bool clothStill = false;
     std::size_t vertices = 0;
@@ -103,7 +104,8 @@ struct Cover {
 
 /// The level's drawable surfaces as triangles -- SS 4.3.
 ///
-/// MalformedData, naming the node, when a drawn node's index leaves its table,
+/// MalformedData, naming the node, when a drawn node's index leaves its table
+/// or a cover's node or that node's `iSurf` leaves its own,
 /// when a drawn node's or a cover's point is not finite or lies past
 /// MAX_COORDINATE (UTA-0217, UTA-0404), and when the vertices or indices
 /// emitted would reach 2^32. A node of fewer

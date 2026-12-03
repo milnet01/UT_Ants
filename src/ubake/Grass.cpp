@@ -70,11 +70,9 @@ constexpr std::array<std::string_view, 5> GRASS_WORDS = {"gras", "grss", "lawn",
         if (actor.classIndex >= placements.classes.size()) continue;
         const ubundle::ActorClass& actorClass = placements.classes[actor.classIndex];
         if (!ubundle::isOrDescendsFrom(actorClass, INVENTORY)) continue;
-        const ubundle::PropertyRecord* const record =
-            detail::resolvedRecord("location", ubundle::ValueKind::Vector, actor.properties, actorClass.defaults);
-        const auto* const at = record == nullptr ? nullptr : std::get_if<std::array<float, 3>>(&record->value);
         // An actor with no Location of its own sits at the origin, as UT99 places it.
-        out.push_back(at == nullptr ? std::array<double, 2>{0, 0} : std::array<double, 2>{(*at)[0], (*at)[1]});
+        const std::array<float, 3> at = detail::finiteVector("location", actor.properties, actorClass.defaults);
+        out.push_back({at[0], at[1]});
     }
     return out;
 }
@@ -144,11 +142,15 @@ bool isGroundCover(std::string_view materialId) {
 }
 
 std::optional<GreenMap> greenMapOf(const umat::Image& rgba, double unitsPerTexel) {
-    if (rgba.channels != 4 || rgba.width == 0 || rgba.height == 0 || !(unitsPerTexel > 0)) return std::nullopt;
-    // The power of two nearest the wanted step, from 1 to the picture's side.
+    if (rgba.channels != 4 || rgba.width == 0 || rgba.height == 0 || !(unitsPerTexel > 0)
+        || rgba.pixels.size() < std::size_t{rgba.width} * rgba.height * 4)
+        return std::nullopt;
+    // The power of two nearest the wanted step, from 1 to the picture's side:
+    // doubled while wanted >= step x root 2, squared so only IEEE products
+    // decide it, the same on every compiler (log2 is not correctly rounded).
     const double wanted = CLUMP_SPACING / TEXELS_PER_CLUMP / unitsPerTexel;
     std::uint32_t step = 1;
-    while (step * 2 <= std::min(rgba.width, rgba.height) && std::log2(wanted) >= std::log2(step) + 0.5) step *= 2;
+    while (step * 2 <= std::min(rgba.width, rgba.height) && wanted * wanted >= 2.0 * step * step) step *= 2;
     GreenMap map{std::max(rgba.width / step, 1U), std::max(rgba.height / step, 1U), {}};
     // Each texel's green share, then its density against the level's mean
     // share: UT99's grass is olive, red above green, so only a relative test

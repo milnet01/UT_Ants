@@ -87,7 +87,9 @@ session's own, the same day.
 A *charted geometry* is GEOM with each still mover's shape appended, placed
 in the world by `placed()` (UTA-0119 § 4.5, with `LightModel.h`'s sine). Its
 normals turn by the same rotation, divide by `postScale`, and are
-renormalised; a negative product of `postScale`'s components swaps each
+renormalised; where a part is zero the shape is flat across that axis, and
+the normal is its part on that axis alone (UTA-0542). A negative product of
+`postScale`'s components, counted by sign so no underflow hides it, swaps each
 triangle's winding. `bakeOcclusion` and `bakeShadowMask` take it in place of
 GEOM, so its charts, holes and occluders follow without other change.
 `moverReaches` skips still movers. `BAKER_REVISION` goes to 72.

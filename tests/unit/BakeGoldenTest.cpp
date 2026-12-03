@@ -199,9 +199,12 @@ namespace {
 // BAKR, which names the revision, moved the digest.
 // 85: UTA-0527 records each class's functions in PLAC and bumped the format
 // to 41, so the digest moved.
-constexpr std::uint32_t RECORDED_UNDER = 85;
+// 86: UTA-0542 leaves a mover's surfaces unswayed, counts every face in a
+// prop's normals and reads a non-finite actor vector part as 0; the digest
+// moved.
+constexpr std::uint32_t RECORDED_UNDER = 86;
 constexpr std::string_view GOLDEN =
-    "e66af411fd574d8e6ba47cf803f6f9d4d1f4cc27163df59cd1f9af7db6808a01";
+    "18f0e8b29066fd85846dcbf102cfec2d11dc1244f630819fdd8c2b196299a28d";
 
 } // namespace
 

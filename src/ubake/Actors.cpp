@@ -250,13 +250,9 @@ std::optional<ubundle::Light> lightOf(std::uint32_t exportIndex,
     if (light.type == 0) return std::nullopt;
 
     light.exportIndex = exportIndex;
-    // A part that is not finite reads as 0, as Movers.cpp and Zones.cpp read
-    // one: a crafted map's NaN would otherwise reach the strips, flames and
-    // probes (UTA-0403).
-    if (const PropertyRecord* location = detail::resolvedRecord("location", ValueKind::Vector, own, defaults))
-        light.location = std::get<std::array<float, 3>>(location->value);
-    for (float& part : light.location)
-        if (!std::isfinite(part)) part = 0;
+    // A crafted map's NaN would otherwise reach the strips, flames and probes
+    // (UTA-0403).
+    light.location = detail::finiteVector("location", own, defaults);
     if (const PropertyRecord* rotation = detail::resolvedRecord("rotation", ValueKind::Rotator, own, defaults))
         light.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
     light.effect = byteOf("lighteffect");
@@ -293,6 +289,16 @@ const PropertyRecord* resolvedRecord(std::string_view name, const std::vector<Pr
 const PropertyRecord* resolvedRecord(std::string_view name, ValueKind kind, const std::vector<PropertyRecord>& own,
                                      const std::vector<PropertyRecord>& defaults) {
     return resolvedRecord(name, own, defaults, [kind](const PropertyRecord& record) { return record.kind == kind; });
+}
+
+std::array<float, 3> finiteVector(std::string_view name, const std::vector<PropertyRecord>& own,
+                                  const std::vector<PropertyRecord>& defaults) {
+    const PropertyRecord* record = resolvedRecord(name, ValueKind::Vector, own, defaults);
+    const auto* value = record == nullptr ? nullptr : std::get_if<std::array<float, 3>>(&record->value);
+    std::array<float, 3> out = value == nullptr ? std::array<float, 3>{} : *value;
+    for (float& part : out)
+        if (!std::isfinite(part)) part = 0;
+    return out;
 }
 
 Result<ubundle::ActorClass> classRecord(const std::string& path, const upkg::PackageResolver& resolver) {

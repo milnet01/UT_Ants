@@ -68,6 +68,8 @@ struct PivotSpace {
 void wearBrushPolygonTextures(const upkg::Package& map, upkg::Model& model);
 
 /// One mover's shape, by SS 4.4 and SS 4.5, from its Model already read.
+/// Nothing on it sways (UTA-0055 SS 4.1): `lookup`'s cloth and water marks
+/// are ignored.
 ///
 /// buildGeometry's refusal comes back with its own code, naming the actor
 /// (INV-9); a MainScale with a zero component is MalformedData, naming it.

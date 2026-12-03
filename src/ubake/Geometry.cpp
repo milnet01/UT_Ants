@@ -448,7 +448,15 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
         UTA_CHECK(drawing.draw(n, std::move(points)));
     }
     // UTA-0109 SS 4.6: a recipe's covers, each drawn as its node's surface.
-    for (const Cover& cover : covers) UTA_CHECK(drawing.draw(cover.node, cover.points));
+    // Hide.cpp gives only nodes it checked; another caller may not.
+    for (const Cover& cover : covers) {
+        if (cover.node >= model.nodes.size())
+            return fail(ErrorCode::MalformedData, "a cover names node " + std::to_string(cover.node) + ", past the Model's "
+                                                      + std::to_string(model.nodes.size()) + " nodes");
+        const std::int32_t iSurf = model.nodes[cover.node].iSurf;
+        if (!within(iSurf, model.surfs.size())) return refuse(cover.node, "iSurf", iSurf, model.surfs.size(), "surfs");
+        UTA_CHECK(drawing.draw(cover.node, cover.points));
+    }
     std::vector<Drawn>& drawn = drawing.drawn;
     const std::vector<SwayPolygon>& swaying = drawing.swaying;
     FanTotals& totals = drawing.totals;
@@ -457,8 +465,12 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
     // each corner weighted. One the budget left whole keeps its corners.
     const SwaySlicing slicing = sliceSway(swaying);
     if (sway != nullptr)
-        *sway = SwayReport{slicing.waterSlice, slicing.waterStill, slicing.clothStill, slicing.vertices,
-                           slicing.clothVertices};
+        *sway = SwayReport{.waterSlice = slicing.waterSlice,
+                           .clothSlice = slicing.clothSlice,
+                           .waterStill = slicing.waterStill,
+                           .clothStill = slicing.clothStill,
+                           .vertices = slicing.vertices,
+                           .clothVertices = slicing.clothVertices};
     for (Drawn& node : drawn) {
         if (node.sway == SIZE_MAX || slicing.pieces[node.sway].empty()) continue;
         totals.remove(node.corners.size()); // its pieces are drawn instead

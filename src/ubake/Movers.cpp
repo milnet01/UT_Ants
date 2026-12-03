@@ -11,6 +11,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -226,8 +227,19 @@ Result<ubundle::MoverShape> buildMover(const MoverSite& mover, const upkg::Model
     // SS 4.5 step 1.
     // A count of 1 leaves every vertex in zone 0: a mover's own Model has no
     // zones, and the bake gives its vertices the zone it is placed in
-    // (UTA-0156 SS 4.3).
-    auto built = buildGeometry(model, lookup, 1);
+    // (UTA-0156 SS 4.3). UTA-0055 SS 4.1: a mover's surfaces are None, so
+    // each material is worn with its cloth and water marks cleared, and
+    // nothing is sliced or spends the map's sway budget.
+    std::map<std::pair<std::int64_t, bool>, SurfaceMaterial> worn;
+    const MaterialLookup unswaying = [&](upkg::ObjectReference texture, bool masked) -> const SurfaceMaterial* {
+        const SurfaceMaterial* made = lookup(texture, masked);
+        if (made == nullptr) return nullptr;
+        SurfaceMaterial& kept = worn.try_emplace({texture.raw(), masked}, *made).first->second;
+        kept.cloth = false;
+        kept.water = false;
+        return &kept;
+    };
+    auto built = buildGeometry(model, unswaying, 1);
     if (!built.has_value()) return std::unexpected(built.error().withContext(where));
 
     ubundle::MoverShape shape;
@@ -258,12 +270,9 @@ Result<ubundle::MoverShape> buildMover(const MoverSite& mover, const upkg::Model
 
     // Step 4.
     // A part that is not finite reads as 0 for the location and 1 for the
-    // scale, as Zones.cpp's vectorOf reads one: UTA-0217 guarded MainScale
-    // and PrePivot, and these are the same actor's file data (review-code
-    // 2026-10-15).
-    shape.location = vectorNamed("location", actor, actorClass);
-    for (float& part : shape.location)
-        if (!std::isfinite(part)) part = 0;
+    // scale: UTA-0217 guarded MainScale and PrePivot, and these are the same
+    // actor's file data (review-code 2026-10-15).
+    shape.location = detail::finiteVector("location", actor.properties, actorClass.defaults);
     if (const PropertyRecord* rotation = resolved("rotation", ValueKind::Rotator, actor, actorClass))
         shape.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
     Vec3 postScale = scaleNamed("postscale", actor, actorClass);

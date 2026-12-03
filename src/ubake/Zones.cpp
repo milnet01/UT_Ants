@@ -58,13 +58,7 @@ float speedOf(std::string_view name, const ubundle::ActorPlacement& actor, const
 /// ZONE's refusal of a tint that is not finite is never reached from a map.
 std::array<float, 3> vectorOf(std::string_view name, const ubundle::ActorPlacement& actor,
                               const ubundle::ActorClass& actorClass) {
-    const ubundle::PropertyRecord* record =
-        detail::resolvedRecord(name, ubundle::ValueKind::Vector, actor.properties, actorClass.defaults);
-    if (record == nullptr) return {};
-    std::array<float, 3> value = std::get<std::array<float, 3>>(record->value);
-    for (float& part : value)
-        if (!std::isfinite(part)) part = 0;
-    return value;
+    return detail::finiteVector(name, actor.properties, actorClass.defaults);
 }
 
 ubundle::Zone zoneOf(const ubundle::Placements& placements, const ubundle::ActorPlacement* actor) {

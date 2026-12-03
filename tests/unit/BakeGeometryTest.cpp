@@ -711,3 +711,43 @@ TEST_CASE("UTA-0055 INV-3: a material that is neither cloth nor water is drawn a
     Stub stub;
     still(built(scene, stub));
 }
+
+TEST_CASE("UTA-0055 SS 4.2: the sway report names the cloth spacing", "[ubake][geom][sway]") {
+    // One two-sided cloth square, well inside the budget: cut at 32 units.
+    Scene scene;
+    scene.add(square(0), PF_TWO_SIDED);
+    Stub stub;
+    stub.cloth = true;
+    uta::ubake::SwayReport report;
+    report.clothSlice = -1;
+    const auto geometry = buildGeometry(scene.model, stub.lookup(), ZONES, {}, &report);
+    REQUIRE(geometry.has_value());
+    CHECK(report.clothSlice == 32.0);
+    CHECK(report.waterSlice == 32.0);
+}
+
+TEST_CASE("a cover naming a node past the Model's nodes is refused", "[ubake][geom]") {
+    Scene scene;
+    scene.add(square(0));
+    const std::vector<uta::ubake::Cover> covers{uta::ubake::Cover{1, {{0, 0, 0}, {64, 0, 0}, {64, 64, 0}}}};
+    Stub stub;
+    const auto geometry = buildGeometry(scene.model, stub.lookup(), ZONES, {}, nullptr, nullptr, covers);
+    REQUIRE_FALSE(geometry.has_value());
+    CHECK(geometry.error().code() == ErrorCode::MalformedData);
+    CHECK(geometry.error().message().find("cover names node 1") != std::string_view::npos);
+}
+
+TEST_CASE("a cover on a node whose surface leaves the Model's surfs is refused", "[ubake][geom]") {
+    // Node 1 has two vertices, so the node loop checks nothing of it; its
+    // iSurf is past the one surface.
+    Scene scene;
+    scene.add(square(0));
+    const std::size_t thin = scene.add({at(0, 0, 0), at(64, 0, 0)});
+    scene.model.nodes[thin].iSurf = 99;
+    const std::vector<uta::ubake::Cover> covers{uta::ubake::Cover{thin, {{0, 0, 0}, {64, 0, 0}, {64, 64, 0}}}};
+    Stub stub;
+    const auto geometry = buildGeometry(scene.model, stub.lookup(), ZONES, {}, nullptr, nullptr, covers);
+    REQUIRE_FALSE(geometry.has_value());
+    CHECK(geometry.error().code() == ErrorCode::MalformedData);
+    CHECK(geometry.error().message().find("node 1 names iSurf 99") != std::string_view::npos);
+}
