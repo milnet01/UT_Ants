@@ -109,6 +109,38 @@ fi
 expect 2 "an ut-origin that does not exist checks nothing and fails" \
     --origin-tool "$WORK/no-such-ut-origin"
 
+# UTA-0540: every commit a push carries is published, not only its tip. A
+# derived file added in one commit and removed in the next is in the history
+# the push makes public, though the tip's index no longer holds it.
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m base
+base=$(git -C "$repo" rev-parse HEAD)
+printf 'x' | stage maps/DM-Leak.unr
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m leak
+unstage maps/DM-Leak.unr
+header 0 | stage maps/passing.utab
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m bundle
+unstage maps/passing.utab
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m clean
+tip=$(git -C "$repo" rev-parse HEAD)
+refs="refs/heads/main $tip refs/heads/main $base"
+expect 0 "without the pushed refs the guard reads the index alone"
+if ! grep -q 'history NOT RUN' "$WORK/out"; then
+    printf 'FAIL: the guard did not say the pushed history was not read\n' >&2
+    failures=$((failures + 1))
+fi
+ANTS_PUSH_REFS=$refs expect 1 "a derived file a pushed commit added and a later one removed is refused" \
+    --origin-tool "$TOOL"
+for want in 'DM-Leak.unr' 'passing.utab'; do
+    if ! grep -q "$want" "$WORK/out"; then
+        printf 'FAIL: the history check did not name %s\n' "$want" >&2
+        failures=$((failures + 1))
+    fi
+done
+ANTS_PUSH_REFS="refs/heads/main $tip refs/heads/main $(git -C "$repo" rev-parse HEAD~1)" \
+    expect 0 "a push holding none of those commits passes" --origin-tool "$TOOL"
+ANTS_PUSH_REFS="refs/heads/main $tip refs/heads/main 0000000000000000000000000000000000000000" \
+    expect 1 "a new branch's every commit is read" --origin-tool "$TOOL"
+
 if [[ $failures -gt 0 ]]; then
     printf '%d case(s) failed\n' "$failures" >&2
     exit 1

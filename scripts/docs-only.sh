@@ -23,7 +23,9 @@ IFS='|' read -r -a nevers <<<"$never"
 IFS='|' read -r -a globs <<<"$docs"
 
 seen=0
-while IFS= read -r path; do
+# "|| [[ -n $path ]]": read fails on a last line with no newline, and that
+# line would otherwise never be checked (UTA-0540).
+while IFS= read -r path || [[ -n $path ]]; do
     [[ -z $path ]] && continue
     seen=$((seen + 1))
     for n in "${nevers[@]}"; do

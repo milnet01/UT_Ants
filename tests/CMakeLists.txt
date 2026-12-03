@@ -248,6 +248,12 @@ if(TARGET ut-origin)
     set_tests_properties("${uta_guard_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
 
+# UTA-0540: the documentation-only check never passes a code change as docs.
+add_test(NAME "UTA-0540: docs-only.sh never classes a code change as documentation"
+         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/guard/docs-only-test.sh" "${PROJECT_SOURCE_DIR}")
+set_tests_properties("UTA-0540: docs-only.sh never classes a code change as documentation"
+                     PROPERTIES LABELS "unit" TIMEOUT 60)
+
 # UTA-0065 INV-6 to INV-10: the unattended-run driver, against a fake game.
 # Registered where there is a Python: the local gate's Windows account has
 # none, and the driver itself runs only where Weston does. GitHub's legs all

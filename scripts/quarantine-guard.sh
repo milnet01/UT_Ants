@@ -10,8 +10,15 @@
 # WHAT IT LOOKS AT. The INDEX -- tracked and staged paths -- and never the
 # working tree. The working tree holds the player's own install under
 # content/ut99/, so a guard scanning it would refuse every push on this
-# machine. Under the pre-push hook the index is the pushed commit's tree, so
-# looking at the index IS looking at what is about to be published.
+# machine. Under the pre-push hook the index is the pushed commit's tree.
+#
+# AND EVERY PUSHED COMMIT (UTA-0540). A push publishes its whole history, not
+# only its tip: a file one commit adds and a later one removes is public all
+# the same. The machine-wide pre-push hook passes the pushed refs in
+# ANTS_PUSH_REFS (one "<local ref> <local sha> <remote ref> <remote sha>"
+# line each); every path each new commit adds or changes is checked as the
+# index is. Without that variable the history is not read, and the guard says
+# so.
 #
 # THE THIRD CHECK needs a built tool. No tracked .utab outside content/ may
 # carry an origin other than `authored` (design rule 15), and each bundle's
@@ -75,14 +82,19 @@ mapfile -d '' -t TRACKED < <(git ls-files -z --cached)
 shopt -s nocasematch
 
 violations=()
+# Each bundle as the git object holding its bytes: ":path" for the index,
+# "<commit>:path" for a pushed commit.
 bundles=()
 
-for path in "${TRACKED[@]}"; do
+# $1 the path, $2 the object naming its bytes, $3 where it was seen (empty for
+# the index).
+check_path() {
+    local path=$1 object=$2 where=${3:+ (in $3)}
     # Check 1: nothing under content/. Everything derived from the install
     # lives there (rule 15), so the directory is the quarantine boundary.
     if [[ $path == content/* ]]; then
-        violations+=("$path — under content/, which is never committed (design rule 15)")
-        continue
+        violations+=("$path$where — under content/, which is never committed (design rule 15)")
+        return
     fi
 
     # Check 2: no Unreal asset extension, anywhere in the tree. Rule 15 puts
@@ -90,16 +102,50 @@ for path in "${TRACKED[@]}"; do
     for ext in "${EXTENSIONS[@]}"; do
         # shellcheck disable=SC2053  # the right-hand side is a glob on purpose
         if [[ $path == $ext ]]; then
-            violations+=("$path — matches $ext, a quarantined format (ADR-0003)")
+            violations+=("$path$where — matches $ext, a quarantined format (ADR-0003)")
             break
         fi
     done
 
     # Check 3 reads these below. content/ is already refused by check 1.
     if [[ $path == *.utab ]]; then
-        bundles+=("$path")
+        bundles+=("$object")
     fi
+}
+
+for path in "${TRACKED[@]}"; do
+    check_path "$path" ":$path" ""
 done
+
+ZERO=0000000000000000000000000000000000000000
+commits_read=0
+if [[ -z ${ANTS_PUSH_REFS+set} ]]; then
+    history_note="history NOT RUN: no ANTS_PUSH_REFS, so only the index was read"
+else
+    while read -r _ local_sha _ remote_sha; do
+        [[ -z ${local_sha:-} || $local_sha == "$ZERO" ]] && continue
+        # A remote tip this clone lacks, or a new branch, has no "since": read
+        # every commit no remote already holds.
+        if [[ $remote_sha != "$ZERO" ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+            range=("$local_sha" "^$remote_sha")
+        else
+            range=("$local_sha" --not --remotes)
+        fi
+        if ! mapfile -t commits < <(git rev-list "${range[@]}"); then
+            printf 'quarantine-guard: the pushed commits of %s could not be listed, so NOTHING WAS CHECKED.\n' \
+                "$local_sha" >&2
+            exit 2
+        fi
+        for commit in "${commits[@]}"; do
+            commits_read=$((commits_read + 1))
+            # -m: a merge's paths against each parent; --root: a first commit's.
+            while IFS= read -r -d '' path; do
+                check_path "$path" "$commit:$path" "${commit:0:12}"
+            done < <(git diff-tree -r -m --root --no-commit-id --name-only --no-renames --diff-filter=d -z "$commit")
+        done
+    done <<<"$ANTS_PUSH_REFS"
+    history_note="$commits_read pushed commit(s) read"
+fi
 
 # Check 3: a bundle outside content/ is published only if it is authored.
 if [[ -z $ORIGIN_TOOL ]]; then
@@ -112,13 +158,13 @@ else
     blob=$(mktemp)
     reason=$(mktemp)
     trap 'rm -f "$blob" "$reason"' EXIT
-    for path in "${bundles[@]}"; do
-        # The STAGED bytes -- ":path" names the index entry -- because the
-        # index is what is about to be published, not the working tree.
-        git cat-file blob ":$path" >"$blob"
+    for object in "${bundles[@]}"; do
+        # The STAGED or COMMITTED bytes, never the working tree's: those are
+        # what is about to be published.
+        git cat-file blob "$object" >"$blob"
         if ! verdict=$("$ORIGIN_TOOL" "$blob" 2>"$reason"); then
             why=$(<"$reason")
-            violations+=("$path — origin is ${verdict:-unreadable}${why:+ ($why)}; outside content/ a bundle must be authored (design rule 15)")
+            violations+=("$object — origin is ${verdict:-unreadable}${why:+ ($why)}; outside content/ a bundle must be authored (design rule 15)")
         fi
     done
     origin_note="${#bundles[@]} bundle(s) read for their origin"
@@ -131,5 +177,5 @@ if [[ ${#violations[@]} -gt 0 ]]; then
     exit 1
 fi
 
-printf 'quarantine-guard: %d tracked paths, none quarantined (%d extensions checked; %s).\n' \
-    "${#TRACKED[@]}" "${#EXTENSIONS[@]}" "$origin_note"
+printf 'quarantine-guard: %d tracked paths, none quarantined (%d extensions checked; %s; %s).\n' \
+    "${#TRACKED[@]}" "${#EXTENSIONS[@]}" "$origin_note" "$history_note"

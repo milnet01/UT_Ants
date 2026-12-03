@@ -119,7 +119,7 @@ jobs:
           mode=full
           if [[ $EVENT == push && $REF == refs/heads/* && -n $BEFORE && ! $BEFORE =~ ^0+$ ]] &&
             git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null &&
-            git diff --name-only "$BEFORE" "$AFTER" >"$RUNNER_TEMP/changed.txt" &&
+            git diff --name-only --no-renames "$BEFORE" "$AFTER" >"$RUNNER_TEMP/changed.txt" &&
             ./scripts/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
             mode=docs
           fi
