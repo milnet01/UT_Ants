@@ -151,11 +151,11 @@ inline constexpr double STICK_LOOK_RATE = 32768;
 /// What a player may tune. UTA-0120's menu sets these (user, 2026-11-10: the
 /// right stick's sensitivity beside the mouse's).
 struct Settings {
-    /// A stick's travel, 0 to 1, ignored around its centre so a resting stick
-    /// does not drift. The zone is round, so a diagonal starts where a
+    /// A stick's travel, 0 to 0.99, ignored around its centre so a resting
+    /// stick does not drift; a value outside reads as the nearest end. The zone is round, so a diagonal starts where a
     /// straight push does.
     float stickDeadZone = 0.2f;
-    /// A trigger's first stretch, likewise ignored.
+    /// A trigger's first stretch, likewise ignored and held to 0 to 0.99.
     float triggerDeadZone = 0.2f;
     /// The move grows in step with the stick past its dead zone...
     int moveCurve = 1;

@@ -13,8 +13,13 @@ std::size_t index(Action action) noexcept {
     return static_cast<std::size_t>(action);
 }
 
-/// How far past `zone` `travel` is, rescaled to run from 0 to 1.
+/// The widest dead zone honoured: at 1 no travel is left to rescale (UTA-0564).
+constexpr double MAX_DEAD_ZONE = 0.99;
+
+/// How far past `zone` `travel` is, rescaled to run from 0 to 1. The zone
+/// is first held to 0 to MAX_DEAD_ZONE.
 double pastDeadZone(double travel, double zone) noexcept {
+    zone = std::clamp(zone, 0.0, MAX_DEAD_ZONE);
     return std::clamp((travel - zone) / (1.0 - zone), 0.0, 1.0);
 }
 

@@ -254,3 +254,26 @@ TEST_CASE("UTA-0020 INV-9: the right stick points past its dead zone inside the 
     const std::vector<PadState> firstFurthest{PadState{.rightX = -1}, PadState{.rightX = 0.6f}};
     CHECK_THAT(input.frame({}, firstFurthest, 1).pointRight, WithinAbs(-1, 1e-6));
 }
+
+TEST_CASE("UTA-0564: a dead zone of one or more still gives a finite full push", "[uinput]") {
+    // At a zone of 1 the rescale divided 0 by 0, and NaN reached the frame.
+    const uta::uinput::Settings whole{.stickDeadZone = 1, .triggerDeadZone = 1};
+    const Frame full = padFrame(PadState{.leftX = 1, .rightX = 1, .rightTrigger = 1}, 1, whole);
+    CHECK_THAT(full.right, WithinAbs(1, 1e-6));
+    CHECK_THAT(full.up, WithinAbs(1, 1e-6));
+    CHECK_THAT(full.lookRight, WithinAbs(uta::uinput::STICK_LOOK_RATE, 1e-3));
+    CHECK_THAT(full.pointRight, WithinAbs(1, 1e-6));
+
+    // Past 1 the sign flipped, so a stick barely pushed moved in full.
+    const uta::uinput::Settings beyond{.stickDeadZone = 1.5f, .triggerDeadZone = 1.5f};
+    const Frame slight = padFrame(PadState{.leftX = 0.5f, .leftTrigger = 0.5f, .rightTrigger = 1}, 1, beyond);
+    CHECK(slight.right == 0);
+    CHECK_THAT(slight.up, WithinAbs(1, 1e-6)); // the half-pulled trigger still inside its zone
+}
+
+TEST_CASE("UTA-0564: a dead zone below zero reads as none", "[uinput]") {
+    const uta::uinput::Settings negative{.stickDeadZone = -0.5f, .triggerDeadZone = -0.5f};
+    const Frame half = padFrame(PadState{.leftX = 0.5f, .rightTrigger = 0.5f}, 1, negative);
+    CHECK_THAT(half.right, WithinAbs(0.5, 1e-6));
+    CHECK_THAT(half.up, WithinAbs(0.5, 1e-6));
+}
