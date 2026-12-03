@@ -122,6 +122,47 @@ TEST_CASE("UTA-0514: AddSpots lines round each coordinate, after the reached cou
     CHECK(addSpotsLines({}, 0) == "; reached 0 of 0\n");
 }
 
+TEST_CASE("UTA-0539: a map with no MonsterEnd gets its suspect spots; routing still refuses it",
+          "[paths][suspects]") {
+    // VD-04 (verify-delivery 2026-12-03): the pass took routing's need for an
+    // exit, so a map with none was refused, though a hole needs no exit.
+    using namespace uta::test::bake;
+    const TempDir dir;
+    const fs::path install = dir.path() / "install";
+    Packer engine;
+    engine.addClass("PlayerStart", engine.addClass("NavigationPoint"));
+    writeFile(install / "System" / "Core.u", tinyPackage("Object"));
+    writeFile(install / "System" / "Engine.u", engine.build());
+    MapBuilder map;
+    map.addActorOfClass("Engine", "PlayerStart", {vectorProperty("Location", 1, 2, 3)});
+    const fs::path file = install / "Maps" / "DM-Fixture.unr";
+    writeFile(file, map.build());
+    const fs::path outDir = dir.path() / "out";
+    const auto run = [](const std::vector<std::string>& args, std::string& out) {
+        const std::vector<std::string_view> views(args.begin(), args.end());
+        std::ostringstream o, e;
+        const int code = runCli(views, o, e);
+        out = o.str() + e.str();
+        return code;
+    };
+
+    std::string spots;
+    const int spotsCode =
+        run({"--install", install.string(), "--out", outDir.string(), "--suspect-spots", file.string()}, spots);
+    INFO(spots);
+    CHECK(spotsCode == 0);
+    CHECK(spots.find("{\"map\": \"DM-Fixture\", \"status\": \"written\"") != std::string::npos);
+    CHECK(fs::exists(outDir / "DM-Fixture.spots.ini"));
+
+    std::string routed;
+    const int routedCode = run({"--install", install.string(), "--out", outDir.string(), "--map-file",
+                                file.string(), "--group", "PARTITIONED"},
+                               routed);
+    INFO(routed);
+    CHECK(routedCode == 1);
+    CHECK(routed.find("no MonsterEnd") != std::string::npos);
+}
+
 TEST_CASE("UTA-0514: --suspect-spots refuses bad arguments and reports a missing map", "[paths][suspects]") {
     const auto run = [](const std::vector<std::string>& args, std::string* out = nullptr) {
         const std::vector<std::string_view> views(args.begin(), args.end());

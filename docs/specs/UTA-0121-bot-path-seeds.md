@@ -208,7 +208,9 @@ ut-paths --install <dir> --out <dir> --suspect-spots <file.unr> ...
   `AddSpots=(X=,Y=,Z=)` lines for UT_MonsterHunt's MHUndrawnProbe.
   `UTA-0516` orders them: cubes holding a spot a walk from the start
   reaches come first, shown by that spot, then most suspects first; a
-  `; reached N of M` comment line comes before them. Its summary is `<out>/ut-paths-spots.json`. Locked by
+  `; reached N of M` comment line comes before them. Its summary is `<out>/ut-paths-spots.json`.
+  **Amended by `UTA-0539`:** a map with no MonsterEnd still gets its spots,
+  since a hole needs no exit; a PlayerStart is still needed. Locked by
   `tests/unit/PathSuspectsTest.cpp`.
 - Standard output is one JSON object, as ut-bake's is, and the same object is
   written to `<out>/ut-paths-summary.json`, so a reader of the directory sees
@@ -789,7 +791,7 @@ class Md5 { /* add(std::span<const std::byte>), finish() -> std::array<std::byte
 | The map has no file at `<install>/Maps/<map>.unr` | It is skipped and named in the output; the run does not fail |
 | The map does not open or read | That map is refused with the reason; no file is written |
 | `buildCollision` refuses the level's `Model` | That map is refused, naming the node |
-| The map has no PlayerStart, or no MonsterEnd | That map is refused |
+| The map has no PlayerStart, or no MonsterEnd | That map is refused; `--suspect-spots` refuses only the first (`UTA-0539`) |
 | An exit is off the world (§ 4.6) | `offWorld` is true; it is searched like any other and keeps § 4.7's route. Its map is `EXIT_OFF_NET` by § 2 item 1's definition unless a second exit is near the network, so that route is `none` |
 | Neither the start nor any node of its part is on the walk graph | Every exit's route is `none`, and its `noRoute` is `startOffGraph` |
 | The level tree's points reach past ±32768 on X or Y | No column is laid past it (§ 4.5), so no spot stands there. A tree wholly past it has no spots, so the row above applies |

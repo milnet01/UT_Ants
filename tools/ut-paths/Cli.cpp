@@ -411,7 +411,8 @@ SpotsEntry runSuspects(const stdfs::path& install, std::optional<ubake::Install>
     const auto map = upkg::Package::open(*bytes);
     if (!map.has_value()) return refuse(std::string(map.error().message()));
     const std::string mapName = ubake::detail::mapNameOf(file);
-    const auto scene = sceneOf(*map, mapName, installed->resolver());
+    // A hole needs no exit, so a map with no MonsterEnd still gets its spots.
+    const auto scene = sceneOf(*map, mapName, installed->resolver(), Exits::Optional);
     if (!scene.has_value()) return refuse(std::string(scene.error().message()));
     // sceneOf read the model to build the tree and keeps only the tree, so
     // the render BSP is read again here; each step has already succeeded once.

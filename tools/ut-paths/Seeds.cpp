@@ -463,7 +463,7 @@ void writePoint(std::ostream& out, const Vec3& p) {
 } // namespace
 
 Result<Scene> sceneOf(const upkg::Package& map, std::string_view mapName,
-                      const upkg::PackageResolver& resolver) {
+                      const upkg::PackageResolver& resolver, Exits exits) {
     // The level and its tree, the network and the actors, as the bake reads them.
     UTA_TRY(const upkg::ExportEntry* const levelExport, ubake::detail::findLevel(map, mapName));
     UTA_TRY(const upkg::Level level, naming(upkg::readLevel(map, *levelExport), mapName));
@@ -503,7 +503,7 @@ Result<Scene> sceneOf(const upkg::Package& map, std::string_view mapName,
             scene.teleporters.push_back(locationOf(*actor, actorClass));
     }
     if (!started) return fail(ErrorCode::MalformedData, "reading " + std::string(mapName) + ": the map has no PlayerStart");
-    if (scene.exits.empty())
+    if (scene.exits.empty() && exits == Exits::Required)
         return fail(ErrorCode::MalformedData, "reading " + std::string(mapName) + ": the map has no MonsterEnd");
 
     // The network, each node at its actor's Location. A navigation point that

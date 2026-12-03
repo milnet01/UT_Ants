@@ -53,11 +53,16 @@ struct Proposal {
     std::vector<NoRoute> noRoutes; ///< one per exit, in `Scene::exits` order
 };
 
+/// Whether sceneOf refuses a map with no MonsterEnd: routing needs an exit,
+/// the suspect-spots pass does not (UTA-0539).
+enum class Exits { Required, Optional };
+
 /// SS 4.6, and SS 4.7's movers, from a map whose Level and Model the bake
 /// would read. The bake's own refusals come back as it gives them;
-/// MalformedData, naming the map, when it has no PlayerStart or no MonsterEnd.
+/// MalformedData, naming the map, when it has no PlayerStart, or no
+/// MonsterEnd where `exits` requires one.
 [[nodiscard]] Result<Scene> sceneOf(const upkg::Package& map, std::string_view mapName,
-                                    const upkg::PackageResolver& resolver);
+                                    const upkg::PackageResolver& resolver, Exits exits = Exits::Required);
 
 /// `partitioned` is whether the map's census group is PARTITIONED (SS 4.7).
 [[nodiscard]] Proposal propose(const Scene& scene, bool partitioned);

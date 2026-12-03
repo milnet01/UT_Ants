@@ -10,9 +10,13 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <exception>
+#include <functional>
 #include <limits>
+#include <mutex>
 #include <numbers>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace uta::paths {
@@ -97,6 +101,40 @@ bool stepsBetween(const CollisionTree& tree, const Spot& a, const Spot& b) {
 
 /// SS 4.5's join: within a step, along one plane, or up a staircase, and the
 /// three segments between them clear.
+/// UTA-0539: the first exception one parallelFor's bodies throw, so walkGraph's
+/// own exception carries its text, not only that something threw.
+class FirstThrow {
+public:
+    /// `body`, keeping what it throws before passing it on to parallelFor.
+    std::function<void(std::size_t)> watching(std::function<void(std::size_t)> body) {
+        return [this, body = std::move(body)](std::size_t i) {
+            try {
+                body(i);
+            } catch (...) {
+                const std::lock_guard lock(mutex_);
+                if (!first_) first_ = std::current_exception();
+                throw;
+            }
+        };
+    }
+
+    /// `what`, then the first body's message.
+    [[noreturn]] void raise(const std::string& what) const {
+        std::string why = "not a std::exception";
+        try {
+            if (first_) std::rethrow_exception(first_);
+        } catch (const std::exception& thrown) {
+            why = thrown.what();
+        } catch (...) {
+        }
+        throw std::runtime_error(what + ": " + why);
+    }
+
+private:
+    std::mutex mutex_;
+    std::exception_ptr first_;
+};
+
 bool joins(const CollisionTree& tree, const Spot& a, const Spot& b) {
     if (std::abs(a.centre.z - b.centre.z) > STEP && !onePlane(a, b) && !stepsBetween(tree, a, b)) return false;
     for (const double height : HEIGHTS) {
@@ -154,7 +192,8 @@ WalkGraph walkGraph(const CollisionTree& tree) {
         const std::size_t count = std::min(BATCH, columnCount - first);
         std::vector<std::vector<Spot>> byColumn(count);
         std::vector<std::vector<std::uint32_t>> rowCounts(count);
-        const std::size_t failures = jobs.parallelFor(count, [&](std::size_t i) {
+        FirstThrow thrown;
+        const std::size_t failures = jobs.parallelFor(count, thrown.watching([&](std::size_t i) {
             const auto column = static_cast<std::int32_t>(first + i);
             rowCounts[i].reserve(static_cast<std::size_t>(graph.rows));
             for (std::int32_t row = 0; row < graph.rows; ++row) {
@@ -163,8 +202,8 @@ WalkGraph walkGraph(const CollisionTree& tree) {
                           column, row, byColumn[i]);
                 rowCounts[i].push_back(static_cast<std::uint32_t>(byColumn[i].size() - before));
             }
-        });
-        if (failures != 0) throw std::runtime_error("walkGraph: a column scan threw");
+        }));
+        if (failures != 0) thrown.raise("walkGraph: a column scan threw");
         for (std::size_t i = 0; i < count; ++i) {
             // Each cell starts where the spots before it end.
             auto at = static_cast<std::uint32_t>(graph.spots.size());
@@ -189,7 +228,8 @@ WalkGraph walkGraph(const CollisionTree& tree) {
     for (std::size_t first = 0; first < chunkCount; first += BATCH) {
         const std::size_t count = std::min(BATCH, chunkCount - first);
         std::vector<std::vector<std::pair<std::uint32_t, std::uint32_t>>> found(count);
-        const std::size_t failures = jobs.parallelFor(count, [&](std::size_t i) {
+        FirstThrow thrown;
+        const std::size_t failures = jobs.parallelFor(count, thrown.watching([&](std::size_t i) {
             const std::size_t begin = (first + i) * CHUNK;
             const std::size_t end = std::min(begin + CHUNK, graph.spots.size());
             for (std::size_t a = begin; a < end; ++a) {
@@ -201,8 +241,8 @@ WalkGraph walkGraph(const CollisionTree& tree) {
                             found[i].emplace_back(static_cast<std::uint32_t>(a), b);
                 }
             }
-        });
-        if (failures != 0) throw std::runtime_error("walkGraph: a join test threw");
+        }));
+        if (failures != 0) thrown.raise("walkGraph: a join test threw");
         for (const auto& chunk : found)
             for (const auto& [a, b] : chunk) {
                 graph.joins[a].push_back(b);
