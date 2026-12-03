@@ -82,9 +82,9 @@ SUBJECT = {
          '                    "origin byte " + std::to_string(origin) + " is not 0 or 1");',
          "    // removed"),
         ("INV-12", "the kind range check is removed", "src/ubundle/Bundle.cpp",
-         "    if (kind > static_cast<std::uint8_t>(BundleKind::Character))\n"
+         "    if (kind > static_cast<std::uint8_t>(BundleKind::Sounds))\n"
          "        return fail(ErrorCode::MalformedData,\n"
-         '                    "kind byte " + std::to_string(kind) + " is not 0 or 1");',
+         '                    "kind byte " + std::to_string(kind) + " is not 0, 1 or 2");',
          "    // removed"),
         ("INV-12", "the header's reserved check is removed", "src/ubundle/Bundle.cpp",
          "    if (reserved != 0)\n"
@@ -93,16 +93,15 @@ SUBJECT = {
 
         # -- SS 4.4: the section table. INV-11, but for the compression byte (INV-12).
         ("INV-12", "the compression check is removed", "src/ubundle/Bundle.cpp",
-         "        if (compression != 0)", "        if (compression == 0xFFU)"),
+         "    if (compression != 0)", "    if (compression == 0xFFU)"),
         ("INV-11", "a descriptor's reserved check is removed", "src/ubundle/Bundle.cpp",
-         "            if (reserved != 0)\n"
-         "                return fail(ErrorCode::MalformedData,\n"
-         '                            "a section descriptor\'s reserved field is not zero");',
-         "            (void)reserved;"),
+         "        if (reserved != 0)\n"
+         '            return fail(ErrorCode::MalformedData, "a section descriptor\'s reserved field is not zero");',
+         "        (void)reserved;"),
         ("INV-11", "an unknown section id is reinterpreted rather than refused", "src/ubundle/Bundle.cpp",
-         "        if (!knownId(descriptor.id))\n"
-         '            return fail(ErrorCode::MalformedData, "a section id is not defined in this version");',
-         "        if (!knownId(descriptor.id)) { descriptor.id = ID_WIRG; }"),
+         "    if (!knownId(descriptor.id))\n"
+         '        return fail(ErrorCode::MalformedData, "a section id is not defined in this version");',
+         "    if (!knownId(descriptor.id)) { descriptor.id = ID_WIRG; }"),
         ("INV-11", "the duplicate-id check is removed", "src/ubundle/Bundle.cpp",
          "            if (descriptors[i].id == descriptors[j].id)\n"
          '                return fail(ErrorCode::MalformedData, "a section id appears twice");',

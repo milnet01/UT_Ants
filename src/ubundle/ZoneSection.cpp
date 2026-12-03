@@ -14,7 +14,8 @@ namespace {
 
 /// UTA-0156 SS 4.1's three u8, then UTA-0015's fog flag, then UTA-0276's two
 /// pan speeds, then UTA-0215's water flag, view fog and view flash, then
-/// UTA-0493's pain flag and damage per second.
+/// UTA-0493's pain flag and damage per second. scripts/map-analyser.py's
+/// ZONE_SIZE copies it.
 constexpr std::uint64_t ZONE_ENTRY = 34;
 
 [[nodiscard]] Result<Zone> readZone(Cursor& cursor) {

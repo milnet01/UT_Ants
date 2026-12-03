@@ -181,16 +181,22 @@ def reconcile(subject, results, asan):
     # A declared survivor this run KILLED: the declaration is stale, and "the
     # survivors are exactly the declared ones" is false (UTA-0222).
     probed = {label for _, label in results}
+    # Only KILLED: a declared survivor that did not apply or build is broken,
+    # and says nothing about whether a test grades it.
+    killed = {label for s, label in results if s == "KILLED"}
     stale = [label for label in expected
-             if label in probed and label not in survived and (asan or label not in asan_only)]
+             if label in killed and (asan or label not in asan_only)]
     return expected, survived, broken, unexplained, stale
 
 
 def main():
-    # A SIGTERM (a killed push, a timeout) must still run probe's finally, or
-    # the mutated source is left in the tree (UTA-0222). SystemExit unwinds
-    # through it the way Ctrl-C's KeyboardInterrupt already did.
+    # A SIGTERM (a killed push, a timeout) or a SIGHUP (a closed terminal, a
+    # dropped SSH link) must still run probe's finally, or the mutated source
+    # is left in the tree (UTA-0222, UTA-0558). SystemExit unwinds through it
+    # the way Ctrl-C's KeyboardInterrupt already did. Windows has no SIGHUP.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("subject", choices=sorted(SUBJECTS))

@@ -289,6 +289,10 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME "${uta_original_rule}"
              COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/original_game_tools_test.py")
     set_tests_properties("${uta_original_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
+    set(uta_dev_scripts_rule "UTA-0558: map-analyser and mutation-probe agree with the code they read")
+    add_test(NAME "${uta_dev_scripts_rule}"
+             COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/dev_scripts_test.py")
+    set_tests_properties("${uta_dev_scripts_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 else()
     message(STATUS "No Python 3: the ut-tour driver's test (UTA-0065) is not registered")
 endif()
