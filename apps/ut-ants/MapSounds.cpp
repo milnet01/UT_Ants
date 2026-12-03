@@ -22,6 +22,9 @@ constexpr std::uint8_t DEFAULT_PITCH = 64;
 /// The sound properties one list holds, each null where it holds none.
 struct Sound {
     const std::string* path = nullptr;
+    /// The list stores AmbientSound, even as no object: then it names no
+    /// sound, and hides the class's (spec INV-6).
+    bool pathSet = false;
     const std::array<float, 3>* location = nullptr;
     const std::uint8_t* radius = nullptr;
     const std::uint8_t* volume = nullptr;
@@ -29,7 +32,7 @@ struct Sound {
 
     /// `over`'s values where it has them, else these.
     [[nodiscard]] Sound under(const Sound& over) const noexcept {
-        return {over.path ? over.path : path, over.location ? over.location : location,
+        return {over.pathSet ? over.path : path, over.pathSet || pathSet, over.location ? over.location : location,
                 over.radius ? over.radius : radius, over.volume ? over.volume : volume,
                 over.pitch ? over.pitch : pitch};
     }
@@ -41,6 +44,7 @@ Sound soundOf(const std::vector<ubundle::PropertyRecord>& properties) {
         if (property.arrayIndex != 0) continue;
         const std::string name = asciiFolded(property.name); // stored as spelled in the map
         if (name == "ambientsound") {
+            sound.pathSet = true;
             if (property.kind == ubundle::ValueKind::Object) sound.path = std::get_if<std::string>(&property.value);
         } else if (name == "location") {
             sound.location = std::get_if<std::array<float, 3>>(&property.value);

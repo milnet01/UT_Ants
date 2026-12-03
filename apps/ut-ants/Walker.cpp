@@ -124,6 +124,7 @@ void Walker::comeBackAt(const Spawn& at) {
     game_.bodies[0] = armed(at);
     yaw_ = at.yaw;
     pitch_ = 0;
+    tip_ = 0; // a take-off's tip does not follow the body to its new place
     previous_ = game_.bodies[0].move; // the view jumps, as at a teleporter
     eyeHeight_ = previousEyeHeight_ = EYE_HEIGHT;
     zoomLevel_ = 0;
@@ -143,6 +144,7 @@ void Walker::placeEye(std::array<double, 3> location, double pitch, double yaw) 
                                   .physics = uworld::Physics::Falling};
     pitch_ = pitch;
     yaw_ = yaw;
+    tip_ = 0; // so `where` reads back the pitch given here
     previous_ = self.move; // no blend from the old place
     eyeHeight_ = previousEyeHeight_ = EYE_HEIGHT;
     zoomLevel_ = 0;

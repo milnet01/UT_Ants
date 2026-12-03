@@ -7,10 +7,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <format>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -142,6 +144,30 @@ TEST_CASE("UTA-0067 INV-4: wait holds the script", "[client][console]") {
     CHECK(target.calls == std::vector<std::string>{"fps on", "fps off", "flashlight on"});
     CHECK(out.str() == "ok fps: on\nok wait: 2 frames\nok fps: off\nok flashlight: on\n");
     CHECK_FALSE(script.failed());
+}
+
+TEST_CASE("UTA-0552: a streamed line is kept to one byte past the cap", "[client][console]") {
+    using uta::client::MAX_COMMAND_LINE;
+    // A line far past the cap, between a blank line and a last line with no end.
+    std::istringstream in("fps on\n\nfps " + std::string(100000, 'x') + "\nfps off");
+    const auto feed = uta::client::streamFeed(in);
+    std::vector<std::string> lines;
+    for (int tries = 0; !feed->finished() && tries < 10000; ++tries) {
+        if (auto line = feed->next())
+            lines.push_back(std::move(*line));
+        else
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(lines.size() == 4);
+    CHECK(lines[0] == "fps on");
+    CHECK(lines[1].empty());
+    CHECK(lines[2].size() == MAX_COMMAND_LINE + 1);
+    CHECK(lines[3] == "fps off");
+    // Cut one byte past the cap, the line is still refused as too long.
+    const Registry registry = uta::client::buildCommands();
+    FakeTarget target;
+    CHECK(replyLine(registry, lines[2], target) == "error fps: the line is too long");
+    CHECK(target.calls.empty());
 }
 
 TEST_CASE("UTA-0067 INV-5: a script's error fails the run", "[client][console]") {

@@ -197,10 +197,13 @@ static_assert(int(uta::uinput::Key::A) == SDL_SCANCODE_A && int(uta::uinput::Key
               int(uta::uinput::Key::N6) == SDL_SCANCODE_6 && int(uta::uinput::Key::N7) == SDL_SCANCODE_7 &&
               int(uta::uinput::Key::N8) == SDL_SCANCODE_8 && int(uta::uinput::Key::N9) == SDL_SCANCODE_9 &&
               int(uta::uinput::Key::N0) == SDL_SCANCODE_0 &&
+              int(uta::uinput::Key::Return) == SDL_SCANCODE_RETURN &&
               int(uta::uinput::Key::Escape) == SDL_SCANCODE_ESCAPE &&
+              int(uta::uinput::Key::Backspace) == SDL_SCANCODE_BACKSPACE &&
               int(uta::uinput::Key::Space) == SDL_SCANCODE_SPACE &&
               int(uta::uinput::Key::LeftBracket) == SDL_SCANCODE_LEFTBRACKET &&
               int(uta::uinput::Key::RightBracket) == SDL_SCANCODE_RIGHTBRACKET &&
+              int(uta::uinput::Key::Grave) == SDL_SCANCODE_GRAVE &&
               int(uta::uinput::Key::F12) == SDL_SCANCODE_F12 &&
               int(uta::uinput::Key::LeftCtrl) == SDL_SCANCODE_LCTRL &&
               int(uta::uinput::Key::LeftShift) == SDL_SCANCODE_LSHIFT &&
@@ -533,7 +536,8 @@ Viewer::After Viewer::handle(const SDL_Event& event) {
     } else if (event.type == SDL_EVENT_TEXT_INPUT) {
         console.text(event.text.text);
     } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button < uta::uinput::PAD_BUTTON_COUNT) {
-        input.padButtonDown(static_cast<uta::uinput::PadButton>(event.gbutton.button));
+        // Open, the console takes a press as it takes a key: none reaches an action.
+        if (!console.isOpen()) input.padButtonDown(static_cast<uta::uinput::PadButton>(event.gbutton.button));
     } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
         gamepads.open(event.gdevice.which);
     } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
@@ -762,19 +766,23 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
             }
             std::cout.flush();
         }
-        if (script) script->frame(viewer.commands, target, std::cout);
+        // SS 4.3: a wait counts drawn frames, so a minimised window holds the script.
+        const bool minimised = (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0;
+        if (script && !minimised) script->frame(viewer.commands, target, std::cout);
 
         const Uint64 now = SDL_GetTicksNS();
         const double seconds = static_cast<double>(now - last) / 1e9;
         last = now;
         int keyCount = 0;
-        // SS 4.5: an open console holds every key, so nothing is read as held.
+        // SS 4.5: an open console holds every key and pad, so nothing is read as held.
         const bool* const keys = viewer.console.isOpen() ? nullptr : SDL_GetKeyboardState(&keyCount);
         uta::uinput::Frame input = viewer.input.frame(
-            std::span<const bool>(keys, static_cast<std::size_t>(keyCount)), viewer.gamepads.read(), seconds);
+            std::span<const bool>(keys, static_cast<std::size_t>(keyCount)),
+            viewer.console.isOpen() ? std::vector<uta::uinput::PadState>{} : viewer.gamepads.read(), seconds);
         if (!running || input.wasPressed(uta::uinput::Action::Quit)) break;
         viewer.act(input);
-        if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0) {
+        if (minimised) {
+            if (viewer.quitAsked) break; // a typed quit, with no frame to draw first
             SDL_Delay(10);
             last = SDL_GetTicksNS();
             continue;
@@ -890,6 +898,11 @@ int main(int argc, char** argv) {
                   << "\n";
         return EXIT_FAILED;
     }
+    // Before anything is applied to it, or loaded for it.
+    if (bundle->header.kind != uta::ubundle::BundleKind::Map) {
+        std::cerr << "ut-ants: " << uta::sanitised(options->bundle.string()) << " is not a map\n";
+        return EXIT_FAILED;
+    }
     // UTA-0277 SS 4.5: the player's answers about which pictures may move.
     for (const std::string& warning : uta::ubundle::applyTileAnswersFile(*bundle))
         std::cerr << "ut-ants: " << warning << "\n";
@@ -913,10 +926,6 @@ int main(int argc, char** argv) {
     // records it so a frame can be tied to the exact bundle that drew it.
     const std::string bundleHash = uta::client::bundleHashHex(*bytes);
     *bytes = {}; // the decoded bundle is all that is drawn from
-    if (bundle->header.kind != uta::ubundle::BundleKind::Map) {
-        std::cerr << "ut-ants: " << uta::sanitised(options->bundle.string()) << " is not a map\n";
-        return EXIT_FAILED;
-    }
 
     // UTA-0067 SS 6: an unreadable command file is a usage error, before any window.
     std::unique_ptr<LineFeed> commandFeed;

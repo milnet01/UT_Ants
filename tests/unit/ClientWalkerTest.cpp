@@ -254,6 +254,23 @@ TEST_CASE("UTA-0021 INV-6: each assist turns off alone") {
     CHECK(late.tip() == 0);
 }
 
+TEST_CASE("UTA-0552: a placed or spawned eye drops the take-off tip", "[client]") {
+    const auto world = shelfWorld();
+    auto set = uta::ugame::load(uta::ugame::shippedDirectory() / "stock.weapons");
+    REQUIRE(set.has_value());
+    Walker walker({-60, 0, 700}, 0, 0, {}, *set, {{{-60, 0, 700}, 0}});
+    walker.setAssists({});
+    for (int frame = 0; frame < 60; ++frame) walker.update({}, 1.0 / 60, world);
+    int n = 0;
+    while (walker.tip() < 5 && n < 170) walker.update(runFrame(n++), 1.0 / 85, world);
+    REQUIRE(walker.tip() >= 5);
+    // `goto` then `where` reads back the pitch it was given, with no tip left over.
+    SECTION("placed") { walker.placeEye({-60, 0, 700}, 0, 0); }
+    SECTION("spawned") { REQUIRE(walker.spawnAt(0)); }
+    CHECK(walker.tip() == 0);
+    CHECK(walker.view(90, 1920, 1080).rotation[0] == 0);
+}
+
 TEST_CASE("UTA-0022: the physical assists are off until set, each turning on its own rule", "[client]") {
     Walker walker({0, 0, 100}, 0, 0);
     const auto off = [](const uta::uworld::MoveRules& r) {

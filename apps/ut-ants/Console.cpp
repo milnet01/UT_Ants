@@ -235,6 +235,18 @@ private:
     std::size_t at_ = 0;
 };
 
+/// One line of `in` without its end, as std::getline reads one, but kept to
+/// `cap` bytes: the rest of a longer line is read and dropped, so a line that
+/// never ends cannot fill memory. False at the end with nothing read.
+bool readLine(std::istream& in, std::string& line, std::size_t cap) {
+    line.clear();
+    for (int c = in.get(); c != std::istream::traits_type::eof(); c = in.get()) {
+        if (c == '\n') return true;
+        if (line.size() < cap) line.push_back(static_cast<char>(c));
+    }
+    return !line.empty(); // a last line with no end; cap is never 0
+}
+
 /// What the reading thread and the frame share. The thread holds it too, so
 /// a feed dropped while the thread blocks leaves it nothing dangling.
 struct StreamState {
@@ -247,7 +259,8 @@ class StreamLines final : public LineFeed {
 public:
     explicit StreamLines(std::istream& in) : state_(std::make_shared<StreamState>()) {
         std::thread([state = state_, &in] {
-            for (std::string line; std::getline(in, line);) {
+            // One byte past the cap, so Registry::run still refuses it as too long.
+            for (std::string line; readLine(in, line, MAX_COMMAND_LINE + 1);) {
                 const std::scoped_lock hold(state->lock);
                 state->ready.push_back(std::move(line));
             }

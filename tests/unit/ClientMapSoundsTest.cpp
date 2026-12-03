@@ -126,6 +126,8 @@ TEST_CASE("UTA-0480 INV-6: an emitter is the actor's own values over its class's
         actor(7, 1, {sound("AmbientSound", "")}),              // cleared
         // A name that happens to spell a sound's path is not a sound.
         actor(8, 1, {{.name = "AmbientSound", .arrayIndex = 0, .kind = ValueKind::Name, .value = std::string("pkg.hum")}}),
+        // Nor where its class hums: the actor's own value still wins (UTA-0552).
+        actor(9, 0, {{.name = "AmbientSound", .arrayIndex = 0, .kind = ValueKind::Name, .value = std::string("pkg.hum")}}),
     };
 
     const EmitterScan scan = ambientEmitters(placements, bank);
