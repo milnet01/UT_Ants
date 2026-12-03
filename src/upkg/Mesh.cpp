@@ -250,6 +250,15 @@ Result<void> checkIndices(const LodMesh& mesh) {
         if (std::cmp_greater_equal(wedge.vertex, mesh.frameVerts))
             return std::unexpected(detail::malformed("a LodMesh wedge names vertex " + std::to_string(wedge.vertex)
                                                      + " of a frame's " + std::to_string(mesh.frameVerts)));
+    // A sequence's start and length are never negative (UTA-0532). Its end
+    // may pass AnimFrames: a stock mesh does (Botpack's grfinalgunM runs
+    // frames 18 to 20 of 19), so whoever reads a frame from a sequence checks
+    // it against AnimFrames, as ubake's props do.
+    for (const MeshSequence& sequence : mesh.sequences)
+        if (sequence.startFrame < 0 || sequence.frameCount < 0)
+            return std::unexpected(detail::malformed("a LodMesh sequence starts at frame "
+                                                     + std::to_string(sequence.startFrame) + " and runs "
+                                                     + std::to_string(sequence.frameCount)));
     return {};
 }
 

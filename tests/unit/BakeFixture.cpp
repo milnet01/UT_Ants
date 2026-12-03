@@ -559,11 +559,11 @@ std::vector<std::uint8_t> MapBuilder::lodMeshBytes(const MeshSpec& mesh, bool lo
             appendI32(mesh.materials[face.material].textureIndex);
         }
     }
-    appendIndex(out, 1); // AnimSeqs: "All", group None, frame 0, one frame, no notifies
+    appendIndex(out, 1); // AnimSeqs: "All", group None, its frames, no notifies
     appendIndex(out, packer_.name("All"));
     appendIndex(out, packer_.name("None"));
-    appendI32(0);
-    appendI32(1);
+    appendI32(mesh.sequenceStart);
+    appendI32(mesh.sequenceFrames);
     empty();
     appendFloat(30);
     lazyOffset();

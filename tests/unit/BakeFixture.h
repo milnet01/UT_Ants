@@ -162,6 +162,8 @@ struct MeshSpec {
     std::array<float, 3> scale{1, 1, 1};
     std::array<float, 3> origin{};
     std::array<std::int32_t, 3> rotOrigin{}; ///< pitch, yaw, roll
+    std::int32_t sequenceStart = 0;  ///< the "All" sequence's first frame
+    std::int32_t sequenceFrames = 1; ///< and how many it runs
 };
 
 /// A cube of side 32 about the mesh origin, wound so each face's

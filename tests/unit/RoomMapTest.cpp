@@ -150,6 +150,28 @@ TEST_CASE("a cyclic node graph terminates", "[umap]") {
     CHECK(roomAt(map, Point3{0.0F, 0.0F, 1.0F}) == NO_ROOM);
 }
 
+TEST_CASE("UTA-0532: a loop entered after a long path is caught, and a long path is not taken for one",
+          "[umap]") {
+    // The descent stops a loop as soon as it repeats, rather than after
+    // nodes.size() steps. Two guards on that: a long chain that ends in a leaf
+    // still resolves, and a loop of three behind a chain of ten is still a loop.
+    const auto chain = [](std::int32_t length, std::int32_t loopBackTo) {
+        RoomMap map = twoSidedMap();
+        map.nodes.clear();
+        for (std::int32_t i = 0; i < length; ++i) {
+            RoomMap::Node node;
+            node.normal = Point3{0.0F, 0.0F, 1.0F};
+            node.iFront = i + 1 < length ? i + 1 : loopBackTo;
+            node.iLeaf[0] = node.iLeaf[1] = 1;
+            map.nodes.push_back(node);
+        }
+        if (loopBackTo == INDEX_NONE) map.nodes.back().iLeaf[0] = map.nodes.back().iLeaf[1] = 0;
+        return map;
+    };
+    CHECK(roomAt(chain(40, INDEX_NONE), Point3{0.0F, 0.0F, 64.0F}) != NO_ROOM);
+    CHECK(roomAt(chain(13, 10), Point3{0.0F, 0.0F, 64.0F}) == NO_ROOM);
+}
+
 TEST_CASE("an out-of-range index resolves to no room", "[umap]") {
     // INV-3, the range half -- and it is a DIFFERENT failure from the cycle
     // above. An iteration counter stops a loop and does nothing about an

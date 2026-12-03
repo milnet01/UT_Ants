@@ -76,6 +76,38 @@ TEST_CASE("UTA-0341 INV-2: the reader reads a whole export and refuses any other
     CHECK_FALSE(uta::upkg::readLodMesh(*package, exportNamed(*package, "Skin")).has_value());
 }
 
+TEST_CASE("UTA-0532: a sequence with a negative start or length is refused", "[upkg][mesh]") {
+    // A negative start or length is never a frame. A sequence running past
+    // AnimFrames (the cube has one) is kept: a stock mesh holds one, and a
+    // reader of its frames checks each against AnimFrames.
+    MapBuilder map;
+    const std::int32_t texture = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    const auto withFrames = [&](std::string_view name, std::int32_t start, std::int32_t frames) {
+        MeshSpec cube = cubeMesh(texture);
+        cube.sequenceStart = start;
+        cube.sequenceFrames = frames;
+        map.addLodMesh(name, cube);
+    };
+    withFrames("Whole", 0, 1);
+    withFrames("Empty", 1, 0);
+    withFrames("Long", 0, 2);
+    withFrames("Late", 1, 1);
+    withFrames("Before", -1, 1);
+    withFrames("Negative", 0, -1);
+    withFrames("Wrapping", 1, 0x7FFFFFFF);
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+    for (const std::string_view good : {"Whole", "Empty", "Long", "Late", "Wrapping"}) {
+        INFO(good);
+        CHECK(uta::upkg::readLodMesh(*package, exportNamed(*package, good)).has_value());
+    }
+    for (const std::string_view bad : {"Before", "Negative"}) {
+        INFO(bad);
+        CHECK_FALSE(uta::upkg::readLodMesh(*package, exportNamed(*package, bad)).has_value());
+    }
+}
+
 TEST_CASE("UTA-0341 INV-14: a Mesh reads as the same faces as a LodMesh", "[upkg][mesh]") {
     // UTA-0450: the older class keeps its triangles in Tris.
     MapBuilder map;

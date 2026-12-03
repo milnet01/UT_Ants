@@ -33,7 +33,23 @@ namespace {
     // forever, a bad index reads memory that is not ours -- and a counter
     // catches only the first. INV-3 covers both. Both arrive from a file this
     // project did not write.
+    //
+    // The counter alone lets a cycle cost nodes.size() steps, and the room
+    // build asks once per lattice sample, so a crafted cycle hung the bake
+    // (UTA-0532). Brent's check stops it as soon as it repeats: `saved` is a
+    // node the walk passed, refreshed at each power of two, and arriving at it
+    // again is a loop. A descent that does not loop never meets it.
+    std::size_t saved = index;
+    std::size_t power = 1;
+    std::size_t sinceSaved = 0;
     for (std::size_t step = 0; step < map.nodes.size(); ++step) {
+        if (step > 0 && index == saved) return std::nullopt;
+        if (sinceSaved == power) {
+            saved = index;
+            power *= 2;
+            sinceSaved = 0;
+        }
+        ++sinceSaved;
         const RoomMap::Node& node = map.nodes[index];
 
         // The side of the plane, and the convention is the engine's own:
