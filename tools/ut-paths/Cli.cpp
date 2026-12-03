@@ -2,6 +2,7 @@
 // INV-9.
 
 #include "Cli.h"
+#include "core/Log.h"
 
 #include "Seeds.h"
 #include "Suspects.h"
@@ -160,7 +161,7 @@ std::vector<std::string_view> fields(std::string_view line) {
 std::optional<std::vector<Row>> readCensus(const stdfs::path& path, std::ostream& err) {
     const auto bytes = uta::fs::readFile(path);
     if (!bytes.has_value()) {
-        err << "ut-paths: the census does not read: " << bytes.error().message() << "\n";
+        err << "ut-paths: the census does not read: " << uta::sanitised(bytes.error().message()) << "\n";
         return std::nullopt;
     }
     const std::string text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
@@ -484,7 +485,7 @@ int runSuspectsCli(const Arguments& parsed, std::ostream& out, std::ostream& err
     const auto written = uta::fs::writeFileAtomically(
         outDir / "ut-paths-spots.json", std::as_bytes(std::span<const char>(summary.data(), summary.size())));
     if (!written.has_value()) {
-        err << "ut-paths: the summary was not written: " << written.error().message() << "\n";
+        err << "ut-paths: the summary was not written: " << uta::sanitised(written.error().message()) << "\n";
         return EXIT_FAILED;
     }
     const bool refused =
@@ -580,7 +581,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         outDir / "ut-paths-summary.json",
         std::as_bytes(std::span<const char>(summary.data(), summary.size())));
     if (!written.has_value()) {
-        err << "ut-paths: the summary was not written: " << written.error().message() << "\n";
+        err << "ut-paths: the summary was not written: " << uta::sanitised(written.error().message()) << "\n";
         return EXIT_FAILED;
     }
     const bool refused = std::any_of(entries.begin(), entries.end(),

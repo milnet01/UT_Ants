@@ -1,6 +1,7 @@
 // Cli.h says what grades this.
 
 #include "Cli.h"
+#include "core/Log.h"
 
 #include "common/Options.h"
 #include "core/FileSystem.h"
@@ -188,7 +189,7 @@ std::optional<Options> parseOptions(std::span<const std::string_view> args, std:
         const auto bytes = fs::readFile(folder / "details.txt");
         if (!bytes) {
             err << "ut-shot: " << *captureFolder
-                << " does not read as a capture folder: " << bytes.error().message() << "\n";
+                << " does not read as a capture folder: " << uta::sanitised(bytes.error().message()) << "\n";
             return std::nullopt;
         }
         const std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());

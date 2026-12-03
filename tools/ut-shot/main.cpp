@@ -11,6 +11,7 @@
 // the tier, render scale, light time and size it recorded.
 
 #include "Cli.h"
+#include "core/Log.h"
 
 #include "common/Camera.h"
 
@@ -107,12 +108,12 @@ int main(int argc, char** argv) {
 
     auto bytes = uta::fs::readFile(options->bundle);
     if (!bytes) {
-        std::cerr << "ut-shot: " << bytes.error().message() << "\n";
+        std::cerr << "ut-shot: " << uta::sanitised(bytes.error().message()) << "\n";
         return 1;
     }
     auto bundle = uta::ubundle::read(*bytes);
     if (!bundle) {
-        std::cerr << "ut-shot: " << options->bundle << " did not read: " << bundle.error().message() << "\n";
+        std::cerr << "ut-shot: " << options->bundle << " did not read: " << uta::sanitised(bundle.error().message()) << "\n";
         return 1;
     }
     // UTA-0277 SS 4.5: drawn as the viewer draws it, with the player's answers.
@@ -134,7 +135,7 @@ int main(int argc, char** argv) {
     config.fixedRenderScale = options->renderScale.value_or(1.0);
     auto created = uta::urender::Renderer::create(config);
     if (!created) {
-        std::cerr << "ut-shot: the renderer did not start: " << created.error().message() << "\n";
+        std::cerr << "ut-shot: the renderer did not start: " << uta::sanitised(created.error().message()) << "\n";
         return 1;
     }
     uta::urender::Renderer renderer = std::move(*created);
@@ -181,13 +182,13 @@ int main(int argc, char** argv) {
         renderer.cut();
         for (int frame = 0; frame < 10; ++frame) {
             if (const auto drawn = renderer.draw(*bundle, camera); !drawn) {
-                std::cerr << "ut-shot: a frame did not draw: " << drawn.error().message() << "\n";
+                std::cerr << "ut-shot: a frame did not draw: " << uta::sanitised(drawn.error().message()) << "\n";
                 return 1;
             }
         }
         const auto pixels = renderer.readback();
         if (!pixels) {
-            std::cerr << "ut-shot: readback failed: " << pixels.error().message() << "\n";
+            std::cerr << "ut-shot: readback failed: " << uta::sanitised(pixels.error().message()) << "\n";
             return 1;
         }
         const std::string path = options->prefix + "-" + std::to_string(index) + ".ppm";
@@ -205,7 +206,7 @@ int main(int argc, char** argv) {
         if (options->emission || options->lightTerms) {
             const auto emission = renderer.readback(uta::urender::Renderer::Target::Emission);
             if (!emission) {
-                std::cerr << "ut-shot: emission readback failed: " << emission.error().message() << "\n";
+                std::cerr << "ut-shot: emission readback failed: " << uta::sanitised(emission.error().message()) << "\n";
                 return 1;
             }
             // PFM: RGB floats, little-endian (the -1 scale), rows bottom to top.

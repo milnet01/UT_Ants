@@ -85,12 +85,12 @@ bool loadSounds(uta::uaudio::SoundBank& bank, uta::ubundle::Bundle& map, const s
         const std::string shown = uta::sanitised(soundsBundle.string());
         const auto bytes = uta::fs::readFile(soundsBundle);
         if (!bytes) {
-            std::cerr << "ut-ants: " << bytes.error().message() << "\n";
+            std::cerr << "ut-ants: " << uta::sanitised(bytes.error().message()) << "\n";
             return false;
         }
         auto bundle = uta::ubundle::read(*bytes);
         if (!bundle) {
-            std::cerr << "ut-ants: " << shown << " did not read: " << bundle.error().message() << "\n";
+            std::cerr << "ut-ants: " << shown << " did not read: " << uta::sanitised(bundle.error().message()) << "\n";
             return false;
         }
         if (bundle->header.kind != uta::ubundle::BundleKind::Sounds) {
@@ -443,7 +443,7 @@ bool Viewer::buildBodies() {
     auto built =
         uta::uworld::BodyWorld::build(*bundle.collision, bundle.movers ? *bundle.movers : none, blockers);
     if (!built) {
-        std::cerr << "ut-ants: no walking, and the camera stops at walls only: " << built.error().message() << "\n";
+        std::cerr << "ut-ants: no walking, and the camera stops at walls only: " << uta::sanitised(built.error().message()) << "\n";
         return false;
     }
     bodies = std::move(*built);
@@ -480,7 +480,7 @@ void Viewer::toggleWalking() {
         auto loaded = uta::ugame::load(file);
         if (!loaded)
             std::cerr << "ut-ants: walking unarmed: " << uta::sanitised(file.string()) << ": "
-                      << loaded.error().message() << "\n";
+                      << uta::sanitised(loaded.error().message()) << "\n";
         weapons = loaded ? std::move(*loaded) : uta::ugame::WeaponSet{};
     }
     std::optional<uta::uworld::ZoneWorld> zones;
@@ -555,7 +555,7 @@ Viewer::After Viewer::handle(const SDL_Event& event) {
         // (UTA-0372). The next frame sets it again.
         shownView.reset();
         if (!resized) {
-            std::cerr << "ut-ants: the renderer could not resize: " << resized.error().message() << "\n";
+            std::cerr << "ut-ants: the renderer could not resize: " << uta::sanitised(resized.error().message()) << "\n";
             return After::Failed;
         }
     }
@@ -715,7 +715,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
 
     auto created = uta::urender::Renderer::create(config);
     if (!created) {
-        std::cerr << "ut-ants: the renderer did not start: " << created.error().message() << "\n";
+        std::cerr << "ut-ants: the renderer did not start: " << uta::sanitised(created.error().message()) << "\n";
         return EXIT_FAILED;
     }
     SDL_SetWindowRelativeMouseMode(window, true);
@@ -832,7 +832,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
         });
         viewer.showOverlay();
         if (const auto result = viewer.renderer.draw(bundle, view); !result) {
-            std::cerr << "ut-ants: a frame did not draw: " << result.error().message() << "\n";
+            std::cerr << "ut-ants: a frame did not draw: " << uta::sanitised(result.error().message()) << "\n";
             return EXIT_FAILED;
         }
         viewer.shownView = view; // UTA-0191: what a capture redraws
@@ -874,7 +874,7 @@ int main(int argc, char** argv) {
 
     auto bytes = uta::fs::readFile(options->bundle);
     if (!bytes) {
-        std::cerr << "ut-ants: " << bytes.error().message() << "\n";
+        std::cerr << "ut-ants: " << uta::sanitised(bytes.error().message()) << "\n";
         return EXIT_FAILED;
     }
     auto bundle = uta::ubundle::read(*bytes);

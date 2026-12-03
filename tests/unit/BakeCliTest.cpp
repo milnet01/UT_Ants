@@ -217,6 +217,32 @@ TEST_CASE("a refused bake prints its error and exits 1", "[ubake][cli]") {
     }
 }
 
+TEST_CASE("UTA-0535: text from a map or a recipe reaches standard error escaped", "[ubake][cli]") {
+    // A name the program did not choose may carry a terminal escape sequence;
+    // printed raw it would rewrite the terminal. The JSON copy is escaped by
+    // writeJsonString already; this is the person's copy.
+    SECTION("a refusal naming the map's path") {
+        Install fixture;
+        fixture.map = fixture.install / "Maps" / "No-\x1b[2J.unr";
+        const Run refused = run(fixture.bake());
+        REQUIRE(refused.code == 1);
+        CHECK(says(refused.err, "No-\\x1b[2J"));
+        CHECK(refused.err.find('\x1b') == std::string::npos);
+    }
+    SECTION("a recipe material the map does not use") {
+        const Install fixture;
+        const fs::path recipe = fixture.dir.path() / "mine.recipe";
+        std::ofstream(recipe, std::ios::binary) << "ut-ants recipe 1\n[map]\nfile = DM-Fixture\n"
+                                                   "[material otherpkg.no\x9bthing]\nmetallic = true\n";
+        std::vector<std::string> args = fixture.bake();
+        args.insert(args.end() - 1, {"--recipe", recipe.string()});
+        const Run with = run(args);
+        INFO(with.out << with.err);
+        CHECK(says(with.err, "otherpkg.no\\x9bthing"));
+        CHECK(with.err.find('\x9b') == std::string::npos);
+    }
+}
+
 TEST_CASE("an over-budget bake exits 1 and leaves no file", "[ubake][cli]") {
     // INV-15's over-budget row, through the seam with a budget of one byte.
     const Install fixture;

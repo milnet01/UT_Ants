@@ -2,6 +2,7 @@
 // in UTA-0112's model, and a score of ut-shot's light terms against it.
 
 #include "Reference.h"
+#include "core/Log.h"
 
 #include "common/Camera.h"
 
@@ -100,12 +101,12 @@ int trace(std::vector<std::string_view> args) {
     }
     auto bytes = fs::readFile(std::string(args[0]));
     if (!bytes) {
-        std::cerr << "ut-ref: " << bytes.error().message() << "\n";
+        std::cerr << "ut-ref: " << uta::sanitised(bytes.error().message()) << "\n";
         return 1;
     }
     auto bundle = ubundle::read(*bytes);
     if (!bundle || !bundle->geometry || !bundle->lights || !bundle->placements) {
-        std::cerr << "ut-ref: " << (bundle ? "the bundle has no geometry, lights or placements" : bundle.error().message())
+        std::cerr << "ut-ref: " << (bundle ? "the bundle has no geometry, lights or placements" : uta::sanitised(bundle.error().message()))
                   << "\n";
         return 1;
     }

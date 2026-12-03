@@ -7,6 +7,7 @@
 //   ut-mix --install <UT dir> [--duck on|off] [--duck-db <dB>] --out <file.wav>
 
 #include "ut-mix/Scenario.h"
+#include "core/Log.h"
 
 #include "common/Options.h"
 #include "core/FileSystem.h"
@@ -100,11 +101,11 @@ int main(int argc, char** argv) {
 
     const auto rendered = uta::tools::mix::renderFlakAnnouncer(install, settings);
     if (!rendered) {
-        std::cerr << "ut-mix: " << rendered.error().message() << "\n";
+        std::cerr << "ut-mix: " << uta::sanitised(rendered.error().message()) << "\n";
         return 1;
     }
     if (auto written = uta::fs::writeFileAtomically(out, wavOf(rendered->frames)); !written) {
-        std::cerr << "ut-mix: " << out << ": " << written.error().message() << "\n";
+        std::cerr << "ut-mix: " << out << ": " << uta::sanitised(written.error().message()) << "\n";
         return 1;
     }
     const uta::tools::mix::Figures& f = rendered->figures;

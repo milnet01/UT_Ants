@@ -1,6 +1,7 @@
 // ut-bench's frame workload -- docs/specs/UTA-0129-benchmark-tool.md SS 4.4.
 
 #include "Frame.h"
+#include "core/Log.h"
 
 #include "common/Camera.h"
 #include "common/Json.h"
@@ -305,12 +306,12 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
 
     auto bytes = fs::readFile(std::filesystem::path(*parsed->bundle));
     if (!bytes) {
-        err << "ut-bench: " << bytes.error().message() << "\n";
+        err << "ut-bench: " << uta::sanitised(bytes.error().message()) << "\n";
         return EXIT_FAILED;
     }
     auto bundle = ubundle::read(*bytes);
     if (!bundle) {
-        err << "ut-bench: " << *parsed->bundle << " did not read: " << bundle.error().message() << "\n";
+        err << "ut-bench: " << *parsed->bundle << " did not read: " << uta::sanitised(bundle.error().message()) << "\n";
         return EXIT_FAILED;
     }
     // UTA-0277 SS 4.5: timed as the viewer draws it, with the player's answers.
@@ -331,7 +332,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     config.shaderStatistics = true; // UTA-0352: what each pipeline costs in registers
     auto created = urender::Renderer::create(config);
     if (!created) {
-        err << "ut-bench: the renderer did not start: " << created.error().message() << "\n";
+        err << "ut-bench: the renderer did not start: " << uta::sanitised(created.error().message()) << "\n";
         return EXIT_FAILED;
     }
     urender::Renderer renderer = std::move(*created);

@@ -12,6 +12,7 @@
 // material is white.
 
 #include "Path.h"
+#include "core/Log.h"
 #include "Scene.h"
 
 #include "common/Options.h"
@@ -35,7 +36,7 @@ constexpr std::string_view USAGE =
 
 int write(const std::string& path, std::span<const std::byte> bytes) {
     if (auto written = uta::fs::writeFileAtomically(path, bytes); !written) {
-        std::cerr << "ut-export: " << path << ": " << written.error().message() << "\n";
+        std::cerr << "ut-export: " << path << ": " << uta::sanitised(written.error().message()) << "\n";
         return 1;
     }
     std::cerr << "ut-export: wrote " << path << "\n";
@@ -77,19 +78,19 @@ int main(int argc, char** argv) {
     auto utab = uta::fs::readFile(bundlePath);
     for (const auto* read : {&unr, &utab})
         if (!*read) {
-            std::cerr << "ut-export: " << read->error().message() << "\n";
+            std::cerr << "ut-export: " << uta::sanitised(read->error().message()) << "\n";
             return 1;
         }
     auto bundle = uta::ubundle::read(*utab);
     if (!bundle) {
-        std::cerr << "ut-export: " << bundlePath << " did not read: " << bundle.error().message() << "\n";
+        std::cerr << "ut-export: " << bundlePath << " did not read: " << uta::sanitised(bundle.error().message()) << "\n";
         return 1;
     }
 
     const std::string key = uta::tools::exporter::sceneKeyOf(*unr, *utab);
     auto scene = uta::tools::exporter::buildScene(*bundle, key, addedLamps);
     if (!scene) {
-        std::cerr << "ut-export: " << scene.error().message() << "\n";
+        std::cerr << "ut-export: " << uta::sanitised(scene.error().message()) << "\n";
         return 1;
     }
     if (!lightMaterials.empty()) {
@@ -97,7 +98,7 @@ int main(int argc, char** argv) {
         auto materials = uta::ubake::readMaterialLight(file);
         if (!file.is_open() || !materials) {
             std::cerr << "ut-export: " << lightMaterials << ": "
-                      << (materials ? std::string("cannot open") : materials.error().message()) << "\n";
+                      << (materials ? std::string("cannot open") : uta::sanitised(materials.error().message())) << "\n";
             return 1;
         }
         const std::size_t coloured = uta::tools::exporter::colourMaterials(*scene, *materials);
@@ -117,7 +118,7 @@ int main(int argc, char** argv) {
     uta::tools::exporter::PathReport report;
     auto path = uta::tools::exporter::writeCameraPath(*bundle, *scene, pathOptions, report);
     if (!path) {
-        std::cerr << "ut-export: no camera path: " << path.error().message() << "\n";
+        std::cerr << "ut-export: no camera path: " << uta::sanitised(path.error().message()) << "\n";
         return 1;
     }
     std::cerr << "ut-export: " << report.walkers << " walkers over " << report.locatedNodes

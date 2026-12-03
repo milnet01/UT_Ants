@@ -5,6 +5,7 @@
 #include "common/Json.h"
 #include "common/Options.h"
 #include "core/FileSystem.h"
+#include "core/Log.h"
 #include "core/Jobs.h"
 #include "ubake/Bake.h"
 #include "ubake/GameTypes.h"
@@ -145,10 +146,10 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
         } else if (arg == "--out") {
             if (!(parsed.out = values.take(i))) return std::nullopt;
         } else if (arg.starts_with("-")) {
-            err << "ut-bake: unknown option " << arg << "\n";
+            err << "ut-bake: unknown option " << uta::sanitised(arg) << "\n";
             return std::nullopt;
         } else if (parsed.map.has_value()) {
-            err << "ut-bake: one map at a time; " << arg << " is a second\n";
+            err << "ut-bake: one map at a time; " << uta::sanitised(arg) << " is a second\n";
             return std::nullopt;
         } else {
             parsed.map = arg;
@@ -202,8 +203,8 @@ int runCheck(std::string_view install, std::ostream& out, std::ostream& err) {
     writeArray(out, report.warnings, [&out](const std::string& warning) { writeJsonString(out, warning); });
     out << "}\n";
 
-    for (const Problem& problem : report.problems) err << "ut-bake: " << problem.why << "\n";
-    for (const std::string& warning : report.warnings) err << "ut-bake: warning: " << warning << "\n";
+    for (const Problem& problem : report.problems) err << "ut-bake: " << uta::sanitised(problem.why) << "\n";
+    for (const std::string& warning : report.warnings) err << "ut-bake: warning: " << uta::sanitised(warning) << "\n";
     return report.ok ? EXIT_OK : EXIT_FAILED;
 }
 
@@ -221,7 +222,7 @@ int runGameTypes(std::string_view install, std::ostream& out, std::ostream& err)
         out << ", \"error\": ";
         writeJsonString(out, opened.error().message());
         out << "}\n";
-        err << "ut-bake: " << opened.error().message() << "\n";
+        err << "ut-bake: " << uta::sanitised(opened.error().message()) << "\n";
         return EXIT_FAILED;
     }
     GameTypes types = readGameTypes(*opened);
@@ -401,7 +402,7 @@ int runWeaponSounds(const Arguments& args, std::ostream& out, std::ostream& err)
         out << ", \"verdict\": \"refused\", \"error\": ";
         writeJsonString(out, message);
         out << "}\n";
-        err << "ut-bake: " << message << "\n";
+        err << "ut-bake: " << uta::sanitised(message) << "\n";
         return EXIT_FAILED;
     };
 
@@ -426,15 +427,16 @@ int runWeaponSounds(const Arguments& args, std::ostream& out, std::ostream& err)
         out << ", \"unresolved\": ";
         writeArray(out, outcome->unresolved, [&out](const std::string& path) { writeJsonString(out, path); });
         for (const std::string& path : outcome->unresolved)
-            err << "ut-bake: warning: the install holds no class " << path << "\n";
+            err << "ut-bake: warning: the install holds no class " << uta::sanitised(path) << "\n";
         out << ", \"missing\": ";
         writeArray(out, outcome->missing, [&out](const std::string& path) { writeJsonString(out, path); });
         for (const std::string& path : outcome->missing)
-            err << "ut-bake: warning: the weapons file names " << path << ", which is no sound in the install\n";
+            err << "ut-bake: warning: the weapons file names " << uta::sanitised(path)
+                << ", which is no sound in the install\n";
     }
     out << "}\n";
     err << "ut-bake: " << (outcome->verdict == Verdict::Written ? "wrote " : "already baked: ")
-        << detail::utf8(outcome->path) << "\n";
+        << uta::sanitised(detail::utf8(outcome->path)) << "\n";
     return EXIT_OK;
 }
 
@@ -469,7 +471,7 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
         out << ", \"verdict\": \"refused\", \"error\": ";
         writeJsonString(out, outcome.error().message());
         out << "}\n";
-        err << "ut-bake: " << outcome.error().message() << "\n";
+        err << "ut-bake: " << uta::sanitised(outcome.error().message()) << "\n";
         return EXIT_FAILED;
     }
 
@@ -495,14 +497,16 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
         out << '}';
     });
     for (const PackageClash& clash : outcome->clashes) {
-        err << "ut-bake: warning: " << clash.object << " is not in " << detail::utf8(clash.used)
-            << ", which the game's search order picks for " << clash.package << ", but is in";
-        for (const std::filesystem::path& file : clash.shadowed) err << " " << detail::utf8(file);
+        err << "ut-bake: warning: " << uta::sanitised(clash.object) << " is not in "
+            << uta::sanitised(detail::utf8(clash.used)) << ", which the game's search order picks for "
+            << uta::sanitised(clash.package) << ", but is in";
+        for (const std::filesystem::path& file : clash.shadowed) err << " " << uta::sanitised(detail::utf8(file));
         err << "\n";
     }
     if (outcome->result.has_value())
         for (const std::string& texture : outcome->result->recipeUnused)
-            err << "ut-bake: warning: the recipe names " << texture << ", which this map does not use\n";
+            err << "ut-bake: warning: the recipe names " << uta::sanitised(texture)
+                << ", which this map does not use\n";
     if (outcome->result.has_value())
         writeResult(out, *outcome->result,
                     args.fullBudget || outcome->verdict == Verdict::OverBudget
@@ -529,8 +533,8 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
             if (const auto written = uta::fs::writeFileAtomically(
                     uta::fs::pathFromUtf8(*args.lightMaterials), std::as_bytes(std::span(bytes)));
                 !written) {
-                err << "ut-bake: could not write " << *args.lightMaterials << ": " << written.error().message()
-                    << "\n";
+                err << "ut-bake: could not write " << uta::sanitised(*args.lightMaterials) << ": "
+                    << uta::sanitised(written.error().message()) << "\n";
                 return EXIT_FAILED;
             }
         }
@@ -538,15 +542,15 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
             err << "ut-bake: textures shrunk to fit the budget: " << outcome->fitted->upscaleRounds
                 << " round(s) of upscaling taken back, " << outcome->fitted->sourceRounds
                 << " of source detail halved\n";
-        err << "ut-bake: wrote " << detail::utf8(outcome->path) << "\n";
+        err << "ut-bake: wrote " << uta::sanitised(detail::utf8(outcome->path)) << "\n";
         return EXIT_OK;
     case Verdict::Cached:
-        err << "ut-bake: already baked: " << detail::utf8(outcome->path) << "\n";
+        err << "ut-bake: already baked: " << uta::sanitised(detail::utf8(outcome->path)) << "\n";
         return EXIT_OK;
     case Verdict::OverBudget: {
         const auto verdict = umat::enforceBudget(outcome->result->budget);
         err << "ut-bake: nothing written: "
-            << (verdict.has_value() ? std::string_view("over budget") : verdict.error().message())
+            << uta::sanitised(verdict.has_value() ? std::string_view("over budget") : verdict.error().message())
             << "\n";
         return EXIT_FAILED;
     }

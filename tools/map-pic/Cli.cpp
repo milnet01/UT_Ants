@@ -1,6 +1,7 @@
 // Cli.h says what this is for and what it does not do.
 
 #include "Cli.h"
+#include "core/Log.h"
 
 #include "core/Ascii.h"
 #include "core/FileSystem.h"
@@ -134,25 +135,25 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
 
     auto install = ubake::Install::open(installDir);
     if (!install.has_value()) {
-        err << "map-pic: " << fs::utf8(installDir) << ": " << install.error().message() << "\n";
+        err << "map-pic: " << fs::utf8(installDir) << ": " << uta::sanitised(install.error().message()) << "\n";
         return 1;
     }
     const auto mapped = fs::MappedFile::open(mapPath);
     if (!mapped.has_value() || mapped->bytes().empty()) {
         err << "map-pic: " << fs::utf8(mapPath) << ": "
-            << (mapped.has_value() ? std::string("empty") : mapped.error().message()) << "\n";
+            << (mapped.has_value() ? std::string("empty") : uta::sanitised(mapped.error().message())) << "\n";
         return 1;
     }
     const auto map = upkg::Package::open(mapped->bytes());
     if (!map.has_value()) {
-        err << "map-pic: " << fs::utf8(mapPath) << ": " << map.error().message() << "\n";
+        err << "map-pic: " << fs::utf8(mapPath) << ": " << uta::sanitised(map.error().message()) << "\n";
         return 1;
     }
 
     const upkg::PackageResolver resolver = install->resolver();
     const auto preview = previewOf(*map, uta::fs::utf8(mapPath.stem()), resolver);
     if (!preview.has_value()) {
-        err << "map-pic: " << fs::utf8(mapPath) << ": " << preview.error().message() << "\n";
+        err << "map-pic: " << fs::utf8(mapPath) << ": " << uta::sanitised(preview.error().message()) << "\n";
         return 1;
     }
     if (!preview->image.has_value()) {
@@ -164,7 +165,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     const umat::Image& image = *preview->image;
     const auto png = client::encodePng(image.pixels, image.width, image.height);
     if (!png.has_value()) {
-        err << "map-pic: " << png.error().message() << "\n";
+        err << "map-pic: " << uta::sanitised(png.error().message()) << "\n";
         return 1;
     }
     if (outPath.has_parent_path()) {
@@ -172,7 +173,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         stdfs::create_directories(outPath.parent_path(), ignored);
     }
     if (const auto wrote = fs::writeFileAtomically(outPath, *png); !wrote.has_value()) {
-        err << "map-pic: " << fs::utf8(outPath) << ": " << wrote.error().message() << "\n";
+        err << "map-pic: " << fs::utf8(outPath) << ": " << uta::sanitised(wrote.error().message()) << "\n";
         return 1;
     }
     out << "preview\n";

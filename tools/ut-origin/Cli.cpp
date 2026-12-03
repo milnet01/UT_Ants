@@ -1,6 +1,7 @@
 // The ut-origin command line -- UTA-0013's third quarantine check.
 
 #include "Cli.h"
+#include "core/Log.h"
 
 #include "ubundle/Bundle.h"
 
@@ -37,7 +38,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         ubundle::readHeader(std::as_bytes(std::span<const char>(header.data(), length)));
     if (!read) {
         out << "unreadable\n";
-        err << "ut-origin: " << name << ": " << read.error().message() << "\n";
+        err << "ut-origin: " << name << ": " << uta::sanitised(read.error().message()) << "\n";
         return 1;
     }
     if (read->origin != ubundle::Origin::Authored) {

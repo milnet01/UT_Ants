@@ -18,6 +18,7 @@
 // written for holds files that do not open, and finding out which is the job.
 
 #include "Cli.h"
+#include "core/Log.h"
 #include "Embedded.h"
 
 #include "common/Json.h"
@@ -2161,7 +2162,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             const auto mapped = uta::fs::MappedFile::open(*zoneAtFile);
             if (!mapped.has_value()) {
                 err << "ut-dump: --zone-at-file " << uta::fs::utf8(*zoneAtFile) << ": "
-                    << mapped.error().message() << "\n";
+                    << uta::sanitised(mapped.error().message()) << "\n";
                 return usage(err);
             }
             const std::span<const std::byte> bytes = mapped->bytes();
@@ -2206,7 +2207,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             resolver = install->resolver();
         } else {
             // Say why, or the only word is the Engine.u warning below (UTA-0372).
-            err << "ut-dump: " << uta::fs::utf8(installDir) << ": " << opened.error().message() << "\n";
+            err << "ut-dump: " << uta::fs::utf8(installDir) << ": " << uta::sanitised(opened.error().message()) << "\n";
         }
     }
     // UTA-0265: asked of Engine, not of "any package". NavigationPoint lives

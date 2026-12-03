@@ -825,7 +825,7 @@ private:
 int runLauncher(const Options& options) {
     const auto paths = launcherPaths();
     if (!paths) {
-        std::cerr << "ut-ants: the launcher has nowhere to keep bakes and notes: " << paths.error().message() << "\n";
+        std::cerr << "ut-ants: the launcher has nowhere to keep bakes and notes: " << uta::sanitised(paths.error().message()) << "\n";
         return EXIT_FAILED;
     }
     if (!SDL_Init(SDL_INIT_VIDEO)) {
