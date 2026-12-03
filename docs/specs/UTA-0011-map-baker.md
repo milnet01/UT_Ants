@@ -568,7 +568,8 @@ A bake prints:
                                             "clear": 0.0}}]}
 ```
 
-- `error` appears only on `refused`.
+- `error` appears on `refused`, and on `written` when `--light-materials`
+  could not write its file (UTA-0292 § 4.2).
 - `name` and `path` appear on `written`, `cached` and `over-budget`.
 - `rooms`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
   `skippedLiquids`, `skippedFires` and `tileQuestions` appear on `written` and

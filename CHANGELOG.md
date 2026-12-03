@@ -277,6 +277,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Baking fixes from the 2026-12-03 review** (UTA-0541, UTA-0542, UTA-0543, UTA-0560, UTA-0561)
+  Cloth and water on doors, lifts and other moving parts no longer sway.
+  Decorations are lit from all of their faces, a moving part's starting
+  place always counts towards its shadow, and a few unusual map files that were
+  misread or refused now bake. `ut-bake` refuses `--replacements` with
+  `--no-replacements`, or either one where nothing is baked, and a failed
+  bake now names the material that failed and why. Every map must be baked
+  again.
+
 - **Coming out of a teleporter faces you the way the map's author set** (UTA-0527)
   On the many Monster Hunt maps whose teleporter exits are the map's own
   PlayerDest, you now arrive facing the exit's own direction, as in the
@@ -321,9 +330,9 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   (UTA-0530, UTA-0531, UTA-0532, UTA-0533, UTA-0534)
 
 - **Names inside map files can no longer play tricks on your terminal.**
-  A name holding a hidden control sequence is shown escaped in messages and
-  the log, so it cannot change or clear what the terminal shows.
-  (UTA-0535, UTA-0536)
+  A name holding a hidden control sequence is shown escaped in messages, the
+  log and the tools' JSON output, so it cannot change or clear what the
+  terminal shows. (UTA-0535, UTA-0536, UTA-0643)
 
 - **Security problems can be reported privately.**
   `SECURITY.md` says what UT_Ants trusts and checks, and how to report a
