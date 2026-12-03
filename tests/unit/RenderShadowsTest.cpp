@@ -536,6 +536,23 @@ TEST_CASE("SS 6: a point light turned away gives back the faces it had taken", "
     CHECK(plan.unshadowed == 1u);
 }
 
+TEST_CASE("UTA-0562: an atlas whose side is not whole largest tiles hands out only the whole ones", "[render]") {
+    // Two and a half largest tiles a side: four whole tiles, each inside it.
+    constexpr std::uint32_t largest = urender::LARGEST_SHADOW_TILE;
+    constexpr std::uint32_t side = 2 * largest + largest / 2;
+    ShadowAtlas atlas(side);
+    std::vector<AtlasTile> tiles;
+    while (const auto tile = atlas.allocate(largest)) {
+        tiles.push_back(*tile);
+        REQUIRE(tiles.size() <= 4u);
+    }
+    CHECK(tiles.size() == 4u);
+    for (const AtlasTile& tile : tiles) {
+        CHECK(tile.x + tile.size <= 2 * largest);
+        CHECK(tile.y + tile.size <= 2 * largest);
+    }
+}
+
 TEST_CASE("SS 4.8: filling the atlas with the smallest tiles gives every cell to exactly one tile", "[render]") {
     // Every halving is exercised down to the last quarter, so a split that hands
     // out a quarter it also keeps shows up as a cell given twice.

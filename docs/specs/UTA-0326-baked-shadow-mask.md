@@ -85,8 +85,8 @@ namespace uta::ubundle {
 
 It moves the rule now in `Lights.cpp`'s `drawsDirectly` and the brightness
 and cone tests of `shadowFacesOf` into one place. The baker pairs only these
-lights. `directLights` keeps its own extra case, a brightness-0 light with a
-fog volume, which lights no surface.
+lights. `directLights` keeps its own extra case, a light that lights no
+surface but holds a fog volume: brightness 0, or a spot of cone 0.
 
 ### 4.2 The `SMSK` section — `ubundle`
 

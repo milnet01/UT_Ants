@@ -161,6 +161,41 @@ TEST_CASE("UTA-0169: a brightness-0 light is not drawn unless it holds a fog vol
     CHECK(drawnLights(bundle, 0.0).size() == 2u);
 }
 
+TEST_CASE("UTA-0562: a light draws directly where litDirectly lights it or it holds a fog volume", "[render]") {
+    // UTA-0326 SS 4.1: which lights light a surface is litDirectly's rule. The
+    // direct term adds only UTA-0169's fog volume, and never for a backdrop,
+    // absorbed or special-lit light.
+    using uta::urender::drawsDirectly;
+    Light spot = lightOfType(1, 10);
+    spot.effect = uta::ubundle::LE_SPOTLIGHT;
+    spot.cone = 0; // lights no point
+    Light fogSpot = spot;
+    fogSpot.volumeRadius = 16;
+    Light openSpot = spot;
+    openSpot.cone = 32;
+    Light backdrop = lightOfType(uta::urender::LT_BACKDROP_LIGHT, 11);
+    backdrop.brightness = 0;
+    backdrop.volumeRadius = 16;
+    Light absorbed = lightOfType(1, 12);
+    absorbed.brightness = 0;
+    absorbed.strip = uta::ubundle::STRIP_ABSORBED;
+    absorbed.volumeRadius = 16;
+    Light special = lightOfType(1, 13);
+    special.brightness = 0;
+    special.specialLit = true;
+    special.volumeRadius = 16;
+
+    CHECK_FALSE(drawsDirectly(spot));
+    CHECK(drawsDirectly(fogSpot));
+    CHECK(drawsDirectly(openSpot));
+    CHECK_FALSE(drawsDirectly(backdrop));
+    CHECK_FALSE(drawsDirectly(absorbed));
+    CHECK_FALSE(drawsDirectly(special));
+    // With no fog volume the two rules are one.
+    for (const Light& light : {spot, openSpot, lightOfType(1, 14), lightOfType(uta::urender::LT_BACKDROP_LIGHT, 15)})
+        CHECK(drawsDirectly(light) == uta::ubundle::litDirectly(light));
+}
+
 TEST_CASE("SS 4.9: a steady light's scalar is exactly 1 at any time", "[render]") {
     // Steady, and the types this item does not vary: none, the palette types,
     // and a byte past the last ELightType.
@@ -369,6 +404,38 @@ TEST_CASE("UTA-0321: a corona flickers with its light and the level's brightness
         const auto coronas = uta::urender::coronaInstances(bundle, seconds);
         REQUIRE(coronas.size() == 1u);
         CHECK(coronas[0].strength == flickerOf(pulse, seconds) * 2.0f);
+    }
+}
+
+TEST_CASE("UTA-0562: a corona breathes with the flame its light flickers with", "[render][flames]") {
+    // UTA-0263 SS 4.5: a steady light a flame names takes the flame's flicker,
+    // and its corona the same. A pulsing light a flame names keeps its pulse.
+    uta::ubundle::Bundle bundle = coronaBundle();
+    Light steady = lightOfType(1, 10);
+    steady.corona = true;
+    steady.levelBrightness = 2.0f;
+    bundle.lights->push_back(steady);
+    Light pulse = lightOfType(2, 11);
+    pulse.corona = true;
+    bundle.lights->push_back(pulse);
+    bundle.flames.emplace();
+    for (const std::int32_t light : {0, 1}) {
+        uta::ubundle::Flame flame;
+        flame.width = 32;
+        flame.height = 64;
+        flame.seed = 5 + static_cast<std::uint32_t>(light);
+        flame.light = light;
+        bundle.flames->push_back(flame);
+    }
+    for (int step = 0; step < 100; ++step) {
+        const double seconds = step * 0.04;
+        const auto coronas = uta::urender::coronaInstances(bundle, seconds);
+        const auto drawn = drawnLights(bundle, seconds);
+        REQUIRE(coronas.size() == 2u);
+        REQUIRE(drawn.size() == 2u);
+        CHECK(coronas[0].strength == uta::urender::flameFlickerOf(5, seconds) * 2.0f);
+        CHECK(coronas[0].strength == drawn[0].flicker * 2.0f);
+        CHECK(coronas[1].strength == flickerOf(pulse, seconds));
     }
 }
 

@@ -79,7 +79,8 @@ struct AtlasTile {
 /// size from SMALLEST_SHADOW_TILE to LARGEST_SHADOW_TILE, never two overlapping.
 class ShadowAtlas {
 public:
-    /// `atlasSize`, a multiple of LARGEST_SHADOW_TILE, is the side in texels.
+    /// `atlasSize` is the side in texels. Only whole LARGEST_SHADOW_TILE
+    /// squares of it are handed out, so it should be a multiple of that.
     explicit ShadowAtlas(std::uint32_t atlasSize = SHADOW_ATLAS_SIZE) : size_(atlasSize) { clear(); }
 
     /// A free tile of `size`, or none when the atlas cannot hold one.

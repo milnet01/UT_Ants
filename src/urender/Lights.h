@@ -40,16 +40,16 @@ inline constexpr std::uint8_t LT_SUBTLE_PULSE = 7;
 /// with its flame rather than jumping as LT_FLICKER does.
 [[nodiscard]] float flameFlickerOf(std::uint32_t seed, double seconds) noexcept;
 
-/// Whether the direct term draws `light` -- directLights' rule.
+/// Whether the direct term draws `light` -- directLights' rule: every light
+/// ubundle::litDirectly lights a surface with, and one that lights nothing but
+/// holds a fog volume (UTA-0169), unless it is a backdrop, absorbed or
+/// special-lit light.
 [[nodiscard]] bool drawsDirectly(const ubundle::Light& light) noexcept;
 
 /// The LITE lights the direct term draws: the ordinary ones in LITE order,
 /// then the specialLit ones in LITE order (UTA-0438 SS 4.3). A specialLit
 /// light lights only PF_SpecialLit surfaces, so the clusters skip that range.
-///
-/// Every one but two kinds. LT_BackdropLight lights only the sky, which SS 4.5
-/// draws unlit. And a light of brightness 0 with no fog volume, which lights
-/// nothing yet would take a cluster slot and shadow tiles (UTA-0169).
+/// Which lights it holds is drawsDirectly's rule.
 [[nodiscard]] std::vector<ubundle::Light> directLights(const ubundle::Bundle& bundle);
 
 /// How many of directLights are specialLit: the last ones (UTA-0438 SS 4.3).
@@ -68,8 +68,9 @@ inline constexpr float DEFAULT_DRAW_SCALE = 1.0f;
 
 /// UTA-0321: a corona for each LITE light flagged bCorona with brightness not
 /// 0, in LITE order -- an absorbed strip light's included, as the original
-/// draws one at every light of the row. Each carries its DrawScale and SS
-/// 4.9's flicker at `seconds`.
+/// draws one at every light of the row. Each carries its DrawScale and its
+/// light's flicker at `seconds`, as drawnLights gives it: a flame's for a
+/// steady light a flame names (UTA-0263 SS 4.5).
 ///
 /// UTA-0510: and its Skin's material, the MATS record `material` gives for
 /// the Skin's folded path -- the id the bake made it under -- or gpu::NONE.

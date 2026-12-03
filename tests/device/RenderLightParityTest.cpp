@@ -93,6 +93,9 @@ TEST_CASE("INV-6: the shading pass's light equals ubake's lightAt within 1e-3", 
             light.brightness = variant % 3 == 0 ? 255 : static_cast<std::uint8_t>(40 + variant);
             light.radius = static_cast<std::uint8_t>(variant % 2 == 0 ? 12 : 200);
             light.cone = cones[(variant / 3) % cones.size()];
+            // A spot of cone 0 lights nothing, so only a fog volume draws it
+            // (UTA-0562); give it one, as the shader must still light nothing.
+            if (uta::ubundle::isSpotEffect(effect) && light.cone == 0) light.volumeRadius = 16;
             light.rotation = rotations[(variant / 5) % rotations.size()];
             light.location = {static_cast<float>(100 + 13 * variant), static_cast<float>(-250 + 7 * variant), 64.0f};
             light.levelBrightness = LEVEL_BRIGHTNESSES[(variant / 7) % LEVEL_BRIGHTNESSES.size()];

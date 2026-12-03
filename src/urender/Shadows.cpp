@@ -102,10 +102,13 @@ bool samePlanInputs(const ubundle::Light& a, const ubundle::Light& b) noexcept {
 void ShadowAtlas::clear() {
     const std::uint32_t levels = levelOf(SMALLEST_SHADOW_TILE) + 1;
     free_.assign(levels, {});
+    // Whole tiles only: a side that is not a multiple leaves its edge unused.
     // Pushed in reverse, so the lowest address is handed out first.
-    for (std::uint32_t y = size_; y > 0; y -= LARGEST_SHADOW_TILE)
-        for (std::uint32_t x = size_; x > 0; x -= LARGEST_SHADOW_TILE)
-            free_[0].push_back({x - LARGEST_SHADOW_TILE, y - LARGEST_SHADOW_TILE, LARGEST_SHADOW_TILE});
+    const std::uint32_t tiles = size_ / LARGEST_SHADOW_TILE;
+    for (std::uint32_t row = tiles; row > 0; --row)
+        for (std::uint32_t column = tiles; column > 0; --column)
+            free_[0].push_back(
+                {(column - 1) * LARGEST_SHADOW_TILE, (row - 1) * LARGEST_SHADOW_TILE, LARGEST_SHADOW_TILE});
 }
 
 std::optional<AtlasTile> ShadowAtlas::allocate(std::uint32_t size) {

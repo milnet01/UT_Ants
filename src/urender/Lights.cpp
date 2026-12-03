@@ -85,12 +85,14 @@ float flameFlickerOf(std::uint32_t seed, double seconds) noexcept {
 }
 
 bool drawsDirectly(const ubundle::Light& light) noexcept {
-    // An absorbed strip light is lit by its row's leader (UTA-0162 SS 4.3).
-    if (light.type == LT_BACKDROP_LIGHT || light.strip == ubundle::STRIP_ABSORBED) return false;
-    // UTA-0169: brightness 0 never emits -- flicker and TriggerLight only
-    // scale the saved value -- but a fog volume still thickens the fog. A
-    // special-lit light's never does (UTA-0438 SS 3 decision 3).
-    return light.brightness != 0 || (light.volumeRadius != 0 && !light.specialLit);
+    // Which lights light a surface is litDirectly's rule (UTA-0326 SS 4.1).
+    if (ubundle::litDirectly(light)) return true;
+    // UTA-0169: a light that lights nothing -- brightness 0, or a spot of cone
+    // 0 -- still thickens the fog in its volume. A backdrop light lights only
+    // the sky, an absorbed strip light is its row's leader's (UTA-0162 SS 4.3),
+    // and a special-lit light never glows in fog (UTA-0438 SS 3 decision 3).
+    return light.volumeRadius != 0 && !light.specialLit && light.type != LT_BACKDROP_LIGHT
+           && light.strip != ubundle::STRIP_ABSORBED;
 }
 
 namespace {
@@ -131,17 +133,33 @@ std::uint32_t specialLightCount(const ubundle::Bundle& bundle) {
     }));
 }
 
+namespace {
+
+/// UTA-0263 SS 4.5: per LITE light, the seed of the first FLAM record naming
+/// it -- two flames may name one, and it follows the lower-indexed record.
+std::vector<std::optional<std::uint32_t>> flameSeeds(const ubundle::Bundle& bundle) {
+    std::vector<std::optional<std::uint32_t>> out(bundle.lights ? bundle.lights->size() : 0);
+    if (bundle.flames)
+        for (const ubundle::Flame& flame : *bundle.flames)
+            if (flame.light >= 0 && static_cast<std::size_t>(flame.light) < out.size()
+                && !out[static_cast<std::size_t>(flame.light)])
+                out[static_cast<std::size_t>(flame.light)] = flame.seed;
+    return out;
+}
+
+/// SS 4.9's scalar for `light`, which its corona shares (UTA-0562). Only a
+/// steady light takes its flame's: a map's own effect on any other type stays.
+float lightFlickerOf(const ubundle::Light& light, const std::optional<std::uint32_t>& flameSeed,
+                     double seconds) noexcept {
+    return light.type == LT_STEADY && flameSeed ? flameFlickerOf(*flameSeed, seconds) : flickerOf(light, seconds);
+}
+
+} // namespace
+
 std::vector<gpu::Light> drawnLights(const ubundle::Bundle& bundle, double seconds) {
     std::vector<gpu::Light> out;
     if (!bundle.lights) return out;
-    // UTA-0263 SS 4.5: the seed of the first FLAM record naming each light --
-    // two flames may name one, and it follows the lower-indexed record.
-    std::vector<std::optional<std::uint32_t>> flameSeed(bundle.lights->size());
-    if (bundle.flames)
-        for (const ubundle::Flame& flame : *bundle.flames)
-            if (flame.light >= 0 && static_cast<std::size_t>(flame.light) < flameSeed.size()
-                && !flameSeed[static_cast<std::size_t>(flame.light)])
-                flameSeed[static_cast<std::size_t>(flame.light)] = flame.seed;
+    const std::vector<std::optional<std::uint32_t>> flameSeed = flameSeeds(bundle);
     for (const std::uint32_t index : drawOrder(bundle)) {
         const ubundle::Light& light = (*bundle.lights)[index];
         gpu::Light record{};
@@ -151,9 +169,7 @@ std::vector<gpu::Light> drawnLights(const ubundle::Bundle& bundle, double second
             record.location = light.stripFrom;
             for (std::size_t axis = 0; axis < 3; ++axis) record.span[axis] = light.stripTo[axis] - light.stripFrom[axis];
         }
-        // Only a steady light: a map's own effect on any other type stays.
-        record.flicker = light.type == LT_STEADY && flameSeed[index] ? flameFlickerOf(*flameSeed[index], seconds)
-                                                                      : flickerOf(light, seconds);
+        record.flicker = lightFlickerOf(light, flameSeed[index], seconds);
         record.hue = light.hue;
         record.saturation = light.saturation;
         record.brightness = light.brightness;
@@ -181,7 +197,9 @@ std::vector<gpu::CoronaInstance> coronaInstances(const ubundle::Bundle& bundle, 
                                                  const CoronaMaterial& material) {
     std::vector<gpu::CoronaInstance> out;
     if (!bundle.lights) return out;
-    for (const ubundle::Light& light : *bundle.lights) {
+    const std::vector<std::optional<std::uint32_t>> flameSeed = flameSeeds(bundle);
+    for (std::size_t index = 0; index < bundle.lights->size(); ++index) {
+        const ubundle::Light& light = (*bundle.lights)[index];
         if (!light.corona || light.brightness == 0) continue;
         float scale = DEFAULT_DRAW_SCALE;
         std::uint32_t skin = gpu::NONE;
@@ -201,7 +219,7 @@ std::vector<gpu::CoronaInstance> coronaInstances(const ubundle::Bundle& bundle, 
         // A crafted map's NaN or negative scale draws no corona rather than a broken one.
         if (!std::isfinite(scale) || scale <= 0) continue;
         out.push_back({light.location, scale, light.hue, light.saturation, light.brightness,
-                       flickerOf(light, seconds) * light.levelBrightness, skin});
+                       lightFlickerOf(light, flameSeed[index], seconds) * light.levelBrightness, skin});
     }
     return out;
 }
