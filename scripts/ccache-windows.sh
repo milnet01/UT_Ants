@@ -12,8 +12,8 @@
 # Idempotent: an existing, matching download is reused. Git Bash on Windows.
 set -euo pipefail
 
-VERSION=4.14.1
-SHA256=6219f3865ca59aec41ee4b678df171d5d35855ecb2b6dbbbd20690b3a68af7b4
+VERSION=4.14.4
+SHA256=e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
 
 root=${1:?usage: ccache-windows.sh <install-dir>}
 name="ccache-$VERSION-windows-x86_64"
