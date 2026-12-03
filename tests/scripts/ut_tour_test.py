@@ -3,8 +3,12 @@ so no Weston and no device are needed. Run: python3 -I -B tests/scripts/ut_tour_
 
 import importlib.util
 import json
+import os
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -90,6 +94,93 @@ class UtTourTest(unittest.TestCase):
         self.assertEqual(summary["checks"]["boom"]["verdict"], "fail")
         self.assertIn("bang", summary["checks"]["boom"]["findings"][0])
         self.assertEqual(code, 1)
+
+    @unittest.skipIf(os.name == "nt", "a POSIX signal death; the driver runs only where Weston does")
+    def test_a_crash_after_an_error_reply_is_broken(self):
+        # UTA-0067 INV-5 excuses only EXIT_FAILED after an error reply, never a crash.
+        summary, code, records = run("segv", "status\n")
+        self.assertFalse(records[2]["ok"])
+        self.assertEqual(summary["exitCode"], -signal.SIGSEGV)
+        self.assertEqual(summary["verdict"], "broken", summary)
+        self.assertEqual(code, 3)
+
+    def test_an_error_reply_then_exit_failed_is_a_fail(self):
+        # The same error reply with the game's EXIT_FAILED (1) is a finished run.
+        summary, code, _ = run("error", "status\n")
+        self.assertEqual(summary["verdict"], "fail", summary)
+        self.assertEqual(code, 1)
+
+    def test_seconds_count_from_the_game_start(self):
+        def slow_weston(weston, socket, err):
+            time.sleep(2)
+            return None, None
+        with tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(ut_tour, "_start_weston", slow_weston):
+            ut_tour.run_tour("map.utab", out, "",
+                             [sys.executable, "-I", "-B", str(FAKE), "ok"], timeout=20)
+            first = json.loads(Path(out, "record.jsonl").read_text().splitlines()[0])
+        self.assertLess(first["seconds"], 1.5)
+
+    def test_a_harness_fault_is_broken_with_a_summary(self):
+        command = subprocess.list2cmdline([sys.executable, "-I", "-B", str(FAKE), "ok"])
+        with tempfile.TemporaryDirectory() as out, \
+                mock.patch.object(ut_tour.route_module, "default_route",
+                                  side_effect=RuntimeError("bang")), \
+                mock.patch("sys.stdout"):
+            try:
+                code = ut_tour.main(["ut-tour.py", "--out", out, "--no-weston",
+                                     "--game-command", command, "map.utab"])
+            except Exception as exc:  # noqa: BLE001
+                self.fail(f"the fault escaped main: {exc!r}")
+            summary_file = Path(out, "summary.json")
+            summary = json.loads(summary_file.read_text()) if summary_file.exists() else None
+        self.assertEqual(code, 3)
+        self.assertIsNotNone(summary, "no summary.json")
+        self.assertEqual(summary["verdict"], "broken")
+        self.assertIn("bang", " ".join(summary["reasons"]))
+
+    def test_an_unwritable_out_is_broken_and_a_bad_command_is_usage(self):
+        command = subprocess.list2cmdline([sys.executable, "-I", "-B", str(FAKE), "ok"])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stderr"):
+            not_a_folder = Path(tmp, "file")
+            not_a_folder.write_text("")
+            self.assertEqual(ut_tour.main(["ut-tour.py", "--out", str(not_a_folder), "--no-weston",
+                                           "--game-command", command, "map.utab"]), 3)
+            self.assertEqual(ut_tour.main(["ut-tour.py", "--out", tmp, "--no-weston",
+                                           "--game-command", '"unclosed', "map.utab"]), 2)
+
+    @unittest.skipIf(os.name == "nt", "SIGTERM and /proc; the driver runs only where Weston does")
+    def test_sigterm_stops_the_game_and_writes_a_summary(self):
+        with tempfile.TemporaryDirectory() as out:
+            pid_file = Path(out, "fake.pid")
+            command = subprocess.list2cmdline([sys.executable, "-I", "-B", str(FAKE), "hang"])
+            driver = subprocess.Popen(
+                [sys.executable, "-I", "-B", str(TOUR / "ut-tour.py"), "--out",
+                 str(Path(out, "run")), "--no-weston", "--timeout", "60",
+                 "--game-command", command, "map.utab"],
+                env={**os.environ, "FAKE_PID_FILE": str(pid_file)},
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = time.monotonic() + 20
+                while not pid_file.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                time.sleep(1)  # the driver now waits on the third reply
+                driver.send_signal(signal.SIGTERM)
+                code = driver.wait(20)
+            finally:
+                if driver.poll() is None:
+                    driver.kill()
+                    driver.wait()
+            game_pid = int(pid_file.read_text())
+            game_gone = not Path(f"/proc/{game_pid}").exists()
+            if not game_gone:
+                os.kill(game_pid, signal.SIGKILL)
+            summary_file = Path(out, "run", "summary.json")
+            summary = json.loads(summary_file.read_text()) if summary_file.exists() else None
+        self.assertEqual(code, 3)
+        self.assertIsNotNone(summary, "no summary.json")
+        self.assertEqual(summary["verdict"], "broken")
+        self.assertTrue(game_gone, "the game outlived the driver")
 
     def test_the_games_environment_is_private(self):
         parent = {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0", "HOME": "/h",

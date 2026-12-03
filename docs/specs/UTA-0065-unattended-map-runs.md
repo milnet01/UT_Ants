@@ -208,7 +208,7 @@ and the last line sent:
 |---|---|---|
 | `pass` | 0 | the game exited 0 and every check passed |
 | `fail` | 1 | the run finished and a check failed; a game exiting `EXIT_FAILED` after an `error` reply finished (UTA-0067's INV-5) |
-| `broken` | 3 | Weston or the game did not start, the game exited before `quit`'s reply or with a failure and no `error` reply, or the timeout fired |
+| `broken` | 3 | Weston or the game did not start, the game exited before `quit`'s reply or with anything but `EXIT_FAILED` after an `error` reply, the timeout fired, or the driver failed or was stopped |
 
 `2` stays the usage error, as `ut-ants` uses it (`EXIT_USAGE`).
 
@@ -255,8 +255,8 @@ No check reads `ms` yet: the frame-rate floor is UTA-0039's to set.
   `replies` fails it. The driver says nothing about the build itself.
 - **A map has no standable start.** `starts` replies `error`; the default
   route is empty, so the run is `fail` with that one finding.
-- **The driver is stopped (Ctrl+C).** It stops the game and Weston before
-  exiting, and writes the summary as `broken`.
+- **The driver is stopped (Ctrl+C or SIGTERM), or fails itself.** It stops
+  the game and Weston before exiting, and writes the summary as `broken`.
 
 ## 7. Tests
 

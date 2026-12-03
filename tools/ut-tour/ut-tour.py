@@ -15,6 +15,7 @@ import os
 import queue
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -28,10 +29,20 @@ import checks as checks_module  # noqa: E402
 import route as route_module  # noqa: E402
 
 EXIT_PASS, EXIT_FAIL, EXIT_USAGE, EXIT_BROKEN = 0, 1, 2, 3
+GAME_EXIT_FAILED = 1  # ut-ants' EXIT_FAILED (apps/ut-ants/Cli.h)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_UT_ANTS = REPO_ROOT / "build" / "apps" / "ut-ants" / "ut-ants"
 REPLY = re.compile(r"(ok|error) ([^:\s]*): ?(.*)")
 _EOF = object()
+
+
+class Terminated(BaseException):
+    """Raised by the SIGTERM handler, so the run stops its game and Weston like Ctrl+C."""
+
+
+def _on_sigterm(signum, frame):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # one stop; a second must not cut the cleanup
+    raise Terminated()
 
 
 def game_env(out_dir, socket, parent_env):
@@ -133,7 +144,7 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
     exit_code = None
     quit_seen = False
     marks = []  # (check name, replies so far) from the route's check lines
-    start = time.monotonic()
+    start = None  # the game's start; seconds count from it (spec § 4.6)
     with open(out / "stderr.txt", "w", encoding="utf-8") as err:
         try:
             if use_weston:
@@ -148,6 +159,7 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
                                             text=True, bufsize=1)
                 except OSError as exc:
                     reasons.append(f"the game did not start: {exc}")
+                start = time.monotonic()
             if game:
                 lines = queue.Queue()
                 threading.Thread(target=_reader, args=(game.stdout, lines), daemon=True).start()
@@ -204,6 +216,10 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
                     reasons.append("the game did not exit after quit")
         except KeyboardInterrupt:
             reasons.append("stopped by the user (Ctrl+C)")
+        except Terminated:
+            reasons.append("stopped by SIGTERM")
+        except Exception as exc:  # the driver's own fault: the run did not finish
+            reasons.append(f"the driver failed: {type(exc).__name__}: {exc}")
         finally:
             _stop(game)
             _stop(wst)
@@ -219,7 +235,10 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
     errors_replied = any(not r["ok"] for r in records)
     if not reasons and not quit_seen:
         reasons.append("the run did not end with quit")
-    if not reasons and exit_code not in (0, None) and not errors_replied:
+    # UTA-0067 INV-5: after an `error` reply the game exits EXIT_FAILED; any other non-zero
+    # exit, a crash included, is still a failure of the run.
+    excused = errors_replied and exit_code == GAME_EXIT_FAILED
+    if not reasons and exit_code not in (0, None) and not excused:
         reasons.append(f"the game exited with {exit_code}")
     results = run_checks(marks, records)
     if reasons:
@@ -263,10 +282,21 @@ def main(argv):
         except OSError as exc:
             print(f"ut-tour: cannot read the route: {exc}", file=sys.stderr)
             return EXIT_USAGE
-    command = shlex.split(args.game_command) if args.game_command else \
-        game_command_line(args.ut_ants, args.install, args.bundle)
-    summary, code = run_tour(args.bundle, args.out, route_text, command, args.weston,
-                             not args.no_weston, args.timeout)
+    try:
+        command = shlex.split(args.game_command) if args.game_command else \
+            game_command_line(args.ut_ants, args.install, args.bundle)
+    except ValueError as exc:
+        print(f"ut-tour: cannot read --game-command: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    previous = signal.signal(signal.SIGTERM, _on_sigterm)
+    try:
+        summary, code = run_tour(args.bundle, args.out, route_text, command, args.weston,
+                                 not args.no_weston, args.timeout)
+    except (Exception, Terminated) as exc:  # e.g. the out folder cannot be written
+        print(f"ut-tour: broken; the driver failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return EXIT_BROKEN
+    finally:
+        signal.signal(signal.SIGTERM, previous)
     print(f"ut-tour: {summary['verdict']}" + "".join(f"; {r}" for r in summary["reasons"]))
     for name, res in summary["checks"].items():
         for finding in res["findings"]:
