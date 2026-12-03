@@ -407,6 +407,10 @@ device lacking any one of them:
 | `textureCompressionBC` | `VkPhysicalDeviceFeatures` | the bundle stores BC4, BC5 and BC7 and nothing else — `ubundle::BlockFormat` |
 | `VK_SHADER_STAGE_FRAGMENT_BIT` in `subgroupSupportedStages`, `VK_SUBGROUP_FEATURE_BALLOT_BIT` in `subgroupSupportedOperations` | `VkPhysicalDeviceVulkan11Properties` | `UTA-0325`: `scene.frag` reads a level fragment's lights one mask chart at a time across the subgroup. Mesa's CPU driver and RADV report both (`vulkaninfo`, 2026-10-13) |
 | `maxImageDimension2D` at least 8192 | `VkPhysicalDeviceLimits` | `UTA-0322`: Medium's shadow atlas and `UTA-0326`'s shadow mask are up to 8192 texels a side. Mesa's CPU driver and RADV report 16384 (`vulkaninfo`, 2026-10-17) |
+| `maxPerStageDescriptorStorageBuffers` at least 18 | `VkPhysicalDeviceLimits` | `UTA-0545`: the scene set's 17 storage buffers reach every stage, and the fog set adds one to the compute stage; Vulkan promises only 4. Mesa's CPU driver and RADV report over a million (`vulkaninfo`, 2026-12-03) |
+
+A failed `vkEnumerateDeviceExtensionProperties` is an error naming that
+call, never read as a missing `VK_KHR_swapchain` (`UTA-0545`).
 
 `VK_KHR_pipeline_executable_properties` is not a requirement: `UTA-0352`
 enables it, on either path, only where `Config::shaderStatistics` asks and

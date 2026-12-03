@@ -24,6 +24,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace uta::urender {
 
@@ -55,6 +56,11 @@ struct DeviceCandidate {
     std::uint32_t maxImageDimension2D = 0;
     /// UTA-0461: `VkPhysicalDeviceLimits::maxSamplerAnisotropy`.
     float maxSamplerAnisotropy = 0;
+    /// UTA-0545: `VkPhysicalDeviceLimits::maxPerStageDescriptorStorageBuffers`.
+    std::uint32_t maxPerStageDescriptorStorageBuffers = 0;
+    /// UTA-0545: `VkPhysicalDeviceVulkan11Properties::maxMemoryAllocationSize`,
+    /// the largest single vkAllocateMemory the device promises.
+    VkDeviceSize maxMemoryAllocationSize = 0;
 };
 
 /// The first SS 4.4 requirement `candidate` fails, in that table's order, or
@@ -86,6 +92,24 @@ template <typename Handle>
 [[nodiscard]] Result<void> created(VkResult result, Handle& handle, std::string_view call) {
     if (result != VK_SUCCESS) handle = VK_NULL_HANDLE;
     return check(result, call);
+}
+
+/// UTA-0545: Vulkan's count-then-fill pair, `ask(&count, nullptr)` then
+/// `ask(&count, data)`. A fill answering VK_INCOMPLETE -- the list grew
+/// between the two -- asks both again. A failed call is an error naming
+/// `call`, never an empty list.
+template <typename T, typename Ask>
+[[nodiscard]] Result<std::vector<T>> enumerated(const Ask& ask, std::string_view call) {
+    for (;;) {
+        std::uint32_t count = 0;
+        UTA_CHECK(check(ask(&count, static_cast<T*>(nullptr)), call));
+        std::vector<T> items(count);
+        const VkResult filled = ask(&count, items.data());
+        if (filled == VK_INCOMPLETE) continue;
+        UTA_CHECK(check(filled, call));
+        items.resize(count);
+        return items;
+    }
 }
 
 /// The instance, the chosen device and its one graphics queue.
@@ -124,6 +148,8 @@ public:
     /// UTA-0461: the material sampler's maxAnisotropy; 1 where the device
     /// offers none, and samplerAnisotropy is then not enabled.
     [[nodiscard]] float materialAnisotropy() const noexcept { return anisotropy_; }
+    /// UTA-0545: the largest single allocation the device promises.
+    [[nodiscard]] VkDeviceSize maxAllocation() const noexcept { return maxAllocation_; }
     /// The summed size of the heaps flagged VK_MEMORY_HEAP_DEVICE_LOCAL_BIT --
     /// UTA-0051 SS 4.3's input to the default tier.
     [[nodiscard]] std::uint64_t deviceLocalBytes() const noexcept {
@@ -177,6 +203,7 @@ private:
     bool failOnValidationError_ = false;
     bool shaderStatistics_ = false;
     float anisotropy_ = 1;
+    VkDeviceSize maxAllocation_ = 0; ///< UTA-0545
 };
 
 } // namespace uta::urender

@@ -22,3 +22,4 @@ never edited.
 | impl | 2026-11-11 | none dispatched | - | - | - | - | Amendment from the build, no reviewer (UTA-0461): § 4.4 notes samplerAnisotropy as optional, enabled where the device reports it, the material sampler at 16x or the device's limit. |
 | impl | 2026-11-24 | none dispatched | - | - | - | - | Amendment from the build, no reviewer (UTA-0321): § 9 names coronas as drawn by UTA-0321 rather than deferred. |
 | impl | 2026-11-28 | none | – | – | – | – | UTA-0053 added the colour grade after the tone map; § 4.10 says where and when it is skipped. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-03 | none | – | – | – | – | UTA-0545 added § 4.4's storage-buffer requirement, 18 a stage, and said a failed extension enumeration is an error, not a missing `VK_KHR_swapchain`. No reviewer dispatched: the gate is cancelled here. |

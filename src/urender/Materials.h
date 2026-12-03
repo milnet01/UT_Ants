@@ -22,10 +22,13 @@
 #include "urender/ShaderTypes.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace uta::urender {
@@ -43,7 +46,7 @@ inline constexpr std::uint64_t FIRE_CATCH_UP_STEPS = 16;
 /// at the 60-a-second cap.
 inline constexpr std::uint64_t FIRE_PINNED_STEP_LIMIT = 65536;
 
-/// Where each texture's bytes start in the one staging buffer, and the
+/// Where each texture's bytes start in a staging buffer, and the
 /// buffer's size: each start rounded up to 16 bytes, BC5's and BC7's block and
 /// a multiple of every other format's, as vkCmdCopyBufferToImage requires of
 /// bufferOffset. A plain running total put a BC7 texture after a BC4 one 8
@@ -53,6 +56,40 @@ struct StagingLayout {
     VkDeviceSize total = 0;
 };
 [[nodiscard]] StagingLayout stagingLayout(const std::vector<std::size_t>& sizes);
+
+/// UTA-0545: the textures cut into consecutive runs, each [first, end), whose
+/// stagingLayout stays within `maxAllocation`, the device's
+/// maxMemoryAllocationSize, so no staging buffer passes it. A texture larger
+/// than that alone is refused.
+[[nodiscard]] Result<std::vector<std::pair<std::size_t, std::size_t>>> stagingRuns(
+    const std::vector<std::size_t>& sizes, VkDeviceSize maxAllocation);
+
+/// UTA-0545: what one image needs of memory, for planBlocks.
+struct ImageNeed {
+    std::uint32_t type;
+    VkDeviceSize size;
+    VkDeviceSize alignment;
+};
+
+/// UTA-0545: the memory blocks images are bound into, and where each sits.
+struct BlockPlan {
+    struct Block {
+        std::uint32_t type;
+        VkDeviceSize size;
+    };
+    struct Placement {
+        std::size_t block; ///< an index into blocks
+        VkDeviceSize offset;
+    };
+    std::vector<Block> blocks;
+    std::vector<Placement> placements; ///< one per image, in order
+};
+
+/// UTA-0545: images bound into blocks of their memory type, in order. A new
+/// block of that type begins where the next image would take the open one
+/// past `maxAllocation`, the device's maxMemoryAllocationSize. An image
+/// larger than that alone is refused.
+[[nodiscard]] Result<BlockPlan> planBlocks(std::span<const ImageNeed> images, VkDeviceSize maxAllocation);
 
 /// UTA-0451: a roughness map at umat's default -- baseRoughness 191, moved at
 /// most 32 by the height (umat::roughnessOf) -- reaches no lower than 159. A

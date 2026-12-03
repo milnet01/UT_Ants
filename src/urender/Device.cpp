@@ -4,12 +4,14 @@
 
 #include "core/Log.h"
 #include "ubundle/Bundle.h"
+#include "urender/ShaderTypes.h"
 #include "urender/Shadows.h"
 
 #include <algorithm>
 #include <array>
 #include <cstring>
 #include <format>
+#include <utility>
 #include <vector>
 
 namespace uta::urender {
@@ -27,6 +29,11 @@ struct Requirement {
 /// bundle's shadow mask at its largest.
 constexpr std::uint32_t WIDEST_IMAGE = std::max(FINE_SHADOW_DETAIL.atlasSize, ubundle::SHADOW_MASK_ATLAS_LIMIT);
 static_assert(WIDEST_IMAGE == 8192, "the requirement's name below says 8192");
+
+/// UTA-0545: the scene set's storage buffers reach every stage, and the fog
+/// set adds its volume lights to the compute stage (Pipelines.cpp).
+constexpr std::uint32_t STORAGE_BUFFERS_PER_STAGE = (gpu::GRASS - gpu::FRAME + 1) + 1;
+static_assert(STORAGE_BUFFERS_PER_STAGE == 18, "the requirement's name below says 18");
 
 /// SS 4.4's table, in its order. The first a device fails is the one its
 /// refusal names.
@@ -57,6 +64,8 @@ const auto REQUIREMENTS = std::to_array<Requirement>({
                 && (c.subgroupOperations & VK_SUBGROUP_FEATURE_BALLOT_BIT) != 0;
      }},
     {"2D images 8192 texels a side", [](const DeviceCandidate& c) { return c.maxImageDimension2D >= WIDEST_IMAGE; }},
+    {"18 storage buffers per stage",
+     [](const DeviceCandidate& c) { return c.maxPerStageDescriptorStorageBuffers >= STORAGE_BUFFERS_PER_STAGE; }},
 });
 
 int preference(VkPhysicalDeviceType type) noexcept {
@@ -110,7 +119,7 @@ std::optional<std::uint32_t> familyOf(VkPhysicalDevice device, VkSurfaceKHR surf
     return std::nullopt;
 }
 
-DeviceCandidate describe(VkPhysicalDevice device, VkSurfaceKHR surface) {
+Result<DeviceCandidate> describe(VkPhysicalDevice device, VkSurfaceKHR surface) {
     DeviceCandidate candidate;
 
     VkPhysicalDeviceProperties properties{};
@@ -140,6 +149,9 @@ DeviceCandidate describe(VkPhysicalDevice device, VkSurfaceKHR surface) {
         candidate.subgroupOperations = v11.subgroupSupportedOperations;
         candidate.maxImageDimension2D = properties2.properties.limits.maxImageDimension2D;
         candidate.maxSamplerAnisotropy = properties2.properties.limits.maxSamplerAnisotropy;
+        candidate.maxPerStageDescriptorStorageBuffers =
+            properties2.properties.limits.maxPerStageDescriptorStorageBuffers;
+        candidate.maxMemoryAllocationSize = v11.maxMemoryAllocationSize;
     }
     candidate.v12.pNext = nullptr;
     candidate.v13.pNext = nullptr;
@@ -155,10 +167,13 @@ DeviceCandidate describe(VkPhysicalDevice device, VkSurfaceKHR surface) {
     // SS 4.4: both asked on the presenting path only.
     if (surface != VK_NULL_HANDLE) {
         candidate.presentSupport = familyOf(device, surface).has_value();
-        std::uint32_t extensionCount = 0;
-        vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, nullptr);
-        std::vector<VkExtensionProperties> extensions(extensionCount);
-        vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, extensions.data());
+        // UTA-0545: a failed call is an error, not a missing VK_KHR_swapchain.
+        UTA_TRY(const std::vector<VkExtensionProperties> extensions,
+                enumerated<VkExtensionProperties>(
+                    [device](std::uint32_t* count, VkExtensionProperties* items) {
+                        return vkEnumerateDeviceExtensionProperties(device, nullptr, count, items);
+                    },
+                    "vkEnumerateDeviceExtensionProperties"));
         candidate.swapchainExtension = std::ranges::any_of(extensions, [](const VkExtensionProperties& e) {
             return std::strcmp(e.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
         });
@@ -361,22 +376,27 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
             return fail(ErrorCode::NotFound, "createSurface made no surface from the renderer's instance");
     }
 
-    std::uint32_t deviceCount = 0;
-    UTA_CHECK(check(vkEnumeratePhysicalDevices(gpu->instance_, &deviceCount, nullptr),
-                    "vkEnumeratePhysicalDevices"));
-    std::vector<VkPhysicalDevice> devices(deviceCount);
-    UTA_CHECK(check(vkEnumeratePhysicalDevices(gpu->instance_, &deviceCount, devices.data()),
-                    "vkEnumeratePhysicalDevices"));
+    const VkInstance instance = gpu->instance_;
+    UTA_TRY(const std::vector<VkPhysicalDevice> devices,
+            enumerated<VkPhysicalDevice>(
+                [instance](std::uint32_t* count, VkPhysicalDevice* items) {
+                    return vkEnumeratePhysicalDevices(instance, count, items);
+                },
+                "vkEnumeratePhysicalDevices"));
 
     std::vector<DeviceCandidate> candidates;
     candidates.reserve(devices.size());
-    for (VkPhysicalDevice device : devices) candidates.push_back(describe(device, gpu->surface_));
+    for (VkPhysicalDevice device : devices) {
+        UTA_TRY(DeviceCandidate candidate, describe(device, gpu->surface_));
+        candidates.push_back(std::move(candidate));
+    }
     UTA_TRY(const std::size_t chosen, selectDevice(candidates));
 
     gpu->physical_ = devices[chosen];
     gpu->name_ = candidates[chosen].name;
     gpu->type_ = candidates[chosen].type;
     gpu->anisotropy_ = urender::materialAnisotropy(candidates[chosen]);
+    gpu->maxAllocation_ = candidates[chosen].maxMemoryAllocationSize;
     // Always engaged for a selected device: a graphics queue, and on the
     // presenting path present support, are requirements.
     gpu->family_ = familyOf(gpu->physical_, gpu->surface_).value_or(0);

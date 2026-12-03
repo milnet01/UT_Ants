@@ -40,6 +40,9 @@ constexpr std::array<std::byte, 4> DEFAULT_HEIGHT{std::byte{0}, std::byte{0}, st
 
 constexpr VkImageUsageFlags SAMPLED = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
+/// stagingLayout's rounding of each start (Materials.h).
+constexpr VkDeviceSize STAGING_ALIGNMENT = 16;
+
 Source defaultSource(std::span<const std::byte, 4> texel, VkFormat format) {
     Source source;
     source.desc = {format, 1, 1, 1, SAMPLED};
@@ -285,6 +288,13 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
             std::uint32_t fireBase = gpu::NONE;
             if (record.fire) {
                 const ubundle::FireLook& look = *record.fire;
+                // UTA-0286 SS 4.2's size refusal, as ubundle::read checks it,
+                // since a bundle built in memory skips read (UTA-0545).
+                for (const std::uint16_t side : look.size)
+                    if (side == 0 || side > ubundle::FIRE_SIZE_MAX)
+                        return fail(ErrorCode::InvalidArgument,
+                                    std::format("MATS record '{}' has a fire look {}x{}, not 1 to {} a side",
+                                                record.id, look.size[0], look.size[1], ubundle::FIRE_SIZE_MAX));
                 const ufire::Fire fire = primedFire(look);
                 std::vector<std::byte>& picture = firePictures.emplace_back(fire.heat().size() * 4);
                 ufire::colour(fire.heat(), look.palette, look.masked == 1, picture);
@@ -306,7 +316,10 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                                    .detile = 0});
                 continue;
             }
-            if (base == gpu::NONE && normal == gpu::NONE && rough == gpu::NONE && height == gpu::NONE) {
+            // UTA-0545: any map of its own makes it a material, emit, glass
+            // and detail included, so none is uploaded and never drawn.
+            if (base == gpu::NONE && normal == gpu::NONE && rough == gpu::NONE && height == gpu::NONE
+                && emit == gpu::NONE && glass == gpu::NONE && detail == gpu::NONE) {
                 // SS 6: ubundle does not check the pairing, so the renderer must.
                 UTA_LOG(logRender, LogLevel::Warning,
                         "material '{}' has no TEXS maps; the default material stands in", record.id);
@@ -328,64 +341,61 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
         }
     }
 
-    // -- Images, bound into one block per memory type -------------------------
-    struct Placement {
-        std::uint32_t type;
-        VkDeviceSize offset;
-    };
-    std::vector<Placement> placements;
-    std::map<std::uint32_t, VkDeviceSize> blockSizes;
+    // -- Images, bound into blocks of their memory type ------------------------
+    // UTA-0545: as many blocks of a type as maxMemoryAllocationSize needs.
+    std::vector<ImageNeed> needs;
     set.textures_.reserve(sources.size());
     for (const Source& source : sources) {
         UTA_TRY(Image image, Image::createUnbound(gpu, source.desc));
-        VkMemoryRequirements needs{};
-        vkGetImageMemoryRequirements(gpu.device(), image.handle(), &needs);
-        UTA_TRY(const std::uint32_t type, gpu.memoryType(needs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
-        VkDeviceSize& end = blockSizes[type];
-        const VkDeviceSize offset = (end + needs.alignment - 1) / needs.alignment * needs.alignment;
-        end = offset + needs.size;
-        placements.push_back({type, offset});
+        VkMemoryRequirements need{};
+        vkGetImageMemoryRequirements(gpu.device(), image.handle(), &need);
+        UTA_TRY(const std::uint32_t type, gpu.memoryType(need.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
+        needs.push_back({type, need.size, need.alignment});
         set.textures_.push_back(std::move(image));
     }
-    std::map<std::uint32_t, VkDeviceMemory> blockOf;
-    for (const auto& [type, size] : blockSizes) {
-        UTA_TRY(MemoryBlock block, MemoryBlock::allocate(gpu, size, type));
-        blockOf[type] = block.handle();
-        set.blocks_.push_back(std::move(block));
+    UTA_TRY(const BlockPlan plan, planBlocks(needs, gpu.maxAllocation()));
+    for (const BlockPlan::Block& block : plan.blocks) {
+        UTA_TRY(MemoryBlock memory, MemoryBlock::allocate(gpu, block.size, block.type));
+        set.blocks_.push_back(std::move(memory));
     }
     for (std::size_t i = 0; i < sources.size(); ++i)
-        UTA_CHECK(set.textures_[i].bind(blockOf[placements[i].type], placements[i].offset));
+        UTA_CHECK(set.textures_[i].bind(set.blocks_[plan.placements[i].block].handle(), plan.placements[i].offset));
 
-    // -- Their contents, through one staging buffer ---------------------------
+    // -- Their contents, through staging buffers ------------------------------
+    // UTA-0545: one per run of textures that fits maxMemoryAllocationSize.
     std::vector<std::size_t> sizes;
     sizes.reserve(sources.size());
     for (const Source& source : sources) sizes.push_back(source.bytes.size());
-    const StagingLayout layout = stagingLayout(sizes);
-    const std::vector<VkDeviceSize>& starts = layout.starts;
-    UTA_TRY(Buffer staging,
-            Buffer::create(gpu, layout.total, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
-    for (std::size_t i = 0; i < sources.size(); ++i)
-        std::memcpy(staging.mapped() + starts[i], sources[i].bytes.data(), sources[i].bytes.size());
-    UTA_CHECK(gpu.run([&](VkCommandBuffer commands) {
-        for (std::size_t i = 0; i < sources.size(); ++i) {
-            Image& image = set.textures_[i];
-            image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-            VkDeviceSize offset = starts[i];
-            std::vector<VkBufferImageCopy> copies;
-            for (std::uint32_t level = 0; level < sources[i].desc.mipLevels; ++level) {
-                VkBufferImageCopy copy{};
-                copy.bufferOffset = offset;
-                copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
-                copy.imageExtent = {std::max(1u, sources[i].desc.width >> level),
-                                    std::max(1u, sources[i].desc.height >> level), 1};
-                copies.push_back(copy);
-                offset += sources[i].levelSizes[level];
+    UTA_TRY(const auto runs, stagingRuns(sizes, gpu.maxAllocation()));
+    for (const auto& [first, end] : runs) {
+        const StagingLayout layout = stagingLayout(std::vector<std::size_t>(
+            sizes.begin() + static_cast<std::ptrdiff_t>(first), sizes.begin() + static_cast<std::ptrdiff_t>(end)));
+        UTA_TRY(Buffer staging,
+                Buffer::create(gpu, layout.total, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
+        for (std::size_t i = first; i < end; ++i)
+            std::memcpy(staging.mapped() + layout.starts[i - first], sources[i].bytes.data(), sources[i].bytes.size());
+        UTA_CHECK(gpu.run([&](VkCommandBuffer commands) {
+            for (std::size_t i = first; i < end; ++i) {
+                Image& image = set.textures_[i];
+                image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+                VkDeviceSize offset = layout.starts[i - first];
+                std::vector<VkBufferImageCopy> copies;
+                for (std::uint32_t level = 0; level < sources[i].desc.mipLevels; ++level) {
+                    VkBufferImageCopy copy{};
+                    copy.bufferOffset = offset;
+                    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
+                    copy.imageExtent = {std::max(1u, sources[i].desc.width >> level),
+                                        std::max(1u, sources[i].desc.height >> level), 1};
+                    copies.push_back(copy);
+                    offset += sources[i].levelSizes[level];
+                }
+                vkCmdCopyBufferToImage(commands, staging.handle(), image.handle(),
+                                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, static_cast<std::uint32_t>(copies.size()),
+                                       copies.data());
+                image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
             }
-            vkCmdCopyBufferToImage(commands, staging.handle(), image.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                   static_cast<std::uint32_t>(copies.size()), copies.data());
-            image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        }
-    }));
+        }));
+    }
 
     if (fireStagingBytes != 0) { // braced: UTA_TRY is three statements
         UTA_TRY(set.fireStaging_,
@@ -419,15 +429,61 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
 }
 
 StagingLayout stagingLayout(const std::vector<std::size_t>& sizes) {
-    constexpr VkDeviceSize BLOCK = 16;
     StagingLayout layout;
     layout.starts.reserve(sizes.size());
     for (const std::size_t size : sizes) {
-        layout.total = (layout.total + BLOCK - 1) / BLOCK * BLOCK;
+        layout.total = (layout.total + STAGING_ALIGNMENT - 1) / STAGING_ALIGNMENT * STAGING_ALIGNMENT;
         layout.starts.push_back(layout.total);
         layout.total += size;
     }
     return layout;
+}
+
+Result<std::vector<std::pair<std::size_t, std::size_t>>> stagingRuns(const std::vector<std::size_t>& sizes,
+                                                                   VkDeviceSize maxAllocation) {
+    std::vector<std::pair<std::size_t, std::size_t>> runs;
+    std::size_t first = 0;
+    VkDeviceSize total = 0; // the open run's stagingLayout total
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+        if (sizes[i] > maxAllocation)
+            return fail(ErrorCode::OutOfMemory, std::format("a texture of {} bytes is more than the {} one staging "
+                                                            "buffer may hold",
+                                                            sizes[i], maxAllocation));
+        const VkDeviceSize start = (total + STAGING_ALIGNMENT - 1) / STAGING_ALIGNMENT * STAGING_ALIGNMENT;
+        if (i > first && start + sizes[i] > maxAllocation) {
+            runs.emplace_back(first, i);
+            first = i;
+            total = sizes[i];
+        } else {
+            total = start + sizes[i];
+        }
+    }
+    if (first < sizes.size()) runs.emplace_back(first, sizes.size());
+    return runs;
+}
+
+Result<BlockPlan> planBlocks(std::span<const ImageNeed> images, VkDeviceSize maxAllocation) {
+    BlockPlan plan;
+    std::map<std::uint32_t, std::size_t> open; // memory type -> the block still taking images
+    for (const ImageNeed& image : images) {
+        if (image.size > maxAllocation)
+            return fail(ErrorCode::OutOfMemory,
+                        std::format("an image of {} bytes is more than the {} one allocation may hold", image.size,
+                                    maxAllocation));
+        if (const auto found = open.find(image.type); found != open.end()) {
+            BlockPlan::Block& block = plan.blocks[found->second];
+            const VkDeviceSize offset = (block.size + image.alignment - 1) / image.alignment * image.alignment;
+            if (offset + image.size <= maxAllocation) {
+                plan.placements.push_back({found->second, offset});
+                block.size = offset + image.size;
+                continue;
+            }
+        }
+        open[image.type] = plan.blocks.size();
+        plan.placements.push_back({plan.blocks.size(), 0});
+        plan.blocks.push_back({image.type, image.size});
+    }
+    return plan;
 }
 
 std::uint8_t bc4Floor(const ubundle::CompressedTexture& texture) noexcept {

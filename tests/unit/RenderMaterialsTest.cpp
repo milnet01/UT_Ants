@@ -166,3 +166,64 @@ TEST_CASE("UTA-0315: a Wet liquid's sheet is judged whole, however finely it is 
         {.id = "lava", .liquid = uta::ubundle::LiquidLook{.kind = uta::ubundle::LiquidKind::Wave}}};
     CHECK(uta::urender::widelyRepeated(bundle) == std::unordered_set<std::string>{"sea"});
 }
+
+// UTA-0545: no one allocation may pass the device's maxMemoryAllocationSize,
+// which Vulkan only promises at 1 GiB -- the size of the tier's texture
+// budget, before alignment.
+
+TEST_CASE("UTA-0545: images start another block of their type where one would pass the allocation limit",
+          "[urender][materials]") {
+    using uta::urender::ImageNeed;
+    // Under a 100-byte limit, type 0's first two images share a block (0 and
+    // 48, ending at 88) and its third begins another; type 1 has its own.
+    const std::vector<ImageNeed> images{{0, 40, 16}, {1, 40, 16}, {0, 40, 16}, {0, 40, 16}};
+    const auto plan = uta::urender::planBlocks(images, 100);
+    REQUIRE(plan.has_value());
+    REQUIRE(plan->placements.size() == images.size());
+    CHECK(plan->blocks.size() == 3);
+    for (const auto& block : plan->blocks) CHECK(block.size <= 100);
+    for (std::size_t i = 0; i < images.size(); ++i) {
+        CAPTURE(i);
+        const auto& at = plan->placements[i];
+        REQUIRE(at.block < plan->blocks.size());
+        CHECK(plan->blocks[at.block].type == images[i].type);
+        CHECK(at.offset % images[i].alignment == 0);
+        CHECK(at.offset + images[i].size <= plan->blocks[at.block].size);
+        for (std::size_t j = 0; j < i; ++j)
+            if (plan->placements[j].block == at.block) CHECK(plan->placements[j].offset + images[j].size <= at.offset);
+    }
+}
+
+TEST_CASE("UTA-0545: an image larger than the allocation limit alone is refused", "[urender][materials]") {
+    using uta::urender::ImageNeed;
+    CHECK_FALSE(uta::urender::planBlocks(std::vector<ImageNeed>{{0, 101, 16}}, 100).has_value());
+    CHECK(uta::urender::planBlocks(std::vector<ImageNeed>{{0, 100, 16}}, 100).has_value());
+}
+
+TEST_CASE("UTA-0545: staging is cut into runs that each stay within the allocation limit", "[urender][materials]") {
+    using Runs = std::vector<std::pair<std::size_t, std::size_t>>;
+    // Laid out whole: 0, 32, 48, 64 and 80, to 120.
+    const std::vector<std::size_t> sizes{24, 16, 12, 16, 40};
+    const auto runs = uta::urender::stagingRuns(sizes, 64);
+    REQUIRE(runs.has_value());
+    std::size_t next = 0;
+    for (const auto& [first, end] : *runs) {
+        CHECK(first == next);
+        CHECK(end > first);
+        const std::vector<std::size_t> part(sizes.begin() + static_cast<std::ptrdiff_t>(first),
+                                            sizes.begin() + static_cast<std::ptrdiff_t>(end));
+        CHECK(uta::urender::stagingLayout(part).total <= 64);
+        next = end;
+    }
+    CHECK(next == sizes.size());
+    CHECK(*runs == Runs{{0, 3}, {3, 5}});
+    const auto whole = uta::urender::stagingRuns(sizes, 120);
+    REQUIRE(whole.has_value());
+    CHECK(*whole == Runs{{0, 5}});
+}
+
+TEST_CASE("UTA-0545: a texture larger than the allocation limit alone is refused for staging",
+          "[urender][materials]") {
+    CHECK_FALSE(uta::urender::stagingRuns({24, 65}, 64).has_value());
+    CHECK(uta::urender::stagingRuns({24, 64}, 64).has_value());
+}

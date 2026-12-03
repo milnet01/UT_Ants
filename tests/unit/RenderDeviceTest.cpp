@@ -12,6 +12,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -40,6 +42,7 @@ DeviceCandidate qualifying(std::string name, VkPhysicalDeviceType type = VK_PHYS
     c.subgroupStages = VK_SHADER_STAGE_FRAGMENT_BIT;
     c.subgroupOperations = VK_SUBGROUP_FEATURE_BALLOT_BIT;
     c.maxImageDimension2D = 8192;
+    c.maxPerStageDescriptorStorageBuffers = 18;
     return c;
 }
 
@@ -74,6 +77,7 @@ const std::vector<Missing>& missingOne() {
         {"subgroup ballot in the fragment stage",
          [](DeviceCandidate& c) { c.subgroupOperations = VK_SUBGROUP_FEATURE_BASIC_BIT; }},
         {"2D images 8192 texels a side", [](DeviceCandidate& c) { c.maxImageDimension2D = 8191; }},
+        {"18 storage buffers per stage", [](DeviceCandidate& c) { c.maxPerStageDescriptorStorageBuffers = 17; }},
     };
     return rows;
 }
@@ -179,4 +183,42 @@ TEST_CASE("UTA-0461: the material sampler asks for 16x anisotropy or the device'
     // A requirement it does not add: a device without it still qualifies.
     c.core.samplerAnisotropy = VK_FALSE;
     CHECK(firstMissingRequirement(c).empty());
+}
+
+// UTA-0545: Vulkan's count-then-fill lists, on fake calls, since no real
+// driver can be made to fail one or to grow its list between the two.
+
+TEST_CASE("UTA-0545: a list that grows between the count and the fill is asked for again", "[render]") {
+    std::vector<int> list{1, 2};
+    int fills = 0;
+    const auto ask = [&](std::uint32_t* count, int* items) -> VkResult {
+        if (items == nullptr) {
+            *count = static_cast<std::uint32_t>(list.size());
+            return VK_SUCCESS;
+        }
+        if (++fills == 1) list.push_back(3); // a device arrives after the count
+        const auto written = std::min(*count, static_cast<std::uint32_t>(list.size()));
+        std::copy_n(list.begin(), written, items);
+        *count = written;
+        return written < list.size() ? VK_INCOMPLETE : VK_SUCCESS;
+    };
+    const auto got = uta::urender::enumerated<int>(ask, "vkEnumerateExample");
+    REQUIRE(got.has_value());
+    CHECK(*got == std::vector<int>{1, 2, 3});
+}
+
+TEST_CASE("UTA-0545: a failed count or fill is an error naming the call and never an empty list", "[render]") {
+    for (const bool countFails : {true, false}) {
+        CAPTURE(countFails);
+        const auto ask = [&](std::uint32_t* count, int* items) -> VkResult {
+            if (items == nullptr) {
+                *count = 2;
+                return countFails ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_SUCCESS;
+            }
+            return VK_ERROR_OUT_OF_HOST_MEMORY;
+        };
+        const auto got = uta::urender::enumerated<int>(ask, "vkEnumerateExample");
+        REQUIRE_FALSE(got.has_value());
+        CHECK_THAT(std::string(got.error().message()), ContainsSubstring("vkEnumerateExample"));
+    }
 }

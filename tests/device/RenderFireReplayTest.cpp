@@ -12,9 +12,13 @@
 #include "urender/Materials.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 using namespace uta::test::render;
@@ -110,4 +114,27 @@ TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of it
     // The plain material uploads its base map; the fire material draws its
     // picture instead, so its still's base map is not uploaded beside it.
     CHECK(texturesOf(fireSquare(sparkling())) == texturesOf(fireSquare(std::nullopt)));
+}
+
+TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is refused at upload", "[device][fire]") {
+    // ubundle::read refuses such a look; a bundle built in memory skips read.
+    removeDisplay();
+    auto gpu = uta::urender::Gpu::create(false);
+    if (!gpu.has_value()) FAIL("no device, so this test cannot pass: " << gpu.error().message());
+    constexpr auto PAST = static_cast<std::uint16_t>(uta::ubundle::FIRE_SIZE_MAX + 1);
+    for (const std::array<std::uint16_t, 2> size :
+         {std::array<std::uint16_t, 2>{0, 32}, std::array<std::uint16_t, 2>{32, 0},
+          std::array<std::uint16_t, 2>{PAST, 32}, std::array<std::uint16_t, 2>{32, PAST}}) {
+        CAPTURE(size[0], size[1]);
+        FireLook look = sparkling();
+        look.size = size;
+        const auto set = uta::urender::MaterialSet::upload(**gpu, fireSquare(look), false);
+        REQUIRE_FALSE(set.has_value());
+        CHECK(set.error().code() == uta::ErrorCode::InvalidArgument);
+        CHECK_THAT(std::string(set.error().message()), Catch::Matchers::ContainsSubstring("fire look"));
+    }
+    FireLook widest = sparkling();
+    widest.size = {uta::ubundle::FIRE_SIZE_MAX, 1};
+    widest.sparks.clear();
+    CHECK(uta::urender::MaterialSet::upload(**gpu, fireSquare(widest), false).has_value());
 }
