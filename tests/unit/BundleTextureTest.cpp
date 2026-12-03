@@ -28,6 +28,7 @@
 #include "Bytes.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -151,15 +152,16 @@ std::vector<std::byte> fileWithTextures(const std::vector<TextureSpec>& textures
 /// One BC7 texture of a single level whose bytes are stored under `codec`,
 /// exactly as given -- UTA-0512's per-level framing, written by hand. 8x8 over
 /// a 4x4 source (factor 2), so the level is four blocks: 64 bytes.
-std::vector<std::byte> fileWithOneLevel(std::uint8_t codec, const std::vector<std::uint8_t>& stored) {
+std::vector<std::byte> fileWithOneLevel(std::uint8_t codec, const std::vector<std::uint8_t>& stored,
+                                        std::uint16_t edge = 8) {
     Bytes payload;
     payload.u32(1);
     payload.str("d");
     payload.u8(2); // BC7
-    payload.u16(8);
-    payload.u16(8);
-    payload.u16(4);
-    payload.u16(4);
+    payload.u16(edge);
+    payload.u16(edge);
+    payload.u16(static_cast<std::uint16_t>(edge / 2));
+    payload.u16(static_cast<std::uint16_t>(edge / 2));
     payload.u8(1); // one level
     payload.u8(codec);
     payload.u32(static_cast<std::uint32_t>(stored.size()));
@@ -537,6 +539,28 @@ TEST_CASE("UTA-0512: an LZ4 level that decodes to another length is refused", "[
         // Eleven bytes where the dimensions require sixty-four.
         refused(fileWithOneLevel(0, LZ4_ZEROS_64));
     }
+}
+
+TEST_CASE("UTA-0530: an LZ4 level larger than its bytes can decode to is refused before it is sized",
+          "[ubundle][texture]") {
+    // LZ4 writes at most 255 bytes per byte it stores, so three stored bytes
+    // cannot hold a 4096x4096 BC7 level (16 MiB). The reader refuses on that
+    // arithmetic, before sizing the level; a reader that sized it first and
+    // let the decode fail says the bytes do not decode instead.
+    const auto result = read(fileWithOneLevel(1, {0x1F, 0x00, 0x01}, 4096));
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == ErrorCode::MalformedData);
+    CHECK_THAT(std::string(result.error().message()), Catch::Matchers::ContainsSubstring("at most 255"));
+
+    // The limit is exactly 255: 65793 bytes reach 16777215, one short of the
+    // level; 65794 can reach it, so the reader sizes the level and decodes.
+    const auto atLimit = [](std::size_t storedBytes) {
+        const auto refusal = read(fileWithOneLevel(1, std::vector<std::uint8_t>(storedBytes, 0), 4096));
+        REQUIRE_FALSE(refusal.has_value());
+        return std::string(refusal.error().message()).find("at most 255") != std::string::npos;
+    };
+    CHECK(atLimit(65793));
+    CHECK_FALSE(atLimit(65794));
 }
 
 TEST_CASE("UTA-0512: a level codec other than 0 or 1 is refused", "[ubundle][texture]") {

@@ -944,7 +944,10 @@ the file size* until a cold read caught it, and UTA-0016 loads bundles into
 The bound is still the file: § 4.2's division rule means no count can license
 more elements than its section has bytes to hold, so a file of *N* bytes
 cannot cause more than *O(N)* allocation — the constant is several, and it is
-bounded. There is no separate size cap, and none is needed, because the caller
+bounded. **An LZ4 texture level is the one larger multiplier**: LZ4 decodes to
+at most 255 bytes per stored byte, so the reader refuses a level whose
+dimensions need more before sizing it (UTA-0530), and a TEXS section can
+claim at most 255 times its bytes. There is no separate size cap, and none is needed, because the caller
 chose to read the file and the multiplier is a constant rather than a function
 of its contents.
 

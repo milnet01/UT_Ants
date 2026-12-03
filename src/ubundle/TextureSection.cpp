@@ -26,6 +26,13 @@ enum class LevelCodec : std::uint8_t { Stored = 0, Lz4 = 1 };
 /// (DOOM_Ants' DOOM-0632, whose figure this is).
 constexpr std::uint64_t MIN_SAVING_PERCENT = 5;
 
+/// The most bytes an LZ4 block decodes to per byte it stores. A sequence's
+/// token and offset take three bytes and yield at most nineteen; each further
+/// length byte adds at most 255; a literal costs its own byte. So no block
+/// beats 255 to 1, and a level needing more than this many times its stored
+/// bytes is refused before it is sized (UTA-0530).
+constexpr std::uint64_t LZ4_MAX_RATIO = 255;
+
 /// The bytes each stored level occupies, base first -- SS 4.3's sum, term by
 /// term. Only called on a texture INV-2 has passed.
 [[nodiscard]] std::vector<std::uint32_t> levelSizes(const CompressedTexture& texture) {
@@ -146,14 +153,21 @@ constexpr std::uint64_t MIN_SAVING_PERCENT = 5;
         UTA_TRY(const std::span<const std::byte> stored, cursor.readBytes(storedBytes));
         if (codec > static_cast<std::uint8_t>(LevelCodec::Lz4))
             return fail(ErrorCode::MalformedData, where + " has codec " + std::to_string(codec) + ", not 0 or 1");
+        const bool isStored = codec == static_cast<std::uint8_t>(LevelCodec::Stored);
+        // Both refusals come before the level is sized (UTA-0008 INV-2): a stored level
+        // must hold exactly its bytes (INV-1), and an LZ4 level cannot decode
+        // to more than LZ4_MAX_RATIO bytes per byte it stores, so a few stored
+        // bytes never claim a level of many megabytes (UTA-0530).
+        if (isStored && storedBytes != size)
+            return fail(ErrorCode::MalformedData, where + " stores " + std::to_string(storedBytes)
+                                                      + " bytes; its dimensions require " + std::to_string(size));
+        if (!isStored && static_cast<std::uint64_t>(size) > static_cast<std::uint64_t>(storedBytes) * LZ4_MAX_RATIO)
+            return fail(ErrorCode::MalformedData,
+                        where + " needs " + std::to_string(size) + " bytes, and its " + std::to_string(storedBytes)
+                            + " LZ4 bytes can decode to at most " + std::to_string(LZ4_MAX_RATIO) + " times that");
         texture.blocks.resize(offset + size);
         std::byte* const into = texture.blocks.data() + offset;
-        if (codec == static_cast<std::uint8_t>(LevelCodec::Stored)) {
-            // INV-1.
-            if (storedBytes != size)
-                return fail(ErrorCode::MalformedData,
-                            where + " stores " + std::to_string(storedBytes) + " bytes; its dimensions require "
-                                + std::to_string(size));
+        if (isStored) {
             std::copy(stored.begin(), stored.end(), into);
         } else {
             // Decoded into the texture's own memory, never into a mapped
