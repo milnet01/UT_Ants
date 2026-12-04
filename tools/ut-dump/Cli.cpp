@@ -1691,13 +1691,28 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
             if (record == nullptr) return std::nullopt;
             return double(std::get<float>(record->value));
         };
+        const auto classNumber = [&](std::string_view name) -> std::optional<double> {
+            std::optional<double> value;
+            for (const uta::ubundle::PropertyRecord& record : actorClass.defaults)
+                if (record.arrayIndex == 0 && record.kind == ValueKind::Float && asciiFolded(record.name) == name)
+                    value = double(std::get<float>(record.value));
+            return value;
+        };
         std::optional<double> radius = number("collisionradius");
         std::optional<double> height = number("collisionheight");
         const std::optional<double> drawScale = number("drawscale");
-        std::optional<double> classDrawScale;
-        for (const uta::ubundle::PropertyRecord& record : actorClass.defaults)
-            if (record.arrayIndex == 0 && record.kind == ValueKind::Float && asciiFolded(record.name) == "drawscale")
-                classDrawScale = double(std::get<float>(record.value));
+        const std::optional<double> classDrawScale = classNumber("drawscale");
+        // UTA-0524, the engine's reading of 1042 monsters: in play a monster
+        // keeps its stored cylinder only when the map marks it bGameRelevant
+        // (unset is the class's, False). Otherwise MonsterHunt's IsRelevant
+        // puts back the class default, so a stored size is not the game's.
+        if (family == "monster") {
+            const auto* relevant = uta::ubundle::resolvedProperty("bgamerelevant", ValueKind::Bool, actor, actorClass);
+            if (relevant == nullptr || !std::get<bool>(relevant->value)) {
+                radius = classNumber("collisionradius");
+                height = classNumber("collisionheight");
+            }
+        }
         // ScriptedPawn's PreBeginPlay scales a monster's cylinder by DrawScale
         // over its class's: on MH-Battlezone_AI, LesserBrutes drawn at 1.8
         // against 0.8 stand on the floor in the file and sunk in the game.

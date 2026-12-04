@@ -1899,6 +1899,44 @@ TEST_CASE("UTA-0522: --embedded lists each placed monster, item and decoration w
     CHECK(plain.out.find("\"embedded\"") == std::string::npos);
 }
 
+TEST_CASE("UTA-0524: --embedded sizes a monster as the engine does in play", "[dump]") {
+    // UT_MonsterHunt's engine reading (2026-12-04): a monster's in-play
+    // cylinder is its stored size only when the map marks it bGameRelevant,
+    // else its class default; either way scaled by DrawScale over the
+    // class's. Unset means the class default, False for monsters.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t pawn = map.addClass(
+        "FixturePawn", map.importClass("UnrealShare", "ScriptedPawn"),
+        {floatProperty("CollisionRadius", 10), floatProperty("CollisionHeight", 20), floatProperty("DrawScale", 1)});
+    const auto stored = [](bool relevant) {
+        std::vector<PropertySpec> properties{vectorProperty("Location", 8, 8, 30), floatProperty("CollisionRadius", 30),
+                                             floatProperty("CollisionHeight", 50), floatProperty("DrawScale", 2)};
+        if (relevant) properties.push_back(boolProperty("bGameRelevant", true));
+        return properties;
+    };
+    map.addActor("Relevant", pawn, stored(true)).addActor("Irrelevant", pawn, stored(false));
+    const fs::path mapPath = writeMap(dir, map);
+    writeFile(dir.path() / "System" / "UnrealShare.u", classPackage("ScriptedPawn"));
+    const Run result = run({"--system", (dir.path() / "System").string(), "--embedded", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    const std::size_t section = result.out.find("\"embedded\": [");
+    REQUIRE(section != std::string::npos);
+    const auto row = [&](std::string_view name, std::string_view rest) {
+        const std::string head = "\"name\": \"" + std::string{name} + "\", ";
+        const std::size_t at = result.out.find(head, section);
+        REQUIRE(at != std::string::npos);
+        CHECK(result.out.compare(at + head.size(), rest.size(), rest) == 0);
+    };
+    // bGameRelevant: the stored 30/50, doubled.
+    row("Relevant", R"("class": "FixturePawn", "family": "monster", "location": [8, 8, 30], "drawScale": 2, )"
+                    R"("classDrawScale": 1, "collisionRadius": 60, "collisionHeight": 100, )");
+    // Not: the class's 10/20, doubled; the stored size is never used.
+    row("Irrelevant", R"("class": "FixturePawn", "family": "monster", "location": [8, 8, 30], "drawScale": 2, )"
+                      R"("classDrawScale": 1, "collisionRadius": 20, "collisionHeight": 40, )");
+}
+
 TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so", "[dump]") {
     const TempDir dir;
     const fs::path mapPath = writeMap(dir, inv11Map());

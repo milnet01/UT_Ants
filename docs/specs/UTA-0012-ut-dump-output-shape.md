@@ -457,8 +457,11 @@ order.
 - `drawScale` is the actor's, through its class defaults; `classDrawScale` is
   the class default alone. Either is `null` where nothing sets it.
 - `collisionRadius` and `collisionHeight` are the cylinder tested: the
-  actor's, through its class defaults. A monster's are scaled by `drawScale`
-  over `classDrawScale`, as `ScriptedPawn`'s `PreBeginPlay` scales them.
+  actor's, through its class defaults. A monster's are its own only where
+  the map sets its `bGameRelevant` True, else its class defaults, as
+  MonsterHunt's `IsRelevant` resets them in play (UTA-0524). Either is then
+  scaled by `drawScale` over `classDrawScale`, as `ScriptedPawn`'s
+  `PreBeginPlay` scales them.
 - `centreSolid` says the centre is in solid.
 - `floorGap` is from the centre straight down to the first solid, within
   10000. It is 0 where the centre is solid, and `null` where nothing is below.
