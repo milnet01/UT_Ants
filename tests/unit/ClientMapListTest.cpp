@@ -473,10 +473,7 @@ TEST_CASE("notes that cannot be read are never written over", "[client]") {
     stdfs::create_directories(notes);
     std::error_code ec;
     stdfs::create_symlink(file.filename(), file, ec);
-    if (ec) {
-        WARN("cannot make a symbolic link here (" << ec.message() << "); case not checked");
-        return;
-    }
+    if (ec) SKIP("cannot make a symbolic link here (" << ec.message() << ")");
     CHECK_FALSE(readNotes(notes, "MH-A").has_value());
     CHECK_FALSE(appendNote(file, "camera line"));
     CHECK(stdfs::is_symlink(file)); // untouched

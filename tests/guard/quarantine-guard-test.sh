@@ -6,6 +6,12 @@
 # Usage: quarantine-guard-test.sh <source-dir> <ut-origin>
 set -Eeuo pipefail
 
+# A git hook runs this with GIT_INDEX_FILE (and sometimes GIT_DIR) exported;
+# inherited, every git call below would write to the caller's index. Clear
+# them, and read no global or system config, whose hooks would run here.
+unset $(git rev-parse --local-env-vars)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
 SRC=$1
 TOOL=$2
 WORK=$(mktemp -d)

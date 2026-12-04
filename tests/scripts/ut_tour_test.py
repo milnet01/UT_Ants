@@ -78,6 +78,7 @@ class UtTourTest(unittest.TestCase):
         self.assertEqual(summary["verdict"], "broken")
         self.assertEqual(code, 3)
         # Every check on the two clean replies passed, yet the run is not a pass.
+        self.assertTrue(summary["checks"])
         self.assertTrue(all(c["verdict"] == "pass" for c in summary["checks"].values()))
 
     def test_the_default_route_is_fixed(self):

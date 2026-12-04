@@ -387,10 +387,8 @@ TEST_CASE("UTA-0565: a NaN or infinite frame leaves as silence not noise", "[uau
 }
 
 TEST_CASE("UTA-0056 INV-9: mix allocates nothing", "[uaudio]") {
-    if (!UTA_COUNTS_ALLOCATIONS) {
-        WARN("INV-9 not graded: a sanitizer owns operator new in this build");
-        return;
-    }
+    if (!UTA_COUNTS_ALLOCATIONS)
+        SKIP("INV-9 not graded: a sanitizer owns operator new in this build");
     std::deque<Clip> clips;
     Mixer mixer;
     for (int v = 0; v < 64; ++v) mixer.play(clips.emplace_back(constant(0.01f, ms(500))), {.group = static_cast<Group>(v % 4)});

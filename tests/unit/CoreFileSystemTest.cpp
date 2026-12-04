@@ -353,7 +353,7 @@ TEST_CASE("resolveUnder refuses a dangling symlink", "[core][fs]") {
 
     std::error_code ec;
     fs::create_symlink(dir.path() / "does-not-exist-yet", root / "dangling", ec);
-    if (ec) SUCCEED("symlinks unavailable here");
+    if (ec) SKIP("symlinks unavailable here");
 
     const auto result = uta::fs::resolveUnder(root, "dangling");
     REQUIRE_FALSE(result.has_value());
@@ -369,7 +369,7 @@ TEST_CASE("resolveUnder refuses an escape through a symlink", "[core][fs]") {
 
     std::error_code ec;
     fs::create_directory_symlink(outside, root / "link", ec);
-    if (ec) SUCCEED("symlinks unavailable here");
+    if (ec) SKIP("symlinks unavailable here");
 
     // Lexically this stays under root. It does not.
     const auto result = uta::fs::resolveUnder(root, "link/escaped.unr");
@@ -387,7 +387,7 @@ TEST_CASE("resolveUnder refuses a dangling symlink that is not the last element"
 
     std::error_code ec;
     fs::create_directory_symlink(dir.path() / "outside-not-yet", root / "dangling", ec);
-    if (ec) SUCCEED("symlinks unavailable here");
+    if (ec) SKIP("symlinks unavailable here");
 
     const auto result = uta::fs::resolveUnder(root, "dangling/inside.unr");
     REQUIRE_FALSE(result.has_value());
