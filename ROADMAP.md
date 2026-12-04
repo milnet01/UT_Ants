@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=650 -->
+<!-- ants-roadmap-id-high-water: UTA=652 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -23660,6 +23660,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: for each, mutate the code under test as the finding says and
     see the case go red (RT-02: add -ffast-math, run red, then pass);
     RT-03 under ASan.
+  Fixed locally 2026-12-04 in 1f0d837; unit 1692/1692. Batch-6 sweep done
+  in 225fb82.
   **Layman:** Some basic tests of timing, background jobs, maths settings, folders and sound would not notice if the code they check broke.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23683,6 +23685,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     uncompared and zero; set non-zero values and compare.
   Verify: ./scripts/mutation-probe.py on the ubundle subject; each
     removed rule is killed by its own case.
+  Fixed locally 2026-12-04 in 077eef4; unit 1692/1692; ubundle probe 57/57. Batch-6 sweep done
+  in 225fb82.
   **Layman:** The tests for reading saved map files accept the wrong reason for a refusal, so a broken check can hide behind another one.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23707,6 +23711,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: apply each finding's mutation and see its case go red;
     BakeCliTest with a planted replacement in the real data folder stays
     green.
+  Fixed locally 2026-12-04 in 044db9c; unit 1692/1692; RT-11 dismissed. Batch-6 sweep done
+  in 225fb82.
   **Layman:** Several map-baking tests compare only sizes or one colour, and some read the developer's own settings folder.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23726,6 +23732,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: a deliberate barrier error in runCompute fails its cases; a Vk
     type in Placement.h fails the isolation build; RT-34 looped 50 times
     under ctest -j.
+  Fixed locally 2026-12-04 in 88fb6a6; unit 1692/1692, device 186/186 on lavapipe with sync validation; RT-34 dismissed. Batch-6 sweep done
+  in 225fb82.
   **Layman:** A few graphics tests run without the safety checker, one build check misses a file, and one timing check may fail at random.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23748,6 +23756,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     that the pool reads the scene copy.
   Verify: apply each finding's mutation on lavapipe with
     VK_VALIDATION_VALIDATE_SYNC=true; each case goes red.
+  Fixed locally 2026-12-04 in 269d048; device 186/186 on lavapipe with sync validation; RT-22 dismissed. Batch-6 sweep done
+  in 225fb82.
   **Layman:** Some graphics tests only check that nothing changed, which also passes if the feature never drew.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23775,6 +23785,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     check md5 and size first.
   Verify: make each builder emit nothing (or drop rows) and run the
     real-asset tier filtered by tag; each case goes red.
+  Fixed locally 2026-12-04 in e7cad27; changed real-asset cases by tag; unit 1692/1692. Batch-6 sweep done
+  in 225fb82.
   **Layman:** The tests run on the real game files could pass while quietly checking nothing, because they never count what they compared.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23800,6 +23812,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     delimiter.
   Verify: apply each finding's mutation and see the case go red; RT-17
     also under --asan.
+  Fixed locally 2026-12-04 in 7dda69e; unit 1694/1694. Batch-6 sweep done
+  in 225fb82.
   **Layman:** Tests for the viewer and command-line tools accept too much, so some broken behaviour would still pass.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23818,6 +23832,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     or narrow the comment.
   Verify: change the hard-hit rate, drop the burst inset, break round
     spending; each case goes red quickly.
+  Fixed locally 2026-12-04 in 8612f7e; unit 1694/1694. Batch-6 sweep done
+  in 225fb82.
   **Layman:** A few game-rule tests check loosely, so a changed rule or a stuck loop would not be caught cleanly.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23841,6 +23857,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: ctest reports the formerly WARNed cases as skipped where they
     cannot run; the guard test passes with GIT_INDEX_FILE exported; full
     unit tier green on Catch2 v3.16.1.
+  Fixed locally 2026-12-04 in 2a7325e and c81247a (RT-36: names renamed); unit 1694/1694. Batch-6 sweep done
+  in 225fb82.
   **Layman:** Some tests report a pass when they really checked nothing; this makes them report a skip instead, and tidies the test setup.
   Kind: test.
   Source: review-tests-2026-12-03.
@@ -23854,6 +23872,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     REQUIRE(has_value) (or check size) at each.
   Verify: clang-tidy bugprone-unchecked-optional-access over the listed
     files reports nothing; a forced refusal fails the case.
+  Fixed locally 2026-12-04 in eed4b1b; unit 1694/1694. Batch-6 sweep done
+  in 225fb82.
+  Verify as done: clang-tidy's unchecked-optional-access cannot read
+  Catch2's REQUIRE (132 hits before and after), so a forced refusal
+  failing its case and a read of each site stood in for it.
   **Layman:** In about two dozen places a test reads a result without first checking there is one, so a fault could crash or pass by luck.
   Kind: test.
   Source: review-tests-2026-12-03, check-code-2026-12-03.
@@ -25681,6 +25704,31 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: tools.
+
+- 📋 [UTA-0651] **Bundle wiring and light-section rules lack tests and mutations.**
+  Found closing UTA-0570 (2026-12-04): WIRG's "an incoming edge
+  endpoint names no node" rule (src/ubundle/WiringSection.cpp) has no
+  test; the Malformed fixture derives the incoming list from the edges,
+  so it cannot make them differ. scripts/mutations/ubundle.py has no
+  mutations for FlameSection, LampSection, LightSection or
+  GeometrySection.
+  Verify: a case refused by that WIRG rule alone; the probe kills new
+  mutants in each of the four sections.
+  **Layman:** A few rules that check baked map files have no test that would notice if they broke.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
+
+- 📋 [UTA-0652] **BundleLampsTest reads applyAddedLamps' results without checking them first.**
+  Found closing UTA-0578 (2026-12-04): BundleLampsTest.cpp reads
+  on.lights->, off.lights->, ->lightProbes-> and ->shadowMask-> on
+  applyAddedLamps' result with no REQUIRE first. Same defect as RT-37,
+  not in its list.
+  Verify: a forced empty result fails the case instead of crashing.
+  **Layman:** One more test reads a result without checking it exists, so a fault would crash the run.
+  Kind: test.
+  Source: review-tests-2026-12-03.
+  Lanes: review-tests.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
