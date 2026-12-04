@@ -22768,7 +22768,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Build 267c523 and HEAD in scratch, run --suspect-spots on
   MH-Miam (expect 16), bisect; add a real-asset check of the count; unit
   tests for the rest.
-  Fixed locally 2026-12-03 in f6f9402; unit 1666/1666. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in f6f9402; unit 1666/1666. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   VD-01 dismissed: no code regression. The install's MH-Miam.unr (md5
@@ -23243,7 +23243,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     clean; treat non-finite bounds as invalid.
   Verify: A red test per finding (closed stdout, lower-case class name,
   NaN bound, repeated --tolerance), then green.
-  Fixed locally 2026-12-03 in 6922f70; unit 1671/1671. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 6922f70; unit 1671/1671. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   ut-dump: a class-default Brush from another package now gives
@@ -23270,7 +23270,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Red tests in ExportSceneTest for each case (no light pairs,
   NaN value, defaults-only keys, path refusal, size cap), then green;
   validate a .glb with a glTF validator.
-  Fixed locally 2026-12-03 in 616c0dc; unit 1675/1675. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 616c0dc; unit 1675/1675. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   Not run: the item's glTF-validator check (no validator here). Non-finite
@@ -23293,7 +23293,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     ut-bound-scan, ut-origin refuse --help; answer it.
   Verify: Red tests: over-long .f32, huge depth, short speech, --help on
   each tool returns usage and exit 0.
-  Fixed locally 2026-12-03 in 9018e68; unit 1681/1681. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 9018e68; unit 1681/1681. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   The new tests/guard/tool-arguments-test.sh runs six built tools under
@@ -23323,7 +23323,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: Unit tests on ut_original.py with a fake install holding a
   linked package and a bad ini; --work inside the install refused; run
   one recording in scratch.
-  Fixed locally 2026-12-03 in 6b62764; unit 1682/1682. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 6b62764; unit 1682/1682. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   **Layman:** The recorder that drives the original game could change the real game folder or crash unhelpfully; stop both.
@@ -23344,7 +23344,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     and the game, no summary.
   Verify: Extend tests/scripts/ut_tour_test.py: fake game crashing
   (-11), raising harness, SIGTERM; each gives exit 3 and a summary.
-  Fixed locally 2026-12-03 in 3c03027; unit 1682/1682. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 3c03027; unit 1682/1682. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   **Layman:** The automated walk-through tool can mislabel a crash as a normal failure; make its verdict honest.
@@ -23371,7 +23371,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Seen while fixing UTA-0565 (2026-12-03): mutation-probe uaudio also
   reports "the step from the frame count" NOT-UNIQUE and "the cap counts
   every clip's voices" NOT-APPLIED. Fix both anchors with INV-5's.
-  Fixed locally 2026-12-03 in 97068f7; unit 1683/1683. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 97068f7; unit 1683/1683. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   Also fixed three more stale ubundle anchors (compression, reserved
@@ -23395,7 +23395,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     ut-tour, common.
   Verify: A ubuntu-26.04 matrix run; check-dependencies reports no false
   "current release" claims.
-  Fixed locally 2026-12-03 in 4f5a839; unit 1683/1683. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 4f5a839; unit 1683/1683. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   CD-11 fixed; CD-12 and the suppressions rows dismissed. CD-09 stays
@@ -23570,7 +23570,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     hiding a call.
   Verify: Shellcheck; stage a doc with a space in its name; run
   ci-matrix with ssh absent; ci.sh race step with Ninja Multi-Config.
-  Fixed locally 2026-12-03 in 6714324; unit 1684/1684. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in 6714324; unit 1684/1684. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   **Layman:** Small faults in the build scripts hide the cause of a failure or skip files; fix them.
@@ -23599,7 +23599,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     stb_image.h, take fixes.
   Verify: Full matrix green after each bump; Jolt with the determinism
   tests; stb diff read for decoder fixes.
-  Fixed locally 2026-12-03 in af6f126..8f77459 (eight commits); unit 1684/1684, device 186/186 on lavapipe with sync validation. Batch-5 sweep not yet run.
+  Fixed locally 2026-12-03 in af6f126..8f77459 (eight commits); unit 1684/1684, device 186/186 on lavapipe with sync validation. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   Seven bumps done: upload-artifact v7.0.2, install-vulkan-sdk-action
@@ -23632,6 +23632,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     as the engine does).
   Verify: a unit test per helper feeding the bad value sees a refusal or
     throw.
+  Fixed locally 2026-12-04 in e86487e; unit 1692/1692. Batch-5 sweep
+  done in f1a3021.
   **Layman:** The helper code that builds and reads test files lets bad values through, which could make a test check the wrong thing.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -27489,6 +27491,10 @@ to.
   reads our "; reached N of M" line and reports maps holed only from
   unreached spots as UNREACHED. User decision 2026-11-25: ut-dump and
   ut-paths stay in UT_Ants, and Map Repair keeps calling them.
+  2026-12-04: the install's MH-Miam.unr is now UT_MonsterHunt's rebuild
+  (GAME-0298), which gives 0 suspect spots. The 16 of 16 above holds
+  for the original map (their work/relight/backup/MH-Miam.unr), which
+  HEAD still reads 16 of 16 (UTA-0539).
   **Layman:** One map's suspect places all looked fine in photos; find out what makes them different from the maps where holes were real.
   Kind: investigate.
   Source: in-session-2026-11-25.
