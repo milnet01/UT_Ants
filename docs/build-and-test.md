@@ -209,4 +209,6 @@ directory rather than a flag on the gate. **GCC's `undefined` leaves out
 does not fail the run either**: set `UBSAN_OPTIONS=halt_on_error=1`, or a
 test prints `runtime error` and still passes. **`-fno-sanitize=vptr` is
 needed since Jolt**, which is built without type information, so the
-vptr check cannot link (UTA-0518).
+vptr check cannot link (UTA-0518). **For an object's lifetime, configure
+it with Clang too**: GCC's address sanitizer passed a stack use after
+scope that Clang's caught (UTA-0569, 2026-12-04).

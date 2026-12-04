@@ -2,7 +2,8 @@
 //
 // A DEVICE TEST THAT FINDS NO DEVICE FAILS; IT NEVER SKIPS (SS 3 decision 6,
 // INV-5). requireRenderer is the only way a test here gets a Renderer, and it
-// fails the test with the refusal's own words.
+// fails the test with the refusal's own words. A test that drives the device
+// itself gets its Gpu from requireGpu, under the same validation rules.
 
 #pragma once
 
