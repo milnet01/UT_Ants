@@ -27675,6 +27675,9 @@ to.
   (called only when bGameRelevant is False), not native code. Fix for
   --embedded: read bGameRelevant from the map. Logs: Scratchpad/
   UT_MonsterHunt/uta0524/*.ucc.log (SIZEPROBE== lines).
+  2026-12-04: fixed locally in 5dfee77 (ut-dump --embedded applies
+  the rule; UTA-0012 § 4.7g amended). Flips on the matrix after the push.
+  UT_MonsterHunt told to re-run GAME-0303's checks.
   **Layman:** The stuck-monster check marks some monsters stuck that the game itself finds free; find out why before anyone trusts it to sort maps.
   Kind: investigate.
   Source: ut-monsterhunt-request-2026-11-27.
