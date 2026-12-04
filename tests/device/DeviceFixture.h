@@ -7,11 +7,13 @@
 #pragma once
 
 #include "ubundle/Bundle.h"
+#include "urender/Device.h"
 #include "urender/Renderer.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <ostream>
 #include <span>
 #include <string>
@@ -43,6 +45,11 @@ void removeDisplay();
 /// under the Vulkan validation layer, fails if the layer is not running, and
 /// its next GPU submission fails once the layer has reported an error.
 [[nodiscard]] urender::Renderer requireRenderer(const urender::Config& config);
+
+/// A bare Gpu for a test that drives the device itself, held to
+/// requireRenderer's rules: validated, failing if the layer is not running,
+/// and its next run() failing once the layer has reported an error.
+[[nodiscard]] std::unique_ptr<urender::Gpu> requireGpu(bool shaderStatistics = false);
 
 /// A Result<void> that must hold, failing the test with its message if not.
 void requireOk(const Result<void>& result);

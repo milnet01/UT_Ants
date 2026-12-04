@@ -37,6 +37,16 @@ urender::Renderer requireRenderer(const urender::Config& config) {
     return std::move(*renderer);
 }
 
+std::unique_ptr<urender::Gpu> requireGpu(bool shaderStatistics) {
+    auto gpu = urender::Gpu::create(true, {}, {}, shaderStatistics);
+    if (!gpu.has_value()) FAIL("no device, so this device test cannot pass: " << gpu.error().message());
+    if (!(*gpu)->validating())
+        FAIL("the Vulkan validation layer is not running, so this device test is not checked "
+             "(UTA-0138): install the Khronos validation layer");
+    (*gpu)->failOnValidationError(true);
+    return std::move(*gpu);
+}
+
 void requireOk(const Result<void>& result) {
     if (!result.has_value()) FAIL(result.error().message());
 }

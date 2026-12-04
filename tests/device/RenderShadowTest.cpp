@@ -238,10 +238,9 @@ TEST_CASE("UTA-0352: shader statistics come only when asked and only from a devi
     config.tier = uta::urender::Tier::Ultra; // every pipeline the renderer can make, UTA-0273's included
     Renderer asked = requireRenderer(config);
     const std::vector<uta::urender::ShaderStatistics> stats = asked.shaderStatistics();
-    auto gpu = uta::urender::Gpu::create(false, {}, {}, true);
-    if (!gpu.has_value()) FAIL(gpu.error().message());
-    INFO("device " << asked.deviceName() << " keeps statistics: " << (*gpu)->capturesShaderStatistics());
-    REQUIRE(stats.empty() == !(*gpu)->capturesShaderStatistics());
+    const auto gpu = requireGpu(true);
+    INFO("device " << asked.deviceName() << " keeps statistics: " << gpu->capturesShaderStatistics());
+    REQUIRE(stats.empty() == !gpu->capturesShaderStatistics());
     if (stats.empty()) return; // lavapipe keeps none; RADV does
 
     // Every pipeline the renderer makes is reported, under its own name.

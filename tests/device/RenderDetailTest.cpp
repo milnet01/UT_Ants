@@ -102,8 +102,7 @@ TEST_CASE("UTA-0545: a material whose only map is emit or glass or detail is a m
     // Not the default material: that would leave its one map uploaded and
     // never drawn.
     removeDisplay();
-    auto gpu = uta::urender::Gpu::create(false);
-    if (!gpu.has_value()) FAIL("no device, so this test cannot pass: " << gpu.error().message());
+    const auto gpu = requireGpu();
     for (const char* map : {"emit", "glass", "detail"}) {
         CAPTURE(map);
         uta::ubundle::Bundle bundle = bundleOf(uta::ubundle::Geometry{});
@@ -116,7 +115,7 @@ TEST_CASE("UTA-0545: a material whose only map is emit or glass or detail is a m
         texture.mipCount = 1;
         texture.blocks = std::vector<std::byte>(8, std::byte{0});
         bundle.textures.emplace().push_back(std::move(texture));
-        const auto set = uta::urender::MaterialSet::upload(**gpu, bundle, false);
+        const auto set = uta::urender::MaterialSet::upload(*gpu, bundle, false);
         if (!set.has_value()) FAIL(set.error().message());
         CHECK(set->find("lone") != uta::urender::DEFAULT_MATERIAL);
     }

@@ -104,10 +104,9 @@ TEST_CASE("UTA-0286 INV-7: a fire material is still at one pinned time and moves
 
 TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of its still's maps", "[device][fire]") {
     removeDisplay();
-    auto gpu = uta::urender::Gpu::create(false);
-    if (!gpu.has_value()) FAIL("no device, so this test cannot pass: " << gpu.error().message());
+    const auto gpu = requireGpu();
     const auto texturesOf = [&](const uta::ubundle::Bundle& bundle) {
-        auto set = uta::urender::MaterialSet::upload(**gpu, bundle, false);
+        auto set = uta::urender::MaterialSet::upload(*gpu, bundle, false);
         if (!set.has_value()) FAIL(set.error().message());
         return set->textures().size();
     };
@@ -119,8 +118,7 @@ TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of it
 TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is refused at upload", "[device][fire]") {
     // ubundle::read refuses such a look; a bundle built in memory skips read.
     removeDisplay();
-    auto gpu = uta::urender::Gpu::create(false);
-    if (!gpu.has_value()) FAIL("no device, so this test cannot pass: " << gpu.error().message());
+    const auto gpu = requireGpu();
     constexpr auto PAST = static_cast<std::uint16_t>(uta::ubundle::FIRE_SIZE_MAX + 1);
     for (const std::array<std::uint16_t, 2> size :
          {std::array<std::uint16_t, 2>{0, 32}, std::array<std::uint16_t, 2>{32, 0},
@@ -128,7 +126,7 @@ TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is 
         CAPTURE(size[0], size[1]);
         FireLook look = sparkling();
         look.size = size;
-        const auto set = uta::urender::MaterialSet::upload(**gpu, fireSquare(look), false);
+        const auto set = uta::urender::MaterialSet::upload(*gpu, fireSquare(look), false);
         REQUIRE_FALSE(set.has_value());
         CHECK(set.error().code() == uta::ErrorCode::InvalidArgument);
         CHECK_THAT(std::string(set.error().message()), Catch::Matchers::ContainsSubstring("fire look"));
@@ -136,5 +134,5 @@ TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is 
     FireLook widest = sparkling();
     widest.size = {uta::ubundle::FIRE_SIZE_MAX, 1};
     widest.sparks.clear();
-    CHECK(uta::urender::MaterialSet::upload(**gpu, fireSquare(widest), false).has_value());
+    CHECK(uta::urender::MaterialSet::upload(*gpu, fireSquare(widest), false).has_value());
 }

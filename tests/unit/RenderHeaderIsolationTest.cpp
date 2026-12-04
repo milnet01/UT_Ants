@@ -2,7 +2,8 @@
 //
 // No header of uta_urender that another subsystem may include declares, takes
 // or returns a Vulkan type, so a translation unit including every such header
-// compiles with no Vulkan headers.
+// compiles with no Vulkan headers. Every urender header included from outside
+// src/urender is listed below; a new such include belongs here too.
 //
 // THIS FILE IS A TARGET OF ITS OWN, uta_render_header_isolation_test, which
 // links uta_urender and NOT Vulkan::Vulkan. In uta_unit_tests it could never
@@ -14,7 +15,10 @@
 // include would succeed -- so the #error below refuses the Vulkan header's own
 // include guard instead, which it defines on every platform.
 
+#include "urender/Overlay.h"
+#include "urender/Placement.h"
 #include "urender/Renderer.h"
+#include "urender/Shapes.h"
 
 #ifdef VULKAN_CORE_H_
 #error "a public urender header included the Vulkan headers -- UTA-0014 INV-2"
@@ -22,7 +26,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-TEST_CASE("INV-2: urender's public header compiles with no Vulkan headers", "[render]") {
+TEST_CASE("INV-2: urender's public headers compile with no Vulkan headers", "[render]") {
     // The fields most likely to invite a Vulkan type, named here so a change
     // to either shows up as a compile error in this target too.
     uta::urender::Config config;

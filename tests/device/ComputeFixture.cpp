@@ -2,6 +2,8 @@
 
 #include "device/ComputeFixture.h"
 
+#include "device/DeviceFixture.h"
+
 #include "urender/Device.h"
 #include "urender/Pipelines.h"
 #include "urender/Resources.h"
@@ -13,20 +15,11 @@
 
 namespace uta::test::render {
 
-namespace {
-
-void requireOk(const Result<void>& result) {
-    if (!result.has_value()) FAIL(result.error().message());
-}
-
-} // namespace
-
 std::vector<std::byte> runCompute(std::span<const std::uint32_t> spirv,
                                   const std::vector<std::span<const std::byte>>& inputs, std::size_t outputBytes,
                                   std::uint32_t invocations) {
-    auto created = urender::Gpu::create(false);
-    if (!created.has_value()) FAIL("no device, so this compute test cannot pass: " << created.error().message());
-    urender::Gpu& gpu = **created;
+    const std::unique_ptr<urender::Gpu> created = requireGpu();
+    urender::Gpu& gpu = *created;
     const VkDevice device = gpu.device();
 
     const auto bindingCount = static_cast<std::uint32_t>(inputs.size() + 1);
