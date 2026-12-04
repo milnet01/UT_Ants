@@ -20,6 +20,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
+#include <thread>
 #include <vector>
 
 using namespace uta::test::render;
@@ -130,5 +132,11 @@ TEST_CASE("unpinning returns the light time to the clock", "[device]") {
     // The clock is read from the renderer's own start, so this is however long
     // the fixture has been alive -- never the pinned value, which was chosen
     // for its place in the cycle rather than as an elapsed time.
-    CHECK(renderer.lightSeconds() != BRIGHTEST);
+    const double first = renderer.lightSeconds();
+    CHECK(first != BRIGHTEST);
+    // And the clock runs: a later draw reads a later time. A light time stuck
+    // at any value but the pinned one passes the check above.
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    requireOk(renderer.draw(bundle, Camera{}));
+    CHECK(renderer.lightSeconds() > first);
 }

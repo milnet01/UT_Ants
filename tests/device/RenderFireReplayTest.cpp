@@ -14,6 +14,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +114,20 @@ TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of it
     // The plain material uploads its base map; the fire material draws its
     // picture instead, so its still's base map is not uploaded beside it.
     CHECK(texturesOf(fireSquare(sparkling())) == texturesOf(fireSquare(std::nullopt)));
+
+    // And the texture in the still's place is the replay's picture: the fire
+    // look's size, in fireSource's format. A count alone passes with the
+    // still's map uploaded and the picture left out.
+    const auto picturesOf = [&](const uta::ubundle::Bundle& bundle) {
+        auto set = uta::urender::MaterialSet::upload(*gpu, bundle, false);
+        if (!set.has_value()) FAIL(set.error().message());
+        return std::ranges::count_if(set->textures(), [](const uta::urender::Image& texture) {
+            return texture.desc().format == VK_FORMAT_R8G8B8A8_SRGB && texture.desc().width == 32
+                   && texture.desc().height == 32;
+        });
+    };
+    CHECK(picturesOf(fireSquare(sparkling())) == 1);
+    CHECK(picturesOf(fireSquare(std::nullopt)) == 0);
 }
 
 TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is refused at upload", "[device][fire]") {

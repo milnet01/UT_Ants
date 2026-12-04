@@ -186,13 +186,13 @@ uta::ubundle::Bundle poolFilling(const Rgba& floor) {
 }
 
 /// A small, strongly rippling Wave, over a checker floor whose cells are a
-/// few pixels, so a bend shows.
-uta::ubundle::Bundle farPool() {
+/// few pixels, so a bend shows; `swapped` swaps its two colours.
+uta::ubundle::Bundle farPool(bool swapped = false) {
     uta::ubundle::Geometry geometry;
     for (int j = -16; j < 16; ++j)
         for (int i = -16; i < 16; ++i)
             addSquare(geometry, FAR_POOL_AT + 64, float(2 * i + 1) * CELL, float(2 * j + 1) * CELL, CELL,
-                      ((i + j) & 1) != 0 ? "white" : "black", PF_UNLIT);
+                      (((i + j) & 1) != 0) != swapped ? "white" : "black", PF_UNLIT);
     addSquare(geometry, FAR_POOL_AT, 0, 0, FAR_POOL_HALF, "pool", PF_TRANSLUCENT | PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
     addSolidMaterial(bundle, "white", Rgba{255, 255, 255, 255});
@@ -294,4 +294,17 @@ TEST_CASE("UTA-0273 INV-6: water reads only what this frame copied", "[device][r
     const std::vector<std::byte> afterBlue = frameOf(pool, Tier::Ultra, &blue);
     CHECK(changedPixels(afterRed, afterBlue) == 0);
     CHECK(afterRed == afterBlue);
+
+    // The control: the water reads this frame's copy at all. With the checker
+    // behind it swapped, the pool's own pixels change; water that read nothing
+    // would agree with itself above just as well.
+    const std::vector<std::byte> swapped = frameOf(farPool(true), Tier::Ultra, &red);
+    int poolPixels = 0, poolChanged = 0;
+    for (std::uint32_t y = SIZE / 2 - 3; y < SIZE / 2 + 3; ++y)
+        for (std::uint32_t x = SIZE / 2 - 3; x < SIZE / 2 + 3; ++x) {
+            ++poolPixels;
+            if (channelGap(pixelAt(afterRed, SIZE, x, y), pixelAt(swapped, SIZE, x, y)) > 8) ++poolChanged;
+        }
+    CAPTURE(poolPixels, poolChanged);
+    CHECK(poolChanged * 2 > poolPixels);
 }

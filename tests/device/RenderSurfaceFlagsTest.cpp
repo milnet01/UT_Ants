@@ -497,10 +497,16 @@ TEST_CASE("a camera that did not move produces zero motion", "[device]") {
     removeDisplay();
     Renderer renderer = requireRenderer(smallFrame());
     uta::ubundle::Geometry geometry;
-    addSquare(geometry, 100, 0, 0, 30, "", PF_UNLIT);
-    const uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSquare(geometry, 100, 0, 0, 30, "solid", PF_UNLIT);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "solid", SOLID);
     requireOk(renderer.draw(bundle, Camera{}));
     requireOk(renderer.draw(bundle, Camera{}));
+    const auto colour = renderer.readback(Renderer::Target::Colour);
+    if (!colour.has_value()) FAIL(colour.error().message());
+    // The square drew at the read pixel -- so a zero vector below is not a
+    // square that is absent.
+    CHECK(pixelAt(*colour, WIDTH, columnOf(0), HEIGHT / 2) == drawn(SOLID));
     const auto velocity = renderer.readback(Renderer::Target::Velocity);
     if (!velocity.has_value()) FAIL(velocity.error().message());
     const auto v = velocityAt(*velocity, WIDTH, columnOf(0), HEIGHT / 2);

@@ -166,7 +166,11 @@ TEST_CASE("UTA-0326 INV-9: a moverReach pair reads the shadow map alone", "[devi
     // An unmarked pair of 0, which a mover vertex carrying the chart would read.
     cover(bundle, maskOf({stored(0)}, 0));
     const Rgba moverAfter = colourAt(renderer, bundle, onMover);
-    CAPTURE(openBefore, openAfter, moverBefore, moverAfter);
+    // The control: that unmarked pair's 0 is read on the level, so the
+    // unchanged pixels above are the moverReach mark's doing.
+    const Rgba openDark = colourAt(renderer, bundle, open);
+    CAPTURE(openBefore, openAfter, moverBefore, moverAfter, openDark);
+    CHECK(int(openDark.r) * 2 < int(openBefore.r));
     // A mask of 0 read anywhere would leave that pixel black.
     CHECK(openBefore.r > 0);
     CHECK(std::abs(int(openAfter.r) - int(openBefore.r)) <= 1);
