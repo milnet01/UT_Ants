@@ -2,6 +2,7 @@
 // RealInstallTest.cpp by UTA-0103.
 
 #include "core/Jobs.h"
+#include "core/Md5.h"
 #include "core/Sha256.h"
 #include "ubake/Bake.h"
 #include "ubake/Install.h"
@@ -14,14 +15,21 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fs = std::filesystem;
 using namespace uta::test::real;
+
+/// The DM-Deck16][.unr the figures below were measured on: its size in bytes
+/// and its MD5.
+constexpr std::size_t STOCK_DECK16_SIZE = 866119;
+constexpr std::string_view STOCK_DECK16_MD5 = "221912446e55a35364db5b4ad21f11b3";
 
 // --- UTA-0011: the baker over the install -----------------------------------
 //
@@ -101,6 +109,12 @@ TEST_CASE("every map takes a bake name and a stock map bakes the same twice",
     const std::vector<std::byte> raw = readWhole(stock);
     const auto package = uta::upkg::Package::open(viewOf(raw));
     REQUIRE(package.has_value());
+    // A map is its content, not its name: the figures below are that file's,
+    // so a patched copy under the name is baked twice and compared, and its
+    // figures are not asserted.
+    const bool stockContent = raw.size() == STOCK_DECK16_SIZE
+                              && uta::ubake::detail::hex(uta::md5(viewOf(raw))) == STOCK_DECK16_MD5;
+    if (!stockContent) WARN("DM-Deck16][ is not the measured file: its brightness and strip leaders are not asserted");
 
     // Digests, not the bundles: two whole bundles held at once is memory the
     // comparison does not need.
@@ -116,13 +130,14 @@ TEST_CASE("every map takes a bake name and a stock map bakes the same twice",
         REQUIRE_FALSE(result->bundle.lights->empty());
         for (const uta::ubundle::Light& light : *result->bundle.lights) {
             CAPTURE(light.exportIndex);
-            CHECK(light.levelBrightness == 0.8F);
+            if (stockContent) CHECK(light.levelBrightness == 0.8F);
         }
         // UTA-0255: a row ends at a wall. The stock map had 20 rows; asked of
         // no wall it had 23, three of them through one. This is what grades
         // the bake handing markStrips the level's own surfaces. UTA-0258 left
         // 14, its LE_Cylinder rows; the no-wall count predates that.
-        CHECK(std::ranges::count(*result->bundle.lights, uta::ubundle::STRIP_LEADER, &uta::ubundle::Light::strip) == 14);
+        if (stockContent)
+            CHECK(std::ranges::count(*result->bundle.lights, uta::ubundle::STRIP_LEADER, &uta::ubundle::Light::strip) == 14);
         if (run == 0)
             WARN("DM-Deck16][ -- materials " << result->bundle.materials->size() << ", skipped "
                                             << result->skipped.size() << ", rooms "

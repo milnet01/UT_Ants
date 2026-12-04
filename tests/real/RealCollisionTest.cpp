@@ -59,6 +59,10 @@ constexpr std::uint8_t IS_NEW = 0x20;
 /// SS 4.5's half unit.
 constexpr double TOLERANCE = 0.5;
 
+/// The most maps whose movers were never reached, as a share of the maps whose
+/// level tree built: one in this many. Measured 2026-12-04: none of 1379.
+constexpr std::size_t MOVERS_UNREACHED_DIVISOR = 100;
+
 struct Totals {
     std::size_t maps = 0, levelTrees = 0, moverTrees = 0;
     std::map<std::string, std::size_t> skipped; ///< maps whose level Model never reached COLL
@@ -70,6 +74,8 @@ struct Totals {
     std::size_t setBehind = 0, setFront = 0, setStraddle = 0;
     std::size_t linksBefore = 0, unreached = 0, unreachedWithOutlineOrHull = 0;
     std::size_t starts = 0, outsideAsSpecified = 0, outsideOtherWay = 0;
+    /// Maps whose level tree built but whose movers were never reached.
+    std::size_t actorsUnbuilt = 0, moversUnfound = 0;
 };
 
 std::string classOf(const Package& package, const uta::upkg::ExportEntry& entry) {
@@ -208,9 +214,15 @@ void censusOf(const fs::path& root, const fs::path& mapPath, Totals& totals) {
     auto install = uta::ubake::Install::open(root);
     REQUIRE(install.has_value());
     const auto actors = uta::ubake::buildActors(*map, mapName, *level, install->resolver());
-    if (!actors.has_value()) return;
+    if (!actors.has_value()) {
+        ++totals.actorsUnbuilt;
+        return;
+    }
     const auto movers = uta::ubake::findMovers(*map, actors->placements);
-    if (!movers.has_value()) return;
+    if (!movers.has_value()) {
+        ++totals.moversUnfound;
+        return;
+    }
     const uta::ubake::MaterialLookup standIn = [](uta::upkg::ObjectReference,
                                                   bool) -> const uta::ubake::SurfaceMaterial* {
         static const uta::ubake::SurfaceMaterial made{"stand-in", 64.0, 64.0};
@@ -260,7 +272,9 @@ TEST_CASE("every map's collision bakes and the census prints", "[real-assets][co
               << totals.unreachedWithOutlineOrHull << "\n"
               << "  PlayerStarts " << totals.starts << ": outside walked as SS 4.5 says "
               << pct(totals.outsideAsSpecified, totals.starts) << "%, the other way round "
-              << pct(totals.outsideOtherWay, totals.starts) << "%\n";
+              << pct(totals.outsideOtherWay, totals.starts) << "%\n"
+              << "  movers not reached: actors do not build " << totals.actorsUnbuilt << ", movers not found "
+              << totals.moversUnfound << "\n";
     for (const auto& [reason, count] : totals.skipped) std::cout << "  skipped, " << reason << ": " << count << "\n";
     for (const auto& [reason, count] : totals.refused) std::cout << "  refused, " << reason << ": " << count << "\n";
     for (const std::string& message : totals.refusals) std::cout << "    " << message << "\n";
@@ -271,6 +285,9 @@ TEST_CASE("every map's collision bakes and the census prints", "[real-assets][co
     // not build is UTA-0119's to refuse, so only one whose shape does counts.
     CHECK(totals.levelRefused == 0);
     CHECK(totals.moverRefusedWhereShapeBuilt == 0);
+    // A map whose movers were never reached is not graded above, so few may
+    // drop out that way.
+    CHECK((totals.actorsUnbuilt + totals.moversUnfound) * MOVERS_UNREACHED_DIVISOR <= totals.levelTrees);
     // SS 4.5: no box wholly on the wrong side of its entry's plane.
     CHECK(totals.clearFront == 0);
     CHECK(totals.setBehind == 0);

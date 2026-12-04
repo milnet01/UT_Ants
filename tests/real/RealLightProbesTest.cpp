@@ -67,7 +67,7 @@ TEST_CASE("the probe step over UT99's own maps", "[real-assets][probes]") {
         return nullptr;
     };
 
-    std::size_t maps = 0, largest = 0;
+    std::size_t maps = 0, largest = 0, probed = 0;
     double slowest = 0;
     std::string largestMap, slowestMap;
     std::cout << "UTA-0112 probe step, surfaces at DEFAULT_ALBEDO\n";
@@ -118,6 +118,7 @@ TEST_CASE("the probe step over UT99's own maps", "[real-assets][probes]") {
         CHECK(sane);
 
         ++maps;
+        probed += probes->probes.size();
         if (probes->probes.size() > largest) {
             largest = probes->probes.size();
             largestMap = std::string(file);
@@ -133,4 +134,5 @@ TEST_CASE("the probe step over UT99's own maps", "[real-assets][probes]") {
     std::cout << "  most probes: " << largestMap << " (" << largest << "); slowest: " << slowestMap
               << " (" << slowest << " s); workers: " << jobs.workerCount() << "\n";
     CHECK(maps > 0);
+    CHECK(probed > 0); // the sanity checks above examined some probe
 }

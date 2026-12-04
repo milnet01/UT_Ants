@@ -70,13 +70,28 @@ TEST_CASE("UTA-0341 INV-1: every stock LodMesh reads", "[real][mesh]") {
             ++read;
         }
     }
-    INFO("LodMesh exports read: " << read);
-    CHECK(read == 537); // SS 4.2's measurement, 2026-11-05
+    REQUIRE(read > 0);
+    // SS 4.2's measurement, 2026-11-05, on the reference install: another
+    // patch level ships other packages.
+    if (UTA_REFERENCE_INSTALL) {
+        INFO("LodMesh exports read: " << read);
+        CHECK(read == 537);
+    } else {
+        WARN("not the reference install (UTA_REFERENCE_INSTALL is OFF): " << read
+                                                                         << " LodMesh exports read, not compared");
+    }
 }
 
 TEST_CASE("UTA-0341 INV-14: every Mesh of SPVale reads", "[real][mesh]") {
     // UTA-0450: MH-Vale_Evelyn's own package, whose props use the older class.
-    const std::vector<std::byte> raw = readWhole(SYSTEM / "SPVale.u");
+    // A community map's package: the reference install holds it, a stock one
+    // need not.
+    const std::filesystem::path path = SYSTEM / "SPVale.u";
+    if (!UTA_REFERENCE_INSTALL && !std::filesystem::exists(path)) {
+        WARN("not the reference install (UTA_REFERENCE_INSTALL is OFF) and no SPVale.u: not read");
+        return;
+    }
+    const std::vector<std::byte> raw = readWhole(path);
     const auto package = upkg::Package::open(viewOf(raw));
     REQUIRE(package.has_value());
     std::size_t read = 0;
@@ -88,5 +103,10 @@ TEST_CASE("UTA-0341 INV-14: every Mesh of SPVale reads", "[real][mesh]") {
         CHECK_FALSE(mesh->faces.empty());
         ++read;
     }
-    CHECK(read == 24); // UTA-0450's measurement, 2026-11-05
+    REQUIRE(read > 0);
+    if (UTA_REFERENCE_INSTALL) {
+        CHECK(read == 24); // UTA-0450's measurement, 2026-11-05
+    } else {
+        WARN("not the reference install (UTA_REFERENCE_INSTALL is OFF): " << read << " Meshes read, not compared");
+    }
 }

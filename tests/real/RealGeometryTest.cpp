@@ -97,6 +97,7 @@ struct Totals {
     std::size_t portal = 0;
     std::size_t fakeBackdrop = 0;
     std::size_t inv4Violations = 0;
+    std::size_t wound = 0; ///< polygons INV-4 examined
     std::array<std::size_t, 2> onlyPlus{};  // U, V
     std::array<std::size_t, 2> onlyMinus{}; // U, V
     std::size_t texturesResolved = 0;       // per map that names them
@@ -236,6 +237,7 @@ void checkWinding(const uta::ubundle::Geometry& geometry, Totals& totals) {
             s += dot(cross(minus({b[0], b[1], b[2]}, p0), minus({c[0], c[1], c[2]}, p0)), normal);
             t += 3;
         }
+        ++totals.wound;
         if (!(s > 0)) ++totals.inv4Violations;
     }
 }
@@ -381,5 +383,6 @@ TEST_CASE("every map's geometry winds along its surfaces and the census prints",
         std::cout << "  maps refused, " << reason << ": " << count << "\n";
 
     CHECK(totals.built > 0);
+    CHECK(totals.wound > 0); // INV-4 examined something
     CHECK(totals.inv4Violations == 0);
 }

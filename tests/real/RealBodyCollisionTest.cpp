@@ -21,6 +21,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -88,7 +89,12 @@ TEST_CASE("UTA-0457 INV-9: our body fits and moves where the original did, on DM
     const BodyWorld& world = *built;
 
     const auto held = heldRates(directory);
-    REQUIRE(held.size() >= RUNS.size());
+    // Every named run, at some rate: a row count alone passes with one run
+    // held at four rates and the stair or ledge missing.
+    for (const std::string& run : RUNS) {
+        INFO("summary.tsv holds no ok row for " << run);
+        CHECK(std::ranges::any_of(held, [&run](const Held& h) { return h.run == run; }));
+    }
     std::size_t rows = 0, freeMoves = 0, wallTicks = 0;
     for (const Held& h : held) {
         std::ifstream file(directory / (h.run + "-" + h.rate + ".utarec"));

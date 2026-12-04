@@ -220,6 +220,7 @@ TEST_CASE("a single flipped byte never crashes the reader", "[package-malformed]
     // codes in place. Either answer is correct; neither may be a crash.
     const std::vector<std::uint8_t> healthy = healthyPackage();
 
+    std::size_t opened = 0;
     for (std::size_t index = 0; index < healthy.size(); ++index) {
         for (std::uint8_t pattern : {std::uint8_t{0x00}, std::uint8_t{0xFF}}) {
             std::vector<std::uint8_t> damaged = healthy;
@@ -231,13 +232,15 @@ TEST_CASE("a single flipped byte never crashes the reader", "[package-malformed]
             }
             // It opened, so every table validated. Reading an object's
             // properties must still refuse rather than run off the end.
+            ++opened;
             for (const auto& entry : package->exports()) {
                 const auto properties = readProperties(*package, entry);
                 (void)properties;
             }
         }
     }
-    SUCCEED("no input crashed the reader");
+    // Some damaged packages opened, so the property reads above ran.
+    CHECK(opened > 0);
 }
 
 TEST_CASE("a header claiming more names than the file holds is refused",

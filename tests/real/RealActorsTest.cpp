@@ -183,6 +183,9 @@ TEST_CASE("every map's actors and lights bake and the census prints", "[real-ass
     // UTA-0527: the census by export table (2026-12-01) found both forms.
     CHECK(totals.playerDestAccept > 0);
     CHECK(totals.playerDestBare > 0);
+    // Over some lights and placements: a builder that emits none passes both.
+    CHECK(totals.lights > 0);
+    CHECK(totals.actors > 0);
     CHECK(totals.lightsWithoutPlacement == 0);
     CHECK(totals.placementsNotDistinct == 0);
 }

@@ -52,6 +52,7 @@ struct RoomCensus {
     long long skippedUnvisitable = 0;
     long long skippedOnABoundary = 0;
     long long ringsExamined = 0;
+    long long rooms = 0;
     int buildRefusals = 0;
 };
 
@@ -183,6 +184,7 @@ TEST_CASE("every node's own zone record agrees with the descent", "[real-assets]
         // themselves once the lattice has a real box, which is UTA-0098's
         // decision.
         for (const uta::umap::Room& room : map.rooms) {
+            ++census.rooms;
             for (const uta::umap::Footprint& part : room.parts) {
                 ++census.ringsExamined;
                 REQUIRE(part.outer.size() >= 3);
@@ -345,6 +347,9 @@ TEST_CASE("every node's own zone record agrees with the descent", "[real-assets]
 
     REQUIRE(census.mapsWithAParsingModel > 0);
     REQUIRE(census.probes > 0);
+    // A build with no rooms answers NO_ROOM everywhere, which INV-2 reads as
+    // agreement, and leaves INV-6 nothing to examine.
+    REQUIRE(census.rooms > 0);
 
     // The HARD form SS 7 asks for. From 2026-09-08 to UTA-0079 this asserted
     // under 1%, because 0.27% of probes disagreed for no reason then found;

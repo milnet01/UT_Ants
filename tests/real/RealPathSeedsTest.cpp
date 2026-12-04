@@ -192,6 +192,12 @@ TEST_CASE("every Monster Hunt map's scene reads and the census prints", "[real-a
     const bool monsterHunt = std::ranges::any_of(maps, [](const fs::path& map) {
         return uta::ubake::detail::fold(map.filename().string()).starts_with("mh-");
     });
-    if (monsterHunt) CHECK(totals.withExit > 0);
-    else WARN("the install holds no MH- map, so the MonsterEnd count was not asserted");
+    if (monsterHunt) {
+        CHECK(totals.withExit > 0);
+        // The walk graph and the routes over those maps are not empty.
+        CHECK(totals.spots > 0);
+        CHECK(totals.routes[0] + totals.routes[1] + totals.routes[2] > 0);
+    } else {
+        WARN("the install holds no MH- map, so the MonsterEnd count was not asserted");
+    }
 }

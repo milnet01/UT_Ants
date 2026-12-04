@@ -240,7 +240,7 @@ TEST_CASE("the enlarger keeps its measured ranking over the install's textures",
     CHECK(ours > nearest);
 }
 
-TEST_CASE("surfaces sharing a texture disagree on their flags", "[real-assets][umat]") {
+TEST_CASE("the census of shared textures whose surfaces disagree on a flag prints", "[real-assets][umat]") {
     // UTA-0009 SS 2 item 3, printed rather than asserted: the reason a water or
     // glass tag cannot live on a material. For each map's largest Model, each
     // texture used by two or more surfaces is counted once per flag: as

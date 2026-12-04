@@ -1197,7 +1197,8 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
 
     // A mode drawing its spread, damage or push (SS 3 item 6) hits at
     // random: each recorded hit lands within a tick of one of our shots,
-    // with damage and momentum our rule could draw.
+    // with damage and momentum our rule could draw. The telefrags, teleports
+    // and shots after are compared on every run, drawn or not.
     e.randomHits = mode->archetype == ugame::Archetype::InstantHit &&
                    (mode->spread > 0 || mode->damageRandom > 0 || mode->pushChance > 0);
     if (e.randomHits) {
@@ -1214,34 +1215,33 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
             const double off = std::min(std::abs(m - mode->momentum), std::abs(m - mode->momentum * mode->pushScale));
             if (off > 1) outOfRange("momentum at tick " + std::to_string(d.tick));
         }
-        return e;
-    }
-
-    // Hits, in order: tick, damage, the victim's velocity after. One blast
-    // hurts its bodies in no order the recording keeps: within a tick, by victim.
-    const auto byTickThenVictim = [](const Hit& a, const Hit& b) {
-        return a.tick != b.tick ? a.tick < b.tick : a.victim < b.victim;
-    };
-    std::ranges::stable_sort(ourHits, byTickThenVictim);
-    std::ranges::stable_sort(theirHits, byTickThenVictim);
-    e.waves = launched.contains("redeemer-shell") || launched.contains("guided-shell");
-    for (std::size_t i = 0; i < std::min(ourHits.size(), theirHits.size()); ++i) {
-        const Hit& a = ourHits[i];
-        const Hit& b = theirHits[i];
-        const std::string at = "tick " + std::to_string(b.tick);
-        e.hitTick = std::max(e.hitTick, ticksFrom(a.tick, b.tick));
-        if (std::abs(a.damage - b.damage) > e.damage) e.damage = std::abs(a.damage - b.damage), e.damageAt = at;
-        // UTA-0465: a wave's push on a body landing or at a wall is not compared (the allowance above).
-        if (e.waves && b.unsettled) continue;
-        // Where ours burst, the pieces' drawn pushes are left out on both
-        // sides; their count is in the damage.
-        const double off = a.burst ? uworld::length((a.velocity - a.pieces) - (b.velocity - b.pieces))
-                                   : uworld::length(a.velocity - b.velocity);
-        // A push the original dropped is compared as it logged it, less a
-        // tick's gravity (the allowance above).
-        const auto frame = static_cast<std::size_t>(std::clamp<std::int64_t>(b.tick - 1, 0, static_cast<std::int64_t>(rows.size()) - 1));
-        const double v = b.lost ? std::max(0.0, off - std::abs(uworld::MoveRules{}.gravityZ) * rows[frame].dt) : off;
-        if (v > e.velocity) e.velocity = v, e.velocityAt = at;
+    } else {
+        // Hits, in order: tick, damage, the victim's velocity after. One blast
+        // hurts its bodies in no order the recording keeps: within a tick, by victim.
+        const auto byTickThenVictim = [](const Hit& a, const Hit& b) {
+            return a.tick != b.tick ? a.tick < b.tick : a.victim < b.victim;
+        };
+        std::ranges::stable_sort(ourHits, byTickThenVictim);
+        std::ranges::stable_sort(theirHits, byTickThenVictim);
+        e.waves = launched.contains("redeemer-shell") || launched.contains("guided-shell");
+        for (std::size_t i = 0; i < std::min(ourHits.size(), theirHits.size()); ++i) {
+            const Hit& a = ourHits[i];
+            const Hit& b = theirHits[i];
+            const std::string at = "tick " + std::to_string(b.tick);
+            e.hitTick = std::max(e.hitTick, ticksFrom(a.tick, b.tick));
+            if (std::abs(a.damage - b.damage) > e.damage) e.damage = std::abs(a.damage - b.damage), e.damageAt = at;
+            // UTA-0465: a wave's push on a body landing or at a wall is not compared (the allowance above).
+            if (e.waves && b.unsettled) continue;
+            // Where ours burst, the pieces' drawn pushes are left out on both
+            // sides; their count is in the damage.
+            const double off = a.burst ? uworld::length((a.velocity - a.pieces) - (b.velocity - b.pieces))
+                                       : uworld::length(a.velocity - b.velocity);
+            // A push the original dropped is compared as it logged it, less a
+            // tick's gravity (the allowance above).
+            const auto frame = static_cast<std::size_t>(std::clamp<std::int64_t>(b.tick - 1, 0, static_cast<std::int64_t>(rows.size()) - 1));
+            const double v = b.lost ? std::max(0.0, off - std::abs(uworld::MoveRules{}.gravityZ) * rows[frame].dt) : off;
+            if (v > e.velocity) e.velocity = v, e.velocityAt = at;
+        }
     }
 
     // UTA-0466: telefrags by tick; teleports by the player's jumps between rows.

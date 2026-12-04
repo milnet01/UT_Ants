@@ -54,6 +54,10 @@ using namespace uta::uworld;
 constexpr double MAX_POSITION_ERROR = 0.15;
 constexpr double MAX_HEIGHT_ERROR = 0.15;
 constexpr double MAX_VELOCITY_ERROR = 1;
+/// At least one row in this many of a run's counted rows is compared in full,
+/// position and velocity; the rest are against a wall or skipped. Measured
+/// 2026-12-04: the least was dodge-left at 30 fps, 6 of 34.
+constexpr std::size_t MIN_COMPARED_SHARE_DIVISOR = 8;
 
 struct Recorded {
     std::string run, rate;
@@ -88,6 +92,7 @@ struct Errors {
     double position = 0, velocity = 0, height = 0, wallPosition = 0;
     std::size_t positionRow = 0, velocityRow = 0, heightRow = 0;
     std::size_t rows = 0, physicsMisses = 0, firstMiss = 0, wallRows = 0, longFriction = 0, earlyLandings = 0, overlapping = 0;
+    std::size_t compared = 0; ///< rows whose position and velocity were both compared
 };
 
 /// How far off a wall the original stops short of touching it: up to 2.8 on
@@ -249,6 +254,7 @@ Errors replay(const BodyWorld& world, const uta::test::MovementRecording& record
             e.wallPosition = std::max(e.wallPosition, length(off - *wall * dot(off, *wall)));
             continue;
         }
+        ++e.compared;
         const double position = length(off);
         if (position > e.position) e.position = position, e.positionRow = j;
         const double velocity = length(state.velocity - vec(want.velocity));
@@ -284,8 +290,12 @@ TEST_CASE("UTA-0017 INV-2: our rules copy the original's tick for tick, on DM-De
                   << e.position << " (row " << e.positionRow << "), velocity " << e.velocity << " (row "
                   << e.velocityRow << "), height " << e.height << " (row " << e.heightRow << "), physics misses "
                   << e.physicsMisses << ", " << e.wallRows << " against a wall (along it " << e.wallPosition << "), " << e.earlyLandings << " landed early" << (e.physicsMisses > 0 ? " from row " + std::to_string(e.firstMiss) : "")
-                  << ", " << e.longFriction << " with friction on a long tick, " << e.overlapping << " starting overlapped\n";
+                  << ", " << e.longFriction << " with friction on a long tick, " << e.overlapping << " starting overlapped, " << e.compared << " compared in full\n";
         INFO(r.run << " at " << r.rate << " fps");
+        // A row skipped for any reason above is not compared: without these,
+        // a run whose every row is skipped passes comparing nothing.
+        CHECK(e.compared > 0);
+        CHECK(e.compared * MIN_COMPARED_SHARE_DIVISOR >= e.rows);
         CHECK(e.physicsMisses == 0);
         CHECK(e.position <= MAX_POSITION_ERROR);
         CHECK(e.velocity <= MAX_VELOCITY_ERROR);
