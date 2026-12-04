@@ -27666,6 +27666,15 @@ to.
   movers. Inferred: no script in Engine.u, UnrealShare.u or UnrealI.u
   resets the size. Asked UT_MonsterHunt for live sizes on named
   monsters before changing --embedded. Scratch: uta0522/dflt.py.
+  2026-12-04 (msg 2830), engine reading on 3 maps (MonsterHuntSB via
+  mhengine, DeathMatchPlus via ucc server): one rule fits 1042 of 1042
+  monsters, every class. In play, size = (bGameRelevant ? stored : class
+  default) x DrawScale / default.DrawScale. The 4 the default rule lost
+  are ValleyOfTheBrave's bGameRelevant=True monsters (WarLord10 stored
+  150/140 at DS 2 -> 300/280). Reset lives in MonsterHunt's IsRelevant
+  (called only when bGameRelevant is False), not native code. Fix for
+  --embedded: read bGameRelevant from the map. Logs: Scratchpad/
+  UT_MonsterHunt/uta0524/*.ucc.log (SIZEPROBE== lines).
   **Layman:** The stuck-monster check marks some monsters stuck that the game itself finds free; find out why before anyone trusts it to sort maps.
   Kind: investigate.
   Source: ut-monsterhunt-request-2026-11-27.
