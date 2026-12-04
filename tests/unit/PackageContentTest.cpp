@@ -1133,7 +1133,7 @@ LevelExportWriter levelWithSpecs(int specCount) {
 
 } // namespace
 
-TEST_CASE("a Level reads back its actors, its slot count and its reach specs", "[upkg]") {
+TEST_CASE("a Level reads back its actors - its slot count and its reach specs", "[upkg]") {
     const std::vector<std::uint8_t> bytes =
         packageWithObject(68, "Level", levelWithSpecs(10).build());
     const auto package = Package::open(asBytes(bytes));

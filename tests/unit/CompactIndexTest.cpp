@@ -50,7 +50,7 @@ TEST_CASE("the extremes encode without overflowing", "[compact-index]") {
     CHECK(encodeCompactIndex(2147483647).size() == 5);
 }
 
-TEST_CASE("every encoding terminates, and the two uses of bit 7 do not collide",
+TEST_CASE("every encoding terminates - and the two uses of bit 7 do not collide",
           "[compact-index]") {
     // Bit 7 means different things in different positions: in the first byte
     // it is the sign, and continuation is bit 6; in every later byte it is
@@ -115,7 +115,7 @@ TEST_CASE("readIndex round-trips a deterministic sample of the range", "[compact
     }
 }
 
-TEST_CASE("a sixth continuation byte is malformed, not a longer value", "[compact-index]") {
+TEST_CASE("a sixth continuation byte is malformed - not a longer value", "[compact-index]") {
     // Six value bits plus four times seven already exceeds 32, so a fifth
     // continuation cannot contribute. Without the cap this run of 0xFF reads
     // until it falls off the end of the span (INV-4).

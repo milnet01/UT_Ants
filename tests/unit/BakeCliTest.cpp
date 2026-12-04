@@ -396,7 +396,7 @@ TEST_CASE("UTA-0560: a light file that cannot be written puts an error in the re
     CHECK(says(lit.err, "light.txt"));
 }
 
-TEST_CASE("UTA-0372: a tile question's numbers are JSON numbers, or null", "[ubake][cli]") {
+TEST_CASE("UTA-0372: a tile question's numbers are JSON numbers - or null", "[ubake][cli]") {
     using uta::ubake::detail::jsonNumber;
     CHECK(jsonNumber(0.1) == "0.1");
     CHECK(jsonNumber(1234.5678901) == "1234.5678901"); // all its digits, not six
@@ -499,7 +499,7 @@ TEST_CASE("UTA-0117: the install check names the version and warns unless it is 
     CHECK_FALSE(says(tested.err, "warning"));
 }
 
-TEST_CASE("UTA-0148: a second bake takes every material from the texture cache, byte for byte",
+TEST_CASE("UTA-0148: a second bake takes every material from the texture cache - byte for byte",
           "[ubake][cli]") {
     const Install fixture;
     const Run cold = run(fixture.bake());

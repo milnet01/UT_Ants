@@ -170,7 +170,7 @@ std::vector<std::array<double, 3>> centres(const WalkGraph& graph) {
 
 } // namespace
 
-TEST_CASE("INV-15: no column is laid past the world bound, and one on it is", "[paths][walkable]") {
+TEST_CASE("INV-15: no column is laid past the world bound - and one on it is", "[paths][walkable]") {
     const WalkGraph high = roomAlongX(32000, 33000, 32000, 33000);
     REQUIRE_FALSE(high.spots.empty());
     double highest = high.spots[0].centre.x;

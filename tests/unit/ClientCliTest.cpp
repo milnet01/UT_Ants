@@ -84,7 +84,7 @@ TEST_CASE("UTA-0016: --frames takes a whole number above zero", "[client]") {
     CHECK_FALSE(parse({"--frames", "2", "--frames", "3", "/games/UT", "map.utab"}).options.has_value());
 }
 
-TEST_CASE("UTA-0357: --fov opens at that field of view, in UT99's degrees", "[client]") {
+TEST_CASE("UTA-0357: --fov opens at that field of view - in UT99's degrees", "[client]") {
     const Parsed plain = parse({"/games/UT", "map.utab"});
     REQUIRE(plain.options.has_value());
     CHECK_FALSE(plain.options->fov.has_value());
@@ -179,7 +179,7 @@ TEST_CASE("UTA-0191: --baker-version records the baker for the bundle", "[client
     CHECK(plain.options->bakerVersion.empty());
 }
 
-TEST_CASE("UTA-0372: an empty --baker-version is refused, so a second is seen", "[client]") {
+TEST_CASE("UTA-0372: an empty --baker-version is refused - so a second is seen", "[client]") {
     const char* const needsValue = "ut-ants: --baker-version needs a value\n";
     CHECK(parse({"--baker-version", "", "/games/UT", "map.utab"}).err == needsValue);
     CHECK(parse({"--baker-version", "", "--baker-version", "r1", "/games/UT", "map.utab"}).err == needsValue);
@@ -191,7 +191,7 @@ TEST_CASE("UTA-0372: an empty --baker-version is refused, so a second is seen", 
     CHECK(launcher.err == "ut-ants: --baker-version needs a bundle; it describes the one being opened\n");
 }
 
-TEST_CASE("UTA-0067: --commands names one script, and needs a bundle", "[client]") {
+TEST_CASE("UTA-0067: --commands names one script - and needs a bundle", "[client]") {
     const Parsed parsed = parse({"--commands", "-", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->commands == std::filesystem::path("-"));

@@ -150,7 +150,7 @@ TEST_CASE("a cyclic node graph terminates", "[umap]") {
     CHECK(roomAt(map, Point3{0.0F, 0.0F, 1.0F}) == NO_ROOM);
 }
 
-TEST_CASE("UTA-0532: a loop entered after a long path is caught, and a long path is not taken for one",
+TEST_CASE("UTA-0532: a loop entered after a long path is caught - and a long path is not taken for one",
           "[umap]") {
     // The descent stops a loop as soon as it repeats, rather than after
     // nodes.size() steps. Two guards on that: a long chain that ends in a leaf

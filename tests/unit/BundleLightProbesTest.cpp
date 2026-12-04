@@ -282,7 +282,7 @@ TEST_CASE("sky visibilities neither none nor one per probe are refused", "[ubund
     refusedBothWays(probes, "LPRB: 2 sky visibilities for 3 probes");
 }
 
-TEST_CASE("a sky visibility outside [0, 1] is refused", "[ubundle][lprb]") {
+TEST_CASE("a sky visibility outside 0 to 1 is refused", "[ubundle][lprb]") {
     LightProbes probes = golden();
     probes.skySeen = {0.5F, 1.25F, 0.5F};
     refusedBothWays(probes, "LPRB: sky visibility 1 is outside [0, 1]");
@@ -318,7 +318,7 @@ TEST_CASE("UTA-0397: probe reaches neither none nor one per probe are refused", 
     refusedBothWays(probes, "LPRB: 1 probe reaches for 3 probes");
 }
 
-TEST_CASE("UTA-0397: a probe reach outside [0, spacing] is refused", "[ubundle][lprb]") {
+TEST_CASE("UTA-0397: a probe reach outside 0 to spacing is refused", "[ubundle][lprb]") {
     LightProbes probes = golden();
     probes.reach.assign(3, {1, 1, 1, 1, 1, 1});
     probes.reach[1][4] = 128.5F;

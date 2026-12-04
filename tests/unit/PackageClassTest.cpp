@@ -106,7 +106,7 @@ TEST_CASE("a class export reads its own fields and its own defaults") {
     CHECK(info->defaults[0].nameIndex == static_cast<std::uint32_t>(NAME_HEALTH));
 }
 
-TEST_CASE("INV-2: the parent comes from the export table, not from the in-data field") {
+TEST_CASE("INV-2: the parent comes from the export table - not from the in-data field") {
     // The in-data SuperField names an export that does not exist. The package
     // still OPENS, because UTA-0003 validates the two tables and not an
     // object's bytes -- so this fixture is only reachable at all because the

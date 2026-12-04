@@ -265,7 +265,7 @@ Errors replay(const BodyWorld& world, const uta::test::MovementRecording& record
 
 } // namespace
 
-TEST_CASE("UTA-0017 INV-2: our rules copy the original's tick for tick, on DM-Deck16][",
+TEST_CASE("UTA-0017 INV-2: our rules copy the original's tick for tick - on DM-Deck16][",
           "[real][movement]") {
     const char* recordings = std::getenv("UTA_MOVEMENT_RECORDINGS");
     INFO("UTA_MOVEMENT_RECORDINGS names a ut-record run's directory");

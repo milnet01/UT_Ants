@@ -33,7 +33,7 @@ TEST_CASE("UTA-0085: the flags carry UT99's EReachSpecFlags values", "[unav][rea
     CHECK(unknownReachBits(128 | 1) == 128);
 }
 
-TEST_CASE("UTA-0085: a walking bot takes walks, jumps and player-only edges, not flights", "[unav][reach]") {
+TEST_CASE("UTA-0085: a walking bot takes walks - jumps and player-only edges - not flights", "[unav][reach]") {
     const PawnMoves bot;
     CHECK(mayTraverse(edge(R_WALK), bot));
     CHECK(mayTraverse(edge(R_WALK | R_JUMP), bot));

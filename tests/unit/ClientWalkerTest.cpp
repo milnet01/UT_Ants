@@ -271,7 +271,7 @@ TEST_CASE("UTA-0552: a placed or spawned eye drops the take-off tip", "[client]"
     CHECK(walker.view(90, 1920, 1080).rotation[0] == 0);
 }
 
-TEST_CASE("UTA-0022: the physical assists are off until set, each turning on its own rule", "[client]") {
+TEST_CASE("UTA-0022: the physical assists are off until set - each turning on its own rule", "[client]") {
     Walker walker({0, 0, 100}, 0, 0);
     const auto off = [](const uta::uworld::MoveRules& r) {
         return r.coyoteTime == 0 && r.mantleHeight == 0 && r.extraStepHeight == 0;
@@ -291,7 +291,7 @@ TEST_CASE("UTA-0022: the physical assists are off until set, each turning on its
     CHECK(walker.rules().airJumps == 1); // the double jump is not one of them
 }
 
-TEST_CASE("UTA-0493: a start is lifted clear, and one outside the level is never used") {
+TEST_CASE("UTA-0493: a start is lifted clear - and one outside the level is never used") {
     // A floor whose top is z = 0; everything below z = -5 is the null zone.
     uta::ubundle::Collision collision;
     collision.level = solidBlocks({box({-2000, -2000, -64}, {2000, 2000, 0})});

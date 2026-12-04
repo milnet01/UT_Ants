@@ -75,7 +75,7 @@ Vec3 at(const uta::test::RecordedTick& tick) { return {tick.location[0], tick.lo
 
 } // namespace
 
-TEST_CASE("UTA-0457 INV-9: our body fits and moves where the original did, on DM-Deck16][",
+TEST_CASE("UTA-0457 INV-9: our body fits and moves where the original did - on DM-Deck16][",
           "[real][body-collision]") {
     const char* recordings = std::getenv("UTA_MOVEMENT_RECORDINGS");
     INFO("UTA_MOVEMENT_RECORDINGS names a ut-record run's directory");

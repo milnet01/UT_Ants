@@ -177,7 +177,7 @@ TEST_CASE("a Bool takes its value from the info byte and consumes no value bytes
     CHECK(std::get<std::int32_t>((*properties)[2].value) == -777);
 }
 
-TEST_CASE("a false Bool is a value, not an absent one", "[package-properties]") {
+TEST_CASE("a false Bool is a value - not an absent one", "[package-properties]") {
     TaggedPropertyWriter writer;
     writer.addBool(NAME_MIDDLE, false).addInt(NAME_LAST, 5);
 
@@ -447,7 +447,7 @@ TEST_CASE("UTA-0362: a Vector whose tag declares four bytes keeps them undecoded
     CHECK(std::get<std::int32_t>((*strProperties)[1].value) == -777);
 }
 
-TEST_CASE("UTA-0405: None, Vector and Rotator are matched ignoring case", "[package-properties]") {
+TEST_CASE("UTA-0405: None - Vector and Rotator are matched ignoring case", "[package-properties]") {
     // UE1 compares names ignoring case, so a package's name table may spell
     // them `none`, `vector` and `rotator`. The list still ends at `none`, and
     // both structs still decode.
@@ -497,7 +497,7 @@ TEST_CASE("UTA-0405: None, Vector and Rotator are matched ignoring case", "[pack
     CHECK(rotator->roll == 30);
 }
 
-TEST_CASE("UTA-0541: a Byte, Object, Class or Name whose tag declares no bytes keeps them undecoded", "[package-properties][uta-0541]") {
+TEST_CASE("UTA-0541: a Byte - Object - Class or Name whose tag declares no bytes keeps them undecoded", "[package-properties][uta-0541]") {
     // review-code 2026-12-03: each of these decodes at its own width -- a byte,
     // or a compact index -- so a tag declaring fewer took its value from the
     // next property's tag, as a Vector did before UTA-0362.

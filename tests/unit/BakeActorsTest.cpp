@@ -197,7 +197,7 @@ TEST_CASE("INV-5: actors of one class share one entry with the chain and merged 
     CHECK(actors->placements.actors[1].classIndex == 0);
 }
 
-TEST_CASE("INV-5: a class entry names the functions the class itself defines, outside its states",
+TEST_CASE("INV-5: a class entry names the functions the class itself defines - outside its states",
           "[ubake][actors]") {
     MapBuilder map;
     const std::int32_t child = map.addClass("Child", map.importClass("ActorPkg", "Parent"));

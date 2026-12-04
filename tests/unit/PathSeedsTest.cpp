@@ -415,7 +415,7 @@ TEST_CASE("INV-9: only EXIT_OFF_NET and PARTITIONED rows are work and a missing 
     CHECK(named.out.find("{\"map\": \"MH-Built\", \"status\": \"refused\"") != std::string::npos);
 }
 
-TEST_CASE("UTA-0224: a census that does not read fails the run, not the arguments", "[paths][seeds]") {
+TEST_CASE("UTA-0224: a census that does not read fails the run - not the arguments", "[paths][seeds]") {
     // 2 is bad arguments (SS 4.2). A census path the caller named well but
     // that cannot be read is a failed run, like a refused map.
     const uta::test::bake::TempDir dir;
@@ -459,7 +459,7 @@ TEST_CASE("UTA-0362: a census map name that is a Windows device name is refused"
     CHECK(result.out.find("\"status\": \"refused\", \"why\": \"not a plain map name\"") != std::string::npos);
 }
 
-TEST_CASE("UTA-0372: a census map is found under another case, as a package is", "[paths][seeds]") {
+TEST_CASE("UTA-0372: a census map is found under another case - as a package is", "[paths][seeds]") {
     const uta::test::bake::TempDir dir;
     const fs::path install = dir.path() / "install";
     // Folder and file both in another case. It is not a package, so a file
@@ -889,7 +889,7 @@ TEST_CASE("INV-16: a switched-off teleporter nothing switches on sends nobody on
     CHECK(kept == expected);
 }
 
-TEST_CASE("UTA-0495: --map-file reads the one file named, outside the install, with no census",
+TEST_CASE("UTA-0495: --map-file reads the one file named - outside the install - with no census",
           "[paths][seeds]") {
     // Not a package, so a file this tool read is refused as one: that refusal,
     // rather than "no file in Maps/" or "no such map file", is the evidence
@@ -917,7 +917,7 @@ TEST_CASE("UTA-0495: --map-file reads the one file named, outside the install, w
           != std::string::npos);
 }
 
-TEST_CASE("UTA-0495: --map-file needs a group of the two, and takes no census or map names", "[paths][seeds]") {
+TEST_CASE("UTA-0495: --map-file needs a group of the two - and takes no census or map names", "[paths][seeds]") {
     const uta::test::bake::TempDir dir;
     const std::string install = (dir.path() / "install").string();
     const std::string out = (dir.path() / "out").string();

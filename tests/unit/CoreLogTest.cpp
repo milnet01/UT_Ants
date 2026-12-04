@@ -178,7 +178,7 @@ TEST_CASE("a throwing sink does not escape or stop the others", "[core][log]") {
     CHECK(reachedSecond.load() == 2);
 }
 
-TEST_CASE("a record carries the category, level and text it was logged with",
+TEST_CASE("a record carries the category - level and text it was logged with",
           "[core][log]") {
     const SinkScope scope;
 

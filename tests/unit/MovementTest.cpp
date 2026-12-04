@@ -54,7 +54,7 @@ MoveCommand forward() {
 
 } // namespace
 
-TEST_CASE("UTA-0017 INV-3: feet touch the floor, flat, up a step, down a step and after landing") {
+TEST_CASE("UTA-0017 INV-3: feet touch the floor - flat - up a step - down a step and after landing") {
     // A block 20 high from x = 200 to 400 across the path.
     const auto world = levelOf({box({200, -200, 0}, {400, 200, 20})});
     MoveState s = standingAt(0, 0);
@@ -212,7 +212,7 @@ std::pair<MoveState, double> jumpToTop(const BodyWorld& world, const MoveRules& 
 
 } // namespace
 
-TEST_CASE("UTA-0017: a jump in the air rises exactly as high as the first, once per fall") {
+TEST_CASE("UTA-0017: a jump in the air rises exactly as high as the first - once per fall") {
     const auto world = levelOf({});
     MoveRules rules = RULES;
     rules.airJumps = 1;
@@ -282,7 +282,7 @@ MoveState jumpAfter(const BodyWorld& world, const MoveRules& rules, MoveState s,
 
 } // namespace
 
-TEST_CASE("UTA-0022: coyote time lets a jump start just off a ledge, using no air jump") {
+TEST_CASE("UTA-0022: coyote time lets a jump start just off a ledge - using no air jump") {
     const auto world = levelOf({box({-500, -200, 0}, {100, 200, 100})});
     MoveRules rules = RULES;
     rules.coyoteTime = COYOTE_TIME_ON;
@@ -347,7 +347,7 @@ TEST_CASE("UTA-0022: a falling body holding jump against a ledge in reach climbs
     CHECK_FALSE(run(low, rules).second);
 }
 
-TEST_CASE("UTA-0022: extraStepHeight raises the step walked up, not the step walked down") {
+TEST_CASE("UTA-0022: extraStepHeight raises the step walked up - not the step walked down") {
     MoveRules rules = RULES;
     rules.extraStepHeight = EXTRA_STEP_HEIGHT_ON;
     const double most = RULES.maxStepHeight + EXTRA_STEP_HEIGHT_ON;
@@ -410,7 +410,7 @@ TEST_CASE("UTA-0021 INV-1: projectLanding predicts the real landing exactly") {
     CHECK(landing->location.z == real.location.z);
 }
 
-TEST_CASE("UTA-0021 INV-2: no landing for a walking body, or past the horizon") {
+TEST_CASE("UTA-0021 INV-2: no landing for a walking body - or past the horizon") {
     const auto world = levelOf({});
     CHECK_FALSE(projectLanding(world, BODY, RULES, standingAt(0, 0), {}, DT).has_value());
 
@@ -472,7 +472,7 @@ TEST_CASE("UTA-0017 INV-7: a fixed script over a level with a turning mover hash
     CHECK(hash == 1895501110587500172ULL);
 }
 
-TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity, on the landing tick only") {
+TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity - on the landing tick only") {
     const BodyWorld world = levelOf({});
     MoveState s = standingAt(0, 0);
     s.location.z += 400;

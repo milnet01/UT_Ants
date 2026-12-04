@@ -180,7 +180,7 @@ TEST_CASE("SS 4.8: a still frame draws its tiles once and keeps showing the shad
     CHECK(second == first);
 }
 
-TEST_CASE("UTA-0351: the GPU times each step of a frame, and the shadow step costs what its tiles do", "[device]") {
+TEST_CASE("UTA-0351: the GPU times each step of a frame - and the shadow step costs what its tiles do", "[device]") {
     removeDisplay();
     Renderer renderer = requireRenderer(linearFrame());
     const uta::ubundle::Bundle blocked = squareLitBy(pointAt({60, 60, 0}), true, 30, 0);

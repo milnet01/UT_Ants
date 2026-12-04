@@ -117,7 +117,7 @@ TEST_CASE("UTA-0199: the two switches ut-shot already had still set their fields
     CHECK_FALSE(parsed.options->probes);
 }
 
-TEST_CASE("UTA-0263: --emission asks for the emission target, and is off by default", "[shot]") {
+TEST_CASE("UTA-0263: --emission asks for the emission target - and is off by default", "[shot]") {
     const auto asked = parse({"--emission", "map.utab", "320", "240", "out"});
     REQUIRE(asked.options.has_value());
     CHECK(asked.options->emission);
@@ -336,7 +336,7 @@ TEST_CASE("UTA-0224: a field of view is usable only strictly between 0 and 180 d
     CHECK_FALSE(uta::tools::usableHorizontalFov(std::numeric_limits<double>::infinity()));
 }
 
-TEST_CASE("UTA-0423: ut-shot, ut-bench and ut-ref read a camera line alike", "[shot]") {
+TEST_CASE("UTA-0423: ut-shot - ut-bench and ut-ref read a camera line alike", "[shot]") {
     // One reader for the three tools. A blank line, a Windows line end
     // included, is skipped by each; before, only ut-bench skipped it and
     // ut-shot and ut-ref refused it.

@@ -496,7 +496,7 @@ TEST_CASE("ut-export lists no mover the scene does not hold or that has nowhere 
     CHECK(report.movingMovers == 0);
 }
 
-TEST_CASE("UTA-0534: ut-export lists no mover with a single key, which has nowhere to go", "[export]") {
+TEST_CASE("UTA-0534: ut-export lists no mover with a single key - which has nowhere to go", "[export]") {
     // Placed at a key it does not have, so its one key is away from rest: the
     // loop between keys would read a second key past the end of the list.
     ub::Bundle b = threePointsInARow();
@@ -563,7 +563,7 @@ TEST_CASE("UTA-0494: ut-export lists no special-lit light in KHR_lights_punctual
     CHECK(count("{\"KHR_lights_punctual\":{\"light\":0}}") == 1); // the normal light, at the list's start
 }
 
-TEST_CASE("UTA-0496: ut-export classes a sky backdrop 4, a surface light passes through 5, the rest 0",
+TEST_CASE("UTA-0496: ut-export classes a sky backdrop 4 - a surface light passes through 5 - the rest 0",
           "[export]") {
     using namespace uta::ubake;
     CHECK(ex::triangleClassOf(0) == ex::CLASS_SURFACE);

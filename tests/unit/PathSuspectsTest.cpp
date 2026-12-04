@@ -74,7 +74,7 @@ TEST_CASE("UTA-0514: a point's render-BSP side and leaf", "[paths][suspects]") {
     CHECK_FALSE(bspSideAt(none, Vec3{5, 0, 0}).empty);
 }
 
-TEST_CASE("UTA-0514: suspects are leafless eyes, joined or not, one per cube, most first", "[paths][suspects]") {
+TEST_CASE("UTA-0514: suspects are leafless eyes - joined or not - one per cube - most first", "[paths][suspects]") {
     // 0 in leaf 7; 1 leafless, joined to nothing; 2 and 3 leafless in one
     // cube; 4 solid.
     const WalkGraph g = graphOf({{5, -100, 0}, {5, 100, 0}, {300, 100, 0}, {310, 110, 0}, {-100, -100, 0}},
@@ -92,7 +92,7 @@ TEST_CASE("UTA-0514: suspects are leafless eyes, joined or not, one per cube, mo
     CHECK(suspectSpots(tree(), g, std::nullopt, 1).spots.size() == 1);
 }
 
-TEST_CASE("UTA-0516: cubes a walk from the start reaches come first, shown by a reached spot",
+TEST_CASE("UTA-0516: cubes a walk from the start reaches come first - shown by a reached spot",
           "[paths][suspects]") {
     // 0 the start, in leaf 7. Cube (1,0): 1 unjoined, then 3, which a join
     // stored 3 -> 0 reaches. Cube (0,0): 2, 4 and 5, none reached, so more
@@ -116,7 +116,7 @@ TEST_CASE("UTA-0514: equal cubes keep the lower corner first", "[paths][suspects
     CHECK(s.spots[1].x == 300);
 }
 
-TEST_CASE("UTA-0514: AddSpots lines round each coordinate, after the reached count", "[paths][suspects]") {
+TEST_CASE("UTA-0514: AddSpots lines round each coordinate - after the reached count", "[paths][suspects]") {
     CHECK(addSpotsLines({{1.4, -2.6, 27.5}, {0, 0, 0}}, 1)
           == "; reached 1 of 2\nAddSpots=(X=1,Y=-3,Z=28)\nAddSpots=(X=0,Y=0,Z=0)\n");
     CHECK(addSpotsLines({}, 0) == "; reached 0 of 0\n");

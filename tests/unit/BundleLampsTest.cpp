@@ -430,7 +430,7 @@ std::vector<AddedLamp> withRestoring() {
 
 } // namespace
 
-TEST_CASE("UTA-0256 INV-10: a restoring record round-trips, and fitting-less lamps are allowed", "[ubundle][lamp]") {
+TEST_CASE("UTA-0256 INV-10: a restoring record round-trips - and fitting-less lamps are allowed", "[ubundle][lamp]") {
     std::vector<AddedLamp> lamps = withRestoring();
     lamps[0].shape = {}; // a lamp standing at a fitting the map already has
     lamps[0].flames.clear();

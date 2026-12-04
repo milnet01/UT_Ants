@@ -24,7 +24,7 @@ TEST_CASE("UTA-0272: names that are not glass are not panes", "[ubake][pane]") {
         CHECK_FALSE(isGlassPane(id));
 }
 
-TEST_CASE("UTA-0272: only the texture's own name is read, never its package or group", "[ubake][pane]") {
+TEST_CASE("UTA-0272: only the texture's own name is read - never its package or group", "[ubake][pane]") {
     // A package or group named for glass holds frames and floors too.
     CHECK_FALSE(isGlassPane("glassworks.floors.metalfloor"));
     CHECK_FALSE(isGlassPane("texpkg.window.frame1"));

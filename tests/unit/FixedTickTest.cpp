@@ -71,7 +71,7 @@ TEST_CASE("UTA-0017 INV-1: the same script gives the same states at every frame 
     }
 }
 
-TEST_CASE("UTA-0017: FixedTick runs 85 ticks a wall second, each gameSpeed / 85 game seconds") {
+TEST_CASE("UTA-0017: FixedTick runs 85 ticks a wall second - each gameSpeed / 85 game seconds") {
     FixedTick clock;
     CHECK(clock.dt() == DEFAULT_GAME_SPEED / TICKS_PER_SECOND);
     CHECK(FixedTick(1.0).dt() == 1.0 / TICKS_PER_SECOND);
@@ -82,7 +82,7 @@ TEST_CASE("UTA-0017: FixedTick runs 85 ticks a wall second, each gameSpeed / 85 
     CHECK(clock.blend() < 1);
 }
 
-TEST_CASE("UTA-0017: FixedTick drops what a stall owes past eight ticks, and ignores bad time") {
+TEST_CASE("UTA-0017: FixedTick drops what a stall owes past eight ticks - and ignores bad time") {
     FixedTick clock;
     CHECK(clock.advance(5.0) == MAX_TICKS_PER_ADVANCE);
     CHECK(clock.advance(0.0) == 0);

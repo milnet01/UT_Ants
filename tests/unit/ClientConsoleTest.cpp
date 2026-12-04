@@ -81,7 +81,7 @@ public:
 
 } // namespace
 
-TEST_CASE("UTA-0067 INV-1: one line, one reply", "[client][console]") {
+TEST_CASE("UTA-0067 INV-1: one line - one reply", "[client][console]") {
     const Registry registry = uta::client::buildCommands();
     FakeTarget target;
     // A known command, an unknown one, wrong arguments, and a control byte.

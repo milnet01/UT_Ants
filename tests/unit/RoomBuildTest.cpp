@@ -289,7 +289,7 @@ std::vector<float> ringBounds(const std::vector<Point2>& ring) {
 
 } // namespace
 
-TEST_CASE("a room exists for each zone a leaf names, and for no other", "[umap]") {
+TEST_CASE("a room exists for each zone a leaf names - and for no other", "[umap]") {
     // INV-1. The builder that walks the ZONE TABLE rather than the leaves
     // passes every other case in this file: it emits the same two rooms plus
     // one nobody can reach. Zone 3 below is what separates them.
@@ -306,7 +306,7 @@ TEST_CASE("a room exists for each zone a leaf names, and for no other", "[umap]"
     CHECK(roomForZone(built, 2) != nullptr);
 }
 
-TEST_CASE("a leaf naming a zone outside the table is refused, not clamped", "[umap]") {
+TEST_CASE("a leaf naming a zone outside the table is refused - not clamped", "[umap]") {
     // SS 6. Clamping silently MOVES a room, which is the harm; storing the raw
     // value would do the same through SS 4.6's narrowing to a byte.
     // Two leaves name the same missing zone and a third names another, so the
@@ -381,7 +381,7 @@ TEST_CASE("a flat bounding box too wide to hold its columns is refused", "[umap]
     CHECK(built.error().code() == uta::ErrorCode::MalformedData);
 }
 
-TEST_CASE("every sampled room has a closed footprint, and every unsampled one is reported",
+TEST_CASE("every sampled room has a closed footprint - and every unsampled one is reported",
           "[umap]") {
     SECTION("a room filling the level traces one square") {
         const RoomBuildResult built = buildRoomMap(twoZoneModel()).value();

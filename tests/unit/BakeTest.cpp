@@ -941,7 +941,7 @@ TEST_CASE("every MATS record has maps and every map has a record", "[ubake][bake
     }
 }
 
-TEST_CASE("UTA-0275: a texture's DetailTexture bakes as a BC4 grey picture at its own size, with its mips",
+TEST_CASE("UTA-0275: a texture's DetailTexture bakes as a BC4 grey picture at its own size - with its mips",
           "[ubake][bake]") {
     // An 8x8 detail, grey 40 on its left half and 200 on its right, under a
     // 4x4 surface texture: its own size, not the surface's.
@@ -1146,7 +1146,7 @@ TEST_CASE("UTA-0181 INV-1: a replacement enters the bake name", "[ubake][name][r
     CHECK(nameWith(folder) != before);
 }
 
-TEST_CASE("UTA-0181 INV-1: replacements enter the byte string counted, after the recipe", "[ubake][name][replacement]") {
+TEST_CASE("UTA-0181 INV-1: replacements enter the byte string counted - after the recipe", "[ubake][name][replacement]") {
     std::array<std::byte, 32> mapDigest{};
     std::array<std::byte, 32> pictureDigest{};
     mapDigest.fill(std::byte{0x11});

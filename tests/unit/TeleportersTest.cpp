@@ -89,7 +89,7 @@ TEST_CASE("UTA-0205: a body stepping into a teleporter lands at the one its URL 
     CHECK(near(back->location, {0, 0, 40}));
 }
 
-TEST_CASE("UTA-0205: the touch is UT's cylinder overlap, strict on both axes") {
+TEST_CASE("UTA-0205: the touch is UT's cylinder overlap - strict on both axes") {
     const BodyWorld world = floorWorld();
     const BodySize size; // 17 across, 39 high
     // 18 + 17 = 35 apart sideways, 40 + 39 = 79 apart in height: just apart.
@@ -134,7 +134,7 @@ TEST_CASE("UTA-0205: what a teleporter does nothing for") {
     CHECK_FALSE(buried.touch(world, size, inside, {}, 0));
 }
 
-TEST_CASE("UTA-0205: the destination turns the body and its velocity, as Accept does") {
+TEST_CASE("UTA-0205: the destination turns the body and its velocity - as Accept does") {
     const BodyWorld world = floorWorld();
     const BodySize size;
     const Vec3 inside{0, 0, 40};
@@ -200,7 +200,7 @@ TEST_CASE("UTA-0205: several destinations with the Tag are each reached") {
     CHECK(west);
 }
 
-TEST_CASE("UTA-0205: a teleporter's fields come from the actor, else its class") {
+TEST_CASE("UTA-0205: a teleporter's fields come from the actor - else its class") {
     Placements placements;
     ActorClass base;
     base.path = "engine.teleporter";
@@ -374,7 +374,7 @@ TEST_CASE("UTA-0463: a jump pad waits its JumpWait before launching the same bod
     CHECK(teleporters.touch(world, size, on, {}, 0, {}, 0.5)); // 1.2 s after the launch
 }
 
-TEST_CASE("UTA-0463: a jump pad launches nobody without a target, for bots only, or for another team") {
+TEST_CASE("UTA-0463: a jump pad launches nobody without a target - for bots only - or for another team") {
     const BodyWorld world = floorWorld();
     const BodySize size;
     const Vec3 on{0, 0, 39};
@@ -437,7 +437,7 @@ TEST_CASE("UTA-0463: a target above the jump angle's line raises the angle until
     CHECK(std::abs(missAtTarget({0, 0, 0}, v, {100, 0, 400}, 950)) < 2);
 }
 
-TEST_CASE("UTA-0463: a jump pad aims at the floor below its target when it traces the ground, raised by TargetZOffset") {
+TEST_CASE("UTA-0463: a jump pad aims at the floor below its target when it traces the ground - raised by TargetZOffset") {
     const BodyWorld world = floorWorld();
     const BodySize size;
     Teleporter pad = jumpPad({0, 0, 24}, {600, 0, 300});
@@ -450,7 +450,7 @@ TEST_CASE("UTA-0463: a jump pad aims at the floor below its target when it trace
     CHECK(std::abs(missAtTarget({0, 0, 0}, launched->velocity, {600, 0, 40}, 950)) < 2); // the floor, raised 40
 }
 
-TEST_CASE("UTA-0463: a stock teleporter cannot send a body to a jump pad, whose Accept refuses") {
+TEST_CASE("UTA-0463: a stock teleporter cannot send a body to a jump pad - whose Accept refuses") {
     const BodyWorld world = floorWorld();
     Teleporter pad = jumpPad({1000, 0, 40}, {2000, 0, 0}); // high enough for a body to fit
     pad.tag = "b";
@@ -458,7 +458,7 @@ TEST_CASE("UTA-0463: a stock teleporter cannot send a body to a jump pad, whose 
     CHECK_FALSE(teleporters.touch(world, BodySize{}, {-30, 0, 40}, {}, 0));
 }
 
-TEST_CASE("UTA-0463: effects-only subclasses send, jump pads read their settings and target, others stay destinations") {
+TEST_CASE("UTA-0463: effects-only subclasses send - jump pads read their settings and target - others stay destinations") {
     Placements placements;
     ActorClass base;
     base.path = "engine.teleporter";
@@ -634,7 +634,7 @@ TEST_CASE("UTA-0527: a map's PlayerDest that defines Accept faces the player its
     for (std::size_t i = 0; i < 4; ++i) CHECK(teleporters.list()[i].facesOwnWay == (i == 0));
 }
 
-TEST_CASE("UTA-0527: PlayerDest's Accept runs Teleporter's, then sets the view to its own yaw") {
+TEST_CASE("UTA-0527: PlayerDest's Accept runs Teleporter's - then sets the view to its own yaw") {
     const BodyWorld world = floorWorld();
     const BodySize size;
     // Stock turns the body a further half turn plus the difference (UTA-0205),
@@ -657,7 +657,7 @@ TEST_CASE("UTA-0527: PlayerDest's Accept runs Teleporter's, then sets the view t
     CHECK(near(straight->velocity, {300, 20, -50}));
 }
 
-TEST_CASE("UTA-0550: a destination is picked by the raw generator, so every compiler picks the same") {
+TEST_CASE("UTA-0550: a destination is picked by the raw generator - so every compiler picks the same") {
     // Each standard library has its own uniform_int_distribution; the
     // engine itself is the standard's, the same everywhere.
     const BodyWorld world = floorWorld();

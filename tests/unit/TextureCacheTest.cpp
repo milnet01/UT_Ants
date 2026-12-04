@@ -66,7 +66,7 @@ std::vector<fs::path> filesUnder(const fs::path& directory) {
 
 } // namespace
 
-TEST_CASE("UTA-0148: a stored material comes back exactly, and only for its own key and id",
+TEST_CASE("UTA-0148: a stored material comes back exactly - and only for its own key and id",
           "[ubake]") {
     const TempDir dir;
     TextureCache cache(dir.path());
@@ -126,7 +126,7 @@ TEST_CASE("UTA-0148: every input generate reads changes the key", "[ubake]") {
     CHECK(key != textureCacheKey("pkg.wall", picture(10), changed));
 }
 
-TEST_CASE("UTA-0148: a damaged cache file is a miss, never a wrong material", "[ubake]") {
+TEST_CASE("UTA-0148: a damaged cache file is a miss - never a wrong material", "[ubake]") {
     const TempDir dir;
     TextureCache cache(dir.path());
     const auto key = textureCacheKey("pkg.wall", picture(10), {});

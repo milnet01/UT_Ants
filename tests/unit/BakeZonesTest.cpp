@@ -173,7 +173,7 @@ TEST_CASE("UTA-0276: a zone pans at its actor's speeds else its class's else 1",
     CHECK(zones[2].panSpeed == std::array<float, 2>{1, 3.0F});
 }
 
-TEST_CASE("UTA-0215 INV-2: a water zone takes its class's water flag and tint, its own record winning", "[ubake][zone]") {
+TEST_CASE("UTA-0215 INV-2: a water zone takes its class's water flag and tint - its own record winning", "[ubake][zone]") {
     // UnrealShare's WaterZone stores bWaterZone true, ViewFog and ViewFlash in
     // its defaults (read from the install, 2026-10-02); ZoneInfo none of them.
     Placements withWater = placements();
@@ -193,7 +193,7 @@ TEST_CASE("UTA-0215 INV-2: a water zone takes its class's water flag and tint, i
     CHECK(zones[2].viewFlash == -0.078F);                              // its class's
 }
 
-TEST_CASE("UTA-0493 INV-3: a lava zone takes its class's pain and damage, its own record winning", "[ubake][zone]") {
+TEST_CASE("UTA-0493 INV-3: a lava zone takes its class's pain and damage - its own record winning", "[ubake][zone]") {
     // UnrealShare's LavaZone stores bPainZone true and DamagePerSec 40 in its
     // defaults (read from the install's script, 2026-11-21); ZoneInfo neither.
     Placements withLava = placements();

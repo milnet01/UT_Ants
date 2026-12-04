@@ -261,7 +261,7 @@ Camera turned() {
     return camera;
 }
 
-TEST_CASE("UTA-0356: after a cut, a frame draws as a new renderer's first", "[device]") {
+TEST_CASE("UTA-0356: after a cut - a frame draws as a new renderer's first", "[device]") {
     removeDisplay();
     const uta::ubundle::Bundle bundle = shaftScene();
     Renderer used = requireRenderer(fogFrame(Tier::Medium, SHAFT_HAZE));

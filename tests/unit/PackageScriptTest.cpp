@@ -60,7 +60,7 @@ TEST_CASE("a script of one no-operand instruction walks to its end") {
     CHECK(reader.position() == 1);
 }
 
-TEST_CASE("INV-4: an object reference costs four memory bytes, not the host's pointer size") {
+TEST_CASE("INV-4: an object reference costs four memory bytes - not the host's pointer size") {
     const std::vector<std::uint8_t> packageBytes = hostPackage();
     const auto package = Package::open(asBytes(packageBytes));
     REQUIRE(package.has_value());

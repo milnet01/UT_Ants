@@ -687,12 +687,12 @@ front/back convention deliberately swapped, it must go red.
 
 | Rule | What catches a breach |
 |------|----------------------|
-| INV-1 | `tests/unit/RoomMapTest.cpp`, "a room exists for each zone a leaf names, and for no other" |
+| INV-1 | `tests/unit/RoomMapTest.cpp`, "a room exists for each zone a leaf names - and for no other" |
 | INV-2 | **Partial:** `tests/real/RealRoomsTest.cpp`, "every node's own zone record agrees with the descent" — and that tier is **off by default**, so an ordinary gate run proves this invariant not at all. It is the only check reading geometry this project did not write, and the front/back defect it exists to catch is invisible to every check that does run. Unlike UTA-0004's INV-1 there is no fixture half carrying it on the default gate; adding one is worth doing when the builder lands |
 | INV-3 | `tests/unit/RoomMapTest.cpp`, "a cyclic node graph terminates" and "an out-of-range index resolves to no room" |
 | INV-4 | `tests/unit/RoomMapTest.cpp`, "zone zero and an empty map are not rooms" |
 | INV-5 | The configure-time assertions in `src/umap/CMakeLists.txt` |
-| INV-6 | **Partial:** `tests/unit/RoomMapTest.cpp`, "every sampled room has a closed footprint, and every unsampled one is reported", plus the install case on real geometry (off by default). Neither proves a footprint is *correct* — that it follows the walls a player sees is a judgement no assertion here makes, and the first real check is looking at the drawn map in UTA-0016 |
+| INV-6 | **Partial:** `tests/unit/RoomMapTest.cpp`, "every sampled room has a closed footprint - and every unsampled one is reported", plus the install case on real geometry (off by default). Neither proves a footprint is *correct* — that it follows the walls a player sees is a judgement no assertion here makes, and the first real check is looking at the drawn map in UTA-0016 |
 | INV-7 | **Partial:** the `grep` in its *Test:* clause, as a step this item adds to `scripts/ci.sh` (§ 7). It catches a field named for what it holds; it cannot catch per-player state smuggled in under a neutral name, which no grep can |
 | INV-8 | `tests/unit/RoomMapTest.cpp`, "every room sits on at least one floor" |
 | § 4.4's sampling tolerance | **nothing** — no test asserts a traced footprint is within `simplifyTolerance` of the true boundary, because this document defines no independent source of the true boundary to compare against. Revisit if § 8's exact-union alternative is ever built |

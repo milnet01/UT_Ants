@@ -117,7 +117,7 @@ int eventsWhileHeld(const BodyWorld& world, const WeaponSet& set, Game& game, in
 
 } // namespace
 
-TEST_CASE("INV-9: a segment hits an upright cylinder where it is, not a sphere or a box", "[ugame][game]") {
+TEST_CASE("INV-9: a segment hits an upright cylinder where it is - not a sphere or a box", "[ugame][game]") {
     const Vec3 centre{100, 0, 0};
     const double radius = 17, half = 39;
     // Passing beside the axis, level, at mid height.
@@ -238,7 +238,7 @@ TEST_CASE("SS 4.9: the launcher spends a round a loading step and fires itself a
     CHECK(game.shots.size() == 6);
 }
 
-TEST_CASE("SS 4.9: the bio rifle's charge steps from nothing each time, the press's tick counted", "[ugame][game]") {
+TEST_CASE("SS 4.9: the bio rifle's charge steps from nothing each time - the press's tick counted", "[ugame][game]") {
     const BodyWorld world = arena();
     Game game = duel(stock(), "bio-rifle", 1900);
     REQUIRE(stock().weapons[static_cast<std::size_t>(weaponNamed(stock(), "bio-rifle"))].alt->charge->step == 0.5);
@@ -364,7 +364,7 @@ TEST_CASE("SS 4.9: eight flak chunks each leave from their own place beside the 
     }
 }
 
-TEST_CASE("INV-4: one mode's damage, refire or speed changes only that", "[ugame][game]") {
+TEST_CASE("INV-4: one mode's damage - refire or speed changes only that", "[ugame][game]") {
     const BodyWorld world = arena();
 
     SECTION("damage") {
@@ -458,7 +458,7 @@ Vec3 altBlastAt(const BodyWorld& world, const WeaponSet& set, std::string_view w
     return {};
 }
 
-TEST_CASE("SS 4.9: a shock ball striking a body bursts where its move ends, not where it met it", "[ugame][game]") {
+TEST_CASE("SS 4.9: a shock ball striking a body bursts where its move ends - not where it met it", "[ugame][game]") {
     const BodyWorld world = arena();
     const Projectile& ball = *stock().projectile("shock-ball");
     REQUIRE(ball.splashFromMoved);
@@ -528,7 +528,7 @@ TEST_CASE("SS 4.9: the ripper's alt blade hurts the body it strikes alone; its b
     CHECK(losses(splashing).second > 0);
 }
 
-TEST_CASE("SS 4.9: a blast's push rises at most its splash-up-max, unnormalised", "[ugame][game]") {
+TEST_CASE("SS 4.9: a blast's push rises at most its splash-up-max - unnormalised", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     Game game;
@@ -545,7 +545,7 @@ TEST_CASE("SS 4.9: a blast's push rises at most its splash-up-max, unnormalised"
     CHECK(std::abs(t.owed[0].momentum.z / t.owed[0].momentum.x - 0.8 / 0.6) < 1e-12);
 }
 
-TEST_CASE("SS 4.9: a charged glob's blast widens by its charge, up to splash-radius-max", "[ugame][game]") {
+TEST_CASE("SS 4.9: a charged glob's blast widens by its charge - up to splash-radius-max", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const Projectile& glob = *set.projectile("bio-glob");
@@ -628,7 +628,7 @@ TEST_CASE("INV-6: a shot launched inside a body meets it only heading in", "[uga
     CHECK(blastAt(-900) == -1e9);
 }
 
-TEST_CASE("SS 4.9: damage lands whole, scaled by hardcore's damage-scale", "[ugame][game]") {
+TEST_CASE("SS 4.9: damage lands whole - scaled by hardcore's damage-scale", "[ugame][game]") {
     const BodyWorld world = arena();
     REQUIRE(stock().damageScale == 1.5);
     WeaponSet edited = stock();
@@ -678,7 +678,7 @@ std::uint32_t kindOf(const WeaponSet& set, std::string_view name) {
                                       set.projectiles.begin());
 }
 
-TEST_CASE("SS 4.9: a wind-up delays a press's shot, which a release does not stop", "[ugame][game]") {
+TEST_CASE("SS 4.9: a wind-up delays a press's shot - which a release does not stop", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const FireMode& alt = *set.weapons[static_cast<std::size_t>(weaponNamed(set, "enforcer"))].alt;
@@ -723,7 +723,7 @@ Held holdMinigun(const BodyWorld& world, const WeaponSet& set, bool alt, int tic
     return held;
 }
 
-TEST_CASE("SS 4.9: a hold presses again every repress, paying the press's ammo and winding up again",
+TEST_CASE("SS 4.9: a hold presses again every repress - paying the press's ammo and winding up again",
           "[ugame][game]") {
     const BodyWorld world = arena();
     // Times that fall inside ticks, so a moment and its tick's end differ.
@@ -759,7 +759,7 @@ TEST_CASE("SS 4.9: a released hold presses no more", "[ugame][game]") {
     CHECK(held.shots.back() <= down);
 }
 
-TEST_CASE("SS 4.9: a hold fires every spin-refire until it has been held for spin-up, and every refire after",
+TEST_CASE("SS 4.9: a hold fires every spin-refire until it has been held for spin-up - and every refire after",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const FireMode& mode = *stock().weapons[static_cast<std::size_t>(weaponNamed(stock(), "minigun"))].alt;
@@ -780,7 +780,7 @@ TEST_CASE("SS 4.9: a hold fires every spin-refire until it has been held for spi
     CHECK(fast >= 5);
 }
 
-TEST_CASE("SS 4.9: a press's press-ammo is spent at once, with no shot", "[ugame][game]") {
+TEST_CASE("SS 4.9: a press's press-ammo is spent at once - with no shot", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const FireMode& mode = primaryOf(set, "minigun");
@@ -835,7 +835,7 @@ TEST_CASE("SS 4.9: a mode's refire-lead delays only the shot after one fired fro
     CHECK(std::abs(fired[1] - later - mode.refireLead / DT) <= 1);
 }
 
-TEST_CASE("SS 4.9: the pulse gun's shots start round a circle, a turn further each shot of a hold", "[ugame][game]") {
+TEST_CASE("SS 4.9: the pulse gun's shots start round a circle - a turn further each shot of a hold", "[ugame][game]") {
     const WeaponSet& set = stock();
     const FireMode& mode = primaryOf(set, "pulse-gun");
     REQUIRE(mode.spiralRadius == 4);
@@ -1032,7 +1032,7 @@ TEST_CASE("SS 4.9: a bounce keeps bounce-keep of the speed along the surface and
     CHECK(std::abs(shot.location.z - (stopped + shot.velocity.z * (left + DT))) < 1e-6);
 }
 
-TEST_CASE("SS 4.9: a shot strikes a surface up to 2 past its move's end, and no further", "[ugame][game]") {
+TEST_CASE("SS 4.9: a shot strikes a surface up to 2 past its move's end - and no further", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet set = bouncing("flak-chunk", 0.25, 0);
     const Vec3 velocity{600, 300, -400};
@@ -1055,7 +1055,7 @@ TEST_CASE("SS 4.9: a shot strikes a surface up to 2 past its move's end, and no 
     CHECK(bouncesFrom(2.1).bounces == 0);
 }
 
-TEST_CASE("SS 4.9: a kind that falls from its first bounce moves a tick more in that tick, and falls from then on",
+TEST_CASE("SS 4.9: a kind that falls from its first bounce moves a tick more in that tick - and falls from then on",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet set = bouncing("flak-chunk", 0.5, 0);
@@ -1195,7 +1195,7 @@ double across(const Vec3& v) { return std::sqrt(v.x * v.x + v.y * v.y); }
 
 } // namespace
 
-TEST_CASE("SS 4.9: a rocket speeds up by its acceleration, to its most", "[ugame][game]") {
+TEST_CASE("SS 4.9: a rocket speeds up by its acceleration - to its most", "[ugame][game]") {
     const BodyWorld world = arena();
     WeaponSet set = unspreadRockets();
     Game game = duel(set, "rocket-launcher", 1900);
@@ -1223,7 +1223,7 @@ TEST_CASE("SS 4.9: a rocket speeds up by its acceleration, to its most", "[ugame
     CHECK(std::abs(capped.shots[0].velocity.x - (rocket.speed + 5)) < 1e-9);
 }
 
-TEST_CASE("SS 4.9: a tossed shot leaves with its lift, its share of the firer's speed and its draws", "[ugame][game]") {
+TEST_CASE("SS 4.9: a tossed shot leaves with its lift - its share of the firer's speed and its draws", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     SECTION("the bio gel rises by its lift") {
@@ -1317,7 +1317,7 @@ TEST_CASE("SS 4.9: one Enforcer hit in five pushes five times as hard", "[ugame]
     CHECK(plain + hard == 30);
 }
 
-TEST_CASE("SS 4.9: a held mode's cone widens by spread-grow a shot to spread-max, and narrows at a new press",
+TEST_CASE("SS 4.9: a held mode's cone widens by spread-grow a shot to spread-max - and narrows at a new press",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const FireMode& stockAlt = *stock().weapons[static_cast<std::size_t>(weaponNamed(stock(), "enforcer"))].alt;
@@ -1365,7 +1365,7 @@ TEST_CASE("SS 4.9: a held mode's cone widens by spread-grow a shot to spread-max
     CHECK(*std::ranges::max_element(turns.begin() + 1, press) > 500);
 }
 
-TEST_CASE("SS 4.9: the sniper's head hit and body hit, and no alt fire", "[ugame][game]") {
+TEST_CASE("SS 4.9: the sniper's head hit and body hit - and no alt fire", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     CHECK_FALSE(set.weapons[static_cast<std::size_t>(weaponNamed(set, "sniper-rifle"))].alt);
@@ -1380,7 +1380,7 @@ TEST_CASE("SS 4.9: the sniper's head hit and body hit, and no alt fire", "[ugame
     }
 }
 
-TEST_CASE("SS 4.9: the hammer's alt pushes by its hit's distance, counted into the body", "[ugame][game]") {
+TEST_CASE("SS 4.9: the hammer's alt pushes by its hit's distance - counted into the body", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const FireMode& alt = *set.weapons[static_cast<std::size_t>(weaponNamed(set, "impact-hammer"))].alt;
@@ -1407,7 +1407,7 @@ TEST_CASE("SS 4.9: the hammer's alt pushes by its hit's distance, counted into t
     CHECK(std::abs(hitsWhileHeld(world, set, game, 1, true).pushes[0].x / push[0] - further / distance[0]) < 1e-9);
 }
 
-TEST_CASE("UTA-0468: the hammer's alt turns shots near and ahead aside, keeping their speed", "[ugame][game]") {
+TEST_CASE("UTA-0468: the hammer's alt turns shots near and ahead aside - keeping their speed", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const FireMode& alt = *set.weapons[static_cast<std::size_t>(weaponNamed(set, "impact-hammer"))].alt;
@@ -1519,7 +1519,7 @@ TEST_CASE("UTA-0468: a body that comes into view locks only at the second look t
     CHECK(game.bodies[0].lockTarget == 1);
 }
 
-TEST_CASE("UTA-0468: the launcher locks on no body off its aim, out of range or hidden", "[ugame][game]") {
+TEST_CASE("UTA-0468: the launcher locks on no body off its aim - out of range or hidden", "[ugame][game]") {
     const WeaponSet& set = stock();
     const FireMode& rockets = primaryOf(set, "rocket-launcher");
     const auto locksOn = [&](const BodyWorld& world, const Vec3& at) {
@@ -1568,7 +1568,7 @@ TEST_CASE("UTA-0468: a lock the shot's own look loses fires a plain rocket; the 
     CHECK(alt.bodies[0].lockTarget == -1);
 }
 
-TEST_CASE("UTA-0468: a seeking rocket turns towards its body every seek-every, keeping its speed", "[ugame][game]") {
+TEST_CASE("UTA-0468: a seeking rocket turns towards its body every seek-every - keeping its speed", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const Projectile& kind = set.projectiles[kindNamed(set, "seeking-rocket")];
@@ -1597,7 +1597,7 @@ TEST_CASE("UTA-0468: a seeking rocket turns towards its body every seek-every, k
     CHECK(flown({-600, 600, STANDING}, once).velocity == Vec3{900, 0, 0});
 }
 
-TEST_CASE("UTA-0468: a doubled Enforcer's second gun fires double-delay after the first, from the other side",
+TEST_CASE("UTA-0468: a doubled Enforcer's second gun fires double-delay after the first - from the other side",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
@@ -1672,7 +1672,7 @@ TEST_CASE("UTA-0468: the second gun shares the ammo and spreads by its own keys"
     CHECK(game.bodies[0].weapons[at].ammo == 0); // one round: the first gun's; the second finds none
 }
 
-TEST_CASE("SS 4.9: the chainsaw's cut pulls, and its slash lands after its wind-up and pushes left", "[ugame][game]") {
+TEST_CASE("SS 4.9: the chainsaw's cut pulls - and its slash lands after its wind-up and pushes left", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const Weapon& saw = set.weapons[static_cast<std::size_t>(weaponNamed(set, "chainsaw"))];
@@ -1718,7 +1718,7 @@ TEST_CASE("SS 4.9: the chainsaw's cut pulls, and its slash lands after its wind-
     CHECK(melee->from.y != centre.y);
 }
 
-TEST_CASE("SS 4.9: the pulse beam grows to a body, hurts it at a touch and then by its store", "[ugame][game]") {
+TEST_CASE("SS 4.9: the pulse beam grows to a body - hurts it at a touch and then by its store", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const FireMode& beam = *set.weapons[static_cast<std::size_t>(weaponNamed(set, "pulse-gun"))].alt;
@@ -1908,7 +1908,7 @@ TEST_CASE("UTA-0020 INV-2: the wheel bit changes nothing but the time scale", "[
     CHECK(slowed); // the bit was read, so the run says something
 }
 
-TEST_CASE("UTA-0563 INV-5: the held triggers, the aim, the size and the hit inset are in the hash", "[ugame][game]") {
+TEST_CASE("UTA-0563 INV-5: the held triggers - the aim - the size and the hit inset are in the hash", "[ugame][game]") {
     // fireHeld and altHeld decide whether the next tick's command is a press.
     const Game game = duel(stock(), "enforcer", 600);
     const std::vector<std::pair<std::string_view, void (*)(Body&)>> edits{
@@ -2025,7 +2025,7 @@ WeaponSet loopingSet() {
 
 } // namespace
 
-TEST_CASE("UTA-0467 INV-2: a shot raises one Fire cue naming its body, weapon and mode", "[ugame][game][cues]") {
+TEST_CASE("UTA-0467 INV-2: a shot raises one Fire cue naming its body - weapon and mode", "[ugame][game][cues]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
 
@@ -2054,7 +2054,7 @@ TEST_CASE("UTA-0467 INV-2: a shot raises one Fire cue naming its body, weapon an
     CHECK(heard == 0);
 }
 
-TEST_CASE("UTA-0467 INV-2: a wound-up shot is cued when it leaves, and a beam never", "[ugame][game][cues]") {
+TEST_CASE("UTA-0467 INV-2: a wound-up shot is cued when it leaves - and a beam never", "[ugame][game][cues]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
 
@@ -2083,7 +2083,7 @@ TEST_CASE("UTA-0467 INV-2: a wound-up shot is cued when it leaves, and a beam ne
     CHECK(fired == 0);
 }
 
-TEST_CASE("UTA-0467 INV-3: a switch raises one Select cue, as the weapon asked for starts to rise",
+TEST_CASE("UTA-0467 INV-3: a switch raises one Select cue - as the weapon asked for starts to rise",
           "[ugame][game][cues]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
@@ -2138,7 +2138,7 @@ std::pair<int, int> switchTicks(std::string_view from, std::string_view to, doub
 
 } // namespace
 
-TEST_CASE("UTA-0501: a switch is a put-down then a bring-up, each ended on a tick, as recorded at 30 fps",
+TEST_CASE("UTA-0501: a switch is a put-down then a bring-up - each ended on a tick - as recorded at 30 fps",
           "[ugame][game]") {
     // The original's ticks at 30 fps (1.1 game seconds a second), from
     // ut-record's switch-bio-30 and switch-flak-30: the new weapon is in
@@ -2175,7 +2175,7 @@ std::pair<int, int> switchBackTicks(std::string_view to, int back, double dt) {
 
 } // namespace
 
-TEST_CASE("UTA-0502: a switch during a bring-up cuts the select short under 0.75 of it, as recorded at 30 fps",
+TEST_CASE("UTA-0502: a switch during a bring-up cuts the select short under 0.75 of it - as recorded at 30 fps",
           "[ugame][game]") {
     // ut-record's reswitch-* runs at 30 fps: the new weapon rises from tick
     // 9, and N on the tick given raises the Enforcer again. Under 0.75 of
@@ -2197,7 +2197,7 @@ TEST_CASE("UTA-0502: a switch during a bring-up cuts the select short under 0.75
     CHECK(switchBackTicks("shock-rifle", 19, dt) == std::pair{28, 49});
 }
 
-TEST_CASE("UTA-0467 INV-4: an explosion and a combo are cued where they happen, by kind", "[ugame][game][cues]") {
+TEST_CASE("UTA-0467 INV-4: an explosion and a combo are cued where they happen - by kind", "[ugame][game][cues]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
     const auto kindOf = [&set](std::string_view name) {
@@ -2440,7 +2440,7 @@ TEST_CASE("UTA-0108: a landing costs what Pawn.TakeFallingDamage takes", "[ugame
     CHECK(landingDamage(-1000, 200) == 15); // the thresholds move with the jump
 }
 
-TEST_CASE("UTA-0108: a hard landing hurts once, and not at all with the rule off", "[ugame][game]") {
+TEST_CASE("UTA-0108: a hard landing hurts once - and not at all with the rule off", "[ugame][game]") {
     const BodyWorld world = arena();
     Game hurt;
     const double landedZ = dropped(world, RULES, hurt, 1000);
@@ -2459,7 +2459,7 @@ TEST_CASE("UTA-0108: a hard landing hurts once, and not at all with the rule off
     CHECK(unhurt.bodies[0].health == START_HEALTH);
 }
 
-TEST_CASE("UTA-0108: a very hard landing kills, and the rule off spares it", "[ugame][game]") {
+TEST_CASE("UTA-0108: a very hard landing kills - and the rule off spares it", "[ugame][game]") {
     const BodyWorld world = arena();
     Game game;
     REQUIRE(dropped(world, RULES, game, 2600) < -1650 - RULES.jumpZ);
@@ -2543,7 +2543,7 @@ TEST_CASE("UTA-0493 INV-4: a body outside the level dies with landing damage off
     CHECK_FALSE(game.bodies[0].alive());
 }
 
-TEST_CASE("UTA-0493 INV-5: a lookup that failed kills nobody, and no lookup changes nothing", "[ugame][game]") {
+TEST_CASE("UTA-0493 INV-5: a lookup that failed kills nobody - and no lookup changes nothing", "[ugame][game]") {
     const BodyWorld world = arena();
     RoomMap rooms = splitAt(1000, 1, 0);
     rooms.rooms.clear(); // zone 0 on a map with no rooms is Unknown
@@ -2620,7 +2620,7 @@ TEST_CASE("UTA-0493 INV-6: a pain zone hurts on PainTimer's clock and depth", "[
     }
 }
 
-TEST_CASE("UTA-0493 INV-7: a zone of negative damage heals, never past full health", "[ugame][game]") {
+TEST_CASE("UTA-0493 INV-7: a zone of negative damage heals - never past full health", "[ugame][game]") {
     const BodyWorld world = arena();
     const RoomMap rooms = splitAt(1000, 1, 2);
     const std::vector<Zone> zones = painIn2(-10);
@@ -2708,7 +2708,7 @@ TEST_CASE("UTA-0466: a throw is one disc along the aim lifted by lift-share; a p
     CHECK(game.shots.size() == 1);
 }
 
-TEST_CASE("UTA-0466: a held trigger is looked at every refire, from the next tick, with nothing carried over",
+TEST_CASE("UTA-0466: a held trigger is looked at every refire - from the next tick - with nothing carried over",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const FireMode& mode = primaryOf(stock(), "translocator");
@@ -2728,7 +2728,7 @@ TEST_CASE("UTA-0466: a held trigger is looked at every refire, from the next tic
     CHECK((ticks - every) * DT <= mode.recallAfter);
 }
 
-TEST_CASE("UTA-0466: a disc bounces keeping 0.3 of its speed until it has struck a floor, and rests at the next strike",
+TEST_CASE("UTA-0466: a disc bounces keeping 0.3 of its speed until it has struck a floor - and rests at the next strike",
           "[ugame][game]") {
     const BodyWorld world = arena();
     Game game = thrower();
@@ -2750,7 +2750,7 @@ TEST_CASE("UTA-0466: a disc bounces keeping 0.3 of its speed until it has struck
     CHECK(game.shots[0].location.z <= 3 + 2.5);
 }
 
-TEST_CASE("UTA-0466: a teleport lands land-up above a resting disc, falling, its horizontal speed gone",
+TEST_CASE("UTA-0466: a teleport lands land-up above a resting disc - falling - its horizontal speed gone",
           "[ugame][game]") {
     const BodyWorld world = arena();
     Game game = thrower();
@@ -2882,7 +2882,7 @@ MoveCommand aiming(std::int32_t yaw, std::int32_t pitch = 0) {
 
 } // namespace
 
-TEST_CASE("UTA-0465: angleOf gives the vector's angle in whole units, as UT99's Rotator does", "[ugame][game]") {
+TEST_CASE("UTA-0465: angleOf gives the vector's angle in whole units - as UT99's Rotator does", "[ugame][game]") {
     using uta::core::angleOf;
     CHECK(angleOf(1, 0) == 0);
     CHECK(angleOf(0, 1) == 16384);
@@ -2936,7 +2936,7 @@ TEST_CASE("UTA-0465: the steering yaw follows the aim only within steer-lead of 
     CHECK(steered(far)->aimYaw == lead + 1000);
 }
 
-TEST_CASE("UTA-0465: a press once the shell is armed blows it up; the weapon then recovers, dropping a switch",
+TEST_CASE("UTA-0465: a press once the shell is armed blows it up; the weapon then recovers - dropping a switch",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const FireMode& mode = *stock().weapons[static_cast<std::size_t>(weaponNamed(stock(), "redeemer"))].alt;
@@ -2988,7 +2988,7 @@ TEST_CASE("UTA-0465: a shell gone by striking sends the weapon to recover; one w
     CHECK(dies.waves.size() == 1);
 }
 
-TEST_CASE("UTA-0465: an instant hit of more than shot-down bursts a shell over shot-down-radius, with no wave",
+TEST_CASE("UTA-0465: an instant hit of more than shot-down bursts a shell over shot-down-radius - with no wave",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const Projectile& kind = *stock().projectile("redeemer-shell");
@@ -3018,7 +3018,7 @@ TEST_CASE("UTA-0465: an instant hit of more than shot-down bursts a shell over s
     }
 }
 
-TEST_CASE("UTA-0465: a wave hurts and pushes a body as it first reaches it, by distance, and never through a wall",
+TEST_CASE("UTA-0465: a wave hurts and pushes a body as it first reaches it - by distance - and never through a wall",
           "[ugame][game]") {
     const BodyWorld world = arena();
     const Wave& kind = stock().waves.front();
@@ -3065,7 +3065,7 @@ TEST_CASE("UTA-0465: a wave hurts and pushes a body as it first reaches it, by d
     CHECK(game.bodies[2].health == START_HEALTH);
 }
 
-TEST_CASE("UTA-0548: a beam that runs out of ammo goes off, and its loop with it", "[ugame][game][cues]") {
+TEST_CASE("UTA-0548: a beam that runs out of ammo goes off - and its loop with it", "[ugame][game][cues]") {
     const BodyWorld world = arena();
     const WeaponSet set = loopingSet();
     Game game = duel(set, "pulse-gun", 1900);
@@ -3078,7 +3078,7 @@ TEST_CASE("UTA-0548: a beam that runs out of ammo goes off, and its loop with it
     CHECK(loopingMode(set, game.bodies[0]) == -1);
 }
 
-TEST_CASE("UTA-0548: an instant hit that sets off a combo spends 2 more, when there are 2", "[ugame][game]") {
+TEST_CASE("UTA-0548: an instant hit that sets off a combo spends 2 more - when there are 2", "[ugame][game]") {
     // ShockRifle.ProcessTraceHit: UseAmmo(2) on a ball, after the shot's own
     // round; with fewer left it spends nothing and the combo still goes off.
     const BodyWorld world = arena();

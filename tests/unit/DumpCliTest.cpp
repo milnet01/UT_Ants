@@ -604,7 +604,7 @@ TEST_CASE("UTA-0523: --node-polygons gives each drawn node's world polygon", "[d
     CHECK(plain.out.find("\"nodePolygons\"") == std::string::npos);
 }
 
-TEST_CASE("UTA-0380: --surface-list names the zones each surface faces, and each zone's actor", "[dump]") {
+TEST_CASE("UTA-0380: --surface-list names the zones each surface faces - and each zone's actor", "[dump]") {
     // A sky zone's own surfaces tell a lit sky room from a dome; the census
     // needs them by zone, which the list did not give.
     const TempDir dir;
@@ -1226,7 +1226,7 @@ TEST_CASE("UTA-0198: each edge names the reach spec it came from", "[dump]") {
     CHECK(flagsAndSpec[1] == std::pair{2, 4}); // position 1, spec 4
 }
 
-TEST_CASE("UTA-0198: a node lists its own Paths, upstreamPaths and PrunedPaths", "[dump]") {
+TEST_CASE("UTA-0198: a node lists its own Paths - upstreamPaths and PrunedPaths", "[dump]") {
     const TempDir dir;
     MapBuilder map;
     map.addActorOfClass("Engine", "PathNode",
@@ -1377,7 +1377,7 @@ TEST_CASE("UTA-0409: an exit or waypoint whose class chain is cut short says so"
     CHECK(element("Waypoint").find("\"chainEnd\": \"root\"") != std::string::npos);
 }
 
-TEST_CASE("UTA-0335: playerStarts names the zone each start lands in, and whether it is water", "[dump]") {
+TEST_CASE("UTA-0335: playerStarts names the zone each start lands in - and whether it is water", "[dump]") {
     // GAME-0207: MH-(_@_)_NaliBoat_LUCKY's stale zone table put its starts in
     // a water zone, so players spawned underwater and drowned.
     const TempDir dir;
@@ -1425,7 +1425,7 @@ TEST_CASE("UTA-0335: playerStarts names the zone each start lands in, and whethe
     CHECK(result.out.find("PathNode", starts) == std::string::npos);
 }
 
-TEST_CASE("UTA-0497: --zone-at gives each point its zone, in order, and whether it is water or pain", "[dump]") {
+TEST_CASE("UTA-0497: --zone-at gives each point its zone - in order - and whether it is water or pain", "[dump]") {
     // GAME-0284: UT_MonsterHunt's swim chains ask which spots are under water.
     const TempDir dir;
     MapBuilder map;
@@ -1490,7 +1490,7 @@ TEST_CASE("UTA-0497: a point that does not read is a usage error with nothing on
     CHECK(missing.out.empty());
 }
 
-TEST_CASE("UTA-0360: countLighting counts only lightmaps that resolve, and their light actors", "[dump]") {
+TEST_CASE("UTA-0360: countLighting counts only lightmaps that resolve - and their light actors", "[dump]") {
     uta::upkg::Model model;
     model.surfs.resize(5);
     model.surfs[0].iLightMap = -1; // no lightmap
@@ -1623,7 +1623,7 @@ TEST_CASE("UTA-0509: wiring.actors gives each warp zone its link names and each 
     CHECK(actorNamed(actors, "PathNode5").find("\"warpZone\": null, \"teleporter\": null") != std::string::npos);
 }
 
-TEST_CASE("UTA-0509: a teleporter whose family sets no bEnabled reads null, not false", "[dump]") {
+TEST_CASE("UTA-0509: a teleporter whose family sets no bEnabled reads null - not false", "[dump]") {
     const TempDir dir;
     MapBuilder map;
     const std::int32_t teleporter = map.addClass("Teleporter");
@@ -1636,7 +1636,7 @@ TEST_CASE("UTA-0509: a teleporter whose family sets no bEnabled reads null, not 
           != std::string::npos);
 }
 
-TEST_CASE("UTA-0508: --wiring-classes keeps only actors of the named classes, by any link of the chain",
+TEST_CASE("UTA-0508: --wiring-classes keeps only actors of the named classes - by any link of the chain",
           "[dump]") {
     // UT_MonsterHunt's mapcheck reads wiring only for these, and the whole
     // graph doubled its run's bytes.
@@ -1699,7 +1699,7 @@ TEST_CASE("UTA-0508: --wiring-classes naming no class is a usage error with noth
     }
 }
 
-TEST_CASE("UTA-0361: --brushes gives each brush its own polygons and transform, and each blocker its collision",
+TEST_CASE("UTA-0361: --brushes gives each brush its own polygons and transform - and each blocker its collision",
           "[dump]") {
     // GAME-0032: UT_MonsterHunt's wall, lift and blocker tools read these from
     // a T3D export; the inside test needs each brush's pre-BSP faces.
@@ -1778,7 +1778,7 @@ TEST_CASE("UTA-0361: --brushes gives each brush its own polygons and transform, 
     CHECK(result.out.find(R"("name": "Brush1", )", others) == std::string::npos);
 }
 
-TEST_CASE("UTA-0481: exits, playerStarts and brushes give each actor its slot in the level's actor array",
+TEST_CASE("UTA-0481: exits - playerStarts and brushes give each actor its slot in the level's actor array",
           "[dump]") {
     // GAME-0032: a T3D export lists actors in slot order, and UT_MonsterHunt's
     // map size is measured from the first PlayerStart by that order.
@@ -1811,7 +1811,7 @@ TEST_CASE("UTA-0481: exits, playerStarts and brushes give each actor its slot in
     CHECK(result.out.find(R"("slot": 4, "name": "PathNode2")", others) != std::string::npos);
 }
 
-TEST_CASE("UTA-0224: an actor whose properties do not read is kept, flagged and counted", "[dump]") {
+TEST_CASE("UTA-0224: an actor whose properties do not read is kept - flagged and counted", "[dump]") {
     // UTA-0172 INV-8 wins over its SS 6: an exit stays in the list, since
     // dropping one shrinks a consumer's denominator, but its class defaults
     // are marked as not its own.
@@ -1847,7 +1847,7 @@ TEST_CASE("UTA-0224: an actor whose properties do not read is kept, flagged and 
     CHECK(wired.out.find("\"name\": \"BrokenEnd\"", actors) != std::string::npos);
 }
 
-TEST_CASE("UTA-0522: --embedded lists each placed monster, item and decoration with its engine cylinder",
+TEST_CASE("UTA-0522: --embedded lists each placed monster - item and decoration with its engine cylinder",
           "[dump]") {
     // UT_MonsterHunt's Map Repair asks which monsters the engine reads as
     // stuck. The reading itself is DumpEmbeddedTest's; the fixture's level
@@ -1954,7 +1954,7 @@ TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so",
     }
 }
 
-TEST_CASE("UTA-0553: Level, LevelInfo and LevelSummary are matched whatever their stored case", "[dump]") {
+TEST_CASE("UTA-0553: Level - LevelInfo and LevelSummary are matched whatever their stored case", "[dump]") {
     const TempDir dir;
     MapBuilder map;
     map.addActorOfClass("Engine", "levelinfo", {strProperty("Title", "Lower info")});
@@ -1980,7 +1980,7 @@ TEST_CASE("UTA-0553: Level, LevelInfo and LevelSummary are matched whatever thei
     CHECK(result.out.find(R"("levelSummary": {"title": "Upper summary")") != std::string::npos);
 }
 
-TEST_CASE("UTA-0553: a Brush only another package's class defaults store is reported unread, not empty",
+TEST_CASE("UTA-0553: a Brush only another package's class defaults store is reported unread - not empty",
           "[dump]") {
     const TempDir dir;
     Packer shapes;

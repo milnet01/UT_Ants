@@ -52,7 +52,7 @@ Vec3 end(const Vec3& from, const Vec3& to, double fraction) { return from + (to 
 
 } // namespace
 
-TEST_CASE("UTA-0457 INV-2: a body stops SKIN off a wall, whatever the wall's angle") {
+TEST_CASE("UTA-0457 INV-2: a body stops SKIN off a wall - whatever the wall's angle") {
     for (const double yaw : {0.0, 30.0, 45.0}) {
         // A wall whose face, before turning, is the plane x = 0, facing -X.
         const auto world = worldOf({box({0, -400, -200}, {64, 400, 200}, yaw)});
@@ -106,7 +106,7 @@ TEST_CASE("UTA-0457 INV-4: a long sweep stops before a thin wall") {
     CHECK(world.fits(BODY, at));
 }
 
-TEST_CASE("UTA-0457 INV-4: fits says no where the body overlaps, yes SKIN away") {
+TEST_CASE("UTA-0457 INV-4: fits says no where the body overlaps - yes SKIN away") {
     const auto world = worldOf({box({0, -400, -200}, {64, 400, 200})});
     CHECK(world.fits(BODY, {-BODY.radius - SKIN, 0, 0}));
     CHECK_FALSE(world.fits(BODY, {-BODY.radius + 1, 0, 0}));
@@ -166,7 +166,7 @@ TEST_CASE("UTA-0457 INV-6: a body whose centre is in solid gives no way out") {
     CHECK(hit.normal == Vec3{});
 }
 
-TEST_CASE("UTA-0457 INV-6: a body wholly inside solid, touching no surface, says so") {
+TEST_CASE("UTA-0457 INV-6: a body wholly inside solid - touching no surface - says so") {
     const auto world = worldOf({box({-500, -500, -500}, {500, 500, 500})});
     const auto hit = world.sweep(BODY, {0, 0, 0}, {100, 0, 0});
     CHECK(hit.startsInside);
@@ -211,7 +211,7 @@ TEST_CASE("UTA-0457 INV-7: a mover with no MOVR shape refuses the build") {
     CHECK_FALSE(BodyWorld::build(collision, {}).has_value());
 }
 
-TEST_CASE("UTA-0462: a mover with no surface builds, keeps its index and blocks nothing") {
+TEST_CASE("UTA-0462: a mover with no surface builds - keeps its index and blocks nothing") {
     // AS-Guardia's Mover8 is crossed not-solid sheets, so its mesh is empty.
     // The worst such tree is one of no nodes and not outside: solid at every
     // point, so a check that read it would put every body in solid.

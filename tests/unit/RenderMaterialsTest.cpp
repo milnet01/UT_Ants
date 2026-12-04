@@ -57,7 +57,7 @@ uta::ubundle::CompressedTexture roughMap(std::uint8_t baseRoughness) {
 
 } // namespace
 
-TEST_CASE("UTA-0451: a roughness map at umat's default reads as plain, near its true floor",
+TEST_CASE("UTA-0451: a roughness map at umat's default reads as plain - near its true floor",
           "[urender][materials]") {
     // roughnessOf: 191 + (128 - h) / 4 over h in 0..255 reaches 159 at its lowest.
     // The encoder moves a value by a few, so the floor sits near 159, not on it.
@@ -141,7 +141,7 @@ TEST_CASE("UTA-0315: one wide triangle among narrow ones marks its material", "[
     CHECK(uta::urender::widelyRepeated(bundle).contains("wall"));
 }
 
-TEST_CASE("UTA-0315: a Wet liquid's sheet is judged whole, however finely it is cut", "[urender][materials]") {
+TEST_CASE("UTA-0315: a Wet liquid's sheet is judged whole - however finely it is cut", "[urender][materials]") {
     // Four triangles a quarter of the sheet each: none spans two repeats, the
     // sheet does, as MH-()mG-TheBoat-V2mini-BP's sea is cut.
     const auto quarters = [](uta::ubundle::Geometry& geometry, const std::string& material, float size) {

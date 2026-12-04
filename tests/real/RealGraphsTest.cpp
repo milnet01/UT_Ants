@@ -277,7 +277,7 @@ TEST_CASE("a navigation point's Paths entries index the level's reach-spec array
     }
 }
 
-TEST_CASE("both graphs build over every map, and the rates SS 2.1 measured hold",
+TEST_CASE("both graphs build over every map - and the rates SS 2.1 measured hold",
           "[real-assets]") {
     const fs::path maps = fs::path{UTA_UT_INSTALL_DIR} / "Maps";
     const fs::path system = fs::path{UTA_UT_INSTALL_DIR} / "System";

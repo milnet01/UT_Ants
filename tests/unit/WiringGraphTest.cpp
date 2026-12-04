@@ -141,7 +141,7 @@ WiringGraph graphOf(const std::vector<std::uint8_t>& bytes) {
 
 } // namespace
 
-TEST_CASE("SS 4.3: a node is an actor carrying an explicit Tag or Event, and a class "
+TEST_CASE("SS 4.3: a node is an actor carrying an explicit Tag or Event - and a class "
           "export is skipped",
           "[unav]") {
     const std::vector<std::uint8_t> bytes = wiringFixture();
@@ -165,7 +165,7 @@ TEST_CASE("SS 4.3: a node is an actor carrying an explicit Tag or Event, and a c
     CHECK(graph.nodes[4].tag.empty());
 }
 
-TEST_CASE("UTA-0219: the Tag and Event properties are found in any case, as UE1 finds them",
+TEST_CASE("UTA-0219: the Tag and Event properties are found in any case - as UE1 finds them",
           "[unav]") {
     // UE1 keeps one spelling per name, the first a package met, so a map may
     // store the property names as `tag` and `EVENT`.
@@ -176,7 +176,7 @@ TEST_CASE("UTA-0219: the Tag and Event properties are found in any case, as UE1 
     CHECK(graph.dangling.size() == 1);
 }
 
-TEST_CASE("INV-3: an Event reaches EVERY actor carrying the tag, not the first", "[unav]") {
+TEST_CASE("INV-3: an Event reaches EVERY actor carrying the tag - not the first", "[unav]") {
     const std::vector<std::uint8_t> bytes = wiringFixture();
     const WiringGraph graph = graphOf(bytes);
 
@@ -218,7 +218,7 @@ TEST_CASE("INV-4: an Event naming a tag no actor carries is returned in dangling
     CHECK(graph.edges.size() == 3);
 }
 
-TEST_CASE("SS 4.7: firing is the reverse grouping, and nodeOf is the only bridge", "[unav]") {
+TEST_CASE("SS 4.7: firing is the reverse grouping - and nodeOf is the only bridge", "[unav]") {
     const std::vector<std::uint8_t> bytes = wiringFixture();
     const WiringGraph graph = graphOf(bytes);
 
@@ -289,7 +289,7 @@ TEST_CASE("UTA-0244: an actor whose properties do not read is skipped and counte
     CHECK(graphOf(wiringFixture()).propertiesUnread == 0u);
 }
 
-TEST_CASE("UTA-0549: a Tag or Event of None is no tag and no event, as UE1 reads it",
+TEST_CASE("UTA-0549: a Tag or Event of None is no tag and no event - as UE1 reads it",
           "[unav]") {
     // None is UE1's empty name. An actor whose Tag was cleared stores Tag=None,
     // and one whose Event was cleared stores Event=None; read as text, the two

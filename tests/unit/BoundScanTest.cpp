@@ -211,7 +211,7 @@ TEST_CASE("A map that cannot be read is one refused line", "[ut-bound-scan]") {
     CHECK(std::ranges::count(result.out, '\n') == 1);
 }
 
-TEST_CASE("UTA-0553: a box with a coordinate that is not finite is invalid, never clean", "[ut-bound-scan]") {
+TEST_CASE("UTA-0553: a box with a coordinate that is not finite is invalid - never clean", "[ut-bound-scan]") {
     // Every coordinate, since a comparison with NaN is false and a box open to
     // infinity holds everything: either would otherwise count as checked and
     // clean. (An infinity pointing inwards inverts the box, reported as such.)
@@ -232,7 +232,7 @@ TEST_CASE("UTA-0553: a box with a coordinate that is not finite is invalid, neve
     }
 }
 
-TEST_CASE("UTA-0553: --tolerance is read anywhere, once", "[ut-bound-scan]") {
+TEST_CASE("UTA-0553: --tolerance is read anywhere - once", "[ut-bound-scan]") {
     const auto twice = run({"--tolerance", "2", "--tolerance", "3", "DM-Missing.unr"});
     CHECK(twice.code == 2);
     CHECK(twice.out.empty());

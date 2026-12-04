@@ -39,7 +39,7 @@ Read readAll(std::string_view text) {
 
 } // namespace
 
-TEST_CASE("The reader returns the header, headings and keys in order", "[core][ini]") {
+TEST_CASE("The reader returns the header - headings and keys in order", "[core][ini]") {
     const Read read = readAll("\xEF\xBB\xBF# a comment\r\nut-ants test 2  # trailing\n\n[one]\na = 1\nb = \"x # y\"\n"
                               "[two thing]\n");
     REQUIRE(read.refusal.empty());
@@ -100,7 +100,7 @@ TEST_CASE("A newer version is refused as unsupported", "[core][ini]") {
     CHECK(read.refusal == "test file line 1: the test file is version 4, and this game reads up to version 3");
 }
 
-TEST_CASE("decimalOf reads a finite decimal in range, with no locale", "[core][ini]") {
+TEST_CASE("decimalOf reads a finite decimal in range - with no locale", "[core][ini]") {
     CHECK(uta::ini::decimalOf(FORMAT, "1.5", 0, 2, 7).value() == 1.5);
     CHECK(uta::ini::decimalOf(FORMAT, "-0.25", -1, 0, 7).value() == -0.25);
     CHECK(uta::ini::decimalOf(FORMAT, "2", 0, 2, 7).value() == 2);

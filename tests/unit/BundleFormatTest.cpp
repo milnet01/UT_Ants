@@ -939,7 +939,7 @@ TEST_CASE("UTA-0223: the writer refuses an origin or kind the reader would refus
     CHECK(kind.error().code() == ErrorCode::InvalidArgument);
 }
 
-TEST_CASE("UTA-0223: a count a u32 cannot hold is refused, never truncated", "[ubundle]") {
+TEST_CASE("UTA-0223: a count a u32 cannot hold is refused - never truncated", "[ubundle]") {
     // Four billion elements cannot be built in a test, so the Sink is asked
     // directly: every count and length the writers emit goes through putCount.
     uta::ubundle::detail::Sink over;

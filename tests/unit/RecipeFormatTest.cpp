@@ -604,7 +604,7 @@ TEST_CASE("UTA-0350 INV-1: a recipe with a sky round-trips as version 5", "[urec
     CHECK(parsed(text) == recipe);
 }
 
-TEST_CASE("UTA-0350 INV-1: a hand-written sky reads, with its defaults", "[urecipe][format][sky]") {
+TEST_CASE("UTA-0350 INV-1: a hand-written sky reads - with its defaults", "[urecipe][format][sky]") {
     const Recipe recipe = parsed(V5_HEAD + "[sky]\ntextures = Skies.Cloudy MyLevel.DayskyB # both\n");
     REQUIRE(recipe.sky.has_value());
     CHECK(recipe.sky->textures == std::vector<std::string>{"mylevel.dayskyb", "skies.cloudy"});
@@ -833,7 +833,7 @@ const std::string V8_HEAD = "ut-ants recipe 8\n[map]\nfile = dm-x\n"
 
 } // namespace
 
-TEST_CASE("UTA-0396: hidden brushes round-trip as version 8, in file order", "[urecipe][format][hide]") {
+TEST_CASE("UTA-0396: hidden brushes round-trip as version 8 - in file order", "[urecipe][format][hide]") {
     const Recipe recipe = withHide();
     const std::string text = urecipe::write(recipe);
     CHECK(text.starts_with("ut-ants recipe 8\n"));
@@ -948,7 +948,7 @@ const std::string V9_HEAD = "ut-ants recipe 9\n[map]\nfile = dm-x\n\n";
 
 } // namespace
 
-TEST_CASE("UTA-0053: a grade round-trips as version 9, and needs no digest", "[urecipe][format][grade]") {
+TEST_CASE("UTA-0053: a grade round-trips as version 9 - and needs no digest", "[urecipe][format][grade]") {
     const Recipe recipe = withGrade();
     const std::string text = urecipe::write(recipe);
     CHECK(text.starts_with("ut-ants recipe 9\n"));

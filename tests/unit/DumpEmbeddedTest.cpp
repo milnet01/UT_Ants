@@ -32,7 +32,7 @@ EmbeddedReading at(double x, double y, double z) {
 
 } // namespace
 
-TEST_CASE("UTA-0522: a body on the floor is free, and one sunk past the engine's slack is embedded", "[dump]") {
+TEST_CASE("UTA-0522: a body on the floor is free - and one sunk past the engine's slack is embedded", "[dump]") {
     const EmbeddedReading standing = at(0, 0, 20);
     CHECK_FALSE(standing.centreSolid);
     REQUIRE(standing.floorGap.has_value());
@@ -59,7 +59,7 @@ TEST_CASE("UTA-0522: a body clipping a wall has a depth but is not embedded", "[
     CHECK(clipping.depth == 5.0);
 }
 
-TEST_CASE("UTA-0522: a centre in solid has no gap, and one too deep has no depth", "[dump]") {
+TEST_CASE("UTA-0522: a centre in solid has no gap - and one too deep has no depth", "[dump]") {
     const EmbeddedReading buried = at(0, 0, -50);
     CHECK(buried.centreSolid);
     CHECK(buried.floorGap == 0.0);

@@ -50,7 +50,7 @@ TEST_CASE("INV-4: the surfaceless path draws and reads back with no display", "[
     CHECK(renderer.lastFrameStats().renderScale == 1.0);
 }
 
-TEST_CASE("UTA-0177: a player sees a missing material as neutral grey, not magenta", "[device]") {
+TEST_CASE("UTA-0177: a player sees a missing material as neutral grey - not magenta", "[device]") {
     removeDisplay();
     Config config;
     config.width = 64;

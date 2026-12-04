@@ -83,7 +83,7 @@ const uta::ubundle::MaterialRecord& recordNamed(const BakeResult& result, const 
 
 } // namespace
 
-TEST_CASE("UTA-0263 INV-4: flame sheets leave GEOM as FLAM records, crossed sheets merged",
+TEST_CASE("UTA-0263 INV-4: flame sheets leave GEOM as FLAM records - crossed sheets merged",
           "[ubake][bake][flames]") {
     constexpr std::uint32_t SHEET = PF_NOT_SOLID | PF_TRANSLUCENT;
     const Picture torchPicture = picture(5);

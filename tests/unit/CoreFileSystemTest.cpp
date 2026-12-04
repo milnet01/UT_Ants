@@ -93,7 +93,7 @@ std::vector<std::string> listing(const fs::path& dir) {
 
 // ---------------------------------------------------------------- INV-3, fs
 
-TEST_CASE("a missing file is NotFound, not a throw", "[core][fs]") {
+TEST_CASE("a missing file is NotFound - not a throw", "[core][fs]") {
     const TempDir dir;
     const auto result = uta::fs::readFile(dir.path() / "absent.unr");
 
@@ -103,7 +103,7 @@ TEST_CASE("a missing file is NotFound, not a throw", "[core][fs]") {
 }
 
 #ifdef __linux__
-TEST_CASE("a file holding more than its size said is a short read, not a success",
+TEST_CASE("a file holding more than its size said is a short read - not a success",
           "[core][fs]") {
     // UTA-0370: the size is read before the open, so a file that grew in
     // between was returned cut short. /proc files report size 0 and hold
@@ -116,7 +116,7 @@ TEST_CASE("a file holding more than its size said is a short read, not a success
 #endif
 
 #ifdef __linux__
-TEST_CASE("UTA-0407: reading opens only a regular file, whatever the status check saw",
+TEST_CASE("UTA-0407: reading opens only a regular file - whatever the status check saw",
           "[core][fs]") {
     // readFile checks the type, then opens. A FIFO swapped in between was
     // opened and read; the open itself must refuse it. The test holds the
@@ -141,7 +141,7 @@ TEST_CASE("UTA-0407: reading opens only a regular file, whatever the status chec
     (void)std::fclose(*plain);
 }
 
-TEST_CASE("reading and mapping refuse a FIFO alike, as InvalidArgument", "[core][fs]") {
+TEST_CASE("reading and mapping refuse a FIFO alike - as InvalidArgument", "[core][fs]") {
     // readFile and MappedFile::open share one type check (lane 09 review,
     // 2026-10-23); readFile alone used to let a FIFO through to file_size.
     const TempDir dir;
@@ -503,7 +503,7 @@ TEST_CASE("an unset XDG variable falls back to an absolute path", "[core][fs]") 
 #endif
 
 #ifndef _WIN32
-TEST_CASE("a relative XDG value is ignored, not honoured", "[core][fs]") {
+TEST_CASE("a relative XDG value is ignored - not honoured", "[core][fs]") {
     const TempDir dir;
     // XDG requires a relative value to be ignored, and INV-8 promises every
     // fallback is absolute -- which a relative HOME would otherwise break.
@@ -597,7 +597,7 @@ TEST_CASE("a root written with a trailing separator is accepted", "[core][fs]") 
 // EVERY platform, not only Windows: a rule that holds on one and not the other
 // means a Linux server and a Windows client disagree about which content is
 // safe, and unet moves content between exactly those.
-TEST_CASE("a Win32 reserved device name is refused, on every platform", "[core][fs]") {
+TEST_CASE("a Win32 reserved device name is refused - on every platform", "[core][fs]") {
     const TempDir dir;
 
     // Bare, with an extension, lower case, and nested -- a device name

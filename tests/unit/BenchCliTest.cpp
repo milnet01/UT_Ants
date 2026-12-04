@@ -229,7 +229,7 @@ TEST_CASE("UTA-0129 INV-7: wrong arguments exit 2 and print nothing on standard 
     CHECK(help.out.empty());
 }
 
-TEST_CASE("UTA-0129 INV-10: a frame's spread is its smallest, largest, median and three percentiles", "[bench]") {
+TEST_CASE("UTA-0129 INV-10: a frame's spread is its smallest - largest - median and three percentiles", "[bench]") {
     std::vector<double> hundred;
     for (int i = 100; i >= 1; --i) hundred.push_back(i); // 100 down to 1
     const FrameSpread spread = frameSpreadOf(hundred);
@@ -248,7 +248,7 @@ TEST_CASE("UTA-0129 INV-10: a frame's spread is its smallest, largest, median an
     CHECK(frameSpreadOf({}).max == 0);
 }
 
-TEST_CASE("UTA-0129 INV-10: a still view's frames over twice its median are disturbed, the rest calm", "[bench]") {
+TEST_CASE("UTA-0129 INV-10: a still view's frames over twice its median are disturbed - the rest calm", "[bench]") {
     // Eight frames of 1 ms, one of exactly twice the median, two beyond it.
     const uta::bench::detail::Calm calm = uta::bench::detail::calmOf({1, 1, 50, 1, 1, 2, 1, 1, 2.01, 1, 1});
     CHECK(calm.disturbed == 2);

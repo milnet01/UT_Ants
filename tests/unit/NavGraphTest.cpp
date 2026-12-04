@@ -234,7 +234,7 @@ TEST_CASE("SS 4.3: a node is an actor whose class DESCENDS from NavigationPoint"
     CHECK(graph.discardedEndpoints == 0u);
 }
 
-TEST_CASE("UTA-0219: NavigationPoint is matched as UE1 matches names, ignoring case", "[unav]") {
+TEST_CASE("UTA-0219: NavigationPoint is matched as UE1 matches names - ignoring case", "[unav]") {
     // A package may spell a class name in any case; FName comparison ignores it.
     checkNodeSet(graphOf(levelWith([](LevelExportWriter&) {}, "navigationPOINT")));
 }
@@ -283,7 +283,7 @@ TEST_CASE("INV-2: a level whose every endpoint resolves discards nothing", "[una
     CHECK(graph.edges.size() == 3);
 }
 
-TEST_CASE("INV-2: a NULL endpoint is discarded and counted, not aliased onto export 0",
+TEST_CASE("INV-2: a NULL endpoint is discarded and counted - not aliased onto export 0",
           "[unav]") {
     const NavGraph graph = graphOf(levelWith([](LevelExportWriter& writer) {
         writer.addReachSpec(10, 0, refTo(EXPORT_NODE_B), 0, 0, 0, 0);
@@ -346,7 +346,7 @@ TEST_CASE("INV-2: a spec with BOTH endpoints unresolvable counts two", "[unav]")
     CHECK(graph.edges.empty());
 }
 
-TEST_CASE("SS 4.7: edges are grouped by source, and nodeOf is the only bridge", "[unav]") {
+TEST_CASE("SS 4.7: edges are grouped by source - and nodeOf is the only bridge", "[unav]") {
     const NavGraph graph = graphOf(levelWith([](LevelExportWriter& writer) {
         // Deliberately not in source order, so a builder that trusted file order
         // instead of grouping hands back the wrong runs.

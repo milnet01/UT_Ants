@@ -417,7 +417,7 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
     }
 }
 
-TEST_CASE("UTA-0468: the stock lock, seek, deflection and double keys parse and read back", "[ugame][weapons]") {
+TEST_CASE("UTA-0468: the stock lock - seek - deflection and double keys parse and read back", "[ugame][weapons]") {
     const auto set = uta::ugame::load(uta::ugame::shippedDirectory() / "stock.weapons");
     REQUIRE(set.has_value());
     const auto weapon = [&set](std::string_view name) -> const uta::ugame::Weapon& {
@@ -470,7 +470,7 @@ TEST_CASE("INV-1: a weapon with no primary fire is refused at its heading", "[ug
     CHECK(message.find("has no [fire hammer primary]") != std::string::npos);
 }
 
-TEST_CASE("INV-1: a newer set is unsupported, and no [set] is refused", "[ugame][weapons]") {
+TEST_CASE("INV-1: a newer set is unsupported - and no [set] is refused", "[ugame][weapons]") {
     const auto newer = uta::ugame::parse(edited("ut-ants weapons 2", "ut-ants weapons 3"));
     REQUIRE_FALSE(newer.has_value());
     CHECK(newer.error().code() == uta::ErrorCode::UnsupportedVersion);
@@ -499,7 +499,7 @@ TEST_CASE("INV-3: the stock set parses and maps each stock class to one weapon",
     CHECK(*again == *set);
 }
 
-TEST_CASE("UTA-0467 INV-1: the sound keys parse, read back and are listed", "[ugame][weapons][sounds]") {
+TEST_CASE("UTA-0467 INV-1: the sound keys parse - read back and are listed", "[ugame][weapons][sounds]") {
     const auto set = uta::ugame::parse(SMALL);
     REQUIRE(set.has_value());
     CHECK(set->weapons[0].selectSound == "unrealshare.asmd.tazerselect");

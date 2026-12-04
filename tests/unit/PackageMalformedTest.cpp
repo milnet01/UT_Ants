@@ -179,7 +179,7 @@ std::vector<std::uint8_t> emptyModelBody() {
 
 } // namespace
 
-TEST_CASE("every truncation of a valid package is refused, never crashed on",
+TEST_CASE("every truncation of a valid package is refused - never crashed on",
           "[package-malformed]") {
     // INV-1. Each prefix is a package that stops mid-field somewhere -- inside
     // a compact index, a name, a table entry, a property tag. The assertion is
