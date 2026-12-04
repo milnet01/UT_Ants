@@ -587,8 +587,12 @@ TEST_CASE("an origin byte outside the enum is refused and never defaulted", "[ub
 
     // Both defined values survive, so the refusal above is about the range
     // and not about the field being read at all.
-    CHECK(readHeader(goldenWithByte(8, 0))->origin == Origin::Derived);
-    CHECK(readHeader(goldenWithByte(8, 1))->origin == Origin::Authored);
+    const auto derived = readHeader(goldenWithByte(8, 0));
+    REQUIRE(derived.has_value());
+    CHECK(derived->origin == Origin::Derived);
+    const auto authored = readHeader(goldenWithByte(8, 1));
+    REQUIRE(authored.has_value());
+    CHECK(authored->origin == Origin::Authored);
 }
 
 TEST_CASE("readHeader reads the first sixteen bytes and stops", "[ubundle]") {

@@ -172,13 +172,17 @@ TEST_CASE("UTA-0478 INV-1: SNDS reads back what was written in a Sounds bundle",
 }
 
 TEST_CASE("UTA-0478 INV-1: an empty SNDS stays distinct from an absent one", "[ubundle][sounds]") {
-    const auto back = read(*write(mapBundleWith({})));
+    const auto written = write(mapBundleWith({}));
+    REQUIRE(written.has_value());
+    const auto back = read(*written);
     REQUIRE(back.has_value());
     REQUIRE(back->sounds.has_value());
     CHECK(back->sounds->empty());
 
     Bundle none;
-    const auto noneBack = read(*write(none));
+    const auto noneWritten = write(none);
+    REQUIRE(noneWritten.has_value());
+    const auto noneBack = read(*noneWritten);
     REQUIRE(noneBack.has_value());
     CHECK_FALSE(noneBack->sounds.has_value());
 }
@@ -239,7 +243,9 @@ TEST_CASE("UTA-0478 INV-3: a Sounds bundle holding another section is refused", 
 }
 
 TEST_CASE("UTA-0478 INV-3: a kind byte of 3 is refused by read", "[ubundle][sounds]") {
-    auto bytes = *write(soundsBundleWith(golden()));
+    const auto written = write(soundsBundleWith(golden()));
+    REQUIRE(written.has_value());
+    auto bytes = *written;
     REQUIRE(bytes[9] == static_cast<std::byte>(2)); // magic 4, version 4, origin 1, then the kind
     CHECK(read(bytes).has_value());
     bytes[9] = static_cast<std::byte>(3);

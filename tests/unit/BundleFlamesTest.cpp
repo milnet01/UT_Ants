@@ -186,7 +186,9 @@ TEST_CASE("INV-2: an empty FLAM stays distinct from an absent one", "[ubundle][f
 
     Bundle none = bundleWith({});
     none.flames.reset();
-    const auto noneBack = read(*write(none));
+    const auto noneWritten = write(none);
+    REQUIRE(noneWritten.has_value());
+    const auto noneBack = read(*noneWritten);
     REQUIRE(noneBack.has_value());
     CHECK_FALSE(noneBack->flames.has_value());
 }

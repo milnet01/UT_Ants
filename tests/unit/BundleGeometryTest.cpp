@@ -351,6 +351,7 @@ TEST_CASE("UTA-0269: GEOM batches of one material and flags ascend by pan rate",
     REQUIRE(written.has_value());
     const auto back = read(*written);
     REQUIRE(back.has_value());
+    REQUIRE(back->geometry.has_value());
     sameBits(*back->geometry, *bundle.geometry);
 }
 

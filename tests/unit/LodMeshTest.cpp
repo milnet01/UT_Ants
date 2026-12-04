@@ -71,6 +71,7 @@ TEST_CASE("UTA-0341 INV-2: the reader reads a whole export and refuses any other
     CHECK(mesh->textures[0].raw() == texture);
     REQUIRE(mesh->sequences.size() == 1);
     CHECK(mesh->sequences[0].name == "All");
+    REQUIRE(mesh->vertices.size() == 8);
     CHECK(mesh->vertices[7] == std::array<std::int16_t, 3>{16, 16, 16});
 
     CHECK_FALSE(uta::upkg::readLodMesh(*package, exportNamed(*package, "Padded")).has_value());

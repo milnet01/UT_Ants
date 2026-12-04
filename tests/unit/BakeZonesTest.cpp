@@ -229,16 +229,21 @@ TEST_CASE("UTA-0015 INV-2: a zone takes its own actor's fog flag and a zone with
     set.actors[0].properties.back() = boolRecord("bFogZone", false);
     set.actors[1].properties.back() = boolRecord("bFogZone", true);
     const std::vector<Zone> flipped = buildZones(threeZones(), set);
+    REQUIRE(flipped.size() == 3);
     CHECK(int(flipped[0].fog) == 0);
     CHECK(int(flipped[1].fog) == 1);
 }
 
 TEST_CASE("UTA-0015 INV-2: an actor setting no fog flag takes its class's default", "[ubake][zone]") {
-    CHECK(int(buildZones(threeZones(), placements())[2].fog) == 1);
+    const std::vector<Zone> defaulted = buildZones(threeZones(), placements());
+    REQUIRE(defaulted.size() == 3);
+    CHECK(int(defaulted[2].fog) == 1);
 
     Placements noDefault = placements();
     noDefault.classes[2].defaults.pop_back();
-    CHECK(int(buildZones(threeZones(), noDefault)[2].fog) == 0);
+    const std::vector<Zone> unset = buildZones(threeZones(), noDefault);
+    REQUIRE(unset.size() == 3);
+    CHECK(int(unset[2].fog) == 0);
 }
 
 // UTA-0156 SS 4.5: the level's brightness, from the same LevelInfo.

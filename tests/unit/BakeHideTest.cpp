@@ -79,6 +79,7 @@ using Point = std::array<float, 3>;
 
 std::set<Point> pointsOf(const BakeResult& result) {
     std::set<Point> points;
+    REQUIRE(result.bundle.geometry.has_value());
     for (const auto& vertex : result.bundle.geometry->vertices) points.insert(vertex.position);
     return points;
 }

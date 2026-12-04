@@ -204,6 +204,10 @@ TEST_CASE("UTA-0181: the bake looks in no folder by itself", "[ubake][replacemen
     REQUIRE(data.has_value());
     put(*data / "replacements" / "dm-fixture" / "floor.png", solidPng(4, 4, {255, 0, 0, 255}));
     // Seen when the folder is given, so the file is where a player's would be.
-    REQUIRE(isRed(*albedoOf(baked(dir.path(), *data / "replacements"), FLOOR)));
-    CHECK_FALSE(isRed(*albedoOf(baked(dir.path(), {}), FLOOR)));
+    const auto given = albedoOf(baked(dir.path(), *data / "replacements"), FLOOR);
+    REQUIRE(given.has_value());
+    REQUIRE(isRed(*given));
+    const auto notGiven = albedoOf(baked(dir.path(), {}), FLOOR);
+    REQUIRE(notGiven.has_value());
+    CHECK_FALSE(isRed(*notGiven));
 }

@@ -446,6 +446,7 @@ TEST_CASE("a material takes the curated entry for its picture and no other", "[u
 
     MemoryPackages again = memoryPackagesFor(fixture);
     const BakeResult plain = baked(fixture.map.build(), again.resolver(), jobs);
+    REQUIRE(plain.bundle.materials.has_value());
     for (const auto& record : *plain.bundle.materials) {
         INFO("material: " << record.id);
         CHECK_FALSE(record.metallic);
@@ -1061,6 +1062,7 @@ TEST_CASE("UTA-0277 INV-9: tileQuestions lists every Unsure material once with m
                                      uta::umat::TEXTURE_BUDGET_BYTES, nullptr, uta::umat::isFlame, nullptr, unsure);
     REQUIRE(result.has_value());
     REQUIRE(result->bundle.materials.has_value());
+    REQUIRE(result->bundle.geometry.has_value());
 
     std::set<std::string> unsureIds;
     std::size_t fixed = 0;
@@ -1097,6 +1099,7 @@ TEST_CASE("UTA-0277 INV-9: tileQuestions lists every Unsure material once with m
     const auto shipped = detail::bake(*map, MAP_NAME, packages.resolver(), jobs, &uta::umat::curated,
                                       uta::umat::TEXTURE_BUDGET_BYTES);
     REQUIRE(shipped.has_value());
+    REQUIRE(shipped->bundle.materials.has_value());
     std::set<std::string> shippedUnsure, shippedListed;
     for (const uta::ubundle::MaterialRecord& record : *shipped->bundle.materials)
         if (record.tileKind == uta::ubundle::TileKind::Unsure) shippedUnsure.insert(record.id);

@@ -85,7 +85,9 @@ TEST_CASE("UTA-0016: --frames takes a whole number above zero", "[client]") {
 }
 
 TEST_CASE("UTA-0357: --fov opens at that field of view, in UT99's degrees", "[client]") {
-    CHECK_FALSE(parse({"/games/UT", "map.utab"}).options->fov.has_value());
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK_FALSE(plain.options->fov.has_value());
     const Parsed parsed = parse({"--fov", "100.5", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->fov == 100.5);
@@ -126,8 +128,12 @@ TEST_CASE("UTA-0051: --tier takes a tier name and nothing else", "[client]") {
     const Parsed high = parse({"--tier", "high", "/games/UT", "map.utab"});
     REQUIRE(high.options.has_value());
     CHECK(high.options->tier == uta::urender::Tier::High);
-    CHECK(parse({"/games/UT", "map.utab"}).options->tier == std::nullopt);
-    CHECK(parse({"--tier", "ULTRA", "/games/UT", "map.utab"}).options->tier == uta::urender::Tier::Ultra);
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK(plain.options->tier == std::nullopt);
+    const Parsed ultra = parse({"--tier", "ULTRA", "/games/UT", "map.utab"});
+    REQUIRE(ultra.options.has_value());
+    CHECK(ultra.options->tier == uta::urender::Tier::Ultra);
 
     const Parsed unknown = parse({"--tier", "max", "/games/UT", "map.utab"});
     CHECK_FALSE(unknown.options.has_value());
@@ -156,7 +162,9 @@ TEST_CASE("UTA-0190: --notes names the file a pose line goes to", "[client]") {
     const Parsed parsed = parse({"--notes", "/state/map-notes/MH-A.txt", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->notes == std::filesystem::path("/state/map-notes/MH-A.txt"));
-    CHECK(parse({"/games/UT", "map.utab"}).options->notes.empty());
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK(plain.options->notes.empty());
 
     CHECK_FALSE(parse({"/games/UT", "map.utab", "--notes"}).options.has_value());
     CHECK_FALSE(parse({"--notes", "a.txt", "--notes", "b.txt", "/games/UT", "map.utab"}).options.has_value());
@@ -166,7 +174,9 @@ TEST_CASE("UTA-0191: --baker-version records the baker for the bundle", "[client
     const Parsed parsed = parse({"--baker-version", "r88", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->bakerVersion == "r88");
-    CHECK(parse({"/games/UT", "map.utab"}).options->bakerVersion.empty());
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK(plain.options->bakerVersion.empty());
 }
 
 TEST_CASE("UTA-0372: an empty --baker-version is refused, so a second is seen", "[client]") {
@@ -185,7 +195,9 @@ TEST_CASE("UTA-0067: --commands names one script, and needs a bundle", "[client]
     const Parsed parsed = parse({"--commands", "-", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->commands == std::filesystem::path("-"));
-    CHECK(parse({"/games/UT", "map.utab"}).options->commands.empty());
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK(plain.options->commands.empty());
     CHECK_FALSE(parse({"/games/UT", "map.utab", "--commands"}).options.has_value());
     CHECK_FALSE(parse({"--commands", "a", "--commands", "b", "/games/UT", "map.utab"}).options.has_value());
     const Parsed launcher = parse({"--commands", "a.txt", "/games/UT"});
@@ -248,7 +260,9 @@ TEST_CASE("UTA-0478: --sounds names the weapon set's bundle and needs a map bund
     const auto parsed = parse({"--sounds", "/cache/sounds.utab", "/games/UT", "map.utab"});
     REQUIRE(parsed.options.has_value());
     CHECK(parsed.options->sounds == std::filesystem::path("/cache/sounds.utab"));
-    CHECK(parse({"/games/UT", "map.utab"}).options->sounds.empty());
+    const Parsed plain = parse({"/games/UT", "map.utab"});
+    REQUIRE(plain.options.has_value());
+    CHECK(plain.options->sounds.empty());
 
     CHECK_FALSE(parse({"/games/UT", "map.utab", "--sounds"}).options.has_value());
     CHECK_FALSE(parse({"--sounds", "", "/games/UT", "map.utab"}).options.has_value());

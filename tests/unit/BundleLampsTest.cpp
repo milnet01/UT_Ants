@@ -366,6 +366,7 @@ TEST_CASE("UTA-0256 INV-3: LPRB's added cubes are counted against LAMP", "[ubund
     REQUIRE(written.has_value());
     const auto back = read(*written);
     REQUIRE(back.has_value());
+    REQUIRE(back->lightProbes.has_value());
     CHECK(back->lightProbes->added == bundle.lightProbes->added);
 
     SECTION("one cube short is refused") {
@@ -438,6 +439,7 @@ TEST_CASE("UTA-0256 INV-10: a restoring record round-trips, and fitting-less lam
     CHECK(*written == fileWith({{"MATS", matsPayload()}, {"LAMP", lampPayload(lamps)}}));
     const auto back = read(*written);
     REQUIRE(back.has_value());
+    REQUIRE(back->lamps.has_value());
     REQUIRE(back->lamps->size() == 3);
     CHECK_FALSE((*back->lamps)[0].restores);
     CHECK_FALSE((*back->lamps)[1].restores);
@@ -478,6 +480,7 @@ TEST_CASE("UTA-0256 INV-10: LPRB's switched cubes are counted against LAMP's res
     if (!written.has_value()) FAIL("refused: " << written.error().message());
     const auto back = read(*written);
     REQUIRE(back.has_value());
+    REQUIRE(back->lightProbes.has_value());
     CHECK(back->lightProbes->switched == bundle.lightProbes->switched);
 
     SECTION("one switched cube short is refused") {

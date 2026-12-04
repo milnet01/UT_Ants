@@ -188,6 +188,7 @@ TEST_CASE("UTA-0293 INV-7: a clump may name a chart SMSK holds", "[ubundle][gras
     REQUIRE(written.has_value());
     const auto back = read(*written);
     REQUIRE(back.has_value());
+    REQUIRE(back->grass.has_value());
     sameGrass(*back->grass, *bundle.grass);
 
     bundle.grass->clumps[0].maskChart = 1;
@@ -220,7 +221,9 @@ TEST_CASE("UTA-0293 INV-7: an empty VEGE stays distinct from an absent one", "[u
 
     Bundle none = bundleWith({});
     none.grass.reset();
-    const auto noneBack = read(*write(none));
+    const auto noneWritten = write(none);
+    REQUIRE(noneWritten.has_value());
+    const auto noneBack = read(*noneWritten);
     REQUIRE(noneBack.has_value());
     CHECK_FALSE(noneBack->grass.has_value());
 }
