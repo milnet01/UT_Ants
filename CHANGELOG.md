@@ -277,6 +277,18 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Tool fixes from the 2026-12-03 review** (UTA-0539, UTA-0553, UTA-0554, UTA-0555, UTA-0556, UTA-0557, UTA-0524)
+  `ut-paths --suspect-spots` now checks maps that have no exit. `ut-dump`
+  exits 1 when its output cannot be written, and `--embedded` sizes each
+  monster as the game does in play, so fewer free monsters are called
+  stuck. `ut-bound-scan` takes `--tolerance` anywhere on the line and no
+  longer counts a broken bound as clean. `ut-export` writes valid files in
+  rare cases, and a refused camera path no longer leaves a `.glb` behind.
+  `ut-export`, `ut-mix`, `ut-shot`, `ut-bound-scan` and `ut-origin`
+  answer `--help`. `ut-record` and `ut-compare` refuse a work folder inside
+  the game's install, and never write to the install. `ut-tour` reports a
+  game crash or its own fault as broken, and tidies up when it is stopped.
+
 - **Game and viewer fixes from the 2026-12-03 review** (UTA-0547, UTA-0548, UTA-0549, UTA-0550, UTA-0551, UTA-0552, UTA-0563, UTA-0564, UTA-0565)
   `ut-ants` now keeps a log, `ut-ants.log`, in `~/.local/state/ut-ants/`
   on Linux and `%LOCALAPPDATA%\UT_Ants\logs\` on Windows, and the tools

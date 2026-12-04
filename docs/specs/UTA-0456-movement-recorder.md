@@ -155,7 +155,8 @@ movers as floors and weapons are out (§ 9).
 
 The recorder keeps its own install copy (`--work`, default
 `~/.cache/ut-ants/record/install`), separate from `ut-compare`'s, so its ini
-edits never reach a compare run. Before each launch it sets:
+edits never reach a compare run. A `--work` that is the install or lies
+inside it is refused. Before each launch it sets:
 
 | Ini section | Key | Value |
 |-------------|-----|-------|

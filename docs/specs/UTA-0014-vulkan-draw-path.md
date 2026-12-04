@@ -203,7 +203,7 @@ routes every input this item needs, and this section adds nothing to it.
 
 `glm` is this project's first fetched runtime dependency: `rg -l glm src tests`
 returns nothing today, and `tests/CMakeLists.txt` holds the only
-`FetchContent_Declare` in the tree (Catch2 `v3.16.0`). The declaration moves to
+`FetchContent_Declare` in the tree (Catch2's). The declaration moves to
 the root `CMakeLists.txt`, because `glm` is linked by a `src/` target and
 `tests/` is not configured at all when `UTA_BUILD_TESTS` is off.
 
