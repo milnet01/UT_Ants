@@ -64,3 +64,12 @@ TEST_CASE("INV-8: a mover's point lands where the engine's FCoords place it", "[
         CHECK_THAT(placed[2], WithinAbs(engine.z, 0.01));
     }
 }
+
+TEST_CASE("UTA-0568: the table cosine wraps a large angle as the engine does", "[render]") {
+    // The engine adds a quarter turn in 32-bit int and the sum wraps; only the
+    // angle's low 16 bits pick the entry, so INT32_MAX reads as -1 does.
+    // Signed overflow here is undefined: the address-sanitizer build's UBSan
+    // is what sees it.
+    CHECK(fc::cosine(2147483647, fc::Trig::Table) == fc::cosine(-1, fc::Trig::Table));
+    CHECK(fc::cosine(2147483647 - 16383, fc::Trig::Table) == fc::cosine(-16384, fc::Trig::Table));
+}

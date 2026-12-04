@@ -215,3 +215,42 @@ TEST_CASE("UTA-0019 SS 4.7: a weapon line's field that does not parse is refused
     refused(withWeapon("1 W 1 Enforcer NormalFire Shoot 0.5 4x 0 0 27 1 0\n"), ErrorCode::MalformedData,
             "a W line's field does not parse");
 }
+
+TEST_CASE("UTA-0568: a W line's whole number too large for its field is refused") {
+    // 1e19 is past int64's range and 3e9 past int32's: a cast of either is
+    // undefined, so each must be refused before it is cast.
+    SECTION("ammo") {
+        refused(withWeapon("1 W 1 Enforcer NormalFire Shoot 0.5 1e19 0 0 27 1 0\n"), ErrorCode::MalformedData,
+                "a W line's field is out of range");
+    }
+    SECTION("pitch") {
+        refused(withWeapon("1 W 1 Enforcer NormalFire Shoot 0.5 4 3e9 0 27 1 0\n"), ErrorCode::MalformedData,
+                "a W line's field is out of range");
+    }
+    SECTION("yaw") {
+        refused(withWeapon("1 W 1 Enforcer NormalFire Shoot 0.5 4 0 -3e9 27 1 0\n"), ErrorCode::MalformedData,
+                "a W line's field is out of range");
+    }
+}
+
+TEST_CASE("UTA-0568: a D line at a negative tick is refused") {
+    const std::string line = kWeaponLines.substr(kWeaponLines.find("1 D 1 "));
+    refused(withWeapon("1 D -1 " + line.substr(6)), ErrorCode::MalformedData, "a D line at tick -1");
+}
+
+TEST_CASE("UTA-0568: END while a weapon line awaits its T row is refused") {
+    // Each line belongs to the T row after it, so one just before END has no
+    // row: the log was cut between the two.
+    SECTION("W") {
+        refused(changed("1 END", "1 W 3 Enforcer NormalFire Shoot 0.5 4 0 0 27 1 0\n1 END"),
+                ErrorCode::MalformedData, "a W line at tick 3 has no T row");
+    }
+    SECTION("P") {
+        refused(changed("1 END", "1 P 3 Rocket0 Rocket 0 0 0 0 0 0 PHYS_Projectile\n1 END"),
+                ErrorCode::MalformedData, "a P line at tick 3 has no T row");
+    }
+    SECTION("G") {
+        refused(changed("1 END", "1 G 3 0 0 0 0 0 0 PHYS_Walking 100\n1 END"), ErrorCode::MalformedData,
+                "a G line at tick 3 has no T row");
+    }
+}

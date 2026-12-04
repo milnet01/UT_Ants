@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 using uta::test::UnrealPackageBuilder;
@@ -85,4 +86,23 @@ TEST_CASE("the export and import offsets sit past the name table", "[package-bui
     CHECK(exportOffset > nameOffset);
     CHECK(exportOffset == importOffset);      // both tables are empty here
     CHECK(exportOffset == bytes.size());
+}
+
+TEST_CASE("UTA-0568: an array index the four-byte form cannot hold throws", "[package-builder]") {
+    // Six bits in the leading byte and 24 after it: 2^30 - 1 is the largest.
+    CHECK(uta::test::encodeArrayIndex(0x3FFFFFFFu).size() == 4);
+    CHECK_THROWS_AS(uta::test::encodeArrayIndex(0x40000000u), std::out_of_range);
+}
+
+TEST_CASE("UTA-0568: a trailer slot the level does not have throws", "[package-builder]") {
+    uta::test::LevelExportWriter level;
+    CHECK_NOTHROW(level.setTrailerIndex(uta::test::LevelExportWriter::TRAILER_INDEX_COUNT - 1, 7));
+    CHECK_THROWS_AS(level.setTrailerIndex(-1, 7), std::out_of_range);
+    CHECK_THROWS_AS(level.setTrailerIndex(uta::test::LevelExportWriter::TRAILER_INDEX_COUNT, 7), std::out_of_range);
+}
+
+TEST_CASE("UTA-0568: a negative zone throws", "[package-builder]") {
+    uta::test::ModelExportWriter model;
+    CHECK_NOTHROW(model.setZoneActor(0, 7));
+    CHECK_THROWS_AS(model.setZoneActor(-1, 7), std::out_of_range);
 }

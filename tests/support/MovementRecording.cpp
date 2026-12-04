@@ -100,12 +100,13 @@ bool numbersOf(const std::vector<std::string_view>& words, std::size_t first, st
 }
 
 /// A W, P, G or D line's tick: a whole number, and for every kind but D
-/// the tick of the T row still to come; a D line's, at most that.
+/// the tick of the T row still to come; a D line's, from 0 to that.
 Result<std::int64_t> weaponTickOf(const std::vector<std::string_view>& words, std::size_t line,
                                   std::size_t rows, bool damage) {
     const auto tick = wholeOf(words[2]);
     if (!tick) return refuse(line, std::format("tick '{}' is not a whole number", words[2]));
     const auto next = static_cast<std::int64_t>(rows);
+    if (*tick < 0) return refuse(line, std::format("a {} line at tick {}", words[1], *tick));
     if (damage ? *tick > next : *tick != next)
         return refuse(line, std::format("a {} line at tick {} where tick {} comes next", words[1], *tick, next));
     return *tick;
@@ -127,6 +128,11 @@ Result<void> weaponLineOf(const std::vector<std::string_view>& words, std::size_
                          .anim = std::string(words[5])};
         double ammo = 0, pitch = 0, yaw = 0, fire = 0, alt = 0;
         if (!numbersOf(words, 6, {&w.frame, &ammo, &pitch, &yaw, &w.eyeHeight, &fire, &alt})) return bad();
+        // A cast of a number past the field's range is undefined; refuse it.
+        // 2^63 is exact in a double, and INT64_MAX is not.
+        const auto fits = [](double value, double low, double high) { return value >= low && value < high; };
+        if (!fits(ammo, -0x1p63, 0x1p63) || !fits(pitch, -0x1p31, 0x1p31) || !fits(yaw, -0x1p31, 0x1p31))
+            return refuse(line, "a W line's field is out of range");
         w.ammo = static_cast<std::int64_t>(ammo);
         w.pitch = static_cast<std::int32_t>(pitch);
         w.yaw = static_cast<std::int32_t>(yaw);
@@ -248,6 +254,17 @@ Result<MovementRecording> readMovementRecording(std::string_view text) {
             if (*count != static_cast<std::int64_t>(recording.ticks.size()))
                 return refuse(line, std::format("END counts {} ticks and there are {}", *count,
                                                 recording.ticks.size()));
+            // A W, P or G line belongs to the T row after it; one at the next
+            // tick has none, so the log was cut between the two.
+            const auto rows = static_cast<std::int64_t>(recording.ticks.size());
+            const auto awaits = [&](std::string_view lineKind, const auto& lines) -> Result<void> {
+                if (!lines.empty() && lines.back().tick == rows)
+                    return refuse(line, std::format("a {} line at tick {} has no T row", lineKind, rows));
+                return {};
+            };
+            for (const auto& waiting : {awaits("W", recording.weapon), awaits("P", recording.projectiles),
+                                        awaits("G", recording.target)})
+                if (!waiting) return std::unexpected(waiting.error());
             ended = true;
         } else {
             return refuse(line, std::format("unknown line kind '{}'", kind));

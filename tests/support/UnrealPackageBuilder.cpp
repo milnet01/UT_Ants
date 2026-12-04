@@ -1,6 +1,7 @@
 #include "support/UnrealPackageBuilder.h"
 
 #include <bit>
+#include <stdexcept>
 
 namespace uta::test {
 namespace {
@@ -120,7 +121,10 @@ std::vector<std::uint8_t> encodeArrayIndex(std::uint32_t value) {
                 static_cast<std::uint8_t>(value & 0xFFu)};
     }
     // Both marker bits set marks the four-byte form, leaving six value bits in
-    // the leading byte.
+    // the leading byte: 30 bits in all.
+    if (value >= 0x40000000u) {
+        throw std::out_of_range("encodeArrayIndex: the four-byte form holds 30 bits");
+    }
     return {static_cast<std::uint8_t>(0xC0u | ((value >> 24) & 0x3Fu)),
             static_cast<std::uint8_t>((value >> 16) & 0xFFu),
             static_cast<std::uint8_t>((value >> 8) & 0xFFu),
@@ -730,9 +734,10 @@ LevelExportWriter& LevelExportWriter::setTrailerFloat(float value) {
 }
 
 LevelExportWriter& LevelExportWriter::setTrailerIndex(int slot, std::int32_t value) {
-    if (slot >= 0 && slot < TRAILER_INDEX_COUNT) {
-        trailerIndices_[static_cast<std::size_t>(slot)] = value;
+    if (slot < 0 || slot >= TRAILER_INDEX_COUNT) {
+        throw std::out_of_range("setTrailerIndex: no such trailer slot");
     }
+    trailerIndices_[static_cast<std::size_t>(slot)] = value;
     return *this;
 }
 
@@ -842,6 +847,7 @@ ModelExportWriter& ModelExportWriter::setZoneCount(std::int32_t count) {
 }
 
 ModelExportWriter& ModelExportWriter::setZoneActor(std::int32_t zone, std::int32_t reference) {
+    if (zone < 0) throw std::out_of_range("setZoneActor: a negative zone");
     if (zoneActors_.size() <= static_cast<std::size_t>(zone)) zoneActors_.resize(static_cast<std::size_t>(zone) + 1, 0);
     zoneActors_[static_cast<std::size_t>(zone)] = reference;
     return *this;

@@ -82,7 +82,8 @@ inline double sine(std::int32_t angle, Trig trig) {
 
 inline double cosine(std::int32_t angle, Trig trig) {
     if (trig == Trig::Exact) return std::cos(angle * 2.0 * std::numbers::pi / 65536.0);
-    return sine(angle + 16384, Trig::Table);
+    // In unsigned, so the sum wraps as the engine's int does, not undefined.
+    return sine(static_cast<std::int32_t>(static_cast<std::uint32_t>(angle) + 16384u), Trig::Table);
 }
 
 struct Rotator {

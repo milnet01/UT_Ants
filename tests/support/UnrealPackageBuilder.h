@@ -36,7 +36,8 @@ namespace uta::test {
 /// Encode a property tag's array index, which is NOT a compact index: the
 /// marker bits lead and the value's high bits follow them, so this is the one
 /// place the format reads most-significant byte first (SS 4.8 step 5). Values
-/// below 0x80 take one byte, below 0x4000 two, and the rest four.
+/// below 0x80 take one byte, below 0x4000 two, and the rest four, up to
+/// 2^30 - 1; a larger value throws std::out_of_range.
 [[nodiscard]] std::vector<std::uint8_t> encodeArrayIndex(std::uint32_t value);
 
 /// View built bytes as the span upkg reads. Every test needs this, and
@@ -314,7 +315,8 @@ public:
     LevelExportWriter& setTrailerFloat(float value);
 
     /// One of the trailer's compact indices, by slot. On real content the
-    /// only non-null slot seen carries a `TextBuffer` object reference.
+    /// only non-null slot seen carries a `TextBuffer` object reference. A slot
+    /// outside 0 to TRAILER_INDEX_COUNT - 1 throws std::out_of_range.
     LevelExportWriter& setTrailerIndex(int slot, std::int32_t value);
 
     /// A byte appended after the trailer's own fields. The reader tolerates a
@@ -429,6 +431,7 @@ public:
     /// Zone records written; their fields are zero, save a zoneActor set below.
     ModelExportWriter& setZoneCount(std::int32_t count);
     /// Zone `zone`'s zoneActor, an object reference; null unless set -- UTA-0335.
+    /// A negative zone throws std::out_of_range.
     ModelExportWriter& setZoneActor(std::int32_t zone, std::int32_t reference);
     /// A leaf in `iZone`.
     ModelExportWriter& addLeaf(std::int32_t iZone);
