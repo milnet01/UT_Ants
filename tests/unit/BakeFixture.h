@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -513,5 +514,29 @@ private:
 };
 
 [[nodiscard]] std::vector<std::byte> asByteVector(const std::vector<std::uint8_t>& bytes);
+
+/// Sets an environment variable for one test and restores it.
+class EnvScope {
+public:
+    EnvScope(const char* name, const std::string& value) : name_(name) {
+        if (const char* previous = std::getenv(name)) previous_ = previous;
+        set(value.c_str());
+    }
+    ~EnvScope() { set(previous_ ? previous_->c_str() : nullptr); }
+    EnvScope(const EnvScope&) = delete;
+    EnvScope& operator=(const EnvScope&) = delete;
+
+private:
+    void set(const char* value) {
+#ifdef _WIN32
+        _putenv_s(name_, value ? value : "");
+#else
+        if (value) ::setenv(name_, value, 1);
+        else ::unsetenv(name_);
+#endif
+    }
+    const char* name_;
+    std::optional<std::string> previous_;
+};
 
 } // namespace uta::test::bake

@@ -33,6 +33,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+using uta::test::bake::EnvScope;
 using uta::test::bake::picture;
 using uta::test::bake::standardFixture;
 using uta::test::bake::TextureSpec;
@@ -100,6 +101,10 @@ bool says(const std::string& json, std::string_view fragment) {
 
 struct Install {
     TempDir dir;
+    // The player's data folder, inside this case's own on either platform:
+    // no recipe or replacement of the developer's reaches a bake.
+    EnvScope xdgData{"XDG_DATA_HOME", uta::fs::utf8(dir.path() / "data")};
+    EnvScope appData{"APPDATA", uta::fs::utf8(dir.path() / "appdata")};
     fs::path install;
     fs::path map;
     fs::path out;

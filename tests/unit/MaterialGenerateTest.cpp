@@ -703,18 +703,20 @@ TEST_CASE("UTA-0246: a texture not a power of two a side is stretched to the nex
 }
 
 TEST_CASE("UTA-0246: stretching keeps the picture's order and wraps at its edges", "[umat][generate]") {
-    // Rows 0..2 dark, light, dark: stretched 3 -> 4, the middle stays the
-    // lightest and the ends, which wrap onto each other, the darkest.
+    // Rows 0, 80 and 160, stretched 3 -> 4. Output row 0 sits an eighth of a
+    // row before row 0, so it takes an eighth of row 2 across the wrap; row 3
+    // an eighth of row 0. Clamped edges would give 0 and 160 instead.
     const auto rows = rgbaOf(1, 3, [](std::uint32_t, std::uint32_t y, std::uint8_t) {
-        return static_cast<std::uint8_t>(y == 1 ? 200 : 0);
+        return static_cast<std::uint8_t>(y * 80);
     });
     const auto resized = uta::umat::toPowerOfTwo(rows);
     REQUIRE(resized.has_value());
     REQUIRE(resized->height == 4);
     const auto at = [&](std::uint32_t y) { return std::to_integer<int>(resized->pixels[y * 4]); };
-    CHECK(at(1) > at(0));
-    CHECK(at(2) > at(3));
-    CHECK(at(1) + at(2) > at(0) + at(3));
+    CHECK(at(0) == 20);
+    CHECK(at(1) == 50);
+    CHECK(at(2) == 110);
+    CHECK(at(3) == 140);
 }
 
 TEST_CASE("UTA-0246: a power-of-two picture is returned byte for byte", "[umat][generate]") {

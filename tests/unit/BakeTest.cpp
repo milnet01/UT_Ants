@@ -859,10 +859,12 @@ TEST_CASE("a map with no Level or no Model of its own is refused and named", "[u
         CHECK(refusedWith(MapBuilder(map).setLevelCount(2)).find("2 Level") != std::string::npos);
     }
     SECTION("a level naming no Model") {
-        refusedWith(MapBuilder(map).setModelTarget(MapBuilder::ModelTarget::Null));
+        CHECK(refusedWith(MapBuilder(map).setModelTarget(MapBuilder::ModelTarget::Null)).find("names no Model")
+              != std::string::npos);
     }
     SECTION("a level naming an export that is not a Model") {
-        refusedWith(MapBuilder(map).setModelTarget(MapBuilder::ModelTarget::NotAModel));
+        CHECK(refusedWith(MapBuilder(map).setModelTarget(MapBuilder::ModelTarget::NotAModel)).find("not Model")
+              != std::string::npos);
     }
 }
 

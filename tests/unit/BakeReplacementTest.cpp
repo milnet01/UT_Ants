@@ -163,6 +163,7 @@ TEST_CASE("UTA-0181: a bad replacement leaves the original", "[ubake][replacemen
     const TempDir dir;
     const fs::path folder = dir.path() / "replacements";
     const auto original = albedoOf(baked(dir.path(), {}), FLOOR);
+    REQUIRE(original.has_value());
     const fs::path bad = folder / "dm-fixture" / "floor.png";
     std::vector<std::byte> png = solidPng(8, 8, {255, 0, 0, 255});
     png.resize(png.size() / 2);
@@ -170,7 +171,11 @@ TEST_CASE("UTA-0181: a bad replacement leaves the original", "[ubake][replacemen
     const BakeResult result = baked(dir.path(), folder);
     REQUIRE(result.skippedReplacements.size() == 1);
     CHECK(result.skippedReplacements.front().file == bad);
-    CHECK(albedoOf(result, FLOOR)->r == original->r);
+    const auto kept = albedoOf(result, FLOOR);
+    REQUIRE(kept.has_value());
+    CHECK(kept->r == original->r);
+    CHECK(kept->g == original->g);
+    CHECK(kept->b == original->b);
 }
 
 TEST_CASE("UTA-0181: two files for one texture use neither", "[ubake][replacement]") {
@@ -188,34 +193,6 @@ TEST_CASE("UTA-0181: two files for one texture use neither", "[ubake][replacemen
     CHECK_FALSE(isRed(*albedoOf(result, FLOOR)));
     CHECK(albedoOf(result, FLOOR)->b < 0.99);
 }
-
-namespace {
-
-/// Sets an environment variable for one test and restores it.
-class EnvScope {
-public:
-    EnvScope(const char* name, const std::string& value) : name_(name) {
-        if (const char* previous = std::getenv(name)) previous_ = previous;
-        set(value.c_str());
-    }
-    ~EnvScope() { set(previous_ ? previous_->c_str() : nullptr); }
-    EnvScope(const EnvScope&) = delete;
-    EnvScope& operator=(const EnvScope&) = delete;
-
-private:
-    void set(const char* value) {
-#ifdef _WIN32
-        _putenv_s(name_, value ? value : "");
-#else
-        if (value) ::setenv(name_, value, 1);
-        else ::unsetenv(name_);
-#endif
-    }
-    const char* name_;
-    std::optional<std::string> previous_;
-};
-
-} // namespace
 
 TEST_CASE("UTA-0181: the bake looks in no folder by itself", "[ubake][replacement]") {
     // INV-7. The player's data directory, wherever this platform puts it,

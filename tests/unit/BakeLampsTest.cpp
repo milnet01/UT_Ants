@@ -115,10 +115,11 @@ Room room(bool farLightFirst = false, bool decorations = false) {
         map.addActorOfClass("ActorPkg", "Lamp",
                             {vectorProperty("Location", 160.0F, 160.0F, 96.0F), boolProperty("bStatic", true),
                              byteProperty("LightRadius", 16)});
-    // Actor `first`: the light.
+    // Actor `first`: the light, half saturated, so its light and bounce
+    // reach every channel.
     map.addActorOfClass("ActorPkg", "Lamp",
                         {vectorProperty("Location", 32.0F, 32.0F, 96.0F), boolProperty("bStatic", true),
-                         byteProperty("LightRadius", 16)});
+                         byteProperty("LightRadius", 16), byteProperty("LightSaturation", 128)});
     // Actors 1 to 3: the brushes.
     map.addActor("Brush1", brushClass);
     map.addActor("Brush2", brushClass);
@@ -352,6 +353,26 @@ TEST_CASE("UTA-0341 INV-10: a recipe lamp draws its mesh fitting", "[ubake][lamp
         CHECK(meshed.bundle.props->vertices[i].position == plain.bundle.props->vertices[i].position);
 }
 
+namespace {
+
+/// GEOM, FLAM, LITE and MOVR as written, so a comparison sees every field of
+/// every record and not only how many there are (BakeSunTest's unsunned).
+std::vector<std::byte> mapsOwn(const ubundle::Bundle& bundle) {
+    ubundle::Bundle part;
+    part.header = bundle.header;
+    part.materials = bundle.materials; // FLAM names its records
+    part.geometry = bundle.geometry;
+    part.zones = bundle.zones;
+    part.flames = bundle.flames;
+    part.lights = bundle.lights;
+    part.movers = bundle.movers;
+    auto written = ubundle::write(part);
+    if (!written.has_value()) FAIL("the map's own sections did not write: " << written.error().message());
+    return *written;
+}
+
+} // namespace
+
 TEST_CASE("UTA-0256 INV-6: the map's own bake is untouched by a lamp", "[ubake][lamp]") {
     const Room fixture = room();
     const Recipe recipe = recipeWith({quarterLamp()});
@@ -359,11 +380,9 @@ TEST_CASE("UTA-0256 INV-6: the map's own bake is untouched by a lamp", "[ubake][
     const BakeResult without = bakedOk(fixture, nullptr);
 
     CHECK_FALSE(without.bundle.lamps.has_value());
-    // GEOM and FLAM: the fitting's originals stay, nothing is added.
-    CHECK(with.bundle.geometry->vertices.size() == without.bundle.geometry->vertices.size());
-    CHECK(with.bundle.geometry->indices == without.bundle.geometry->indices);
-    CHECK(with.bundle.flames->size() == without.bundle.flames->size());
-    CHECK(with.bundle.lights->size() == without.bundle.lights->size());
+    // GEOM, FLAM, LITE and MOVR: the fitting's originals stay as they were,
+    // and nothing is added.
+    CHECK(mapsOwn(with.bundle) == mapsOwn(without.bundle));
     REQUIRE(with.bundle.occlusion.has_value());
     CHECK(with.bundle.occlusion->texels == without.bundle.occlusion->texels);
 
@@ -399,9 +418,7 @@ TEST_CASE("UTA-0256 INV-7: off leaves a lamp's bundle as a bake without it", "[u
     ubundle::applyAddedLamps(with.bundle, false);
 
     CHECK_FALSE(with.bundle.lamps.has_value());
-    CHECK(with.bundle.lights->size() == without.bundle.lights->size());
-    CHECK(with.bundle.flames->size() == without.bundle.flames->size());
-    CHECK(with.bundle.movers->size() == without.bundle.movers->size());
+    CHECK(mapsOwn(with.bundle) == mapsOwn(without.bundle));
     CHECK(with.bundle.lightProbes->added.empty());
     for (std::size_t p = 0; p < with.bundle.lightProbes->probes.size(); ++p)
         CHECK(with.bundle.lightProbes->probes[p].cube == without.bundle.lightProbes->probes[p].cube);
@@ -419,6 +436,14 @@ TEST_CASE("UTA-0256 INV-7: on folds a lamp into what the renderer draws", "[ubak
     const std::size_t lite = with.bundle.lights->size();
     const std::size_t flames = with.bundle.flames->size();
     const std::size_t movers = with.bundle.movers->size();
+    // The lamp's bounce lights every channel, so each channel's sum below is
+    // graded and not only red's.
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        CAPTURE(channel);
+        CHECK(std::ranges::any_of(added, [channel](const auto& cube) {
+            return std::ranges::any_of(cube, [channel](const auto& face) { return face[channel] > 0; });
+        }));
+    }
     ubundle::applyAddedLamps(with.bundle, true);
 
     CHECK_FALSE(with.bundle.lamps.has_value());
@@ -431,7 +456,9 @@ TEST_CASE("UTA-0256 INV-7: on folds a lamp into what the renderer draws", "[ubak
     CHECK(with.bundle.lightProbes->added.empty());
     for (std::size_t p = 0; p < before.size(); ++p)
         for (std::size_t face = 0; face < 6; ++face)
-            CHECK(with.bundle.lightProbes->probes[p].cube[face][0] == before[p].cube[face][0] + added[p][face][0]);
+            for (std::size_t channel = 0; channel < 3; ++channel)
+                CHECK(with.bundle.lightProbes->probes[p].cube[face][channel]
+                      == before[p].cube[face][channel] + added[p][face][channel]);
 }
 
 // UTA-0256 INV-11 and INV-12: the map's own lights switched off --
