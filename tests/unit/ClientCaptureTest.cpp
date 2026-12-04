@@ -225,9 +225,14 @@ TEST_CASE("writeCapture refuses a map name that would escape the captures direct
     // A map name reaches the viewer from a file on disk, so this is the trust
     // boundary core/FileSystem.h's resolveUnder exists for.
     info.map = "../escaped";
+    // Rooted one level down, so a folder that escaped would land in dir.
     const auto folder =
-        writeCapture(dir.path(), info, solidImage(4, 3, 0), solidImage(4, 3, 0), WHEN);
+        writeCapture(dir.path() / "captures", info, solidImage(4, 3, 0), solidImage(4, 3, 0), WHEN);
     CHECK_FALSE(folder.has_value());
+    for (const auto& entry : stdfs::directory_iterator(dir.path())) {
+        INFO(entry.path().string());
+        CHECK(entry.path().filename() == "captures");
+    }
 }
 
 TEST_CASE("writeCapture says when the captures directory cannot be made", "[client][capture]") {

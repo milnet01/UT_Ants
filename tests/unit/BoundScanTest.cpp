@@ -18,6 +18,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <sstream>
@@ -144,13 +145,22 @@ TEST_CASE("A node the root does not reach is not scanned", "[ut-bound-scan]") {
     CHECK(scanModel(model, 2).findings.empty());
 }
 
-TEST_CASE("Indices outside their tables are read as absent", "[ut-bound-scan]") {
+// One bad index a case, so each table's guard is graded on its own. Without
+// one, the scan reads past a table: run these under the address sanitizer.
+TEST_CASE("A render bound index outside its table is read as absent", "[ut-bound-scan]") {
     auto model = rootOverSquare(Link::Front, boxTo(50));
     model.nodes[0].iRenderBound = 7;
-    model.nodes[1].iVertPool = 2; // two of four vertices past the pool
     CHECK(scanModel(model, 2).findings.empty());
     model.nodes[0].iRenderBound = 0;
     CHECK(scanModel(model, 2).findings.size() == 1);
+}
+
+TEST_CASE("Vertices outside the pool are read as absent", "[ut-bound-scan]") {
+    auto model = rootOverSquare(Link::Front, boxTo(50));
+    model.nodes[1].iVertPool = 2; // two of four vertices past the pool still draw
+    CHECK(scanModel(model, 2).findings.size() == 1);
+    model.nodes[1].iVertPool = 4; // all four past it draw nothing
+    CHECK(scanModel(model, 2).findings.empty());
 }
 
 namespace {
@@ -198,6 +208,7 @@ TEST_CASE("A map that cannot be read is one refused line", "[ut-bound-scan]") {
     CHECK(result.out.starts_with(R"({"kind":"refused","map":"DM-Missing.unr","reason":)"));
     CHECK(result.out.find("md5") == std::string::npos);
     CHECK(result.out.ends_with("}\n"));
+    CHECK(std::ranges::count(result.out, '\n') == 1);
 }
 
 TEST_CASE("UTA-0553: a box with a coordinate that is not finite is invalid, never clean", "[ut-bound-scan]") {

@@ -16,13 +16,16 @@
 #include "BakeFixture.h"
 
 #include "ut-ants/Capture.h"
+#include "ut-ants/Png.h"
 #include "ut-shot/Cli.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <chrono>
 #include <clocale>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -53,12 +56,22 @@ Parsed parse(const std::vector<std::string>& args) {
 }
 
 /// A capture folder written by the real writer, so the reader is graded
-/// against what F12 actually produces.
-fs::path writeCaptureFolder(const fs::path& under, const uta::client::CaptureInfo& info) {
-    fs::create_directories(under);
-    std::ofstream(under / "details.txt") << uta::client::captureDetails(info);
-    std::ofstream(under / "camera.txt") << info.cameraLine << "\n";
-    return under;
+/// against what F12 actually produces. The folder is made under `captures`.
+fs::path writeCaptureFolder(const fs::path& captures, const uta::client::CaptureInfo& info) {
+    const std::vector<std::byte> image(static_cast<std::size_t>(info.renderWidth) *
+                                       static_cast<std::size_t>(info.renderHeight) *
+                                       uta::client::PNG_BYTES_PER_PIXEL);
+    const auto folder =
+        uta::client::writeCapture(captures, info, image, image, std::chrono::system_clock::now());
+    REQUIRE(folder.has_value());
+    return *folder;
+}
+
+std::string readWhole(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::ostringstream text;
+    text << in.rdbuf();
+    return text.str();
 }
 
 uta::client::CaptureInfo sampleInfo() {
@@ -202,6 +215,8 @@ TEST_CASE("UTA-0199: a capture folder's own fields are read back off the writer'
     CHECK(parsed.options->prefix == "out");
     REQUIRE(parsed.options->cameraFile.has_value());
     CHECK(fs::path(*parsed.options->cameraFile) == folder / "camera.txt");
+    // The file named is the writer's, holding the camera.
+    CHECK(readWhole(*parsed.options->cameraFile) == sampleInfo().cameraLine + "\n");
 }
 
 TEST_CASE("UTA-0199: an explicit option beats the capture so a view redraws at another tier", "[shot]") {

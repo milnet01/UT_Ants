@@ -1175,12 +1175,12 @@ TEST_CASE("UTA-0206: --install finds a class that lives in a texture package", "
 
     const Run system = run({"--system", (dir.path() / "System").string(), mapPath.string()});
     REQUIRE(system.code == 0);
-    CHECK(system.out.find("\"chainsUnresolved\": 1") != std::string::npos);
+    CHECK(integerOf(member(packagesOf(system.out).at(0), "level"), "chainsUnresolved") == 1);
 
     const Run install = run({"--install", dir.path().string(), mapPath.string()});
     INFO(install.err);
     REQUIRE(install.code == 0);
-    CHECK(install.out.find("\"chainsUnresolved\": 0") != std::string::npos);
+    CHECK(integerOf(member(packagesOf(install.out).at(0), "level"), "chainsUnresolved") == 0);
 }
 
 TEST_CASE("UTA-0206: a class the map names under UnrealI is found in UnrealShare", "[dump]") {

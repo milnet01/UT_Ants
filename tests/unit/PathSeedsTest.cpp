@@ -470,9 +470,14 @@ TEST_CASE("UTA-0372: a census map is found under another case, as a package is",
     const fs::path out = dir.path() / "out";
 
     const Run result = run({"--install", install.string(), "--census", census.string(), "--out", out.string()});
-    INFO(result.out << result.err);
-    CHECK(result.out.find("\"map\": \"MH-OMG-Alita\"") != std::string::npos);
-    CHECK(result.out.find("no file in Maps/") == std::string::npos);
+    INFO(result.err);
+    // Refused for what its bytes hold -- the signature is "not " -- so the
+    // folded file is the one that was read.
+    CHECK(result.out
+          == "{\"schema\": 1, \"maps\": [\n"
+             "  {\"map\": \"MH-OMG-Alita\", \"status\": \"refused\", \"why\": \"not an Unreal package: "
+             "signature is 0x20746F6E, expected 0x9E2A83C1\"}\n"
+             "]}\n");
 }
 
 TEST_CASE("UTA-0137: a skipped map names files elsewhere and near names and reads neither",
@@ -671,7 +676,9 @@ TEST_CASE("INV-13: the fallback goal is keyed on a point that touches the exit",
     REQUIRE(bridge.has_value());
     // The chain stops at the part that reaches the touching point, as INV-7 has
     // it. Keying on the nearest point, testing the touch in 3D, or dropping the
-    // fallback each puts a node beyond node 2's spot.
+    // fallback each puts a node beyond node 2's spot. An empty chain would pass
+    // the loop below untested.
+    REQUIRE_FALSE(proposal.nodes.empty());
     for (const Vec3& node : proposal.nodes) {
         INFO("node at x " << node.x << ", bridge spot at x " << graph.spots[*bridge].centre.x);
         CHECK(node.x <= graph.spots[*bridge].centre.x);

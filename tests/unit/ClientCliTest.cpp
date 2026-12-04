@@ -162,10 +162,23 @@ TEST_CASE("UTA-0190: --notes names the file a pose line goes to", "[client]") {
     CHECK_FALSE(parse({"--notes", "a.txt", "--notes", "b.txt", "/games/UT", "map.utab"}).options.has_value());
 }
 
+TEST_CASE("UTA-0191: --baker-version records the baker for the bundle", "[client]") {
+    const Parsed parsed = parse({"--baker-version", "r88", "/games/UT", "map.utab"});
+    REQUIRE(parsed.options.has_value());
+    CHECK(parsed.options->bakerVersion == "r88");
+    CHECK(parse({"/games/UT", "map.utab"}).options->bakerVersion.empty());
+}
+
 TEST_CASE("UTA-0372: an empty --baker-version is refused, so a second is seen", "[client]") {
-    CHECK_FALSE(parse({"--baker-version", "", "/games/UT", "map.utab"}).options.has_value());
-    CHECK_FALSE(parse({"--baker-version", "", "--baker-version", "r1", "/games/UT", "map.utab"}).options.has_value());
-    CHECK_FALSE(parse({"--baker-version", "", "/games/UT"}).options.has_value()); // the launcher refuses it
+    const char* const needsValue = "ut-ants: --baker-version needs a value\n";
+    CHECK(parse({"--baker-version", "", "/games/UT", "map.utab"}).err == needsValue);
+    CHECK(parse({"--baker-version", "", "--baker-version", "r1", "/games/UT", "map.utab"}).err == needsValue);
+    CHECK(parse({"--baker-version", "r1", "--baker-version", "r2", "/games/UT", "map.utab"}).err
+          == "ut-ants: --baker-version is given twice\n");
+    // The launcher refuses it, and for its own reason.
+    const Parsed launcher = parse({"--baker-version", "r1", "/games/UT"});
+    CHECK_FALSE(launcher.options.has_value());
+    CHECK(launcher.err == "ut-ants: --baker-version needs a bundle; it describes the one being opened\n");
 }
 
 TEST_CASE("UTA-0067: --commands names one script, and needs a bundle", "[client]") {
