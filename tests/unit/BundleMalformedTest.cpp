@@ -235,12 +235,13 @@ std::vector<std::byte> validFile() {
     return file({{"ROOM", roomPayload({})}, {"NAVG", navPayload({})}, {"WIRG", wiringPayload({})}});
 }
 
-/// `read` refused, with the code the failure table gives.
-void refused(const std::vector<std::byte>& bytes,
-             ErrorCode code = ErrorCode::MalformedData) {
+/// `read` refused with MalformedData, and for the reason `says` names: a
+/// case refused by some other rule than the one it is about fails.
+void refused(const std::vector<std::byte>& bytes, std::string_view says) {
     const auto result = read(bytes);
     REQUIRE_FALSE(result.has_value());
-    CHECK(result.error().code() == code);
+    CHECK(result.error().code() == ErrorCode::MalformedData);
+    CHECK(result.error().message().find(says) != std::string_view::npos);
 }
 
 } // namespace
@@ -285,7 +286,7 @@ TEST_CASE("a payload that runs out mid-element is refused inside its own section
     SECTION("a vector count larger than the bytes left in its section") {
         Bytes payload;
         payload.u32(4); // four rooms, and nothing after this
-        refused(file({{"ROOM", payload}}));
+        refused(file({{"ROOM", payload}}), "a count of 4 rooms exceeds");
     }
 
     SECTION("a string length larger than the bytes left in its section") {
@@ -301,17 +302,22 @@ TEST_CASE("a payload that runs out mid-element is refused inside its own section
         payload.u32(0);
         payload.u32(0);
         payload.u32(0);
-        refused(file({{"NAVG", payload}}));
+        refused(file({{"NAVG", payload}}), "ran out of bytes reading a byte run");
     }
 
     SECTION("a nested ring count larger than its section") {
+        // Padded past a Room's twenty-byte minimum, or the room count is
+        // refused first and the holes count is never read -- measured: the
+        // unpadded first draft was refused for its room count.
         Bytes payload;
         payload.u32(1); // one room
         payload.u32(2); // zoneIndex
         payload.u32(1); // one footprint
         payload.u32(0); // outer: empty
-        payload.u32(9); // nine holes, with no bytes for them
-        refused(file({{"ROOM", payload}}));
+        payload.u32(9); // nine holes, with room for two
+        payload.u32(0);
+        payload.u32(0);
+        refused(file({{"ROOM", payload}}), "a count of 9 holes exceeds");
     }
 }
 
@@ -326,7 +332,7 @@ TEST_CASE("a count is never allowed to size an allocation before it is checked",
         payload.u32(0xFFFFFFFFU);
         payload.u32(0); // a few bytes of section left, and nowhere near enough
         payload.u32(0);
-        refused(file({{"ROOM", payload}}));
+        refused(file({{"ROOM", payload}}), "a count of 4294967295 rooms exceeds");
     }
 
     SECTION("a count whose product with the element size wraps small") {
@@ -338,7 +344,7 @@ TEST_CASE("a count is never allowed to size an allocation before it is checked",
         payload.u32(0xCCCCCCCDU);
         payload.u32(0); // eight bytes remain: 8 / 20 is 0, so the count fails
         payload.u32(0);
-        refused(file({{"ROOM", payload}}));
+        refused(file({{"ROOM", payload}}), "a count of 3435973837 rooms exceeds");
     }
 }
 
@@ -353,11 +359,11 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         // The payload is a VALID WIRG one, so the id is the only thing wrong
         // with this file. A short payload would be rejected for running out
         // of bytes whether the id was checked or not.
-        refused(file({{"XXXX", wiringPayload({})}}));
+        refused(file({{"XXXX", wiringPayload({})}}), "a section id is not defined");
     }
 
     SECTION("the same id twice") {
-        refused(file({{"NAVG", navPayload({})}, {"NAVG", navPayload({})}}));
+        refused(file({{"NAVG", navPayload({})}, {"NAVG", navPayload({})}}), "a section id appears twice");
     }
 
     SECTION("descriptors not in ascending offset order") {
@@ -402,7 +408,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
 
         out.append(room);
         out.append(nav);
-        refused(out.data());
+        refused(out.data(), "not in ascending offset order");
     }
 
     SECTION("a section reaching past the end of the file") {
@@ -410,7 +416,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         // The first descriptor's `size` is eight bytes at offset 16 + 12.
         bytes[16 + 12] = static_cast<std::byte>(0xFF);
         bytes[16 + 13] = static_cast<std::byte>(0xFF);
-        refused(bytes);
+        refused(bytes, "byte range lies outside the file");
     }
 
     SECTION("a gap between two sections") {
@@ -434,7 +440,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         out.u8(0);
         out.u32(0); // the gap
         out.append(room);
-        refused(out.data());
+        refused(out.data(), "do not tile the file");
     }
 
     SECTION("bytes trailing the last section") {
@@ -442,7 +448,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         // slack -- SS 4.4 makes the sections tile the file exactly.
         std::vector<std::byte> bytes = validFile();
         bytes.push_back(std::byte{0});
-        refused(bytes);
+        refused(bytes, "bytes trail the last section");
     }
 
     SECTION("two sections whose ranges overlap") {
@@ -474,7 +480,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
 
         out.append(room);
         out.append(nav);
-        refused(out.data());
+        refused(out.data(), "do not tile the file");
     }
 
     SECTION("two sections declaring the same offset") {
@@ -511,7 +517,7 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         out.u8(0);
 
         for (int i = 0; i < 32; ++i) out.u8(0);
-        refused(out.data());
+        refused(out.data(), "do not tile the file");
     }
 
     SECTION("a section count that overruns the file") {
@@ -524,13 +530,13 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         // 24 * 0xAAAAAAAB wraps to 8 in 32 bits, so a multiplying bound
         // passes this on a file of any size and then walks 2 863 311 531
         // descriptors. SS 4.4 is written as a division for exactly this.
-        refused(bytes);
+        refused(bytes, "the section count overruns the file");
     }
 
     SECTION("a section ending with bytes unread") {
         Bytes payload = navPayload({});
         payload.u32(0); // four bytes the layout does not account for
-        refused(file({{"NAVG", payload}}));
+        refused(file({{"NAVG", payload}}), "a section ends with bytes unread");
     }
 }
 
@@ -546,13 +552,13 @@ TEST_CASE("a ROOM section that decodes cleanly must still satisfy its own rules"
         // reports on a rule it did not mean to test.
         RoomParts parts;
         parts.roomForZone = {NO_ROOM, 7, 0};
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a roomForZone entry names no room");
     }
 
     SECTION("a non-empty roomForZone whose index 0 is not NO_ROOM") {
         RoomParts parts;
         parts.roomForZone = {0, NO_ROOM, 0};
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: roomForZone[0] is not NO_ROOM");
     }
 
     SECTION("an empty roomForZone with no rooms is NOT an error") {
@@ -579,19 +585,19 @@ TEST_CASE("a ROOM section that decodes cleanly must still satisfy its own rules"
         // session reading the case as proof of it.
         RoomParts parts;
         parts.zoneIndex = 0;
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a room names zone 0");
     }
 
     SECTION("a room whose zoneIndex is outside roomForZone") {
         RoomParts parts;
         parts.zoneIndex = 9;
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a room's zoneIndex is outside roomForZone");
     }
 
     SECTION("roomForZone and rooms disagreeing about who owns a zone") {
         RoomParts parts;
         parts.roomForZone = {NO_ROOM, 0, NO_ROOM}; // room 0 says zone 2
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: roomForZone and rooms disagree");
     }
 
     SECTION("two rooms naming one zone") {
@@ -599,7 +605,7 @@ TEST_CASE("a ROOM section that decodes cleanly must still satisfy its own rules"
         // would have to be the single value roomForZone holds for that zone.
         RoomParts parts;
         parts.roomCount = 2;
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: roomForZone and rooms disagree");
     }
 
     SECTION("a room with no floors") {
@@ -619,45 +625,45 @@ TEST_CASE("a ROOM section that decodes cleanly must still satisfy its own rules"
         payload.u32(0);
         payload.u32(0); // nodes
         payload.u32(0); // leafZone
-        refused(file({{"ROOM", payload}}));
+        refused(file({{"ROOM", payload}}), "ROOM: a room's floors is empty");
     }
 
     SECTION("a room naming a floor band that does not exist") {
         RoomParts parts;
         parts.floor = 5;
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a room names a floor band that does not exist");
     }
 
     SECTION("bands out of ascending order") {
         RoomParts parts;
         parts.bands = {128.0F, -64.0F};
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: bands are not in ascending order");
     }
 
     SECTION("a leafZone entry outside roomForZone") {
         RoomParts parts;
         parts.leafZone = {2, 99};
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a leafZone entry is outside roomForZone");
     }
 
     SECTION("a node child index out of range") {
         RoomParts parts;
         parts.iFront = 4; // one node exists
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a node's child index is out of range");
 
         RoomParts back;
         back.iBack = 4;
-        refused(file({{"ROOM", roomPayload(back)}}));
+        refused(file({{"ROOM", roomPayload(back)}}), "ROOM: a node's child index is out of range");
     }
 
     SECTION("a node leaf index out of range") {
         RoomParts parts;
         parts.iLeaf0 = 9; // two leafZone entries exist
-        refused(file({{"ROOM", roomPayload(parts)}}));
+        refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a node's leaf index is out of range");
 
         RoomParts front;
         front.iLeaf1 = 9;
-        refused(file({{"ROOM", roomPayload(front)}}));
+        refused(file({{"ROOM", roomPayload(front)}}), "ROOM: a node's leaf index is out of range");
     }
 
     SECTION("an out-of-range iZone byte is NOT refused") {
@@ -699,13 +705,13 @@ TEST_CASE("a NAVG section that decodes cleanly must still satisfy its own rules"
         // ANOTHER actor's edges rather than fail.
         NavParts parts;
         parts.exportIndices = {17, 3};
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: nodes are not in strictly ascending exportIndex order");
     }
 
     SECTION("two nodes sharing an exportIndex") {
         NavParts parts;
         parts.exportIndices = {3, 3};
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: nodes are not in strictly ascending exportIndex order");
     }
 
     SECTION("a node run reaching past the edge table") {
@@ -716,27 +722,27 @@ TEST_CASE("a NAVG section that decodes cleanly must still satisfy its own rules"
         // be blamed for later.
         NavParts parts;
         parts.edgeCount1 = 9;
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: a node's edge run reaches past the edge table");
     }
 
     SECTION("a run whose start alone is past the edge table") {
         NavParts parts;
         parts.firstEdge1 = 0xFFFFFFF0U;
         parts.edgeCount1 = 0;
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: a node's edge run reaches past the edge table");
     }
 
     SECTION("an edge in a node's run not naming that node") {
         NavParts parts;
         parts.edgeFrom = {1, 1}; // node 0's run holds an edge whose from is 1
         parts.edgeTo = {0, 0};
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: an edge in a node's run does not name that node");
     }
 
     SECTION("an edge endpoint naming no node") {
         NavParts parts;
         parts.edgeTo = {9, 0};
-        refused(file({{"NAVG", navPayload(parts)}}));
+        refused(file({{"NAVG", navPayload(parts)}}), "NAVG: an edge endpoint names no node");
     }
 }
 
@@ -746,13 +752,13 @@ TEST_CASE("a WIRG section that decodes cleanly must still satisfy its own rules"
     SECTION("nodes not in strictly ascending exportIndex order") {
         WiringParts parts;
         parts.exportIndices = {13, 5};
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: nodes are not in strictly ascending exportIndex order");
     }
 
     SECTION("an outgoing run reaching past the edge table") {
         WiringParts parts;
         parts.runs[1][1] = 9;
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: a node's outgoing run reaches past the edge table");
     }
 
     SECTION("an edge in an outgoing run not naming that node") {
@@ -765,13 +771,13 @@ TEST_CASE("a WIRG section that decodes cleanly must still satisfy its own rules"
         parts.edgeFrom = {1, 0};
         parts.edgeTo = {0, 1};
         parts.incomingOrder = {0, 1};
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: an edge in a node's outgoing run does not name that node");
     }
 
     SECTION("an incoming run reaching past the incoming table") {
         WiringParts parts;
         parts.runs[0][3] = 9;
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: a node's incoming run reaches past the incoming table");
     }
 
     SECTION("an edge in an incoming run not naming that node") {
@@ -779,13 +785,16 @@ TEST_CASE("a WIRG section that decodes cleanly must still satisfy its own rules"
         // in the wrong node's run without changing any other field.
         WiringParts parts;
         parts.incomingOrder = {0, 1};
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: an edge in a node's incoming run does not name that node");
     }
 
     SECTION("an edge endpoint naming no node") {
+        // Edge 0 now runs 0 -> 9 and sits in node 1's incoming run, so that
+        // run is emptied: otherwise the incoming-run rule refuses it first.
         WiringParts parts;
         parts.edgeTo = {9, 0};
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        parts.runs[1][3] = 0;
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: an edge endpoint names no node");
     }
 
     SECTION("incoming and edges holding different numbers of edges") {
@@ -799,12 +808,12 @@ TEST_CASE("a WIRG section that decodes cleanly must still satisfy its own rules"
         parts.incomingOrder = {1};
         parts.runs[1][2] = 0;
         parts.runs[1][3] = 0;
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: incoming and edges hold different numbers of edges");
     }
 
     SECTION("a dangling event naming no node") {
         WiringParts parts;
         parts.danglingFrom = 9;
-        refused(file({{"WIRG", wiringPayload(parts)}}));
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: a dangling event names no node");
     }
 }

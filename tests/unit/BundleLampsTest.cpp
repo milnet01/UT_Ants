@@ -134,6 +134,33 @@ void putLight(Bytes& out, const Light& light) {
     out.f32(light.levelBrightness);
 }
 
+/// Every field of a light, so a field the reader drops or transposes shows.
+void sameLight(const Light& got, const Light& want) {
+    CHECK(got.exportIndex == want.exportIndex);
+    CHECK(got.location == want.location);
+    CHECK(got.rotation == want.rotation);
+    CHECK(got.type == want.type);
+    CHECK(got.effect == want.effect);
+    CHECK(got.brightness == want.brightness);
+    CHECK(got.hue == want.hue);
+    CHECK(got.saturation == want.saturation);
+    CHECK(got.radius == want.radius);
+    CHECK(got.period == want.period);
+    CHECK(got.phase == want.phase);
+    CHECK(got.cone == want.cone);
+    CHECK(got.volumeBrightness == want.volumeBrightness);
+    CHECK(got.volumeRadius == want.volumeRadius);
+    CHECK(got.volumeFog == want.volumeFog);
+    CHECK(got.specialLit == want.specialLit);
+    CHECK(got.actorShadows == want.actorShadows);
+    CHECK(got.corona == want.corona);
+    CHECK(got.lensFlare == want.lensFlare);
+    CHECK(got.strip == want.strip);
+    CHECK(got.stripFrom == want.stripFrom);
+    CHECK(got.stripTo == want.stripTo);
+    CHECK(got.levelBrightness == want.levelBrightness);
+}
+
 void putShape(Bytes& out, const Geometry& shape) {
     out.u32(static_cast<std::uint32_t>(shape.vertices.size()));
     for (const GeometryVertex& vertex : shape.vertices) {
@@ -212,27 +239,42 @@ Bundle bundleWith(std::vector<AddedLamp> lamps) {
     return bundle;
 }
 
+/// One refusal: its name, the text of the rule that must refuse it, and the
+/// change to a good lamp. Every rule's message starts "LAMP: lamp 1", so
+/// `says` is the rest of it too.
+struct Bad {
+    std::string_view name;
+    std::string_view says;
+    std::function<void(AddedLamp&)> spoil;
+};
+
 /// SS 4.2's and SS 4.7's refusals of a lamp, one each, as a change to a good
 /// one. A lamp with no fitting is no longer one of them (SS 4.7).
-const std::vector<std::pair<std::string_view, std::function<void(AddedLamp&)>>> BAD = {
-    {"a restoring record with a shape", [](AddedLamp& lamp) {
+const std::vector<Bad> BAD = {
+    {"a restoring record with a shape", "LAMP: lamp 1 restores a map light and has a shape or a flame",
+     [](AddedLamp& lamp) {
          lamp.restores = true;
          lamp.shape = goldenShape();
          lamp.flames.clear();
      }},
-    {"a restoring record with a flame", [](AddedLamp& lamp) {
+    {"a restoring record with a flame", "LAMP: lamp 1 restores a map light and has a shape or a flame",
+     [](AddedLamp& lamp) {
          lamp.restores = true;
          lamp.shape = {};
      }},
-    {"a light in a strip", [](AddedLamp& lamp) {
+    {"a light in a strip", "LAMP: lamp 1's light is part of a strip", [](AddedLamp& lamp) {
          lamp.light.strip = uta::ubundle::STRIP_LEADER;
          lamp.light.stripTo = {1, 0, 0};
      }},
-    {"a light LITE refuses", [](AddedLamp& lamp) { lamp.light.levelBrightness = -1; }},
-    {"a shape GEOM refuses", [](AddedLamp& lamp) { lamp.shape.indices.push_back(9); }},
-    {"a flame tied to a light", [](AddedLamp& lamp) { lamp.flames.front().light = 0; }},
-    {"a flame with no flame look", [](AddedLamp& lamp) { lamp.flames.front().material = 0; }},
-    {"a flame that is not finite",
+    {"a light LITE refuses", "LAMP: lamp 1's light's level brightness -1",
+     [](AddedLamp& lamp) { lamp.light.levelBrightness = -1; }},
+    {"a shape GEOM refuses", "LAMP: lamp 1's shape: GEOM: index 0 names vertex 9 of 0",
+     [](AddedLamp& lamp) { lamp.shape.indices.push_back(9); }},
+    {"a flame tied to a light", "LAMP: lamp 1's flame 0 names light 0, and only 0 may be named",
+     [](AddedLamp& lamp) { lamp.flames.front().light = 0; }},
+    {"a flame with no flame look", "LAMP: lamp 1's flame 0 names material 0, which has no flame look",
+     [](AddedLamp& lamp) { lamp.flames.front().material = 0; }},
+    {"a flame that is not finite", "LAMP: lamp 1's flame 0's base is not finite",
      [](AddedLamp& lamp) { lamp.flames.front().base[0] = std::numeric_limits<float>::infinity(); }},
 };
 
@@ -247,23 +289,43 @@ TEST_CASE("UTA-0256 INV-3: the LAMP golden bytes decode to the lamps they encode
     for (std::size_t i = 0; i < want.size(); ++i) {
         CAPTURE(i);
         const AddedLamp& got = (*result->lamps)[i];
-        CHECK(got.light.exportIndex == want[i].light.exportIndex);
-        CHECK(got.light.location == want[i].light.location);
-        CHECK(got.light.rotation == want[i].light.rotation);
-        CHECK(got.light.brightness == want[i].light.brightness);
-        CHECK(got.light.volumeFog == want[i].light.volumeFog);
-        CHECK(got.light.lensFlare == want[i].light.lensFlare);
-        CHECK(got.light.levelBrightness == want[i].light.levelBrightness);
-        REQUIRE(got.shape.vertices.size() == want[i].shape.vertices.size());
-        for (std::size_t v = 0; v < want[i].shape.vertices.size(); ++v) {
-            CHECK(got.shape.vertices[v].position == want[i].shape.vertices[v].position);
-            CHECK(got.shape.vertices[v].u == want[i].shape.vertices[v].u);
+        const AddedLamp& expected = want[i];
+        CHECK(got.restores == expected.restores);
+        sameLight(got.light, expected.light);
+        REQUIRE(got.shape.vertices.size() == expected.shape.vertices.size());
+        for (std::size_t v = 0; v < expected.shape.vertices.size(); ++v) {
+            CAPTURE(v);
+            const GeometryVertex& a = got.shape.vertices[v];
+            const GeometryVertex& e = expected.shape.vertices[v];
+            CHECK(a.position == e.position);
+            CHECK(a.normal == e.normal);
+            CHECK(a.u == e.u);
+            CHECK(a.v == e.v);
+            CHECK(a.zone == e.zone);
+            CHECK(a.sway == e.sway);
+            CHECK(a.swayWeight == e.swayWeight);
+            CHECK(a.swayCell == e.swayCell);
         }
-        CHECK(got.shape.indices == want[i].shape.indices);
-        REQUIRE(got.shape.batches.size() == want[i].shape.batches.size());
-        REQUIRE(got.flames.size() == 1);
-        CHECK(got.flames[0].base == want[i].flames[0].base);
-        CHECK(got.flames[0].seed == want[i].flames[0].seed);
+        CHECK(got.shape.indices == expected.shape.indices);
+        REQUIRE(got.shape.batches.size() == expected.shape.batches.size());
+        for (std::size_t b = 0; b < expected.shape.batches.size(); ++b) {
+            CAPTURE(b);
+            CHECK(got.shape.batches[b].material == expected.shape.batches[b].material);
+            CHECK(got.shape.batches[b].polyFlags == expected.shape.batches[b].polyFlags);
+            CHECK(got.shape.batches[b].firstIndex == expected.shape.batches[b].firstIndex);
+            CHECK(got.shape.batches[b].indexCount == expected.shape.batches[b].indexCount);
+            CHECK(got.shape.batches[b].panRate == expected.shape.batches[b].panRate);
+        }
+        REQUIRE(got.flames.size() == expected.flames.size());
+        for (std::size_t f = 0; f < expected.flames.size(); ++f) {
+            CAPTURE(f);
+            CHECK(got.flames[f].material == expected.flames[f].material);
+            CHECK(got.flames[f].base == expected.flames[f].base);
+            CHECK(got.flames[f].width == expected.flames[f].width);
+            CHECK(got.flames[f].height == expected.flames[f].height);
+            CHECK(got.flames[f].seed == expected.flames[f].seed);
+            CHECK(got.flames[f].light == expected.flames[f].light);
+        }
     }
 }
 
@@ -274,7 +336,7 @@ TEST_CASE("UTA-0256 INV-3: write emits MATS then LAMP as the golden bytes", "[ub
 }
 
 TEST_CASE("UTA-0256 INV-3: read and write each refuse every invalid lamp", "[ubundle][lamp]") {
-    for (const auto& [name, spoil] : BAD) {
+    for (const auto& [name, says, spoil] : BAD) {
         INFO(name);
         std::vector<AddedLamp> lamps = golden();
         spoil(lamps.back()); // the last lamp, so a check stopping early misses it
@@ -282,11 +344,12 @@ TEST_CASE("UTA-0256 INV-3: read and write each refuse every invalid lamp", "[ubu
         const auto result = read(fileWith({{"MATS", matsPayload()}, {"LAMP", lampPayload(lamps)}}));
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::MalformedData);
-        CHECK(result.error().message().find("LAMP: lamp 1") != std::string_view::npos);
+        CHECK(result.error().message().find(says) != std::string_view::npos);
 
         const auto written = write(bundleWith(lamps));
         REQUIRE_FALSE(written.has_value());
         CHECK(written.error().code() == ErrorCode::InvalidArgument);
+        CHECK(written.error().message().find(says) != std::string_view::npos);
     }
 }
 

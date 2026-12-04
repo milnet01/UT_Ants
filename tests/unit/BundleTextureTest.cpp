@@ -188,12 +188,13 @@ std::vector<std::byte> goldenTextureBundle() {
     return fileWithTextures({ALPHA, BETA, GAMMA});
 }
 
-/// `read` refused with the code UTA-0052's failure table gives.
-void refused(const std::vector<std::byte>& bytes,
-             ErrorCode code = ErrorCode::MalformedData) {
+/// `read` refused with MalformedData, and for the reason `says` names: a
+/// case refused by some other rule than the one it is about fails.
+void refused(const std::vector<std::byte>& bytes, std::string_view says) {
     const auto result = read(bytes);
     REQUIRE_FALSE(result.has_value());
-    CHECK(result.error().code() == code);
+    CHECK(result.error().code() == ErrorCode::MalformedData);
+    CHECK(result.error().message().find(says) != std::string_view::npos);
 }
 
 /// A texture that satisfies every rule. Cases below vary ONE field of it, so
@@ -256,11 +257,11 @@ TEST_CASE("a block run that disagrees with its own dimensions is refused",
         }
         SECTION(std::string("one byte short for ") + item.what) {
             spec.blockBytes = item.correct - 1;
-            refused(fileWithTextures({spec}));
+            refused(fileWithTextures({spec}), "bytes; its dimensions require");
         }
         SECTION(std::string("one byte long for ") + item.what) {
             spec.blockBytes = item.correct + 1;
-            refused(fileWithTextures({spec}));
+            refused(fileWithTextures({spec}), "bytes; its dimensions require");
         }
     }
 }
@@ -275,13 +276,13 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         // Its expected length is zero too, so INV-1 is satisfied by the empty
         // run -- which is exactly why a dimension check has to exist.
         spec.blockBytes = 0;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "width 0 is not a power of two");
     }
     SECTION("a zero height") {
         TextureSpec spec = sound();
         spec.height = 0;
         spec.blockBytes = 0;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "height 0 is not a power of two");
     }
     SECTION("a width that is not a power of two") {
         TextureSpec spec = sound();
@@ -292,7 +293,7 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         // never reaches the rule it names -- measured, it survived the
         // mutation that deletes this check.
         spec.blockBytes = 48;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "width 6 is not a power of two");
     }
     SECTION("a width above the ceiling") {
         // Height 2 over a source height of 1, so the factor is 2 in BOTH
@@ -306,7 +307,7 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         spec.sourceHeight = 1;
         spec.mipCount = 1;
         spec.blockBytes = 4096 * 16;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "width 16384 is not a power of two in [1, 8192]");
     }
     SECTION("a height that is not a power of two") {
         // 8x6 is four blocks and 4x3 one, so five blocks of sixteen, and the
@@ -315,7 +316,7 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         spec.height = 6;
         spec.sourceHeight = 3;
         spec.blockBytes = 5 * 16;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "height 6 is not a power of two");
     }
     SECTION("a height above the ceiling") {
         TextureSpec spec = sound();
@@ -325,43 +326,43 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         spec.sourceHeight = 8192;
         spec.mipCount = 1;
         spec.blockBytes = 4096 * 16;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "height 16384 is not a power of two in [1, 8192]");
     }
     SECTION("a mipCount of zero") {
         TextureSpec spec = sound();
         spec.mipCount = 0;
         spec.blockBytes = 0;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "mipCount 0 is outside");
     }
     SECTION("a mipCount one past the chain's length") {
         // 8x2 has four levels at most: 8x2, 4x1, 2x1, 1x1.
         TextureSpec spec = sound();
         spec.mipCount = 5;
         spec.blockBytes = 5 * 16;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "mipCount 5 is outside");
     }
     SECTION("a zero sourceWidth") {
         TextureSpec spec = sound();
         spec.sourceWidth = 0;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "a source dimension is zero");
     }
     SECTION("a zero sourceHeight") {
         TextureSpec spec = sound();
         spec.sourceHeight = 0;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "a source dimension is zero");
     }
     SECTION("a sourceWidth larger than the width") {
         // Integer division would make the factor 0 -- the fields would exist
         // and record nothing, which is the one thing they are stored for.
         TextureSpec spec = sound();
         spec.sourceWidth = 16;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "not an exact multiple of the source");
     }
     SECTION("two axes that disagree about the factor") {
         TextureSpec spec = sound();
         spec.sourceWidth = 8; // factor 1 on x
         spec.sourceHeight = 1; // factor 2 on y
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "the two axes disagree");
     }
     SECTION("a factor above the cap") {
         // 8 against a MAX_UPSCALE_FACTOR of 4.
@@ -373,7 +374,7 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         spec.mipCount = 1;
         spec.blockBytes = 4 * 16;
         REQUIRE(MAX_UPSCALE_FACTOR < 8);
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "upscale factor 8 is not a power of two");
     }
     SECTION("a source that does not divide the stored size exactly") {
         // sourceWidth 3 against width 8. Every other clause is satisfied --
@@ -383,7 +384,7 @@ TEST_CASE("a texture whose dimensions break the format's rules is refused",
         // one that grades that check rather than a neighbour.
         TextureSpec spec = sound();
         spec.sourceWidth = 3;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "not an exact multiple of the source");
     }
 }
 
@@ -397,7 +398,7 @@ TEST_CASE("a block format outside the defined set is refused and never defaulted
         TextureSpec spec = sound();
         spec.format = format;
         spec.blockBytes = 48;
-        refused(fileWithTextures({spec}));
+        refused(fileWithTextures({spec}), "is not 0, 1 or 2");
     }
 }
 
@@ -528,16 +529,16 @@ TEST_CASE("UTA-0512: an LZ4 level that decodes to another length is refused", "[
     SECTION("one byte short") {
         std::vector<std::uint8_t> stored = LZ4_ZEROS_64;
         stored[4] = 0x26; // a match of 57: 63 bytes in all
-        refused(fileWithOneLevel(1, stored));
+        refused(fileWithOneLevel(1, stored), "LZ4 bytes do not decode to the 64");
     }
     SECTION("one byte long") {
         std::vector<std::uint8_t> stored = LZ4_ZEROS_64;
         stored[4] = 0x28; // a match of 59: 65 bytes in all
-        refused(fileWithOneLevel(1, stored));
+        refused(fileWithOneLevel(1, stored), "LZ4 bytes do not decode to the 64");
     }
     SECTION("the same bytes marked stored") {
         // Eleven bytes where the dimensions require sixty-four.
-        refused(fileWithOneLevel(0, LZ4_ZEROS_64));
+        refused(fileWithOneLevel(0, LZ4_ZEROS_64), "stores 11 bytes; its dimensions require 64");
     }
 }
 
@@ -570,8 +571,8 @@ TEST_CASE("UTA-0512: a level codec other than 0 or 1 is refused", "[ubundle][tex
     // refuses both.
     CHECK(read(fileWithOneLevel(0, std::vector<std::uint8_t>(64, 0))).has_value());
     CHECK(read(fileWithOneLevel(1, LZ4_ZEROS_64)).has_value());
-    refused(fileWithOneLevel(2, std::vector<std::uint8_t>(64, 0)));
-    refused(fileWithOneLevel(2, LZ4_ZEROS_64));
+    refused(fileWithOneLevel(2, std::vector<std::uint8_t>(64, 0)), "has codec 2, not 0 or 1");
+    refused(fileWithOneLevel(2, LZ4_ZEROS_64), "has codec 2, not 0 or 1");
 }
 
 TEST_CASE("UTA-0512: write packs a level only where LZ4 saves at least 5%", "[ubundle][texture]") {

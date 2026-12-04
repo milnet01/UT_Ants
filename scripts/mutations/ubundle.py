@@ -253,13 +253,6 @@ SUBJECT = {
     # point of proving no fixture can isolate it. Adding a line here is a
     # claim; make it only after trying to build the fixture.
     "expected_survivors": {
-        "the ascending-offset check is removed":
-            "Subsumed by the tiling rule: a table that is out of order cannot also "
-            "have each section beginning where the last ended. SS 4.4 names both.",
-        "the zone-zero rule is removed":
-            "Subsumed by the roomForZone[0] rule plus two-table agreement. A room "
-            "naming zone 0 needs roomForZone[0] to be its own position, which the "
-            "index-0 rule forbids, so no fixture reaches it. SS 4.9 names both.",
         "readBytes' own bound is removed":
             "Undefined behaviour rather than a wrong answer, so the Release leg "
             "cannot see it. Run with --asan, where it reports a heap-buffer-overflow.",

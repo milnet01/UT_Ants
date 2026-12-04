@@ -143,6 +143,14 @@ std::vector<MoverShape> golden() {
     door.postScale = {-1.0F, 2.0F, 0.5F};
     door.still = 1;
     door.geometry = square();
+    // Two swaying corners, each with weight and cell different from the
+    // other's and from each other, so a dropped or swapped sway byte shows.
+    door.geometry.vertices[1].sway = uta::ubundle::SwayKind::Cloth;
+    door.geometry.vertices[1].swayWeight = 200;
+    door.geometry.vertices[1].swayCell = 4;
+    door.geometry.vertices[2].sway = uta::ubundle::SwayKind::Water;
+    door.geometry.vertices[2].swayWeight = 17;
+    door.geometry.vertices[2].swayCell = 16;
 
     MoverShape lift;
     lift.exportIndex = 9;
@@ -174,6 +182,9 @@ void sameShapes(const std::vector<MoverShape>& actual, const std::vector<MoverSh
             CHECK(bitsOf(a.geometry.vertices[v].u) == bitsOf(e.geometry.vertices[v].u));
             CHECK(bitsOf(a.geometry.vertices[v].v) == bitsOf(e.geometry.vertices[v].v));
             CHECK(a.geometry.vertices[v].zone == e.geometry.vertices[v].zone);
+            CHECK(a.geometry.vertices[v].sway == e.geometry.vertices[v].sway);
+            CHECK(a.geometry.vertices[v].swayWeight == e.geometry.vertices[v].swayWeight);
+            CHECK(a.geometry.vertices[v].swayCell == e.geometry.vertices[v].swayCell);
         }
         CHECK(a.geometry.indices == e.geometry.indices);
         REQUIRE(a.geometry.batches.size() == e.geometry.batches.size());

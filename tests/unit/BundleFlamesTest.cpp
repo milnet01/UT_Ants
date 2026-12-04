@@ -134,17 +134,31 @@ void sameFlames(const std::vector<Flame>& actual, const std::vector<Flame>& expe
     }
 }
 
+/// One refusal: its name, the text of the rule that must refuse it, and the
+/// change to a good record. Every rule's message starts "FLAM: record 1", so
+/// `says` is the rest of it too.
+struct Bad {
+    std::string_view name;
+    std::string_view says;
+    std::function<void(Flame&)> spoil;
+};
+
 /// SS 4.3's refusals, one bad record each, as a change to a good one.
-const std::vector<std::pair<std::string_view, std::function<void(Flame&)>>> BAD = {
-    {"a material past MATS", [](Flame& flame) { flame.material = 2; }},
-    {"a material with no flame look", [](Flame& flame) { flame.material = 0; }},
-    {"a light below -1", [](Flame& flame) { flame.light = -2; }},
-    {"a light past LITE", [](Flame& flame) { flame.light = 0; }},
-    {"a zero width", [](Flame& flame) { flame.width = 0.0f; }},
-    {"a height that is not finite",
+const std::vector<Bad> BAD = {
+    {"a material past MATS", "FLAM: record 1 names material 2, and MATS holds 2",
+     [](Flame& flame) { flame.material = 2; }},
+    {"a material with no flame look", "FLAM: record 1 names material 0, which has no flame look",
+     [](Flame& flame) { flame.material = 0; }},
+    {"a light below -1", "FLAM: record 1 names light -2", [](Flame& flame) { flame.light = -2; }},
+    {"a light past LITE", "FLAM: record 1 names light 0, and only 0 may be named",
+     [](Flame& flame) { flame.light = 0; }},
+    {"a zero width", "FLAM: record 1's width or height is not finite", [](Flame& flame) { flame.width = 0.0f; }},
+    {"a height that is not finite", "FLAM: record 1's width or height is not finite",
      [](Flame& flame) { flame.height = std::numeric_limits<float>::infinity(); }},
-    {"a negative height", [](Flame& flame) { flame.height = -1.0f; }},
-    {"a base that is not finite", [](Flame& flame) { flame.base[1] = std::numeric_limits<float>::quiet_NaN(); }},
+    {"a negative height", "FLAM: record 1's width or height is not finite",
+     [](Flame& flame) { flame.height = -1.0f; }},
+    {"a base that is not finite", "FLAM: record 1's base is not finite",
+     [](Flame& flame) { flame.base[1] = std::numeric_limits<float>::quiet_NaN(); }},
 };
 
 } // namespace
@@ -178,7 +192,7 @@ TEST_CASE("INV-2: an empty FLAM stays distinct from an absent one", "[ubundle][f
 }
 
 TEST_CASE("INV-2: read and write each refuse every invalid FLAM record", "[ubundle][flames]") {
-    for (const auto& [name, spoil] : BAD) {
+    for (const auto& [name, says, spoil] : BAD) {
         INFO(name);
         std::vector<Flame> flames = golden();
         spoil(flames.back()); // the last record, so a check stopping early misses it
@@ -186,10 +200,11 @@ TEST_CASE("INV-2: read and write each refuse every invalid FLAM record", "[ubund
         const auto result = read(fileWith(flamPayload(flames)));
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::MalformedData);
-        CHECK(result.error().message().find("FLAM: record 1") != std::string_view::npos);
+        CHECK(result.error().message().find(says) != std::string_view::npos);
 
         const auto written = write(bundleWith(flames));
         REQUIRE_FALSE(written.has_value());
         CHECK(written.error().code() == ErrorCode::InvalidArgument);
+        CHECK(written.error().message().find(says) != std::string_view::npos);
     }
 }
