@@ -1,9 +1,10 @@
 // Locks INV-1 of docs/specs/UTA-0121-bot-path-seeds.md: md5 gives RFC 1321's
 // appendix A.5 digests, whole and fed a byte at a time.
 //
-// The last two strings are the ones that matter, as CoreSha256Test.cpp's
-// 56-byte message is there. Each leaves too little room in its last block for
-// the 0x80 byte and the length, so the padding runs into a second block.
+// The 62-byte string is the one that matters, as CoreSha256Test.cpp's
+// 56-byte message is there. It leaves too little room in its last block for
+// the 0x80 byte and the length, so the padding runs into a second block. The
+// 80-byte string's last 16 bytes leave room, so its padding does not.
 
 #include "core/Md5.h"
 

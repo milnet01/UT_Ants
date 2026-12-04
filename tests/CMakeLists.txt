@@ -395,12 +395,14 @@ set_tests_properties("${uta_inv5_rule}" PROPERTIES
 # -O0 cut it from 7.3 s to 4.2 s (BundleFormatTest 4.6 s to 2.8 s). Sources a
 # target compiles from src/ or tools/ keep the build's own flags, so the code
 # under test is the code that ships; only the checking code is unoptimised.
-# The numeric contract's flags (UTA-0049) are unchanged. The real-asset tier
-# is left alone: some of its cases run for many minutes.
+# Except NumericContractTest.cpp: it checks what the optimiser may do to
+# floating point, so at -O0 its reassociation and summation-order cases stay
+# green under -ffast-math on GCC and Clang (UTA-0569). The real-asset tier is
+# left alone: some of its cases run for many minutes.
 function(uta_unoptimised_test_sources target)
     get_target_property(sources ${target} SOURCES)
     foreach(source IN LISTS sources)
-        if(source MATCHES "^(unit|device)/")
+        if(source MATCHES "^(unit|device)/" AND NOT source STREQUAL "unit/NumericContractTest.cpp")
             set_property(SOURCE ${source} APPEND PROPERTY COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/Od,-O0>")
         endif()
     endforeach()

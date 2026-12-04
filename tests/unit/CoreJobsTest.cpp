@@ -272,8 +272,9 @@ TEST_CASE("a job helped along inside wait is destroyed without the pool's lock",
     // UTA-0229: the helping loop in wait() destroyed a job after taking the
     // lock again, so a capture whose destructor submits -- which takes that
     // same lock -- deadlocked the worker.
-    JobSystem jobs(1);
+    // Before the pool: its destructor drains a job that writes it.
     std::atomic<int> ran{0};
+    JobSystem jobs(1);
     const JobHandle outer = jobs.submit([&jobs, &ran] {
         // Destroyed with the nested job's function, after the job has run.
         // The nested job holds the only reference, so it goes with the job.

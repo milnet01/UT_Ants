@@ -89,6 +89,10 @@ TEST_CASE("UTA-0017: FixedTick drops what a stall owes past eight ticks, and ign
     CHECK(clock.advance(-1.0) == 0);
     CHECK(clock.advance(std::numeric_limits<double>::quiet_NaN()) == 0);
     CHECK(clock.advance(std::numeric_limits<double>::infinity()) == 0);
+    // The stall's debt is gone, not merely capped, and the bad time added none:
+    // half a tick on the same clock runs nothing and draws halfway.
+    CHECK(clock.advance(0.5 / TICKS_PER_SECOND) == 0);
+    CHECK(clock.blend() == 0.5);
     // Half a tick, then half again, makes one.
     FixedTick halves;
     CHECK(halves.advance(0.5 / TICKS_PER_SECOND) == 0);

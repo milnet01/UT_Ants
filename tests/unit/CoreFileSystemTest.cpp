@@ -430,17 +430,27 @@ private:
 
 }  // namespace
 
-// (a) Both platforms: the variables the platform reads are honoured.
+// (a) Both platforms: each variable the platform reads is honoured for its own
+// directories. Each names a directory of its own, so a directory read from
+// the wrong variable lands under the wrong one.
 TEST_CASE("the platform's own variables are honoured where set", "[core][fs]") {
     const TempDir dir;
 #ifdef _WIN32
-    const EnvScope appData("APPDATA", dir.path().string().c_str());
-    const EnvScope localAppData("LOCALAPPDATA", dir.path().string().c_str());
+    const std::string configRoot = (dir.path() / "roaming").string();
+    const std::string dataRoot = configRoot;
+    const std::string cacheRoot = (dir.path() / "local").string();
+    const std::string logRoot = cacheRoot;
+    const EnvScope appData("APPDATA", configRoot.c_str());
+    const EnvScope localAppData("LOCALAPPDATA", cacheRoot.c_str());
 #else
-    const EnvScope config("XDG_CONFIG_HOME", dir.path().string().c_str());
-    const EnvScope cache("XDG_CACHE_HOME", dir.path().string().c_str());
-    const EnvScope state("XDG_STATE_HOME", dir.path().string().c_str());
-    const EnvScope data("XDG_DATA_HOME", dir.path().string().c_str());
+    const std::string configRoot = (dir.path() / "config").string();
+    const std::string cacheRoot = (dir.path() / "cache").string();
+    const std::string logRoot = (dir.path() / "state").string();
+    const std::string dataRoot = (dir.path() / "data").string();
+    const EnvScope config("XDG_CONFIG_HOME", configRoot.c_str());
+    const EnvScope cache("XDG_CACHE_HOME", cacheRoot.c_str());
+    const EnvScope state("XDG_STATE_HOME", logRoot.c_str());
+    const EnvScope data("XDG_DATA_HOME", dataRoot.c_str());
 #endif
 
     const auto configDir = uta::fs::configDirectory();
@@ -453,11 +463,14 @@ TEST_CASE("the platform's own variables are honoured where set", "[core][fs]") {
     REQUIRE(logDir.has_value());
     REQUIRE(dataDir.has_value());
 
-    const std::string root = dir.path().string();
-    CHECK(configDir->string().starts_with(root));
-    CHECK(cacheDir->string().starts_with(root));
-    CHECK(logDir->string().starts_with(root));
-    CHECK(dataDir->string().starts_with(root));
+    // With the separator, so no root passes for a sibling that it prefixes.
+    const auto under = [](const std::filesystem::path& path, const std::string& root) {
+        return path.string().starts_with((std::filesystem::path(root) / "").string());
+    };
+    CHECK(under(*configDir, configRoot));
+    CHECK(under(*cacheDir, cacheRoot));
+    CHECK(under(*logDir, logRoot));
+    CHECK(under(*dataDir, dataRoot));
 }
 
 #ifndef _WIN32

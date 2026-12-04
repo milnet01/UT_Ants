@@ -2,9 +2,9 @@
 // (docs/specs/UTA-0056-audio-mixer.md SS 4.3 to 4.6), and UTA-0480 INV-1 to
 // INV-4: its looping voices (docs/specs/UTA-0480-map-sounds.md SS 4.1).
 //
-// INV-9 counts allocations by replacing the global operator new and delete
-// for this whole binary. They pass through to malloc and free, and count only
-// while a case asks them to. NOT UNDER A SANITIZER: its runtime defines them
+// INV-9 counts allocations by replacing the global operator new and delete,
+// the over-aligned forms included, for this whole binary. They pass through
+// to the C allocator, and count only while a case asks them to. NOT UNDER A SANITIZER: its runtime defines them
 // itself, and Clang 19's ThreadSanitizer leg failed to link a second copy.
 // There the case says it cannot count; the other legs grade INV-9.
 //
@@ -22,6 +22,9 @@
 #include <cstdlib>
 #include <deque>
 #include <limits>
+#ifdef _MSC_VER
+#include <malloc.h>
+#endif
 #include <new>
 #include <numbers>
 #include <vector>
@@ -63,6 +66,33 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete[](void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+// The over-aligned forms too: a type wider than the default alignment does
+// not reach the plain operator new.
+void* operator new(std::size_t size, std::align_val_t align) {
+    if (g_counting) ++g_allocations;
+    const auto alignment = static_cast<std::size_t>(align);
+    const std::size_t rounded = ((size == 0 ? 1 : size) + alignment - 1) / alignment * alignment;
+#ifdef _MSC_VER
+    if (void* const p = _aligned_malloc(rounded, alignment)) return p;
+#else
+    if (void* const p = std::aligned_alloc(alignment, rounded)) return p;
+#endif
+    throw std::bad_alloc();
+}
+void* operator new[](std::size_t size, std::align_val_t align) { return ::operator new(size, align); }
+namespace {
+void alignedFree(void* p) noexcept {
+#ifdef _MSC_VER
+    _aligned_free(p);
+#else
+    std::free(p);
+#endif
+}
+} // namespace
+void operator delete(void* p, std::align_val_t) noexcept { alignedFree(p); }
+void operator delete[](void* p, std::align_val_t) noexcept { alignedFree(p); }
+void operator delete(void* p, std::size_t, std::align_val_t) noexcept { alignedFree(p); }
+void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { alignedFree(p); }
 #endif
 
 namespace {
