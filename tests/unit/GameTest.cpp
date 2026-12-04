@@ -479,12 +479,12 @@ TEST_CASE("SS 4.9: a shock ball striking a body bursts where its move ends, not 
     // cylinder, meets the body's own cylinder, moved 0.4 of the body's
     // radius on (Pawn.AdjustHitLocation), less 0.001 of its last move,
     // which the trace meets the body early by; a line that stops short of
-    // it bursts on the body's side.
+    // it bursts on the body's side. This one's line reaches it.
     const double side = 600 - uta::uworld::BodySize{}.radius;
     const double inset = 0.4 * uta::uworld::BodySize{}.radius;
     const double x = altBlastAt(world, met, "shock-rifle").x;
     CAPTURE(x, side, contact);
-    CHECK((std::abs(x - side) < 1e-6 || std::abs(x - (side + inset - 0.001 * step)) < 1e-6));
+    CHECK(std::abs(x - (side + inset - 0.001 * step)) < 1e-6);
 }
 
 TEST_CASE("UTA-0498: a hit on a player counts further into it than a hit on a dummy", "[ugame][game]") {
@@ -818,12 +818,15 @@ TEST_CASE("SS 4.9: a mode's refire-lead delays only the shot after one fired fro
     game.bodies[1].move.location.y = 1500;
     std::vector<int> fired; // the ticks a round was spent in
     std::uint32_t ammo = game.bodies[0].weapons[static_cast<std::size_t>(ripper)].ammo;
-    for (int k = 0; fired.size() < 4; ++k) {
+    // Bounded, so spending that stops fails here rather than at the timeout.
+    const int most = static_cast<int>(4 * (mode.refire + mode.refireLead) / DT) + 10;
+    for (int k = 0; fired.size() < 4 && k < most; ++k) {
         hold(world, set, game, 1);
         const std::uint32_t now = game.bodies[0].weapons[static_cast<std::size_t>(ripper)].ammo;
         if (now < ammo) fired.push_back(k);
         ammo = now;
     }
+    REQUIRE(fired.size() == 4);
     // Whole ticks: each interval is its time, within a tick.
     const int later = fired[2] - fired[1];
     CHECK(fired[0] == 0);
@@ -1308,6 +1311,10 @@ TEST_CASE("SS 4.9: one Enforcer hit in five pushes five times as hard", "[ugame]
     CAPTURE(plain, hard);
     CHECK(hard > 0);
     CHECK(plain > hard);
+    // The draws are seeded, so the split is fixed: four of the thirty hits
+    // push hard. A changed push-chance or a changed draw moves it.
+    CHECK(hard == 4);
+    CHECK(plain + hard == 30);
 }
 
 TEST_CASE("SS 4.9: a held mode's cone widens by spread-grow a shot to spread-max, and narrows at a new press",

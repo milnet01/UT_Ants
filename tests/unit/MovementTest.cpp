@@ -133,14 +133,23 @@ TEST_CASE("UTA-0017 INV-5: a dodge comes only from a double tap inside DodgeClic
     // Not ready -- in the air or just landed -- a double tap does nothing.
     CHECK(tapForward({0, apart02}, 60, false).first == DodgeDir::None);
 
-    // Each direction dodges its own way off the view's yaw.
+    // Each direction dodges its own way off the view's yaw: yaw 0 faces +X,
+    // so left of it is -Y.
     const auto world = levelOf({});
-    MoveCommand c;
-    c.dodge = DodgeDir::Left;
-    const MoveState s = tick(world, BODY, RULES, standingAt(0, 0), c, DT);
-    CHECK(s.physics == Physics::Falling);
-    CHECK(s.dodge == DodgeState::Active);
-    CHECK(s.velocity.y < -RULES.dodgeSpeedXY + 1); // left of +X is -Y
+    const std::pair<DodgeDir, Vec3> ways[] = {{DodgeDir::Forward, {1, 0, 0}},
+                                              {DodgeDir::Back, {-1, 0, 0}},
+                                              {DodgeDir::Left, {0, -1, 0}},
+                                              {DodgeDir::Right, {0, 1, 0}}};
+    for (const auto& [dir, way] : ways) {
+        MoveCommand c;
+        c.dodge = dir;
+        const MoveState s = tick(world, BODY, RULES, standingAt(0, 0), c, DT);
+        CAPTURE(static_cast<int>(dir), s.velocity.x, s.velocity.y);
+        CHECK(s.physics == Physics::Falling);
+        CHECK(s.dodge == DodgeState::Active);
+        CHECK(std::abs(s.velocity.x - way.x * RULES.dodgeSpeedXY) < 1);
+        CHECK(std::abs(s.velocity.y - way.y * RULES.dodgeSpeedXY) < 1);
+    }
 }
 
 TEST_CASE("UTA-0017 INV-5: a dodge is refused in the air and during DODGE_Done") {
