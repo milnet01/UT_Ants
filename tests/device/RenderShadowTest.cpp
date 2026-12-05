@@ -156,6 +156,33 @@ TEST_CASE("UTA-0168: a non-solid occluder casts no shadow and an unlit one still
     CHECK(unlit < 10);
 }
 
+TEST_CASE("UTA-0585: a masked occluder's holes let the light through and its kept texels cast a shadow", "[device]") {
+    removeDisplay();
+    // The -Y face case above, with a masked occluder. Unmasked draws take a
+    // shadow pipeline with no fragment stage; a masked one must still cut its
+    // holes, at MASK_THRESHOLD (0.5): alpha 101 is a hole, alpha 161 is kept.
+    const uta::ubundle::Light light = pointAt({60, 60, 0});
+    const Pixel centre{80, 32};
+    const auto masked = [&](const Rgba& occluder) {
+        uta::ubundle::Geometry geometry;
+        addSquare(geometry, 100, 0, 0, 40, "white", 0);
+        addSquare(geometry, 80, 30, 0, 6, "occluder", PF_MASKED);
+        uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+        addSolidMaterial(bundle, "white", WHITE);
+        addSolidMaterial(bundle, "occluder", occluder);
+        bundle.lights = std::vector{light};
+        return bundle;
+    };
+    Renderer renderer = requireRenderer(linearFrame());
+    const int lit = redAt(renderer, squareLitBy(light, false, 30, 0), centre);
+    const int cut = redAt(renderer, masked({255, 255, 255, 101}), centre);
+    const int kept = redAt(renderer, masked({255, 255, 255, 161}), centre);
+    CAPTURE(lit, cut, kept);
+    CHECK(lit > 60);
+    CHECK(std::abs(cut - lit) <= 3);
+    CHECK(kept < 10);
+}
+
 TEST_CASE("SS 4.8: a spotlight casts a shadow through its one tile", "[device]") {
     removeDisplay();
     uta::ubundle::Light spot = pointAt({60, 60, 0});
@@ -248,9 +275,10 @@ TEST_CASE("UTA-0352: shader statistics come only when asked and only from a devi
     for (const uta::urender::ShaderStatistics& stage : stats) pipelines.insert(stage.pipeline);
     // Six scene, six glossy scene (UTA-0451, where highlights are on), two
     // refracting (UTA-0273, Ultra only), two depth, grass (UTA-0293, High and
-    // up), and Pipelines::named's eighteen others (UTA-0019 added the two shape
-    // ones, UTA-0321 the corona, UTA-0053 the two FXAA ones).
-    CHECK(pipelines.size() == 35);
+    // up), and Pipelines::named's nineteen others (UTA-0019 added the two shape
+    // ones, UTA-0321 the corona, UTA-0053 the two FXAA ones, UTA-0585 the solid
+    // shadow one).
+    CHECK(pipelines.size() == 36);
     const auto sceneFragment = std::ranges::find_if(stats, [](const uta::urender::ShaderStatistics& stage) {
         return stage.pipeline == "scene opaque" && stage.stage == "fragment";
     });

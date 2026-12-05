@@ -483,7 +483,8 @@ Result<VkPipeline> shapePipeline(const Making& making, VkPipelineLayout layout, 
 /// SS 4.8's tile pass. Both faces cast -- a shadow must not leak through a
 /// wall seen edge-on from its back -- and a slope-scaled rasterisation depth
 /// bias is what keeps a lit surface from shadowing itself. shadows.glsl applies
-/// no normal offset.
+/// no normal offset. A `fragment` of VK_NULL_HANDLE builds it with no fragment
+/// stage, for the draws with no holes to cut (UTA-0585).
 Result<VkPipeline> shadowPipeline(const Making& making, VkPipelineLayout layout, VkFormat depthFormat,
                                   VkShaderModule vertex, VkShaderModule fragment) {
     const std::array stages = {stage(VK_SHADER_STAGE_VERTEX_BIT, vertex),
@@ -505,7 +506,9 @@ Result<VkPipeline> shadowPipeline(const Making& making, VkPipelineLayout layout,
     states.raster.depthBiasConstantFactor = 1.25f;
     states.raster.depthBiasSlopeFactor = 1.75f;
     states.rendering.depthAttachmentFormat = depthFormat;
-    return graphicsPipeline(making, layout, stages, states, "shadow");
+    const bool solid = fragment == VK_NULL_HANDLE;
+    const std::span<const VkPipelineShaderStageCreateInfo> drawn(stages.data(), solid ? 1 : stages.size());
+    return graphicsPipeline(making, layout, drawn, states, solid ? "shadow solid" : "shadow");
 }
 
 /// A full-target pass. `additive` adds into what the target holds -- UTA-0053's
@@ -807,6 +810,8 @@ Result<void> Pipelines::createShadow(const TargetFormats& formats) {
     UTA_TRY(shadowFragment.handle, shaderModule(device_, shadow_frag_spv));
     UTA_TRY(shadow_, shadowPipeline({device_, createFlags()}, shadowLayout_, formats.depth, shadowVertex.handle,
                                     shadowFragment.handle));
+    UTA_TRY(shadowSolid_, shadowPipeline({device_, createFlags()}, shadowLayout_, formats.depth, shadowVertex.handle,
+                                         VK_NULL_HANDLE));
     return {};
 }
 
@@ -840,7 +845,8 @@ Pipelines::~Pipelines() {
         if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     if (fogLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, fogLayout_, nullptr);
     if (fogSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, fogSetLayout_, nullptr);
-    if (shadow_ != VK_NULL_HANDLE) vkDestroyPipeline(device_, shadow_, nullptr);
+    for (VkPipeline pipeline : {shadow_, shadowSolid_})
+        if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     for (VkPipeline pipeline : {shapeOpaque_, shapeBlended_})
         if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     if (shapeLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, shapeLayout_, nullptr);
@@ -897,7 +903,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
              {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},
              {"rcas", rcas_}, {"fxaa", fxaa_}, {"fxaa to upscale input", fxaaToDisplay_}, {"bloom downsample", bloomDownsample_}, {"bloom upsample", bloomUpsample_},
              {"clusters", clusters_}, {"fog scatter", fogScatter_}, {"fog integrate", fogIntegrate_},
-             {"haze shadow", hazeShadow_}, {"shadow", shadow_}, {"shape", shapeOpaque_},
+             {"haze shadow", hazeShadow_}, {"shadow", shadow_}, {"shadow solid", shadowSolid_}, {"shape", shapeOpaque_},
              {"shape blended", shapeBlended_}})
         out.emplace_back(std::string(name), pipeline);
     return out;

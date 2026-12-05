@@ -430,7 +430,9 @@ void main() {
     // a backdrop draws the sky, or stands in for it unlit (UTA-0163).
     bool cutOutOrBackdrop = (draw.polyFlags & (PF_MASKED | PF_FAKE_BACKDROP)) != 0u;
     bool shuffled = SHUFFLE_TILES && material.tileKind == TILE_SHUFFLE && !liquid && !skyFlat && !cutOutOrBackdrop;
-    TileBlend tile = tileBlendAt(uv, draw.materialIndex);
+    // Only a shuffled material reads the blend (UTA-0585).
+    TileBlend tile = TileBlend(vec2(0.0), vec2(0.0), 0.0);
+    if (shuffled) tile = tileBlendAt(uv, draw.materialIndex);
     if (!liquid && !skyFlat && PARALLAX_MAX_STEPS > 0u && material.parallaxDepth != 0u && !cutOutOrBackdrop)
         shadingUv = parallaxUv(material, axes, surface, shuffled, tile);
 

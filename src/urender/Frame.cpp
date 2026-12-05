@@ -1606,7 +1606,7 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
     shadowPass.layerCount = 1;
     shadowPass.pDepthAttachment = &atlasAttachment;
     vkCmdBeginRendering(commands, &shadowPass);
-    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->shadow());
+    VkPipeline bound = VK_NULL_HANDLE;
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->shadowLayout(), 0, 1, &sceneSet, 0,
                             nullptr);
     if (!geometry->draws.empty()) {
@@ -1621,6 +1621,20 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
     std::vector<Box> boxes;
     boxes.reserve(geometry->draws.size());
     for (const DrawItem& item : geometry->draws) boxes.push_back(worldBox(item.bounds, models[item.objectIndex]));
+    // What blocks light: opaque and masked surfaces. A translucent or
+    // modulated one lets it through, as ubake's SurfaceRays does (UTA-0271),
+    // the sky is not in the level, and UT99's lighting lets light through a
+    // non-solid brush (UTA-0168). UTA-0585: only a masked draw has holes to
+    // cut, so the rest take a pipeline with no fragment stage, which lets the
+    // GPU test depth before shading. Each tile draws the solid casters, then
+    // the masked: a tile keeps the nearest depth, whatever the order.
+    std::array<std::vector<std::size_t>, 2> casters; // solid, masked
+    for (std::size_t k = 0; k < geometry->draws.size(); ++k) {
+        const std::uint32_t flags = geometry->draws[k].polyFlags;
+        if ((flags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_NOT_SOLID | gpu::PF_FAKE_BACKDROP)) != 0) continue;
+        casters[(flags & gpu::PF_MASKED) != 0 ? 1 : 0].push_back(k);
+    }
+    const std::array<VkPipeline, 2> casterPipelines{pipelines->shadowSolid(), pipelines->shadow()};
     for (const ShadowDraw& draw : shadows.draws) {
         const gpu::Mat4& viewProj = shadows.faces[draw.face].viewProj;
         const Box faceBounds = shadowFaceBounds(viewProj);
@@ -1635,26 +1649,25 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
                                       static_cast<float>(draw.tile.size), static_cast<float>(draw.tile.size), 0, 1};
         vkCmdSetViewport(commands, 0, 1, &tileViewport);
         vkCmdSetScissor(commands, 0, 1, &tile);
-        for (std::size_t k = 0; k < geometry->draws.size(); ++k) {
-            const DrawItem& item = geometry->draws[k];
-            // What blocks light: opaque and masked surfaces. A translucent
-            // or modulated one lets it through, as ubake's SurfaceRays does
-            // (UTA-0271), the sky is not in the level, and UT99's lighting
-            // lets light through a non-solid brush (UTA-0168).
-            if ((item.polyFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_NOT_SOLID | gpu::PF_FAKE_BACKDROP))
-                != 0)
-                continue;
-            const Box& box = boxes[k];
-            bool apart = false; // the cheap test first
-            for (int axis = 0; axis < 3; ++axis)
-                apart = apart || box[1][axis] < faceBounds[0][axis] || box[0][axis] > faceBounds[1][axis];
-            if (apart || !shadowFaceMaySee(box, viewProj)) continue;
-            const gpu::ShadowConstants constants{viewProj, item.objectIndex,
-                                                 item.materialIndex, item.polyFlags, 0};
-            vkCmdPushConstants(commands, pipelines->shadowLayout(),
-                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants),
-                               &constants);
-            vkCmdDrawIndexed(commands, item.indexCount, 1, item.firstIndex, item.firstVertex, 0);
+        for (std::size_t group = 0; group < casters.size(); ++group) {
+            for (const std::size_t k : casters[group]) {
+                const DrawItem& item = geometry->draws[k];
+                const Box& box = boxes[k];
+                bool apart = false; // the cheap test first
+                for (int axis = 0; axis < 3; ++axis)
+                    apart = apart || box[1][axis] < faceBounds[0][axis] || box[0][axis] > faceBounds[1][axis];
+                if (apart || !shadowFaceMaySee(box, viewProj)) continue;
+                if (bound != casterPipelines[group]) {
+                    bound = casterPipelines[group];
+                    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, bound);
+                }
+                const gpu::ShadowConstants constants{viewProj, item.objectIndex,
+                                                     item.materialIndex, item.polyFlags, 0};
+                vkCmdPushConstants(commands, pipelines->shadowLayout(),
+                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants),
+                                   &constants);
+                vkCmdDrawIndexed(commands, item.indexCount, 1, item.firstIndex, item.firstVertex, 0);
+            }
         }
     }
     vkCmdEndRendering(commands);
