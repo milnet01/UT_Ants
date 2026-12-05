@@ -215,6 +215,10 @@ float materialAnisotropy(const DeviceCandidate& candidate) noexcept {
     return std::min(MOST, candidate.maxSamplerAnisotropy);
 }
 
+bool offersHalfPrecision(const DeviceCandidate& candidate) noexcept {
+    return candidate.v12.shaderFloat16 == VK_TRUE && candidate.core.shaderInt16 == VK_TRUE;
+}
+
 Result<std::size_t> selectDevice(std::span<const DeviceCandidate> candidates) {
     if (candidates.empty())
         return fail(ErrorCode::NotFound, "the Vulkan instance enumerated no physical device");
@@ -396,6 +400,7 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     gpu->name_ = candidates[chosen].name;
     gpu->type_ = candidates[chosen].type;
     gpu->anisotropy_ = urender::materialAnisotropy(candidates[chosen]);
+    gpu->halfPrecision_ = urender::offersHalfPrecision(candidates[chosen]);
     gpu->maxAllocation_ = candidates[chosen].maxMemoryAllocationSize;
     // Always engaged for a selected device: a graphics queue, and on the
     // presenting path present support, are requirements.
@@ -403,8 +408,9 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     vkGetPhysicalDeviceMemoryProperties(gpu->physical_, &gpu->memory_);
 
     // Enable exactly what SS 4.4 required, and nothing else -- but UTA-0352's
-    // statistics, where the caller asked and the device offers them, and
-    // UTA-0461's anisotropy, where the device offers it.
+    // statistics, where the caller asked and the device offers them,
+    // UTA-0461's anisotropy and UTA-0586's 16-bit arithmetic, where the device
+    // offers them.
     gpu->shaderStatistics_ = shaderStatistics && offersShaderStatistics(gpu->physical_);
     VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR enableExecutables{};
     enableExecutables.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR;
@@ -423,11 +429,13 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     enable12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
     enable12.descriptorBindingPartiallyBound = VK_TRUE;
     enable12.descriptorBindingVariableDescriptorCount = VK_TRUE;
+    enable12.shaderFloat16 = gpu->halfPrecision_ ? VK_TRUE : VK_FALSE;
     VkPhysicalDeviceFeatures2 enable{};
     enable.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     enable.pNext = &enable12;
     enable.features.textureCompressionBC = VK_TRUE;
     enable.features.samplerAnisotropy = gpu->anisotropy_ > 1 ? VK_TRUE : VK_FALSE;
+    enable.features.shaderInt16 = gpu->halfPrecision_ ? VK_TRUE : VK_FALSE;
 
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queueInfo{};

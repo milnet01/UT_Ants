@@ -72,6 +72,10 @@ struct DeviceCandidate {
 /// is none.
 [[nodiscard]] float materialAnisotropy(const DeviceCandidate& candidate) noexcept;
 
+/// UTA-0586: whether EASU may run FSR 1's 16-bit path -- the device offers
+/// both shaderFloat16 and shaderInt16, which that path's SPIR-V declares.
+[[nodiscard]] bool offersHalfPrecision(const DeviceCandidate& candidate) noexcept;
+
 /// The index of the device to use: the first that meets every requirement,
 /// preferring a discrete GPU, then an integrated one, then anything else. When
 /// none qualifies, NotFound naming each device and the first requirement it
@@ -148,6 +152,9 @@ public:
     /// UTA-0461: the material sampler's maxAnisotropy; 1 where the device
     /// offers none, and samplerAnisotropy is then not enabled.
     [[nodiscard]] float materialAnisotropy() const noexcept { return anisotropy_; }
+    /// UTA-0586: whether shaderFloat16 and shaderInt16 are enabled, so EASU
+    /// runs FSR 1's 16-bit path.
+    [[nodiscard]] bool halfPrecision() const noexcept { return halfPrecision_; }
     /// UTA-0545: the largest single allocation the device promises.
     [[nodiscard]] VkDeviceSize maxAllocation() const noexcept { return maxAllocation_; }
     /// The summed size of the heaps flagged VK_MEMORY_HEAP_DEVICE_LOCAL_BIT --
@@ -203,6 +210,7 @@ private:
     bool failOnValidationError_ = false;
     bool shaderStatistics_ = false;
     float anisotropy_ = 1;
+    bool halfPrecision_ = false;
     VkDeviceSize maxAllocation_ = 0; ///< UTA-0545
 };
 

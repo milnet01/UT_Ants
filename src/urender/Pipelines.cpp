@@ -12,6 +12,7 @@
 #include "fog_integrate.comp.spv.h"
 #include "fog_scatter.comp.spv.h"
 #include "fsr_easu.frag.spv.h"
+#include "fsr_easu_half.frag.spv.h"
 #include "flame.frag.spv.h"
 #include "flame.vert.spv.h"
 #include "corona.frag.spv.h"
@@ -556,6 +557,7 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     std::unique_ptr<Pipelines> p(new Pipelines());
     p->device_ = gpu.device();
     p->captured_ = gpu.capturesShaderStatistics();
+    p->halfPrecision_ = gpu.halfPrecision();
     p->textureCapacity_ = textureCapacityOf(gpu.physical());
     UTA_CHECK(p->createSceneSet());
     UTA_CHECK(p->createPostSet());
@@ -733,7 +735,9 @@ Result<void> Pipelines::createOutputPipelines(const TargetFormats& formats, VkSh
     const Making making{device_, createFlags()};
     Module postFragment{device_}, easuFragment{device_}, rcasFragment{device_}, fxaaFragment{device_};
     UTA_TRY(postFragment.handle, shaderModule(device_, post_frag_spv));
-    UTA_TRY(easuFragment.handle, shaderModule(device_, fsr_easu_frag_spv));
+    std::span<const std::uint32_t> easuSpirv = fsr_easu_frag_spv;
+    if (halfPrecision_) easuSpirv = fsr_easu_half_frag_spv; // UTA-0586: FSR 1's 16-bit path
+    UTA_TRY(easuFragment.handle, shaderModule(device_, easuSpirv));
     UTA_TRY(rcasFragment.handle, shaderModule(device_, fsr_rcas_frag_spv));
     UTA_TRY(fxaaFragment.handle, shaderModule(device_, fxaa_frag_spv));
     UTA_TRY(post_, postPipeline(making, postLayout_, formats.output, postVertex, postFragment.handle));

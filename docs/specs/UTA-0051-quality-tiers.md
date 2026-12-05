@@ -167,7 +167,10 @@ keeps `UTA-0014`'s single output pass, unless FXAA runs (below). Below 1 it take
    to [0, 1], as FSR 1's header asks. Past the region the region's edge
    repeats for the two texels EASU's taps reach, so a tap beyond it reads the
    edge; nothing further is drawn.
-2. EASU upscales that into a second image, over `W` × `H`.
+2. EASU upscales that into a second image, over `W` × `H`. Where the device
+   offers 16-bit floats and integers it runs FSR 1's 16-bit path, which
+   `UTA-0586` measured 0.26 ms faster at High on the RX 6600, most pixels
+   unchanged and nearly all the rest within one level (`UTA-0014` § 4.4).
 3. RCAS sharpens it into `output`, at AMD's sample's default of 0.25 stops,
    and squares it back to linear light for the sRGB store.
 
@@ -263,7 +266,8 @@ last frame's render scale. `ut-ants`'s command line is not a breaking surface
   probes either side of the centre line separate FSR 1 from a linear stretch.
   At (`W`/2 − 2, 3`H`/4) the red channel exceeds the red probe's: RCAS
   overshoots, where a stretch stays between its two colours. At (`W`/2, 3`H`/4)
-  the red channel is below 64: measured on lavapipe, EASU gives 57, a linear
+  the red channel is below 64: measured on lavapipe, EASU gives 57 (58 on its
+  16-bit path, `UTA-0586`), a linear
   stretch 109, and a linear stretch sharpened by RCAS 71. A full-size draw
   leaves those two pixels exactly red and blue.
   *Breaks when:* the output stage stretches linearly, EASU is replaced by a

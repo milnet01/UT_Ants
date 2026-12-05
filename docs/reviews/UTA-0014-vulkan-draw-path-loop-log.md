@@ -23,3 +23,4 @@ never edited.
 | impl | 2026-11-24 | none dispatched | - | - | - | - | Amendment from the build, no reviewer (UTA-0321): § 9 names coronas as drawn by UTA-0321 rather than deferred. |
 | impl | 2026-11-28 | none | – | – | – | – | UTA-0053 added the colour grade after the tone map; § 4.10 says where and when it is skipped. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-03 | none | – | – | – | – | UTA-0545 added § 4.4's storage-buffer requirement, 18 a stage, and said a failed extension enumeration is an error, not a missing `VK_KHR_swapchain`. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-06 | none | – | – | – | – | UTA-0586 added § 4.4's note that `shaderFloat16` and `shaderInt16` are enabled where offered, for EASU's 16-bit path, and are not requirements. No reviewer dispatched: the gate is cancelled here. |

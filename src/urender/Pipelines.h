@@ -149,6 +149,7 @@ private:
 
     VkDevice device_ = VK_NULL_HANDLE;
     bool captured_ = false; ///< made with VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR
+    bool halfPrecision_ = false; ///< UTA-0586: EASU takes FSR 1's 16-bit path
     std::uint32_t textureCapacity_ = 0;
     VkDescriptorSetLayout sceneSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;

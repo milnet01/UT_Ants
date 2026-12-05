@@ -127,6 +127,8 @@ uta_embed_shaders(uta_urender
 # UTA-0273 SS 4.4: the scene shader again, for refracting water. Only the
 # refracting pipelines declare the scene copy and the depth they read.
 uta_embed_shader(uta_urender shaders/scene.frag scene_refract.frag UTA_REFRACT)
+# UTA-0586: EASU again, on FSR 1's 16-bit path, for a device that offers it.
+uta_embed_shader(uta_urender shaders/fsr_easu.frag fsr_easu_half.frag UTA_HALF)
 
 # INV-1, asserted at configure time in the mechanism src/ubundle/CMakeLists.txt
 # uses for UTA-0008's INV-10 -- and the only thing that grades it: a compiled

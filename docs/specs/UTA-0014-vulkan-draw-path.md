@@ -423,6 +423,11 @@ device's `maxSamplerAnisotropy` if lower. A device without it draws with no
 anisotropy. Mesa's CPU driver and RADV report both, at 16 (`vulkaninfo`,
 2026-11-11).
 
+`shaderFloat16` and `shaderInt16` are not requirements either: `UTA-0586`
+enables both where the device reports both, and EASU then runs FSR 1's 16-bit
+path (`UTA-0051` § 4.4). A device without them runs the 32-bit path. Mesa's
+CPU driver and RADV report both (`vulkaninfo`, 2026-12-06).
+
 **Read the feature bit, never the extension string** — except for
 `VK_KHR_swapchain`, which has no feature bit. A sibling project states
 the reason in its own source

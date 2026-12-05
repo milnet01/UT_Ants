@@ -165,6 +165,21 @@ TEST_CASE("an instance with no physical device is refused as having none", "[ren
     CHECK_THAT(std::string(chosen.error().message()), ContainsSubstring("no physical device"));
 }
 
+TEST_CASE("UTA-0586: EASU takes the 16-bit path only on a device offering 16-bit floats and integers") {
+    using uta::urender::offersHalfPrecision;
+    DeviceCandidate c = qualifying("card");
+    CHECK_FALSE(offersHalfPrecision(c));
+    c.v12.shaderFloat16 = VK_TRUE;
+    CHECK_FALSE(offersHalfPrecision(c)); // floats without integers
+    c.core.shaderInt16 = VK_TRUE;
+    CHECK(offersHalfPrecision(c));
+    c.v12.shaderFloat16 = VK_FALSE;
+    CHECK_FALSE(offersHalfPrecision(c)); // integers without floats
+    // A requirement it does not add: a device without either still qualifies.
+    c.core.shaderInt16 = VK_FALSE;
+    CHECK(firstMissingRequirement(c).empty());
+}
+
 TEST_CASE("UTA-0461: the material sampler asks for 16x anisotropy or the device's limit and none without the feature") {
     using uta::urender::materialAnisotropy;
     DeviceCandidate c = qualifying("card");
