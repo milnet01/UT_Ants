@@ -110,17 +110,19 @@ Result<void> validateShadowMask(const ShadowMask& mask, ErrorCode code) {
     for (std::size_t i = 0; i < mask.vertexChart.size(); ++i) {
         const std::uint32_t chart = mask.vertexChart[i];
         const std::array<float, 2>& texel = mask.vertexTexel[i];
-        const std::string where = "SMSK: vertex " + std::to_string(i);
+        // Built only on a refusal: a string per vertex cost the success path
+        // about half its validation time (UTA-0582).
+        const auto where = [i] { return "SMSK: vertex " + std::to_string(i); };
         if (chart == MASK_NO_CHART) {
             if (!std::isfinite(texel[0]) || !std::isfinite(texel[1]))
-                return fail(code, where + " has a texel that is not finite");
+                return fail(code, where() + " has a texel that is not finite");
             continue;
         }
         if (chart >= mask.charts.size())
-            return fail(code, where + " names chart " + std::to_string(chart) + ", and SMSK holds "
+            return fail(code, where() + " names chart " + std::to_string(chart) + ", and SMSK holds "
                                   + std::to_string(mask.charts.size()));
         if (!within(texel[0], mask.charts[chart].width) || !within(texel[1], mask.charts[chart].height))
-            return fail(code, where + " has a texel outside its chart's rectangle");
+            return fail(code, where() + " has a texel outside its chart's rectangle");
     }
     // Every run inside `pairs`, and no pair in two runs.
     std::vector<bool> claimed(mask.pairs.size(), false);

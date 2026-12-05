@@ -136,53 +136,79 @@ constexpr std::uint64_t LZ4_MAX_RATIO = 255;
     UTA_TRY(texture.mipCount, cursor.readU8());
     UTA_CHECK(validateTextureFields(texture));
 
-    // Each level in turn: its codec, its stored length, its stored bytes
-    // (UTA-0512). A stored level holds exactly SS 4.3's bytes for it; an LZ4
-    // level must decode to exactly that many. Either way the level's length
+    // Each level's codec, stored length and stored bytes first, then its
+    // decode (UTA-0512). A stored level holds exactly SS 4.3's bytes for it; an
+    // LZ4 level must decode to exactly that many. Either way the level's length
     // comes from the dimensions, never from the file, so INV-1 holds level by
-    // level and the decoded run cannot be any other length. The run grows a
-    // level at a time, once that level's stored bytes are known to be in the
-    // section (UTA-0008 INV-2), never all at once from the dimensions.
+    // level and the decoded run cannot be any other length. The run is sized
+    // once, from the levels whose stored bytes are known to be in the section
+    // (UTA-0008 INV-2), never from the dimensions alone: growing it a level at
+    // a time zero-filled and copied it as it grew (UTA-0582). The first
+    // refusal is held until the levels before it have decoded, so a texture
+    // with two faults reports the one a level-by-level read meets first.
+    struct Level {
+        std::size_t size = 0;
+        bool isStored = false;
+        std::span<const std::byte> stored;
+    };
     const std::vector<std::uint32_t> sizes = levelSizes(texture);
+    std::vector<Level> levels;
+    levels.reserve(sizes.size());
+    Result<void> refusal;
+    std::size_t total = 0;
+    const auto where = [&texture](std::size_t level) {
+        return "TEXS: texture '" + texture.name + "' level " + std::to_string(level);
+    };
+    for (std::size_t level = 0; level < sizes.size() && refusal; ++level) {
+        refusal = [&]() -> Result<void> {
+            const std::uint32_t size = sizes[level];
+            UTA_TRY(const std::uint8_t codec, cursor.readU8());
+            UTA_TRY(const std::uint32_t storedBytes, cursor.readU32());
+            UTA_TRY(const std::span<const std::byte> stored, cursor.readBytes(storedBytes));
+            if (codec > static_cast<std::uint8_t>(LevelCodec::Lz4))
+                return fail(ErrorCode::MalformedData,
+                            where(level) + " has codec " + std::to_string(codec) + ", not 0 or 1");
+            const bool isStored = codec == static_cast<std::uint8_t>(LevelCodec::Stored);
+            // Both refusals come before the run is sized (UTA-0008 INV-2): a stored level
+            // must hold exactly its bytes (INV-1), and an LZ4 level cannot decode
+            // to more than LZ4_MAX_RATIO bytes per byte it stores, so a few stored
+            // bytes never claim a level of many megabytes (UTA-0530).
+            if (isStored && storedBytes != size)
+                return fail(ErrorCode::MalformedData, where(level) + " stores " + std::to_string(storedBytes)
+                                                          + " bytes; its dimensions require " + std::to_string(size));
+            if (!isStored && static_cast<std::uint64_t>(size) > static_cast<std::uint64_t>(storedBytes) * LZ4_MAX_RATIO)
+                return fail(ErrorCode::MalformedData,
+                            where(level) + " needs " + std::to_string(size) + " bytes, and its "
+                                + std::to_string(storedBytes) + " LZ4 bytes can decode to at most "
+                                + std::to_string(LZ4_MAX_RATIO) + " times that");
+            levels.push_back({size, isStored, stored});
+            total += size;
+            return {};
+        }();
+    }
+
+    texture.blocks.resize(total);
     std::size_t offset = 0;
-    for (std::size_t level = 0; level < sizes.size(); ++level) {
-        const std::uint32_t size = sizes[level];
-        const std::string where = "TEXS: texture '" + texture.name + "' level " + std::to_string(level);
-        UTA_TRY(const std::uint8_t codec, cursor.readU8());
-        UTA_TRY(const std::uint32_t storedBytes, cursor.readU32());
-        UTA_TRY(const std::span<const std::byte> stored, cursor.readBytes(storedBytes));
-        if (codec > static_cast<std::uint8_t>(LevelCodec::Lz4))
-            return fail(ErrorCode::MalformedData, where + " has codec " + std::to_string(codec) + ", not 0 or 1");
-        const bool isStored = codec == static_cast<std::uint8_t>(LevelCodec::Stored);
-        // Both refusals come before the level is sized (UTA-0008 INV-2): a stored level
-        // must hold exactly its bytes (INV-1), and an LZ4 level cannot decode
-        // to more than LZ4_MAX_RATIO bytes per byte it stores, so a few stored
-        // bytes never claim a level of many megabytes (UTA-0530).
-        if (isStored && storedBytes != size)
-            return fail(ErrorCode::MalformedData, where + " stores " + std::to_string(storedBytes)
-                                                      + " bytes; its dimensions require " + std::to_string(size));
-        if (!isStored && static_cast<std::uint64_t>(size) > static_cast<std::uint64_t>(storedBytes) * LZ4_MAX_RATIO)
-            return fail(ErrorCode::MalformedData,
-                        where + " needs " + std::to_string(size) + " bytes, and its " + std::to_string(storedBytes)
-                            + " LZ4 bytes can decode to at most " + std::to_string(LZ4_MAX_RATIO) + " times that");
-        texture.blocks.resize(offset + size);
+    for (std::size_t level = 0; level < levels.size(); ++level) {
+        const Level& run = levels[level];
         std::byte* const into = texture.blocks.data() + offset;
-        if (isStored) {
-            std::copy(stored.begin(), stored.end(), into);
+        if (run.isStored) {
+            std::copy(run.stored.begin(), run.stored.end(), into);
         } else {
             // Decoded into the texture's own memory, never into a mapped
             // staging buffer: LZ4 reads back what it writes, and staging is
             // write-combined (DOOM-0632).
-            const int decoded = LZ4_decompress_safe(reinterpret_cast<const char*>(stored.data()),
-                                                    reinterpret_cast<char*>(into), static_cast<int>(storedBytes),
-                                                    static_cast<int>(size));
-            if (decoded != static_cast<int>(size))
+            const int decoded = LZ4_decompress_safe(reinterpret_cast<const char*>(run.stored.data()),
+                                                    reinterpret_cast<char*>(into), static_cast<int>(run.stored.size()),
+                                                    static_cast<int>(run.size));
+            if (decoded != static_cast<int>(run.size))
                 return fail(ErrorCode::MalformedData,
-                            where + "'s LZ4 bytes do not decode to the " + std::to_string(size)
+                            where(level) + "'s LZ4 bytes do not decode to the " + std::to_string(run.size)
                                 + " its dimensions require");
         }
-        offset += size;
+        offset += run.size;
     }
+    UTA_CHECK(std::move(refusal));
 
     return texture;
 }

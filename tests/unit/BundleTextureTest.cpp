@@ -609,3 +609,49 @@ TEST_CASE("UTA-0512: write packs a level only where LZ4 saves at least 5%", "[ub
     CHECK(codecWritten(12) == 0);
     CHECK(codecWritten(13) == 1);
 }
+
+TEST_CASE("UTA-0582: a texture's block run is sized once and keeps no slack", "[ubundle][texture]") {
+    // Grown a level at a time, the run was zero-filled and copied as it grew
+    // and kept the vector's growth slack: ALPHA and GAMMA each hold a
+    // 32-byte level and a 16-byte one, and growing 32 to 48 reserves 64.
+    const auto result = read(goldenTextureBundle());
+    REQUIRE(result.has_value());
+    REQUIRE(result->textures.has_value());
+    for (const CompressedTexture& texture : *result->textures) {
+        INFO(texture.name);
+        CHECK(texture.blocks.capacity() == texture.blocks.size());
+    }
+}
+
+TEST_CASE("UTA-0582: a texture with two faults reports the one its first level holds",
+          "[ubundle][texture]") {
+    // ALPHA's dimensions: BC7 8x2 over 4x1, two levels of 32 and 16 bytes.
+    // The reader checks every level's framing before it decodes any; the
+    // error is still the first a level-by-level read meets.
+    const auto twoLevels = [](std::uint8_t firstCodec, const std::vector<std::uint8_t>& first,
+                              std::uint8_t secondCodec) {
+        Bytes payload;
+        payload.u32(1);
+        payload.str("alpha");
+        payload.u8(2); // BC7
+        payload.u16(8);
+        payload.u16(2);
+        payload.u16(4);
+        payload.u16(1);
+        payload.u8(2); // two levels
+        payload.u8(firstCodec);
+        payload.u32(static_cast<std::uint32_t>(first.size()));
+        for (const std::uint8_t value : first) payload.u8(value);
+        payload.u8(secondCodec);
+        payload.u32(16);
+        for (int i = 0; i < 16; ++i) payload.u8(0);
+        return fileWithTexsPayload(payload);
+    };
+    SECTION("a first level that does not decode, then a second with an undefined codec") {
+        // Sixty-four zeros where the level holds thirty-two.
+        refused(twoLevels(1, LZ4_ZEROS_64, 2), "level 0's LZ4 bytes do not decode to the 32");
+    }
+    SECTION("a first level with an undefined codec, then a sound second level") {
+        refused(twoLevels(2, std::vector<std::uint8_t>(32, 0), 0), "level 0 has codec 2, not 0 or 1");
+    }
+}
