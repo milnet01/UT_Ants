@@ -99,3 +99,36 @@ TEST_CASE("UTA-0286 INV-6: a fire steps at its MaxFrameRate up to 60 and at 30 w
     CHECK(uta::ufire::stepsPerSecond(-1.0f) == 30.0);
     CHECK(uta::ufire::stepsPerSecond(std::numeric_limits<float>::quiet_NaN()) == 30.0);
 }
+
+TEST_CASE("UTA-0583: a narrow fire's blur wraps across its sides as before", "[ufire]") {
+    // FNV-1a of the field after 32 steps, recorded from the build before the
+    // blur's edge columns left its inner loop. Widths 1 to 3 are where the
+    // left and right neighbours wrap onto the same or the opposite column.
+    struct Case {
+        std::uint32_t width, height;
+        bool rising;
+        std::uint64_t hash;
+    };
+    constexpr std::array<Case, 8> CASES{{
+        {1, 4, false, 0x75d3be0c8c566ec4ull},
+        {2, 4, false, 0x2d059b189a759353ull},
+        {3, 5, false, 0xc98e222a2133d64aull},
+        {7, 3, false, 0x548c66ce0b0c704bull},
+        {1, 4, true, 0x245fd166f9395febull},
+        {2, 4, true, 0x2eaa97b21b18fbc8ull},
+        {3, 5, true, 0xc9e690b13aa9763bull},
+        {7, 3, true, 0xd10cf36e874f99c9ull},
+    }};
+    for (const Case& c : CASES) {
+        const std::vector<Spark> sparks{
+            {.type = 0, .x = std::uint8_t(c.width - 1), .y = std::uint8_t(c.height - 1)},
+            {.type = 2, .heat = 250, .x = 0, .y = 0, .byteA = 0, .byteB = 0, .byteD = 1}};
+        Fire fire(c.width, c.height, sparks, {.renderHeat = 250, .rising = c.rising, .sparksLimit = 16},
+                  Turning::Model);
+        for (int i = 0; i < 32; ++i) fire.step();
+        std::uint64_t hash = 14695981039346656037ull;
+        for (const std::uint8_t b : fire.heat()) hash = (hash ^ b) * 1099511628211ull;
+        INFO(c.width << "x" << c.height << " rising " << c.rising << " hash 0x" << std::hex << hash);
+        CHECK(hash == c.hash);
+    }
+}

@@ -68,20 +68,27 @@ void Fire::scatter(const Spark& spark, int heat) {
     set(x, y, heat);
 }
 
-/// Blur and cool the field, moving it up a row when it rises.
+/// Blur and cool the field, moving it up a row when it rises. A texel's left
+/// and right neighbours wrap across the field's sides; the two edge columns
+/// are taken out of the inner loop so that it divides nothing (UTA-0583).
 void Fire::spread() {
-    const int w = int(width_), h = int(height_);
+    const std::size_t w = width_;
+    const int h = int(height_);
     const int shift = settings_.rising ? 1 : 0;
     for (int y = 0; y < h; ++y) {
-        const std::size_t source = std::size_t((y + shift) % h) * width_;
-        const std::size_t below = std::size_t((y + shift + 1) % h) * width_;
-        for (int x = 0; x < w; ++x) {
-            const int left = heat_[source + std::size_t((x + w - 1) % w)];
-            const int centre = heat_[source + std::size_t(x)];
-            const int right = heat_[source + std::size_t((x + 1) % w)];
-            const int under = heat_[below + std::size_t(x)];
-            next_[std::size_t(y) * width_ + std::size_t(x)] = fade_[std::size_t(left + centre + right + under)];
+        const std::uint8_t* row = heat_.data() + std::size_t((y + shift) % h) * w;
+        const std::uint8_t* under = heat_.data() + std::size_t((y + shift + 1) % h) * w;
+        std::uint8_t* out = next_.data() + std::size_t(y) * w;
+        const auto blur = [&](std::size_t left, std::size_t x, std::size_t right) {
+            out[x] = fade_[std::size_t(row[left]) + row[x] + row[right] + under[x]];
+        };
+        if (w == 1) {
+            blur(0, 0, 0);
+            continue;
         }
+        blur(w - 1, 0, 1);
+        for (std::size_t x = 1; x + 1 < w; ++x) blur(x - 1, x, x + 1);
+        blur(w - 2, w - 1, 0);
     }
     std::swap(heat_, next_);
 }
