@@ -1044,8 +1044,10 @@ Result<void> Renderer::Impl::createStandIns() {
     // touches (UTA-0209).
     UTA_TRY(clusterCounts,
             Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT, storage, BufferMemory::HostRead));
-    UTA_TRY(clusterIndices, Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT * gpu::CLUSTER_CAPACITY,
-                                           storage, BufferMemory::Device));
+    // UTA-0586: each cluster's list, then its two words of scattering slots.
+    UTA_TRY(clusterIndices,
+            Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT * (gpu::CLUSTER_CAPACITY + 2), storage,
+                           BufferMemory::Device));
     UTA_TRY(clusterBounds, Buffer::create(*gpu, sizeof(gpu::ClusterBounds) * gpu::CLUSTER_COUNT, storage,
                                           BufferMemory::HostWrite));
     // UTA-0015 SS 4.4: VOLUME_LIGHTS, sized for its capacity.

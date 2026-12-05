@@ -111,23 +111,28 @@ void main() {
     bool water = frame.cameraUnderwater != 0u;
     if (fog.hazeScale > 0.0 || water) {
         uint cluster = clusterOf(uv * frame.viewportSize, z);
-        uint count = clusterCounts[cluster] & ~CLUSTER_OVERFLOW;
         vec3 haze = vec3(0.0);
-        for (uint k = 0u; k < count; ++k) {
-            uint index = clusterIndices[cluster * CLUSTER_CAPACITY + k];
-            Light light = lights[index];
-            if (light.shadowFaceCount == 0u && index != fog.flashlight) continue;
-            // UTA-0352: a cluster lists every light whose sphere touches it, and
-            // many reach no froxel in it, or do not reach this one past a wall.
-            // Those stop here, before the shadow read that costs the most.
-            vec3 through = lightThrough(light, x);
-            if (max(through.r, max(through.g, through.b)) <= 0.0) continue;
-            float lit = hazeShadowOf(light, x);
-            if (lit == 0.0) continue;
-            vec3 toLight = litFrom(light, x) - x;
-            float d = length(toLight);
-            float cosTheta = d > 0.0 ? dot(v, toLight / d) : 1.0;
-            haze += through * (light.flicker * lit * phaseOf(cosTheta));
+        // UTA-0586: only the slots cluster.comp marked as scattering, in list
+        // order. Loading every listed light to skip the unshadowed ones cost
+        // 0.02 to 0.06 ms a frame at High on the RX 6600.
+        for (uint word = 0u; word < 2u; ++word) {
+            uint scatters = clusterIndices[clusterScatterWord(cluster, word)];
+            while (scatters != 0u) {
+                uint k = word * 32u + uint(findLSB(scatters));
+                scatters &= scatters - 1u;
+                Light light = lights[clusterIndices[cluster * CLUSTER_CAPACITY + k]];
+                // UTA-0352: a cluster lists every light whose sphere touches it, and
+                // many reach no froxel in it, or do not reach this one past a wall.
+                // Those stop here, before the shadow read that costs the most.
+                vec3 through = lightThrough(light, x);
+                if (max(through.r, max(through.g, through.b)) <= 0.0) continue;
+                float lit = hazeShadowOf(light, x);
+                if (lit == 0.0) continue;
+                vec3 toLight = litFrom(light, x) - x;
+                float d = length(toLight);
+                float cosTheta = d > 0.0 ? dot(v, toLight / d) : 1.0;
+                haze += through * (light.flicker * lit * phaseOf(cosTheta));
+            }
         }
         float share = HAZE_SCATTER * fog.hazeScale + (water ? WATER_SCATTER * waterShafts(x.xy, frame.flameSeconds) : 0.0);
         scattered += haze * share;

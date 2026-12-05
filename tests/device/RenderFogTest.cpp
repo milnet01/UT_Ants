@@ -10,6 +10,7 @@
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
 
 #include "device/DeviceFixture.h"
+#include "urender/Shadows.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -252,6 +253,68 @@ std::vector<std::byte> drawn(Renderer& renderer) {
     const auto pixels = renderer.readback();
     if (!pixels.has_value()) FAIL(pixels.error().message());
     return *pixels;
+}
+
+// UTA-0586: the fog walks only the lights cluster.comp marks as scattering.
+// Coincident lights of one brightness are listed in index order, so slots 32
+// to 39 -- the second word of marks -- hold the last eight of forty. The first
+// thirty-two are green and the last eight white, so all the red is theirs.
+TEST_CASE("UTA-0586: the fog scatters every shadowed light in a cluster and no unshadowed one", "[device]") {
+    removeDisplay();
+    const auto room = [](std::uint32_t count, std::uint32_t green, std::uint8_t brightness, std::uint8_t radius) {
+        uta::ubundle::Bundle bundle = wallAt(1000, 3000, BLACK);
+        std::vector<uta::ubundle::Light> lights;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            uta::ubundle::Light light = steadyLight({300, 0, 60}, brightness, radius);
+            if (i < green) {
+                light.hue = 85; // saturation 0: pure green
+                light.saturation = 0;
+            }
+            lights.push_back(light);
+        }
+        bundle.lights = lights;
+        return bundle;
+    };
+    const auto linear = [](std::uint8_t byte) {
+        const double c = byte / 255.0;
+        return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    Renderer renderer = requireRenderer(fogFrame(Tier::Medium, SHAFT_HAZE));
+    requireOk(renderer.draw(room(32, 32, 8, 20), Camera{}));
+    const std::vector<std::byte> greenFrame = drawn(renderer);
+    renderer.cut();
+    requireOk(renderer.draw(room(40, 32, 8, 20), Camera{}));
+    const std::vector<std::byte> whiteFrame = drawn(renderer);
+    CHECK(renderer.lastFrameStats().unshadowedLights == 0u);
+    const Rgba greenOnly = pixelAt(greenFrame, WIDTH, 80, 32);
+    const Rgba withWhite = pixelAt(whiteFrame, WIDTH, 80, 32);
+    CAPTURE(greenOnly, withWhite);
+    CHECK(greenOnly.g < 250);
+    CHECK(withWhite.r > 20);
+    // Everywhere: no red without the white eight, and they add the same light
+    // to green as to red, so every cluster walked both words of its own marks.
+    int wrong = 0;
+    for (std::uint32_t y = 0; y < HEIGHT; ++y)
+        for (std::uint32_t x = 0; x < WIDTH; ++x) {
+            const Rgba g = pixelAt(greenFrame, WIDTH, x, y), w = pixelAt(whiteFrame, WIDTH, x, y);
+            if (g.r > 2 || std::abs(linear(w.g) - linear(g.g) - linear(w.r)) > 0.02) ++wrong;
+        }
+    CHECK(wrong == 0);
+
+    // At the widest radius byte the atlas holds `fit` such lights, as in SS 6's
+    // atlas case in RenderShadowTest.cpp, and three more are unshadowed. They
+    // would shine through walls, so they add no haze.
+    const std::uint32_t perSide =
+        uta::urender::SHADOW_ATLAS_SIZE / uta::urender::shadowTileSize(steadyLight({0, 0, 0}, 1, 255));
+    const std::uint32_t fit = perSide * perSide / 6;
+    renderer.cut();
+    const int held = redAt(renderer, room(fit, 0, 1, 255), Camera{});
+    renderer.cut();
+    const int over = redAt(renderer, room(fit + 3, 0, 1, 255), Camera{});
+    CAPTURE(fit, held, over);
+    CHECK(renderer.lastFrameStats().unshadowedLights == 3u);
+    CHECK(held > 20);
+    CHECK(std::abs(over - held) <= 2);
 }
 
 // A camera turned this far left of Camera{}: about a tenth of the view across.

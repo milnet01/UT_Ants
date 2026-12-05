@@ -14,6 +14,7 @@
 
 #define UTA_CLUSTER_WRITER
 #include "scene_bindings.glsl"
+#include "clusters.glsl"
 #include "light.glsl"
 
 layout(set = 0, binding = 4) buffer ClusterCountBlock { uint clusterCounts[]; };
@@ -120,6 +121,15 @@ void main() {
         chosen(slot) = i;
     }
 
-    for (uint k = 0u; k < count; ++k) clusterIndices[cluster * CLUSTER_CAPACITY + k] = chosen(k);
+    uvec2 scatters = uvec2(0u);
+    for (uint k = 0u; k < count; ++k) {
+        uint index = chosen(k);
+        clusterIndices[cluster * CLUSTER_CAPACITY + k] = index;
+        if (lights[index].shadowFaceCount == 0u && index != frame.flashlight) continue;
+        if (k < 32u) scatters.x |= 1u << k;
+        else scatters.y |= 1u << (k - 32u);
+    }
+    clusterIndices[clusterScatterWord(cluster, 0u)] = scatters.x;
+    clusterIndices[clusterScatterWord(cluster, 1u)] = scatters.y;
     clusterCounts[cluster] = count | (overflowed ? CLUSTER_OVERFLOW : 0u);
 }

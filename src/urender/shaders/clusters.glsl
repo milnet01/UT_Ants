@@ -18,4 +18,13 @@ uint clusterOf(vec2 pixel, float viewZ) {
     return x + y * grid.x + z * grid.x * grid.y;
 }
 
+// UTA-0586: past every cluster's list, two words a cluster, written by
+// cluster.comp: bit k is set where the light in slot k scatters into the fog,
+// having shadow faces or being the flashlight (UTA-0015 SS 6). fog_scatter.comp
+// walks those alone, rather than loading every light in the list to skip most.
+uint clusterScatterWord(uint cluster, uint word) {
+    uvec3 grid = frame.clusterGrid;
+    return grid.x * grid.y * grid.z * CLUSTER_CAPACITY + cluster * 2u + word;
+}
+
 #endif
