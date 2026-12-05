@@ -4,6 +4,8 @@
 
 #include "urender/Placement.h"
 
+#include <glm/glm.hpp>
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -81,6 +83,13 @@ bool boxReaches(const std::array<std::array<float, 3>, 2>& box, const std::array
         gap += (nearest - centre[axis]) * (nearest - centre[axis]);
     }
     return gap < radius * radius;
+}
+
+/// Whether a mover that moved -- `moved` holds its box before and after --
+/// reaches `light`, so the light's tiles must be drawn again.
+bool movedMoverReaches(const std::vector<std::array<std::array<float, 3>, 2>>& moved,
+                       const ubundle::Light& light) noexcept {
+    return std::ranges::any_of(moved, [&](const auto& box) { return boxReaches(box, centreOf(light), reachOf(light)); });
 }
 
 bool sameLight(const ubundle::Light& a, const ubundle::Light& b) noexcept {
@@ -170,6 +179,45 @@ std::uint32_t shadowTileSize(const ubundle::Light& light, double unitsPerTexel) 
     return std::clamp(std::bit_ceil(std::max(wanted, 1u)), SMALLEST_SHADOW_TILE, LARGEST_SHADOW_TILE);
 }
 
+bool shadowFaceMaySee(const std::array<std::array<float, 3>, 2>& box, const gpu::Mat4& viewProj) noexcept {
+    std::array<std::array<double, 4>, 8> clip{};
+    for (int corner = 0; corner < 8; ++corner) {
+        const std::array<double, 3> p{box[corner & 1][0], box[(corner >> 1) & 1][1], box[(corner >> 2) & 1][2]};
+        for (int row = 0; row < 4; ++row)
+            clip[corner][row] = viewProj[0 * 4 + row] * p[0] + viewProj[1 * 4 + row] * p[1]
+                                + viewProj[2 * 4 + row] * p[2] + viewProj[3 * 4 + row];
+    }
+    // A box is convex, so all eight corners outside one plane hold all of it out.
+    const auto allOutside = [&](auto outside) { return std::ranges::all_of(clip, outside); };
+    using Clip = std::array<double, 4>;
+    return !(allOutside([](const Clip& c) { return c[0] < -c[3]; }) || allOutside([](const Clip& c) { return c[0] > c[3]; })
+             || allOutside([](const Clip& c) { return c[1] < -c[3]; }) || allOutside([](const Clip& c) { return c[1] > c[3]; })
+             || allOutside([](const Clip& c) { return c[2] < 0; }) || allOutside([](const Clip& c) { return c[2] > c[3]; }));
+}
+
+std::array<std::array<float, 3>, 2> shadowFaceBounds(const gpu::Mat4& viewProj) noexcept {
+    glm::dmat4 m(0.0);
+    for (int column = 0; column < 4; ++column)
+        for (int row = 0; row < 4; ++row) m[column][row] = viewProj[column * 4 + row];
+    const glm::dmat4 inverse = glm::inverse(m);
+    std::array<std::array<double, 3>, 2> box{{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}}};
+    for (int corner = 0; corner < 8; ++corner) {
+        const glm::dvec4 p = inverse * glm::dvec4(corner & 1 ? 1 : -1, corner & 2 ? 1 : -1, corner & 4 ? 1 : 0, 1);
+        for (int axis = 0; axis < 3; ++axis) {
+            box[0][axis] = std::min(box[0][axis], p[axis] / p[3]);
+            box[1][axis] = std::max(box[1][axis], p[axis] / p[3]);
+        }
+    }
+    // Loosened past the inverse's rounding, so it never leaves out what the face sees.
+    std::array<std::array<float, 3>, 2> out{};
+    for (int axis = 0; axis < 3; ++axis) {
+        const double pad = 1 + 1e-4 * (box[1][axis] - box[0][axis]);
+        out[0][axis] = static_cast<float>(box[0][axis] - pad);
+        out[1][axis] = static_cast<float>(box[1][axis] + pad);
+    }
+    return out;
+}
+
 gpu::Mat4 shadowViewProj(const ubundle::Light& light, std::uint32_t face) noexcept {
     const double radius = reachOf(light);
     const std::array<float, 3> eye = centreOf(light);
@@ -243,13 +291,12 @@ ShadowPlan ShadowPlanner::plan(const std::vector<ubundle::Light>& lights,
                                const std::vector<bool>& near) {
     if (hasPlanned_ && near == plannedNear_
         && std::ranges::equal(lights, plannedLights_, samePlanInputs)) {
+        // UTA-0443: the same lights and marks give the same plan, so only the
+        // redraws the full path's no-replan branch would add are added here.
         ShadowPlan plan = planned_;
         for (std::size_t i = 0; i < lights.size(); ++i) {
             const std::vector<AtlasTile>& tiles = held_[i].tiles;
-            const bool moved = !tiles.empty() && std::ranges::any_of(movedMoverBounds, [&](const auto& box) {
-                return boxReaches(box, centreOf(lights[i]), reachOf(lights[i]));
-            });
-            if (!moved) continue;
+            if (tiles.empty() || !movedMoverReaches(movedMoverBounds, lights[i])) continue;
             for (std::uint32_t face = 0; face < tiles.size(); ++face)
                 plan.draws.push_back({static_cast<std::uint32_t>(plan.firstFace[i]) + face, tiles[face]});
         }
@@ -295,8 +342,7 @@ ShadowPlan ShadowPlanner::plan(const std::vector<ubundle::Light>& lights,
         }
     } else {
         for (std::size_t i = 0; i < lights.size(); ++i)
-            for (const auto& box : movedMoverBounds)
-                if (!held_[i].tiles.empty() && boxReaches(box, centreOf(lights[i]), reachOf(lights[i]))) redraw[i] = true;
+            redraw[i] = !held_[i].tiles.empty() && movedMoverReaches(movedMoverBounds, lights[i]);
     }
 
     ShadowPlan plan;

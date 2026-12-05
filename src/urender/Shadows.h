@@ -125,6 +125,18 @@ private:
 /// along its direction. Depth runs 0 near to 1 at the light's radius.
 [[nodiscard]] gpu::Mat4 shadowViewProj(const ubundle::Light& light, std::uint32_t face) noexcept;
 
+/// UTA-0580: whether anything inside `box`, (min, max) in world space, can
+/// land in a tile drawn with `viewProj`. False only where every corner lies
+/// outside one clip plane of the face -- its sides, the near plane or the far
+/// one at the light's reach -- so a tile records only what its face can see
+/// and no depth it holds changes.
+[[nodiscard]] bool shadowFaceMaySee(const std::array<std::array<float, 3>, 2>& box, const gpu::Mat4& viewProj) noexcept;
+
+/// UTA-0580: a world box round all a tile drawn with `viewProj` sees, loose
+/// by a unit or so. A box missing it is outside the face, which is cheaper to
+/// ask than shadowFaceMaySee.
+[[nodiscard]] std::array<std::array<float, 3>, 2> shadowFaceBounds(const gpu::Mat4& viewProj) noexcept;
+
 /// One tile a frame must draw before it shades.
 struct ShadowDraw {
     std::uint32_t face = 0; ///< into ShadowPlan::faces

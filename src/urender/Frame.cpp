@@ -873,12 +873,12 @@ struct Renderer::Impl {
     void readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times,
                    bool skyFace);
 
-    void recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, VkExtent2D region,
-                     const gpu::FogConstants& fog);
+    void recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, std::span<const gpu::Mat4> models,
+                     VkExtent2D region, const gpu::FogConstants& fog);
 
     // recordFrame's stages, in the order it records them.
     void stampPassEnd(VkCommandBuffer commands, GpuPass pass);
-    void recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows);
+    void recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows, std::span<const gpu::Mat4> models);
     void recordClusterCulling(VkCommandBuffer commands);
     void recordFogVolume(VkCommandBuffer commands, const gpu::FogConstants& fog);
     [[nodiscard]] SceneTargets prepareSceneTargets(VkCommandBuffer commands, VkExtent2D region);
@@ -1531,8 +1531,8 @@ Result<void> Renderer::Impl::writeDescriptors() {
     return {};
 }
 
-void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, VkExtent2D region,
-                                 const gpu::FogConstants& fog) {
+void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows,
+                                 std::span<const gpu::Mat4> models, VkExtent2D region, const gpu::FogConstants& fog) {
     // UTA-0351: a timestamp at the frame's start and at each step's end, once
     // everything before it is done. Query k + 1 is step k's end.
     if (passTimes != VK_NULL_HANDLE) {
@@ -1544,7 +1544,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     materials->recordFireUploads(commands);
     stampPassEnd(commands, GpuPass::Fires);
 
-    recordShadowTiles(commands, shadows);
+    recordShadowTiles(commands, shadows, models);
     stampPassEnd(commands, GpuPass::Shadows);
 
     recordClusterCulling(commands); // 0.
@@ -1590,7 +1590,8 @@ void Renderer::Impl::stampPassEnd(VkCommandBuffer commands, GpuPass pass) {
 /// Shadow tiles: only those this frame's plan says to draw (SS 4.8). Run for
 /// a level with no geometry too: the plan counts its tiles as drawn, so each
 /// is at least cleared, and nothing it says is drawn is left stale.
-void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows) {
+void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows,
+                                       std::span<const gpu::Mat4> models) {
     if (shadows.draws.empty()) return;
     shadowAtlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
     VkRenderingAttachmentInfo atlasAttachment{};
@@ -1614,7 +1615,15 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
         vkCmdBindVertexBuffers(commands, 0, 1, &vertexBuffer, &zero);
         vkCmdBindIndexBuffer(commands, geometry->indices.handle(), 0, VK_INDEX_TYPE_UINT32);
     }
+    // UTA-0580: each item's box where its object stands this frame, so a tile
+    // records only what its face can see. Recording every item into every
+    // redrawn tile took 4 to 9 ms a frame while one mover moved.
+    std::vector<Box> boxes;
+    boxes.reserve(geometry->draws.size());
+    for (const DrawItem& item : geometry->draws) boxes.push_back(worldBox(item.bounds, models[item.objectIndex]));
     for (const ShadowDraw& draw : shadows.draws) {
+        const gpu::Mat4& viewProj = shadows.faces[draw.face].viewProj;
+        const Box faceBounds = shadowFaceBounds(viewProj);
         const VkRect2D tile{{static_cast<std::int32_t>(draw.tile.x), static_cast<std::int32_t>(draw.tile.y)},
                             {draw.tile.size, draw.tile.size}};
         VkClearAttachment clear{};
@@ -1626,7 +1635,8 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
                                       static_cast<float>(draw.tile.size), static_cast<float>(draw.tile.size), 0, 1};
         vkCmdSetViewport(commands, 0, 1, &tileViewport);
         vkCmdSetScissor(commands, 0, 1, &tile);
-        for (const DrawItem& item : geometry->draws) {
+        for (std::size_t k = 0; k < geometry->draws.size(); ++k) {
+            const DrawItem& item = geometry->draws[k];
             // What blocks light: opaque and masked surfaces. A translucent
             // or modulated one lets it through, as ubake's SurfaceRays does
             // (UTA-0271), the sky is not in the level, and UT99's lighting
@@ -1634,7 +1644,12 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
             if ((item.polyFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_NOT_SOLID | gpu::PF_FAKE_BACKDROP))
                 != 0)
                 continue;
-            const gpu::ShadowConstants constants{shadows.faces[draw.face].viewProj, item.objectIndex,
+            const Box& box = boxes[k];
+            bool apart = false; // the cheap test first
+            for (int axis = 0; axis < 3; ++axis)
+                apart = apart || box[1][axis] < faceBounds[0][axis] || box[0][axis] > faceBounds[1][axis];
+            if (apart || !shadowFaceMaySee(box, viewProj)) continue;
+            const gpu::ShadowConstants constants{viewProj, item.objectIndex,
                                                  item.materialIndex, item.polyFlags, 0};
             vkCmdPushConstants(commands, pipelines->shadowLayout(),
                                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants),
@@ -2403,7 +2418,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     times.started = std::chrono::steady_clock::now();
     const Result<void> ran = gpu->run([&](VkCommandBuffer commands) {
         const auto recordStarted = std::chrono::steady_clock::now();
-        recordFrame(commands, plan, region, fog.constants);
+        recordFrame(commands, plan, models, region, fog.constants);
         // SS 6's counts are read on the host once this finishes; the fence
         // alone does not make the compute pass's writes visible to it.
         memoryBarrier(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,

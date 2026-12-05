@@ -430,6 +430,46 @@ TEST_CASE("a point light's face projects the point along its axis to the tile's 
     }
 }
 
+TEST_CASE("UTA-0580: a shadow face sees a box inside its frustum and none outside it", "[render]") {
+    // Face 0 looks along +X from the light: its sides are |dy| = dx and
+    // |dz| = dx, its far plane dx = 525, the light's reach.
+    const Light light = pointLight({100, 200, 300}, 20); // radius 525
+    const auto m = urender::shadowViewProj(light, 0);
+    const auto around = [](std::array<float, 3> offset, float half) {
+        return std::array<std::array<float, 3>, 2>{{{100 + offset[0] - half, 200 + offset[1] - half, 300 + offset[2] - half},
+                                                    {100 + offset[0] + half, 200 + offset[1] + half, 300 + offset[2] + half}}};
+    };
+    CHECK(urender::shadowFaceMaySee(around({260, 0, 0}, 10), m));
+    CHECK(urender::shadowFaceMaySee(around({0, 0, 0}, 10), m)); // round the light itself
+    // Beyond the radius but inside the frustum's corner: a cull by the
+    // light's sphere would leave out depth this tile holds.
+    CHECK(urender::shadowFaceMaySee(around({420, 380, 0}, 5), m));
+
+    CHECK_FALSE(urender::shadowFaceMaySee(around({-260, 0, 0}, 10), m)); // behind
+    // Behind and wider than the face: only the near plane holds it out.
+    CHECK_FALSE(urender::shadowFaceMaySee(around({-200, 0, 0}, 150), m));
+    CHECK_FALSE(urender::shadowFaceMaySee(around({600, 0, 0}, 10), m));  // past the far plane
+    CHECK_FALSE(urender::shadowFaceMaySee(around({200, 300, 0}, 10), m));
+    CHECK_FALSE(urender::shadowFaceMaySee(around({200, -300, 0}, 10), m));
+    CHECK_FALSE(urender::shadowFaceMaySee(around({200, 0, 300}, 10), m));
+    CHECK_FALSE(urender::shadowFaceMaySee(around({200, 0, -300}, 10), m));
+}
+
+TEST_CASE("UTA-0580: a shadow face's bounds are the box round its frustum", "[render]") {
+    // Face 0 looks along +X from (100, 200, 300) to the reach, 525: the far
+    // square is 1050 across, the near one a point beside the light.
+    const Light light = pointLight({100, 200, 300}, 20);
+    const auto bounds = urender::shadowFaceBounds(urender::shadowViewProj(light, 0));
+    const std::array<std::array<float, 3>, 2> want = {{{100, 200 - 525, 300 - 525}, {625, 725, 825}}};
+    for (int side = 0; side < 2; ++side)
+        for (int axis = 0; axis < 3; ++axis) {
+            CAPTURE(side, axis);
+            CHECK_THAT(bounds[side][axis], WithinAbs(want[side][axis], 3));
+            // Loose, never tight: a box it leaves out must be outside the face.
+            CHECK((side == 0 ? bounds[side][axis] <= want[side][axis] + 1.1F : bounds[side][axis] >= want[side][axis]));
+        }
+}
+
 TEST_CASE("SS 4.8: a still camera over still lights draws each tile once", "[render]") {
     ShadowPlanner planner;
     const std::vector lights = {pointLight({400, 0, 0}, 20), pointLight({600, 100, 0}, 12)};
