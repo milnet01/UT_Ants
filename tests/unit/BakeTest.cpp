@@ -469,6 +469,32 @@ TEST_CASE("the surfaces decide which variants a texture gets", "[ubake][bake]") 
     CHECK(result.skipped.empty());
 }
 
+TEST_CASE("UTA-0581: more variants than are made at once all come out in id order on any worker count",
+          "[ubake][bake]") {
+    // Four variants are made at once; eleven here, so each lane makes several
+    // and they finish out of order. Tex2 and Tex6 are also masked.
+    MapBuilder map;
+    std::vector<std::string> expected;
+    for (std::uint8_t k = 0; k < 9; ++k) {
+        const std::string name = "Tex" + std::to_string(k);
+        const std::int32_t reference =
+            map.addTexture(TextureSpec{name, "", picture(static_cast<std::uint8_t>(k + 1)), false});
+        map.addSurface(reference);
+        expected.push_back("dm-fixture.tex" + std::to_string(k));
+        if (k == 2 || k == 6) {
+            map.addSurface(reference, MASKED);
+            expected.push_back("dm-fixture.tex" + std::to_string(k) + "#masked");
+        }
+    }
+    for (const unsigned workers : {1U, 4U}) {
+        INFO("workers: " << workers);
+        JobSystem jobs(workers);
+        const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+        CHECK(idsOf(result) == expected);
+        CHECK(result.skipped.empty());
+    }
+}
+
 TEST_CASE("UTA-0314: a texture's own bMasked masks every surface wearing it", "[ubake][bake]") {
     // DM-Agony's genfx.Mask.moss2 is bMasked and no surface wearing it carries
     // PF_Masked; the original draws its index-0 texels see-through. Wall is not

@@ -44,6 +44,7 @@
 #include "urecipe/Lookup.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <exception>
@@ -1168,78 +1169,81 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
 
     for (const auto& [texture, assignment] : assigned)
         if (!used.contains(texture)) out.recipeUnused.push_back(texture);
-    for (std::size_t first = 0; first < ordered.size(); first += IN_FLIGHT) {
-        const std::size_t count = std::min(IN_FLIGHT, ordered.size() - first);
-        std::vector<std::optional<std::expected<MadeVariant, std::string>>> batch(count);
-        std::vector<std::string> causes(count); // what() of a job that threw
-        const std::size_t threw = jobs.parallelFor(count, [&](std::size_t i) {
-            const auto& [id, variant] = ordered[first + i];
+    // UTA-0581: IN_FLIGHT lanes, each taking the next variant the moment its
+    // last one is made, so no variant waits on a slower one to start.
+    std::vector<std::optional<std::expected<MadeVariant, std::string>>> results(ordered.size());
+    std::vector<std::string> causes(ordered.size()); // what() of a variant that threw
+    std::atomic<std::size_t> next{0};
+    const std::size_t lanes = std::min(IN_FLIGHT, ordered.size());
+    static_cast<void>(jobs.parallelFor(lanes, [&](std::size_t) {
+        for (std::size_t i = next.fetch_add(1); i < ordered.size(); i = next.fetch_add(1)) {
+            const auto& [id, variant] = ordered[i];
             try {
-                batch[i].emplace(makeVariant(*variant->site, *id, variant->masked, locked, jobs, curated,
-                                             variant->assignment, textureCache, isFlame,
-                                             variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR,
-                                             variant->replacement));
+                results[i].emplace(makeVariant(*variant->site, *id, variant->masked, locked, jobs, curated,
+                                            variant->assignment, textureCache, isFlame,
+                                            variant->propOnly ? PROP_UPSCALE : ubundle::MAX_UPSCALE_FACTOR,
+                                            variant->replacement));
             } catch (const std::exception& e) {
-                causes[i] = e.what();
-                throw; // the job system still counts and logs it
+                causes[i] = e.what(); // its slot stays empty
             }
-        });
-        // A job that threw left its slot empty. The first in id order is
-        // named, so the refusal does not depend on which job ran first.
-        for (std::size_t i = 0; threw != 0 && i < count; ++i)
-            if (!batch[i].has_value())
-                return fail(ErrorCode::Unknown, "making material " + *ordered[first + i].first + " threw"
-                                                    + (causes[i].empty() ? "" : ": " + causes[i]));
 #ifdef __GLIBC__
-        // Measured: the working images are now allocated on worker threads,
-        // and glibc keeps each thread's arena at its high water, so without
-        // this a bake's peak rose by over 100 MB. Handing freed pages back
-        // after each batch keeps it near the one-at-a-time bake's.
-        malloc_trim(0);
+            // Measured: the working images are allocated on worker threads,
+            // and glibc keeps each thread's arena at its high water, so
+            // without this a bake's peak rose by over 100 MB. Handing freed
+            // pages back after each variant keeps it near a one-at-a-time bake's.
+            malloc_trim(0);
 #endif
-        for (std::size_t i = 0; i < count; ++i) {
-            const std::string& id = *ordered[first + i].first;
-            const Variant& variant = *ordered[first + i].second;
-            auto made = std::move(*batch[i]);
-            if (!made.has_value()) {
-                out.skipped.push_back(SkippedTexture{id, std::move(made).error()});
-                continue;
-            }
-            // UTA-0040 SS 4.3: a masked variant is a cut-out, which parallax would
-            // move off its geometry, so it carries no depth.
-            out.recordIndex.emplace(id, static_cast<std::uint32_t>(out.records.size()));
-            out.records.push_back(ubundle::MaterialRecord{made->material.id, made->material.metallic,
-                                                          variant.masked ? std::uint8_t{0} : made->material.parallaxDepth,
-                                                          made->flame, made->liquid, std::move(made->fire),
-                                                          ubundle::TileKind::Fixed, made->tileHash});
-            // UTA-0272: a liquid, flame or fire keeps its own look, never a pane's.
-            out.records.back().pane = isGlassPane(id) && !made->liquid && !made->flame && !out.records.back().fire;
-            if (made->tileScores.has_value()) out.tileScores.emplace(id, *made->tileScores);
-            if (!made->liquidSkipped.empty())
-                out.skippedLiquids.push_back(SkippedTexture{id, std::move(made->liquidSkipped)});
-            if (!made->fireSkipped.empty())
-                out.skippedFires.push_back(SkippedTexture{id, std::move(made->fireSkipped)});
-            // Both variants of a texture share one file; it is reported once.
-            if (!made->replacementSkipped.empty()
-                && std::ranges::none_of(out.skippedReplacements, [&](const SkippedReplacement& skipped) {
-                       return skipped.file == variant.replacement->file;
-                   }))
-                out.skippedReplacements.push_back(
-                    SkippedReplacement{variant.replacement->file, std::move(made->replacementSkipped)});
-            out.albedo.emplace(id, made->albedo.value_or(Rgb{DEFAULT_ALBEDO, DEFAULT_ALBEDO, DEFAULT_ALBEDO}));
-            if (made->emission.has_value()) out.emission.emplace(id, *made->emission);
-            if (made->cutout.has_value()) out.cutouts.emplace(id, std::move(*made->cutout));
-            if (made->green.has_value()) out.green.emplace(id, std::move(*made->green));
-            for (ubundle::CompressedTexture& texture : made->material.maps)
-                out.textures.push_back(std::move(texture));
-            if (made->glass.has_value()) out.textures.push_back(std::move(*made->glass)); // UTA-0270
-            if (made->detail.has_value()) out.textures.push_back(std::move(*made->detail)); // UTA-0275
-            for (const std::int32_t raw : variant.references)
-                out.bySurface.emplace(
-                    std::pair{raw, variant.masked},
-                    SurfaceMaterial{id, made->uSize, made->vSize, made->cloth,
-                                    made->liquid.has_value() && made->liquid->kind != ubundle::LiquidKind::Ice});
         }
+    }));
+    // A variant that threw left its slot empty. A lane takes ascending
+    // indices, so the first empty slot in id order is one that threw, and the
+    // refusal does not depend on which job ran first.
+    for (std::size_t i = 0; i < ordered.size(); ++i)
+        if (!results[i].has_value())
+            return fail(ErrorCode::Unknown, "making material " + *ordered[i].first + " threw"
+                                                + (causes[i].empty() ? "" : ": " + causes[i]));
+    for (std::size_t i = 0; i < ordered.size(); ++i) {
+        const std::string& id = *ordered[i].first;
+        const Variant& variant = *ordered[i].second;
+        auto made = std::move(*results[i]);
+        if (!made.has_value()) {
+            out.skipped.push_back(SkippedTexture{id, std::move(made).error()});
+            continue;
+        }
+        // UTA-0040 SS 4.3: a masked variant is a cut-out, which parallax would
+        // move off its geometry, so it carries no depth.
+        out.recordIndex.emplace(id, static_cast<std::uint32_t>(out.records.size()));
+        out.records.push_back(ubundle::MaterialRecord{made->material.id, made->material.metallic,
+                                                      variant.masked ? std::uint8_t{0} : made->material.parallaxDepth,
+                                                      made->flame, made->liquid, std::move(made->fire),
+                                                      ubundle::TileKind::Fixed, made->tileHash});
+        // UTA-0272: a liquid, flame or fire keeps its own look, never a pane's.
+        out.records.back().pane = isGlassPane(id) && !made->liquid && !made->flame && !out.records.back().fire;
+        if (made->tileScores.has_value()) out.tileScores.emplace(id, *made->tileScores);
+        if (!made->liquidSkipped.empty())
+            out.skippedLiquids.push_back(SkippedTexture{id, std::move(made->liquidSkipped)});
+        if (!made->fireSkipped.empty())
+            out.skippedFires.push_back(SkippedTexture{id, std::move(made->fireSkipped)});
+        // Both variants of a texture share one file; it is reported once.
+        if (!made->replacementSkipped.empty()
+            && std::ranges::none_of(out.skippedReplacements, [&](const SkippedReplacement& skipped) {
+                   return skipped.file == variant.replacement->file;
+               }))
+            out.skippedReplacements.push_back(
+                SkippedReplacement{variant.replacement->file, std::move(made->replacementSkipped)});
+        out.albedo.emplace(id, made->albedo.value_or(Rgb{DEFAULT_ALBEDO, DEFAULT_ALBEDO, DEFAULT_ALBEDO}));
+        if (made->emission.has_value()) out.emission.emplace(id, *made->emission);
+        if (made->cutout.has_value()) out.cutouts.emplace(id, std::move(*made->cutout));
+        if (made->green.has_value()) out.green.emplace(id, std::move(*made->green));
+        for (ubundle::CompressedTexture& texture : made->material.maps)
+            out.textures.push_back(std::move(texture));
+        if (made->glass.has_value()) out.textures.push_back(std::move(*made->glass)); // UTA-0270
+        if (made->detail.has_value()) out.textures.push_back(std::move(*made->detail)); // UTA-0275
+        for (const std::int32_t raw : variant.references)
+            out.bySurface.emplace(
+                std::pair{raw, variant.masked},
+                SurfaceMaterial{id, made->uSize, made->vSize, made->cloth,
+                                made->liquid.has_value() && made->liquid->kind != ubundle::LiquidKind::Ice});
     }
     return out;
 }
