@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=652 -->
+<!-- ants-roadmap-id-high-water: UTA=653 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -24069,6 +24069,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: per lead, a throwaway shader probe or UTA-0436 switch timed
   with ut-bench frame at --render-scale 0.6667 on the UTA-0352 maps;
   keep only changes that save time and keep the device tier green.
+  2026-12-06: 0646d65 fixed RC-X02-06 and RC-X02-08; RC-X02-01 and
+  RC-X02-07 dismissed (measured); RC-X02-03 dismissed (user,
+  2026-12-06). Open: RC-X03-01, turn velocity writes off until UTA-0075
+  reads them and amend UTA-0014 § 4.11 provision 2 (user, 2026-12-06;
+  saves 0.23 ms a frame on SimpleX).
   **Layman:** Find out whether parts of the main drawing work for every pixel can be skipped or done once, to save frame time.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -25729,6 +25734,17 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
+
+- 📋 [UTA-0653] **urender: record the next frame on the CPU while the GPU draws this one (two frames in flight).**
+  From UTA-0580's RC-X01-02 (review-code 2026-12-03). Measured
+  2026-12-05: the most it can save is the CPU time per frame, 0.26-0.66
+  ms (2.6-7%). A structural change, so the user chose its own item
+  after batch 7 (user, 2026-12-05). Ledger row in
+  docs/reviews/local/ledger-render-2026-12-03.json.
+  **Layman:** The game could prepare each picture while the graphics card is still drawing the last one, saving a little time every frame.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
