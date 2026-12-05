@@ -192,27 +192,33 @@ std::optional<SurfaceHit> surfaceAlong(const Vec3& p, const Vec3& w, const Surfa
 
 namespace {
 
-/// lightReaching, the sun left out where `withSun` is not set.
+/// lightReaching, the sun left out where `withSun` is not set. With `cells`,
+/// only the lights near `x` are asked, which sums the same (UTA-0579).
 Rgb reaching(const Vec3& x, const Vec3& n, const SurfaceRays& rays, const std::vector<ubundle::Light>& lights,
-             bool withSun) {
+             bool withSun, const LightCells* cells) {
     Rgb e;
-    for (const ubundle::Light& light : lights) {
+    const auto add = [&](const ubundle::Light& light) {
         const bool sun = light.effect == ubundle::SUN_EFFECT;
-        if (sun && !withSun) continue;
+        if (sun && !withSun) return;
         const Rgb lit = lightAt(light, x, n);
         // A light that puts nothing here adds nothing either way, so its
         // shadow ray is not worth casting.
-        if (lit.r == 0 && lit.g == 0 && lit.b == 0) continue;
+        if (lit.r == 0 && lit.g == 0 && lit.b == 0) return;
         // UTA-0338 SS 4.4: the sun is seen through the sky, or not at all.
         if (sun) {
-            if (!meetsSkyFirst(x + n * SHADOW_OFFSET, towardSun(light), rays)) continue;
+            if (!meetsSkyFirst(x + n * SHADOW_OFFSET, towardSun(light), rays)) return;
         // Toward the point the light is lit from: a strip's nearest (UTA-0162 SS 4.3).
         } else if (rays.blocked(x + n * SHADOW_OFFSET, litFrom(light, x))) {
-            continue;
+            return;
         }
         e.r += lit.r;
         e.g += lit.g;
         e.b += lit.b;
+    };
+    if (cells == nullptr) {
+        for (const ubundle::Light& light : lights) add(light);
+    } else {
+        for (const std::uint32_t index : cells->near(x)) add(lights[index]);
     }
     return e;
 }
@@ -221,7 +227,112 @@ Rgb reaching(const Vec3& x, const Vec3& n, const SurfaceRays& rays, const std::v
 
 Rgb lightReaching(const Vec3& x, const Vec3& n, const SurfaceRays& rays,
                   const std::vector<ubundle::Light>& lights) {
-    return reaching(x, n, rays, lights, true);
+    return reaching(x, n, rays, lights, true, nullptr);
+}
+
+namespace {
+
+/// The largest number of LightCells cells along an axis.
+constexpr std::int32_t LIGHT_CELLS_A_SIDE = 32;
+
+/// How far past a light's sphere LightCells still lists it, so no rounding
+/// of a distance leaves out a light that reaches.
+constexpr double LIGHT_CELLS_PAD = 1.0;
+
+} // namespace
+
+LightCells::LightCells(const std::vector<ubundle::Light>& lights) {
+    // Each light's sphere: none for one lit everywhere, or for one that lights
+    // nothing (an absorbed strip light: its leader lights for it).
+    struct Sphere {
+        Vec3 centre{};
+        double bound = 0;
+    };
+    std::vector<std::optional<Sphere>> spheres(lights.size());
+    std::vector<bool> nowhere(lights.size(), false);
+    bool any = false;
+    for (std::size_t i = 0; i < lights.size(); ++i) {
+        const ubundle::Light& light = lights[i];
+        every_.push_back(static_cast<std::uint32_t>(i));
+        if (light.effect == ubundle::SUN_EFFECT) continue;
+        if (light.strip == ubundle::STRIP_ABSORBED) {
+            nowhere[i] = true;
+            continue;
+        }
+        // lightAt measures from litFrom: the location, or a leader's nearest
+        // point of its segment, which lies within half the segment of its middle.
+        Vec3 from{light.location[0], light.location[1], light.location[2]};
+        Vec3 span{};
+        if (light.strip == ubundle::STRIP_LEADER) {
+            from = {light.stripFrom[0], light.stripFrom[1], light.stripFrom[2]};
+            span = Vec3{light.stripTo[0], light.stripTo[1], light.stripTo[2]} - from;
+        }
+        const Sphere sphere{from + span * 0.5, lightRadius(light.radius) + 0.5 * length(span) + LIGHT_CELLS_PAD};
+        if (!isFinite(sphere.centre) || !std::isfinite(sphere.bound)) continue;
+        const Vec3 reach{sphere.bound, sphere.bound, sphere.bound};
+        const Vec3 lo = sphere.centre - reach;
+        const Vec3 hi = sphere.centre + reach;
+        if (!any) {
+            low_ = lo;
+            high_ = hi;
+            any = true;
+        } else {
+            low_ = {std::min(low_.x, lo.x), std::min(low_.y, lo.y), std::min(low_.z, lo.z)};
+            high_ = {std::max(high_.x, hi.x), std::max(high_.y, hi.y), std::max(high_.z, hi.z)};
+        }
+        spheres[i] = sphere;
+    }
+    for (std::size_t i = 0; i < lights.size(); ++i)
+        if (!spheres[i] && !nowhere[i]) everywhere_.push_back(static_cast<std::uint32_t>(i));
+    if (!any) return;
+
+    const Vec3 extent = high_ - low_;
+    size_ = std::max({extent.x, extent.y, extent.z, 1.0}) / LIGHT_CELLS_A_SIDE;
+    for (std::size_t axis = 0; axis < 3; ++axis)
+        count_[axis] = std::min(LIGHT_CELLS_A_SIDE, static_cast<std::int32_t>(component(extent, axis) / size_) + 1);
+    const auto cells = static_cast<std::size_t>(count_[0]) * count_[1] * count_[2];
+
+    // Counted, then filled, each light in index order, so every cell's list ascends.
+    std::vector<std::uint32_t> counts(cells + 1, 0);
+    const auto visit = [&](const auto& each) {
+        for (std::size_t i = 0; i < lights.size(); ++i) {
+            if (nowhere[i]) continue;
+            std::array<std::int32_t, 3> from{0, 0, 0};
+            std::array<std::int32_t, 3> to{count_[0] - 1, count_[1] - 1, count_[2] - 1};
+            if (spheres[i]) {
+                const Sphere& s = *spheres[i];
+                for (std::size_t axis = 0; axis < 3; ++axis) {
+                    from[axis] = cellOn(axis, component(s.centre, axis) - s.bound);
+                    to[axis] = cellOn(axis, component(s.centre, axis) + s.bound);
+                }
+            }
+            for (std::int32_t z = from[2]; z <= to[2]; ++z)
+                for (std::int32_t y = from[1]; y <= to[1]; ++y)
+                    for (std::int32_t x = from[0]; x <= to[0]; ++x)
+                        each((static_cast<std::size_t>(z) * count_[1] + y) * count_[0] + x,
+                             static_cast<std::uint32_t>(i));
+        }
+    };
+    visit([&counts](std::size_t cell, std::uint32_t) { ++counts[cell + 1]; });
+    for (std::size_t c = 0; c < cells; ++c) counts[c + 1] += counts[c];
+    first_ = counts;
+    lights_.resize(counts[cells]);
+    visit([&](std::size_t cell, std::uint32_t index) { lights_[counts[cell]++] = index; });
+}
+
+std::int32_t LightCells::cellOn(std::size_t axis, double at) const noexcept {
+    const double cell = std::floor((at - component(low_, axis)) / size_);
+    return static_cast<std::int32_t>(std::clamp(cell, 0.0, static_cast<double>(count_[axis] - 1)));
+}
+
+std::span<const std::uint32_t> LightCells::near(const Vec3& x) const noexcept {
+    if (!isFinite(x)) return every_;
+    if (first_.empty() || x.x < low_.x || x.y < low_.y || x.z < low_.z || x.x > high_.x || x.y > high_.y
+        || x.z > high_.z)
+        return everywhere_;
+    const auto cell =
+        (static_cast<std::size_t>(cellOn(2, x.z)) * count_[1] + cellOn(1, x.y)) * count_[0] + cellOn(0, x.x);
+    return std::span(lights_).subspan(first_[cell], first_[cell + 1] - first_[cell]);
 }
 
 Rgb reflectanceOf(const Rgb& albedo) noexcept {
@@ -242,8 +353,11 @@ bool sendsItsPicture(const ubundle::GeometryBatch& batch, const OwnLight& mine, 
 
 } // namespace
 
-Rgb sentFrom(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<ubundle::Light>& lights,
-             const AlbedoLookup& albedo, const OwnLightLookup& own) {
+namespace {
+
+/// sentFrom, asking `cells`' lights where it is given (UTA-0579).
+Rgb sentWith(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<ubundle::Light>& lights,
+             const LightCells* cells, const AlbedoLookup& albedo, const OwnLightLookup& own) {
     // UTA-0350 SS 4.2: the painted sky sends its own light, at the scale a
     // sky's picture does (SS 4.12 item 2), and never the sun's.
     if (hit.paintedSky) {
@@ -264,7 +378,7 @@ Rgb sentFrom(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<u
 
     // UTA-0338 SS 4.4: a ray sent on from the sky view never reaches the sun --
     // the sky the renderer captures from there holds no disc.
-    const Rgb e = reaching(hit.at, hit.normal, rays, lights, !hit.viaSky); // 5
+    const Rgb e = reaching(hit.at, hit.normal, rays, lights, !hit.viaSky, cells); // 5
     // 6. UTA-0253: the surface sends on the light it shows, not the light's
     // own value -- so a probe holds light as scene.frag adds it, after the power.
     // SS 4.12 item 1: at REFLECTANCE_SCALE times its stored albedo, capped.
@@ -277,6 +391,28 @@ Rgb sentFrom(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<u
     sent.g += glow.g;
     sent.b += glow.b;
     return sent;
+}
+
+/// gatherProbe, asking `cells`' lights where it is given (UTA-0579).
+std::array<Rgb, 6> gatherWith(const Vec3& p, const SurfaceRays& rays, const ubundle::Geometry& geometry,
+                              const std::vector<ubundle::Light>& lights, const LightCells* cells,
+                              const AlbedoLookup& albedo, const OwnLightLookup& own, const std::optional<Vec3>& sky,
+                              const std::optional<ubundle::PaintedSky>& painted) {
+    const std::vector<Vec3>& all = directions();
+    std::vector<Rgb> radiance;
+    radiance.reserve(all.size());
+    for (const Vec3& w : all) {
+        const std::optional<SurfaceHit> hit = surfaceAlong(p, w, rays, geometry, sky, painted);
+        radiance.push_back(hit ? sentWith(*hit, rays, lights, cells, albedo, own) : Rgb{});
+    }
+    return cubeOf(radiance);
+}
+
+} // namespace
+
+Rgb sentFrom(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<ubundle::Light>& lights,
+             const AlbedoLookup& albedo, const OwnLightLookup& own) {
+    return sentWith(hit, rays, lights, nullptr, albedo, own);
 }
 
 std::vector<ubundle::Light> bakedLights(const std::vector<ubundle::Light>& lights,
@@ -386,14 +522,7 @@ std::array<Rgb, 6> gatherProbe(const Vec3& p, const SurfaceRays& rays,
                                const std::vector<ubundle::Light>& lights,
                                const AlbedoLookup& albedo, const OwnLightLookup& own,
                                const std::optional<Vec3>& sky, const std::optional<ubundle::PaintedSky>& painted) {
-    const std::vector<Vec3>& all = directions();
-    std::vector<Rgb> radiance;
-    radiance.reserve(all.size());
-    for (const Vec3& w : all) {
-        const std::optional<SurfaceHit> hit = surfaceAlong(p, w, rays, geometry, sky, painted);
-        radiance.push_back(hit ? sentFrom(*hit, rays, lights, albedo, own) : Rgb{});
-    }
-    return cubeOf(radiance);
+    return gatherWith(p, rays, geometry, lights, nullptr, albedo, own, sky, painted);
 }
 
 namespace {
@@ -602,12 +731,13 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
 
     // SS 4.7: each probe gathered on its own, into its own slot.
     const SurfaceRays rays(geometry);
+    const LightCells cells(lights); // UTA-0579: each hit asks only the lights near it
     const std::size_t jobCount = (out.probes.size() + PROBES_PER_JOB - 1) / PROBES_PER_JOB;
     const std::size_t threw = jobs.parallelFor(jobCount, [&](std::size_t job) {
         const std::size_t end = std::min(out.probes.size(), (job + 1) * PROBES_PER_JOB);
         for (std::size_t p = job * PROBES_PER_JOB; p < end; ++p) {
             ubundle::LightProbe& probe = out.probes[p];
-            const std::array<Rgb, 6> cube = gatherProbe(pointOf(probe.cell), rays, geometry, lights, albedo, own, sky, painted);
+            const std::array<Rgb, 6> cube = gatherWith(pointOf(probe.cell), rays, geometry, lights, &cells, albedo, own, sky, painted);
             for (std::size_t face = 0; face < 6; ++face)
                 probe.cube[face] = {static_cast<float>(cube[face].r), static_cast<float>(cube[face].g),
                                     static_cast<float>(cube[face].b)};

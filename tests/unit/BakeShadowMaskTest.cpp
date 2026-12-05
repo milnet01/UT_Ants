@@ -722,6 +722,37 @@ TEST_CASE("INV-6: pairs past the limit squared bake coarser within the limit", "
     CHECK(mask->height <= limit);
 }
 
+TEST_CASE("UTA-0579: a size given up once its pairs pass the limit squared bakes as one begun where it fits",
+          "[ubake][shadowmask]") {
+    // INV-6's two floors: at 2/3 unit a texel their texels cover more than
+    // 512 squared, so that size stops early; at 4/3 they cover about a
+    // quarter of it, and that size must bake whole, as a bake begun there does.
+    // A small patch comes first, so baking the largest charts first is not
+    // the charts' own order.
+    constexpr std::uint32_t limit = 512;
+    Scene scene;
+    addQuad(scene, {-100, 0, 0}, {-68, 0, 0}, {-68, 32, 0}, {-100, 32, 0}, {0, 0, 1});
+    addQuad(scene, {0, 0, 0}, {256, 0, 0}, {256, 256, 0}, {0, 256, 0}, {0, 0, 1});
+    addQuad(scene, {300, 0, 0}, {556, 0, 0}, {556, 256, 0}, {300, 256, 0}, {0, 0, 1});
+    addBox(scene, {120, 120, 40}, {136, 136, 60});
+    addBox(scene, {420, 120, 40}, {436, 136, 60});
+    const Geometry geometry = finish(std::move(scene));
+    const auto encoded = [&](float start, std::size_t workers) {
+        JobSystem jobs(workers);
+        Bundle bundle = bundleOf(geometry, {pointLight({278, 128, 200}), pointLight({100, 60, 120}, 1)});
+        auto mask = bakeShadowMask(bundle, jobs, start, {}, limit);
+        REQUIRE(mask.has_value());
+        CHECK(mask->texelSize == 4.0f / 3);
+        bundle.shadowMask = std::move(*mask);
+        auto bytes = uta::ubundle::write(bundle);
+        REQUIRE(bytes.has_value());
+        return *bytes;
+    };
+    const auto begunWhereItFits = encoded(4.0f / 3, 1);
+    CHECK(encoded(2.0f / 3, 1) == begunWhereItFits);
+    CHECK(encoded(2.0f / 3, 4) == begunWhereItFits);
+}
+
 TEST_CASE("INV-6: a width that doubling never brings to the limit stops past it", "[ubake][shadowmask]") {
     // Nothing fits, so only the limit stops the doubling.
     std::vector<std::uint32_t> widths;

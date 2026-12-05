@@ -157,6 +157,30 @@ inline constexpr double PROBE_SIGHT_SLACK = 8.0;
 [[nodiscard]] Rgb lightReaching(const Vec3& x, const Vec3& n, const SurfaceRays& rays,
                                 const std::vector<ubundle::Light>& lights);
 
+/// UTA-0579: which of `lights` can reach a point, by index, ascending. lightAt
+/// is zero at a light's radius and past it, so a light left out adds nothing
+/// there, and summing these in order is the sum over every light, bit for bit.
+/// A uniform grid over each light's sphere, grown by a unit; the sun, and a
+/// light with no finite sphere, is in every cell, and a point that is not
+/// finite is given every light.
+class LightCells {
+public:
+    explicit LightCells(const std::vector<ubundle::Light>& lights);
+
+    [[nodiscard]] std::span<const std::uint32_t> near(const Vec3& x) const noexcept;
+
+private:
+    [[nodiscard]] std::int32_t cellOn(std::size_t axis, double at) const noexcept;
+
+    Vec3 low_{}, high_{};
+    double size_ = 1;
+    std::array<std::int32_t, 3> count_{};
+    std::vector<std::uint32_t> first_; ///< per cell, into lights_; one more than the cells
+    std::vector<std::uint32_t> lights_;
+    std::vector<std::uint32_t> everywhere_; ///< for a finite point outside the grid
+    std::vector<std::uint32_t> every_;      ///< for a point that is not finite
+};
+
 /// SS 4.12 item 1: the share of the light reaching it a surface of `albedo`
 /// sends on -- REFLECTANCE_SCALE times it, at most ALBEDO_CAP.
 [[nodiscard]] Rgb reflectanceOf(const Rgb& albedo) noexcept;

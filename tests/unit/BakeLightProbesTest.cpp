@@ -860,3 +860,55 @@ TEST_CASE("UTA-0397: a probe lights a point within its reach and its slack only"
     // Each axis on its own: one short axis is enough to leave it out.
     CHECK_FALSE(probeReaches(reach, {-10, 10, -60}));
 }
+
+TEST_CASE("UTA-0579: the lights near a point hold every light that reaches it in order", "[ubake][probes]") {
+    // Lights of many reaches spread over 2000 units, a strip leader whose
+    // location lies far from its segment, an absorbed strip light, and a sun.
+    std::vector<Light> lights;
+    for (std::uint32_t k = 0; k < 24; ++k) {
+        Light light = steadyLight(k, {static_cast<double>((k * 337) % 2000), static_cast<double>((k * 571) % 2000),
+                                      static_cast<double>((k * 113) % 300)});
+        light.radius = static_cast<std::uint8_t>(2 + (k * 7) % 30);
+        lights.push_back(light);
+    }
+    Light leader = steadyLight(24, {5000, 5000, 5000});
+    leader.strip = uta::ubundle::STRIP_LEADER;
+    leader.stripFrom = {200, 1500, 100};
+    leader.stripTo = {1400, 1500, 100};
+    leader.radius = 4;
+    lights.push_back(leader);
+    Light absorbed = steadyLight(25, {1000, 1000, 100});
+    absorbed.strip = uta::ubundle::STRIP_ABSORBED;
+    lights.push_back(absorbed);
+    uta::ubundle::Sun sky;
+    sky.pitch = 8192;
+    sky.brightness = 128;
+    lights.push_back(uta::ubundle::lightOfSun(sky));
+    const uta::ubake::LightCells cells(lights);
+
+    std::size_t reached = 0;
+    // Every 37 units from well outside the lights to well past them.
+    for (double z = -400; z <= 800; z += 37)
+        for (double y = -400; y <= 2400; y += 37)
+            for (double x = -400; x <= 2400; x += 37) {
+                const Vec3 p{x, y, z};
+                const auto near = cells.near(p);
+                CAPTURE(x, y, z);
+                REQUIRE(std::ranges::is_sorted(near));
+                REQUIRE(std::ranges::adjacent_find(near) == near.end());
+                for (std::uint32_t i = 0; i < lights.size(); ++i) {
+                    const Vec3 toward = uta::ubake::litFrom(lights[i], p) - p;
+                    const double d = length(toward); // uworld's, by argument lookup
+                    const Vec3 n = d > 0 ? toward * (1.0 / d) : Vec3{0, 0, 1};
+                    const Rgb lit = uta::ubake::lightAt(lights[i], p, n);
+                    if (lit.r == 0 && lit.g == 0 && lit.b == 0) continue;
+                    ++reached;
+                    CAPTURE(i);
+                    REQUIRE(std::ranges::find(near, i) != near.end());
+                }
+            }
+    CHECK(reached > 10000); // the walk met the lights, not only the dark between them
+    // Far from every light, the sun alone; at a point that is no point, every light.
+    CHECK(std::ranges::equal(cells.near({1e6, 1e6, 1e6}), std::vector<std::uint32_t>{26}));
+    CHECK(cells.near({std::numeric_limits<double>::quiet_NaN(), 0, 0}).size() == lights.size());
+}
