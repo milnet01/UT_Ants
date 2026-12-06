@@ -20,6 +20,7 @@
 #include <atomic>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <iostream>
 #include <iterator>
 #include <mutex>
@@ -237,7 +238,9 @@ public:
             if (std::filesystem::remove(bake, ec)) ++removed;
         }
         if (removed != 0) note += "Baked maps from an older baker removed: " + std::to_string(removed) + ". ";
-        soundsBundle_ = weaponSounds(options.install, paths_.bakes);
+        // UTA-0590: on a worker, so the list draws while it runs. Started
+        // after the removals above, which work in the same directory.
+        soundsBaking_ = std::async(std::launch::async, weaponSounds, options.install, paths_.bakes);
         results_.reserve(maps_.size());
         for (const MapFile& map : maps_) results_.push_back(readResult(paths_.results, map.name));
         // UTA-0386: every map's marks, so the list can show them. One that
@@ -396,6 +399,12 @@ private:
 
     // --- opening a map ---
 
+    /// UTA-0478's --sounds, once the constructor's bake has ended.
+    const std::filesystem::path& soundsBundle() {
+        if (soundsBaking_.valid()) soundsBundle_ = soundsBaking_.get();
+        return soundsBundle_;
+    }
+
     /// `fit`: UTA-0245's --fit-budget, only ever on the player's request.
     void open(bool fit = false) {
         const MapFile* const map = selected();
@@ -404,6 +413,7 @@ private:
         // UTA-0220: the map as the baker is about to read it.
         openingStamp_ = mapStampOf(map->path);
         openingRecipeStamp_ = recipeStampOf(map->path); // UTA-0287: what ut-bake will take
+        (void)soundsBundle(); // one ut-bake at a time, as before UTA-0590
         busy_ = Busy::Baking;
         started_ = SDL_GetTicks();
         std::vector<std::string> args{besideThisProgram("ut-bake"), "--install", fs::utf8(options_.install), "--out",
@@ -443,9 +453,9 @@ private:
                 args.emplace_back("--baker-version");
                 args.push_back(answer.bakerVersion);
             }
-            if (!soundsBundle_.empty()) {
+            if (!soundsBundle().empty()) {
                 args.emplace_back("--sounds"); // UTA-0478
-                args.push_back(fs::utf8(soundsBundle_));
+                args.push_back(fs::utf8(soundsBundle()));
             }
             args.push_back(fs::utf8(options_.install));
             args.push_back(fs::utf8(answer.path));
@@ -798,6 +808,7 @@ private:
 
     std::vector<MapFile> maps_; // set once, by the constructor
     std::vector<std::optional<MapResult>> results_;
+    std::future<std::filesystem::path> soundsBaking_; ///< UTA-0590: soundsBundle_, until it is read
     std::filesystem::path soundsBundle_; ///< UTA-0478: the viewer's --sounds; empty when it did not bake
     std::string bakerVersion_; ///< UTA-0208: today's baker; empty when ut-bake gave none
     std::vector<std::size_t> shown_;
