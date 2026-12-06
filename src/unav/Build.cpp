@@ -360,6 +360,14 @@ Result<WiringGraph> buildWiringGraph(const Package& package) {
             continue;
         }
         for (auto target = range.first; target != range.second; ++target) {
+            // SS 6, UTA-0588: refused before the edge that would pass the cap
+            // is stored, so a crafted map never allocates past it.
+            if (outgoing.size() == MAX_WIRING_EDGES) {
+                return fail(ErrorCode::MalformedData,
+                            "the wiring graph would hold more than " +
+                                std::to_string(MAX_WIRING_EDGES) +
+                                " edges; no real map comes near that many");
+            }
             outgoing.push_back(WiringEdge{event.from, target->second, event.event});
         }
     }

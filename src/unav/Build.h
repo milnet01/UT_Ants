@@ -19,7 +19,15 @@
 #include "upkg/Level.h"
 #include "upkg/Package.h"
 
+#include <cstddef>
+
 namespace uta::unav {
+
+/// The most wiring edges one map may hold. Edges are events times the actors
+/// sharing the tag each names, so a crafted map grows them with the square of
+/// its size: 150 KB measured 16 million edges and 3.5 GB. The largest map in
+/// the reference install holds 3788 (2026-12-06); this is about 69 times that.
+inline constexpr std::size_t MAX_WIRING_EDGES = std::size_t{1} << 18;
 
 /// Join a level's reach specs onto its navigation points.
 ///
@@ -36,6 +44,9 @@ namespace uta::unav {
 /// Takes no `Level`: the wiring graph is a property of the package's exports,
 /// and needs no ancestry walk (SS 4.3). An `Event` naming a tag no actor
 /// carries is returned in `dangling` rather than dropped -- SS 4.5, INV-4.
+///
+/// Refused with MalformedData when the edges would number more than
+/// `MAX_WIRING_EDGES` -- SS 6, UTA-0588.
 [[nodiscard]] Result<WiringGraph> buildWiringGraph(const upkg::Package& package);
 
 } // namespace uta::unav

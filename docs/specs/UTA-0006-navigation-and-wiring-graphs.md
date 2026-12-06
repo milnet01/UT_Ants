@@ -506,6 +506,7 @@ this file is a second place for a routing decision to live.
 | An `Event` names a tag no actor carries | Recorded in `dangling` — § 4.5, INV-4. Not a refusal |
 | A level with no reach specs at all | An empty navigation graph, which is what the file states. UTA-0057 already refuses a level whose tail it cannot read, so an empty array here is content |
 | An actor's property list does not parse | Skipped and counted in `WiringGraph::propertiesUnread`, not a refusal (§ 4.5, UTA-0244) |
+| The wiring edges would number more than `MAX_WIRING_EDGES` (2^18) | Refused with `MalformedData` before the edge past the cap is stored (UTA-0588). Edges are events times tag-sharers, so a crafted map grows them with the square of its size; the reference install's largest holds 3788 |
 | A **class** export is met while scanning for `Tag`/`Event` | Skipped, not propagated — § 4.3. `readProperties` refuses one with `InvalidArgument`, so a scan that does not skip it fails on any map defining its own classes |
 | A reach-spec endpoint that is `Null` or `Import` | Discarded and counted — § 4.2, § 4.5. Null endpoints are real content; an unguarded `index()` would silently alias them onto export 0 |
 | An actor's class is a class export with no serialised data | The actor is not a navigation node; nothing is refused — § 4.3 |
@@ -642,9 +643,10 @@ Two new static libraries (§ 4.1): a types-and-queries library linking
 `uta_core`, and a bake-side builder linking it and `uta_upkg`. No new external
 dependency, and no new dependency for any runtime target.
 
-The graphs are held in memory per level and are bounded by the level's own
-size: one node per navigation point or tagged actor, one navigation edge per
-reach spec, one wiring edge per matching tag pair. § 4.6's owned strings cost
+The graphs are held in memory per level: one node per navigation point or
+tagged actor, one navigation edge per reach spec, one wiring edge per matching
+tag pair. Nodes and navigation edges are bounded by the level's size; wiring
+edges grow with its square, so § 6 caps them. § 4.6's owned strings cost
 one class name per node and one tag per wiring edge. The many-to-many
 measurement of § 2.1 is what makes the wiring edge count worth stating
 separately — it exceeds the event count, because one event yields an edge per

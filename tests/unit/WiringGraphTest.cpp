@@ -139,6 +139,31 @@ WiringGraph graphOf(const std::vector<std::uint8_t>& bytes) {
     return *graph;
 }
 
+/// `taggers` actors carrying one tag and `firers` actors firing it: a map
+/// crafted so its edge count is their product while its size is their sum.
+std::vector<std::uint8_t> sharedTagFixture(int taggers, int firers) {
+    UnrealPackageBuilder builder;
+    builder.addName("None");
+    builder.addName("Tag");
+    builder.addName("Event");
+    builder.addName("SharedTag");
+    builder.addName("Actor");
+    builder.addName("Class");
+    builder.addName("SomeClass");
+    ImportEntry import;
+    import.classPackage = NAME_NONE;
+    import.className = 5;
+    import.objectName = 6;
+    builder.addImport(import);
+    for (int i = 0; i < taggers; ++i) {
+        addActor(builder, 4, 3, NAME_NONE);
+    }
+    for (int i = 0; i < firers; ++i) {
+        addActor(builder, 4, NAME_NONE, 3);
+    }
+    return builder.build();
+}
+
 } // namespace
 
 TEST_CASE("SS 4.3: a node is an actor carrying an explicit Tag or Event - and a class "
@@ -327,4 +352,25 @@ TEST_CASE("UTA-0549: a Tag or Event of None is no tag and no event - as UE1 read
     CHECK(graph.nodes[0].tag == "LampTag");
     CHECK(graph.edges.empty());
     CHECK(graph.dangling.empty());
+}
+
+TEST_CASE("UTA-0588: a map whose wiring would exceed 262144 edges is refused - not built",
+          "[unav]") {
+    // Edges are events times tag-sharers, so a 19 KB map can ask for 2^18 of
+    // them and a 150 KB one measured 16 million edges and 3.5 GB. The largest
+    // map in the reference install holds 3788 (2026-12-06), so the cap turns
+    // away no real map. 512 x 512 is exactly the cap; 5 x 52429 is one over.
+    const auto atCap = sharedTagFixture(512, 512);
+    const auto atCapPackage = Package::open(asBytes(atCap));
+    REQUIRE(atCapPackage.has_value());
+    const auto built = buildWiringGraph(*atCapPackage);
+    REQUIRE(built.has_value());
+    CHECK(built->edges.size() == 262144);
+
+    const auto over = sharedTagFixture(5, 52429);
+    const auto overPackage = Package::open(asBytes(over));
+    REQUIRE(overPackage.has_value());
+    const auto refused = buildWiringGraph(*overPackage);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().code() == uta::ErrorCode::MalformedData);
 }
