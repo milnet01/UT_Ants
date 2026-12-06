@@ -19,6 +19,10 @@ layout(location = 3) out vec4 currentClip;
 layout(location = 4) out vec4 previousClip;
 layout(location = 5) flat out uint clumpIndex;
 
+// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY, set by the
+// pipeline. Off, the blade's previous place is not worked out.
+layout(constant_id = 0) const bool WRITES_VELOCITY = false;
+
 const uint VERTICES_PER_BLADE = 15u;
 // The blades stand within CLUMP_RADIUS of the clump's foot, BLADE_LOW to
 // BLADE_HIGH tall, and lean and bend at most LEAN + GUST_BEND + FLUTTER_BEND
@@ -96,7 +100,9 @@ void main() {
     vec3 normal, unusedNormal;
     float share, unusedShare;
     vec3 world = bladePoint(clump, blade, strip, frame.flameSeconds, shrink, normal, share);
-    vec3 previous = bladePoint(clump, blade, strip, frame.previousFlameSeconds, shrink, unusedNormal, unusedShare);
+    vec3 previous = world;
+    if (WRITES_VELOCITY)
+        previous = bladePoint(clump, blade, strip, frame.previousFlameSeconds, shrink, unusedNormal, unusedShare);
 
     worldPosition = world;
     bladeNormal = normal;

@@ -240,6 +240,7 @@ struct SceneConstants {
     VkBool32 tileShuffle;   ///< UTA-0277
     VkBool32 lightTerms;    ///< UTA-0292: Config::lightTerms
     VkBool32 specular;      ///< UTA-0298
+    VkBool32 writesVelocity; ///< UTA-0014 SS 4.11: Renderer::WRITES_VELOCITY
 };
 
 Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
@@ -259,6 +260,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
         VkSpecializationMapEntry{5, offsetof(SceneConstants, tileShuffle), sizeof(VkBool32)},   // UTA-0277
         VkSpecializationMapEntry{6, offsetof(SceneConstants, lightTerms), sizeof(VkBool32)},    // UTA-0292
         VkSpecializationMapEntry{7, offsetof(SceneConstants, specular), sizeof(VkBool32)},      // UTA-0298
+        VkSpecializationMapEntry{8, offsetof(SceneConstants, writesVelocity), sizeof(VkBool32)},
     };
     const VkSpecializationInfo specialization{static_cast<std::uint32_t>(entries.size()), entries.data(),
                                               sizeof(constants), &constants};
@@ -412,7 +414,13 @@ Result<VkPipeline> flamePipeline(const Making& making, VkPipelineLayout layout, 
 /// targets, as the opaque pass does.
 Result<VkPipeline> grassPipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
                                  VkShaderModule vertex, VkShaderModule fragment) {
-    const std::array stages = {stage(VK_SHADER_STAGE_VERTEX_BIT, vertex), stage(VK_SHADER_STAGE_FRAGMENT_BIT, fragment)};
+    // constant_id 0 of both stages: Renderer::WRITES_VELOCITY (UTA-0014 SS 4.11).
+    const VkBool32 writesVelocity = Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE;
+    const VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
+    const VkSpecializationInfo specialization{1, &entry, sizeof(writesVelocity), &writesVelocity};
+    std::array stages = {stage(VK_SHADER_STAGE_VERTEX_BIT, vertex), stage(VK_SHADER_STAGE_FRAGMENT_BIT, fragment)};
+    stages[0].pSpecializationInfo = &specialization;
+    stages[1].pSpecializationInfo = &specialization;
 
     GraphicsStates states = sharedStates();
     states.raster.cullMode = VK_CULL_MODE_NONE;
@@ -650,7 +658,8 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         enabled(Feature::Caustics, tier) ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::TileShuffle, tier) ? VK_TRUE : VK_FALSE,
                                         lightTerms ? VK_TRUE : VK_FALSE,
-                                        VK_FALSE};
+                                        VK_FALSE,
+                                        Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE};
     // UTA-0451: highlights cost every fragment of a pipeline that compiles
     // them, in registers, whether or not it shows one; so only glossy
     // materials draw with them.

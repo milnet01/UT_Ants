@@ -486,8 +486,10 @@ TEST_CASE("INV-11: a translucent batch writes no motion vector", "[device]") {
     const auto translucent = velocityAt(*velocity, WIDTH, columnOf(100), HEIGHT / 2);
     CAPTURE(opaque[0], opaque[1], translucent[0], translucent[1]);
     // Five units sideways at a hundred is a fiftieth of the half-width: a
-    // hundredth of the target in UV.
-    CHECK(std::abs(opaque[0]) > 0.005f);
+    // hundredth of the target in UV. Velocity writes are off until UTA-0075
+    // reads them (Renderer::WRITES_VELOCITY): off, the opaque square writes none.
+    if constexpr (Renderer::WRITES_VELOCITY) CHECK(std::abs(opaque[0]) > 0.005f);
+    else CHECK(opaque[0] == 0.0f);
     CHECK(translucent[0] == 0.0f);
     CHECK(translucent[1] == 0.0f);
 }

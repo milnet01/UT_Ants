@@ -62,6 +62,9 @@ layout(constant_id = 6) const bool LIGHT_TERMS = false;
 // UTA-0451: on only in the pipelines glossy materials draw with
 // (Pipelines::sceneFor), as compiling it in costs every fragment registers.
 layout(constant_id = 7) const bool SPECULAR = false;
+// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
+// written is zero, the target's clear.
+layout(constant_id = 8) const bool WRITES_VELOCITY = false;
 // UTA-0298: a non-metal's reflectance face-on.
 const float DIELECTRIC_F0 = 0.04;
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
@@ -504,7 +507,7 @@ void main() {
     // axes. Live across the loop, they held the shader at 128 VGPRs and 8
     // waves.
     // Current minus previous, in the target's UV units: +x right, +y down.
-    vec2 velocity = (currentClip.xy / currentClip.w - previousClip.xy / previousClip.w) * 0.5;
+    vec2 velocity = WRITES_VELOCITY ? (currentClip.xy / currentClip.w - previousClip.xy / previousClip.w) * 0.5 : vec2(0.0);
 
     // Emission is added to a lit surface only, as before UTA-0040, and at the
     // displaced coordinate like every other map.

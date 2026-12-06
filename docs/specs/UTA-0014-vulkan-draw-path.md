@@ -956,7 +956,9 @@ upscaler:
    The target is `R16G16_SFLOAT`, holding current minus previous position in
    the target's UV units, +x right and +y down. `readback(Velocity)` widens it
    to 32-bit floats. `PF_Translucent` batches write none, per § 4.5: a blended surface has no
-   single depth, so its velocity would be whatever drew last.
+   single depth, so its velocity would be whatever drew last. **The writes are
+   off until `UTA-0075` consumes them** (`Renderer::WRITES_VELOCITY`); off,
+   the target holds its clear, zero.
 3. **A composite seam after the post stage**, so a UI pass can draw at output
    resolution into the presented image rather than into the image an upscaler
    consumes. `uui` does not exist yet; the seam is an empty pass with a stated

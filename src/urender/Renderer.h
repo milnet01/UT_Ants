@@ -185,6 +185,11 @@ public:
     /// this header (INV-2) and a test can name a target without holding one.
     enum class Target { Colour, Velocity, Emission };
 
+    /// UTA-0014 SS 4.11 provision 2: whether the opaque pass writes motion
+    /// vectors. Off until UTA-0075 reads them, and this is the one switch that
+    /// turns them on. Off, the shaders skip the work and write zero.
+    static constexpr bool WRITES_VELOCITY = false;
+
     /// Copy the last frame's `target` into host memory, tightly packed: RGBA8
     /// for Colour, two floats per pixel for Velocity, and four for UTA-0053's
     /// Emission, the bloom's source (UTA-0263 INV-7 reads it).

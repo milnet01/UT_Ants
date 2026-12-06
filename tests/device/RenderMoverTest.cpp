@@ -85,6 +85,8 @@ TEST_CASE("SS 4.5: a mirrored mover is still drawn and not culled", "[device]") 
     CHECK(colourAt(renderer, bundle, 0) == PAINT);
 }
 
+// Velocity writes are off until UTA-0075 reads them (Renderer::WRITES_VELOCITY):
+// off, the mover writes none either.
 TEST_CASE("SS 4.11: a mover that moved writes motion vectors and the still level beside it none", "[device]") {
     removeDisplay();
     Renderer renderer = requireRenderer(linearFrame());
@@ -106,7 +108,8 @@ TEST_CASE("SS 4.11: a mover that moved writes motion vectors and the still level
     const auto levelMotion = velocityAt(*velocity, WIDTH, columnOf(100), HEIGHT / 2);
     CAPTURE(moverMotion[0], moverMotion[1], levelMotion[0], levelMotion[1]);
     // Five units to the right at a hundred units is a hundredth of the target.
-    CHECK(moverMotion[0] > 0.005f);
+    if constexpr (Renderer::WRITES_VELOCITY) CHECK(moverMotion[0] > 0.005f);
+    else CHECK(moverMotion[0] == 0.0f);
     CHECK(levelMotion[0] == 0.0f);
     CHECK(levelMotion[1] == 0.0f);
 }

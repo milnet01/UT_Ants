@@ -35,6 +35,10 @@ layout(location = 2) out vec4 outEmission;
 
 // A coarse mip of the ground's picture: its colour around the clump, not a
 // texel's. First values, SS 13.
+// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
+// written is zero, the target's clear.
+layout(constant_id = 0) const bool WRITES_VELOCITY = false;
+
 const float COLOUR_LOD = 4.0;
 const float ROOT_SHADE = 0.55;
 const float TIP_SHADE = 1.15;
@@ -72,6 +76,6 @@ void main() {
     colour = colour * fogged.a + fogged.rgb;
 
     outColour = vec4(colour, 1.0);
-    outVelocity = (currentClip.xy / currentClip.w - previousClip.xy / previousClip.w) * 0.5;
+    outVelocity = WRITES_VELOCITY ? (currentClip.xy / currentClip.w - previousClip.xy / previousClip.w) * 0.5 : vec2(0.0);
     outEmission = vec4(0.0, 0.0, 0.0, 1.0);
 }
