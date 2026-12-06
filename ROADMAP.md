@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=654 -->
+<!-- ants-roadmap-id-high-water: UTA=658 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -23911,6 +23911,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: measure first with ut-bake phase times on DM-FoT-SimpleX
   before and after; drop any finding that measures small; bundle bytes
   unchanged.
+  Fixed locally 2026-12-05 in 2cf7e33 (SimpleX bake 259.8 -> 179.3 s
+  median, bundle md5 identical); X06-05, X06-08 dismissed; unit and
+  device on lavapipe green at each commit. Batch-7 sweep done in
+  70385ba.
   **Layman:** A map's first bake may take longer than it needs, because the lighting step checks every light everywhere.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -23956,6 +23960,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: measure first with ut-bench frame at --render-scale 0.6667 per
   map, A/B in one cc-job; keep each change only where the frame time
   drops, else drop the lead with the figures.
+  Fixed locally 2026-12-05 in a4cd8d9 (shadow tiles cull per face:
+  ArchNemesis one mover 27.9 -> 22.4 ms); RC-X01-02 filed as UTA-0653;
+  unit and device on lavapipe green at each commit. Batch-7 sweep done
+  in 70385ba.
   **Layman:** Find out whether the processor work done for every frame can be trimmed so the game runs more smoothly.
   Kind: perf.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -23978,6 +23986,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     grid the outline segments.
   Verify: measure first with ut-bake phase times on a large map before
   and after; drop any that measure small; bundle bytes unchanged.
+  Fixed locally 2026-12-05 in d734d06 (materials made four at a time;
+  bundles identical); unit and device on lavapipe green at each commit.
+  Batch-7 sweep done in 70385ba.
   **Layman:** Parts of the bake may wait or repeat work for no reason, making the first load slower.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -23999,6 +24010,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     build the string only on failure.
   Verify: measure map load time on the largest bundle before and after;
   drop any that measure small; the ubundle tests pass.
+  Fixed locally 2026-12-05 in d242eb0 (texture read sized once: SimpleX
+  142 -> 124 ms); unit and device on lavapipe green at each commit.
+  Batch-7 sweep done in 70385ba.
   **Layman:** Loading a baked map may take longer than needed because it is read on one thread.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24012,6 +24026,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     of the inner loop; result must stay byte-identical (INV-3).
   Verify: time Fire::spread before and after; output must stay
   byte-identical (the fire replay tests pass).
+  Fixed locally 2026-12-05 in 5e06d82 (fire blur no per-texel division,
+  about 4x faster; fields identical); unit and device on lavapipe green
+  at each commit. Batch-7 sweep done in 70385ba.
   **Layman:** Animated fire textures may cost a little more each frame than needed.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24034,6 +24051,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: time map open (ut-ants or ut-bench, same map, A/B in one
   cc-job) before and after; keep a change only where open time drops
   measurably.
+  Dismissed 2026-12-06 after measuring all three leads; the ledger rows
+  hold the numbers. A smaller sky capture would change pixels, so it
+  stays dismissed (main session, 2026-12-06).
   **Layman:** Find out whether maps could open faster by reusing prepared graphics work and batching uploads.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24074,6 +24094,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-06). Open: RC-X03-01, turn velocity writes off until UTA-0075
   reads them and amend UTA-0014 § 4.11 provision 2 (user, 2026-12-06;
   saves 0.23 ms a frame on SimpleX).
+  Fixed locally 2026-12-06 in 0646d65 (solid shadow casters skip the
+  fragment stage; tile blend) and 7f6dac5 (velocity writes off behind
+  Renderer::WRITES_VELOCITY until UTA-0075: SimpleX High frame 9.487 ->
+  9.242 ms, image byte-identical; user decided 2026-12-06); RC-X02-03
+  dismissed (user 2026-12-06); unit and device on lavapipe green at each
+  commit. Batch-7 sweep done in 70385ba.
   **Layman:** Find out whether parts of the main drawing work for every pixel can be skipped or done once, to save frame time.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24112,6 +24138,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: ut-bench frame per-step times (fog, post) at --render-scale
   0.6667, A/B in one cc-job on the UTA-0352 maps; RenderFogTest and the
   device tier stay green.
+  Fixed locally 2026-12-06 in ab3e1a3 (fog walks only scattering lights)
+  and 29b30b3 (FSR EASU in 16 bits; pixels change slightly, INV-7
+  passes); device also green on the RX 6600; unit and device on lavapipe
+  green at each commit. Batch-7 sweep done in 70385ba.
   **Layman:** Find out whether the fog, liquids and image-sharpening steps can be made cheaper without changing how they look.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24125,6 +24155,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     first.
   Verify: measure each cost first (ut-bench or a timed run, same job for
   A and B); fix only what shows, and drop the rest with its figure.
+  Dismissed 2026-12-06 after measuring: 12 against 11 workers on
+  DM-Deck16][ is within noise; at most about 0.5 s a bake on an idle
+  machine, and a helping submitter would break UTA-0129 INV-2's step
+  timer.
   **Layman:** The baker may leave one processor core idle; measure first, then put it to work.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24138,6 +24172,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     crafted map. Measure first, then cap or index strings.
   Verify: measure each cost first (ut-bench or a timed run, same job for
   A and B); fix only what shows, and drop the rest with its figure.
+  Fixed locally 2026-12-06 in ad728af (wiring edges capped at 2^18; the
+  largest real map has 3,788; ut-dump identical over 1380 maps); unit
+  green; no renderer change, so no device run. Batch-7 sweep done in
+  70385ba.
   **Layman:** A specially made map could make route building use a lot of memory; measure first.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24159,6 +24197,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     first.
   Verify: measure each cost first (ut-bench or a timed run, same job for
   A and B); fix only what shows, and drop the rest with its figure.
+  Fixed locally 2026-12-06 in 51898ec (sweeps box-test movers and
+  blockers: CTF-Darji16 body move 9352 -> 5549 ns); RC-X05-03, X05-05,
+  X05-06 dismissed, measured; unit
+  green; no renderer change, so no device run. Batch-7 sweep done in 70385ba.
   **Layman:** Collision checks may do more work than needed each tick; measure before changing anything.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24182,6 +24224,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     and builds weapon sounds mid-play; likely tiny. Measure first.
   Verify: measure each cost first (ut-bench or a timed run, same job for
   A and B); fix only what shows, and drop the rest with its figure.
+  Fixed locally 2026-12-06 in 08800df (weapon-sounds bake on a worker:
+  launcher first frame 518 -> 185 ms median); RC-X04-05 filed as
+  UTA-0654; X05-01, X04-08, X04-09 dismissed, measured; unit
+  green; no renderer change, so no device run. Batch-7 sweep done in 70385ba.
   **Layman:** The game may start slowly and keep memory it no longer needs; measure first, then fix what is real.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24196,6 +24242,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     keep a view into the package bytes if the copy is large.
   Verify: measure peak memory of a large bake before and after; drop if
   small; ut-dump output unchanged.
+  Dismissed 2026-12-06 after measuring: the largest lightmap run over
+  1380 maps is 8.4 MiB, 0.46% of that map's 1.86 GB bake peak.
   **Layman:** The baker keeps some data in memory that it never uses.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -24210,6 +24258,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     10; measure drift, raise if needed.
   Verify: Measure first: per-frame cost of frames 5 to 10 per view; tick
   and walker time on a busy map. Drop either if small.
+  Dismissed 2026-12-06 after measuring: a game tick costs 0.024-0.046 ms
+  median on three maps (under 0.5% of a frame); 4 settling frames time
+  within 0.23 ms of 60. Batch-7 sweep in 70385ba.
   **Layman:** The benchmark tool may time frames before they settle and never times the game logic; measure both.
   Kind: perf.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25758,6 +25809,51 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender, ut-ants.
+
+- 📋 [UTA-0655] **uworld: a falling body costs 2-3 ms a tick on DM-CastleDeck16.**
+  Found closing UTA-0592 (2026-12-06): from the camera at
+  1228 671 -748 on DM-CastleDeck16, a falling body ran 37 ticks in a
+  row at 2.1-3.2 ms each, against a typical 0.03 ms, with no shots in
+  the air. It repeats every time. Cause not investigated.
+  Verify: the tick time at that spot back near the typical figure.
+  **Layman:** In one spot on one map, a falling player makes the game's physics about a hundred times slower for half a second.
+  Kind: investigate.
+  Source: review-code-2026-12-03.
+  Lanes: uworld.
+
+- 📋 [UTA-0656] **urender: a device test runs FSR's 32-bit EASU path.**
+  Found closing UTA-0586 (2026-12-06): since 29b30b3 both Linux
+  drivers take the 16-bit EASU path and Windows runs no device tests,
+  so nothing runs the 32-bit one.
+  Verify: a device case that forces the 32-bit path on lavapipe and
+  fails under a mutation of it.
+  **Layman:** The older, slower upscaling path no longer has any test, because every test machine now takes the faster one.
+  Kind: test.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
+
+- 📋 [UTA-0657] **ubake: measure bake ray traversal and the name step as the next bake-speed leads.**
+  Found closing UTA-0579 and UTA-0581 (2026-12-05): after 0579 ray
+  traversal is about 71% of bake CPU (SurfaceRays::blocked 19%); on
+  DM-Turbine the name step takes 1.98 s and clashes 0.4-0.85 s of an
+  8-9 s bake.
+  Verify: ut-bench bake before and after, bundles byte-identical.
+  **Layman:** After this round of speed-ups, most of a map's bake time is spent tracing light rays, so that is where to look next.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0658] **urender: measure the GPU shadow pass's per-draw cost while a mover moves.**
+  Found closing UTA-0580 (2026-12-05): with a mover moving, the
+  shadow pass's per-draw GPU cost is where frame time remains.
+  drawnLights (0.07 ms) and skyViewOf's scan of every placed object
+  belong here only if they measure worth it.
+  Verify: ut-bench frame at High on a map with a moving mover, before
+  and after, pixels identical.
+  **Layman:** Shadows of moving doors and lifts still cost noticeable time each frame, and the next saving is likely there.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
