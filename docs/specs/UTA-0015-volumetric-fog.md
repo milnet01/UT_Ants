@@ -170,7 +170,11 @@ point `x`, with `v` the unit direction from `frame.eye` to `x`:
   the 4 × 4 it covers. `recordFrame` refreshes the copy for every tile the
   shadow pass draws. UTA-0333 measured DM-Bishop, ultra 3840 × 2160 on the
   RX 6600: about 1.4 ms of a 16 ms frame saved, at most 0.12% of pixels
-  moved past 8/255 on three maps.
+  moved past 8/255 on three maps. Those lights are found by marks, not by
+  testing each listed light: `cluster.comp` stores two words a cluster after
+  the cluster lists, bit `k` set where slot `k`'s light has shadow faces or
+  is `frame.flashlight`, and stage 1 walks the marked slots alone, in list
+  order (`UTA-0586`).
 - *Volumetric lights.* For each index in `VOLUME_LIGHTS`, with
   `f = lightFalloff(distance(litFrom(light, x), x), lightRadius(light.volumeRadius))`:
   in-scattering `displayedToLinear(lightColour(hue, saturation)) × brightness / 255 ×
@@ -248,7 +252,7 @@ struct FogConstants {               // 112 bytes, offsets asserted
     Mat4 viewToWorld;               // 0
     std::array<float, 2> tanHalfFov; // 64: across, then down, for the region
     std::uint32_t volumeLightCount; // 72
-    std::uint32_t flashlight;       // 76: an index into LIGHTS, or NONE
+    std::uint32_t reserved0;        // 76: unused; § 4.3's marks carry the flashlight
     float hazeScale;                // 80: Config::hazeScale
     float historyWeight;            // 84: UTA-0356, 1 after a cut
     std::array<float, 2> reserved;  // 88

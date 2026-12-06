@@ -331,7 +331,8 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     modulating.srcColorBlendFactor = VK_BLEND_FACTOR_DST_COLOR;
     modulating.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
 
-    // The opaque pass writes colour, velocity and UTA-0053's emission; the
+    // The opaque pass writes colour, velocity (zero while
+    // Renderer::WRITES_VELOCITY is off) and UTA-0053's emission; the
     // translucent pass binds the colour attachment alone, which is how it writes
     // no velocity (SS 4.11).
     const std::array opaqueAttachments = {opaque, opaque, opaque};

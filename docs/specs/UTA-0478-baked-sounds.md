@@ -260,7 +260,9 @@ ut-ants ... [--sounds <bundle>] <install> <bundle>
 4. The launcher runs `ut-bake --weapon-sounds` on
    `ugame::shippedDirectory() / "stock.weapons"` once, as it starts, into
    the same directory as the map bakes, and passes the result as
-   `--sounds` to each map it opens. A failure there is said on standard
+   `--sounds` to each map it opens. The bake runs on a worker thread, so
+   the map list draws meanwhile; a map's bake waits for it to end, so one
+   `ut-bake` runs at a time (`UTA-0590`). A failure there is said on standard
    error, and maps still open, without the weapon sounds. The bundle
    carries `BAKR`, so the launcher's sweep of older bakers' files
    (`unreachableBakes`) keeps today's and removes the rest.

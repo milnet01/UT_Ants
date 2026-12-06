@@ -8,7 +8,8 @@
 // clump's shadow-mask chart and texel where it has one, else its cluster's
 // lights, plus the probes' indirect light (surface_light.glsl, as scene.frag).
 // Lit from both sides: the face turned to the eye is the one shaded, its normal
-// bent toward up. Opaque: it writes colour, velocity and an emission of none.
+// bent toward up. Opaque: it writes colour, an emission of none, and velocity
+// (zero while Renderer::WRITES_VELOCITY is off).
 //
 // Left out against scene.frag, for a first iteration: the baked occlusion (a
 // clump carries no AOCC coordinate), the caustics (no grass grows under water)

@@ -10,7 +10,7 @@
 //      the tier that draws it; the forward pass reads it;
 //   1. the forward pass: UTA-0260's depth-only pre-pass of the opaque
 //      surfaces, then every opaque, masked and sky batch, writing colour,
-//      velocity, emission and depth;
+//      velocity (zero while WRITES_VELOCITY is off), emission and depth;
 //   2. the translucent pass: colour only, depth-tested and not written;
 //   2.5. UTA-0263's camera-facing flames, and UTA-0215's water specks;
 //   3. UTA-0053's emissive bloom: the emission down a chain of half-size
@@ -858,14 +858,13 @@ struct Renderer::Impl {
                                              const ViewMatrices& matrices, double seconds, bool skyFace);
     [[nodiscard]] std::vector<gpu::Mat4> placeObjects(const ubundle::Bundle& bundle);
     [[nodiscard]] ShadowPlan planShadows(const ubundle::Bundle& bundle, std::span<const gpu::Mat4> models);
-    std::uint32_t placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights, const ShadowPlan& plan,
-                              const Camera& camera);
+    void placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights, const ShadowPlan& plan,
+                     const Camera& camera);
     std::uint8_t placeViewZone(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera);
     void placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera,
                         VkExtent2D region, bool skyFace);
     [[nodiscard]] FogSetup fogSetupOf(const ubundle::Bundle& bundle, const Camera& camera, VkExtent2D region,
-                                      std::span<const gpu::Light> frameLights, std::uint8_t cameraZone,
-                                      std::uint32_t flashlight, bool skyFace);
+                                      std::span<const gpu::Light> frameLights, std::uint8_t cameraZone, bool skyFace);
     Result<void> uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights, const ShadowPlan& plan);
     Result<void> placeShapes(const gpu::FrameData& frame, const Camera& camera, VkExtent2D region, bool skyFace);
     Result<void> placeCoronas(const ubundle::Bundle& bundle, double seconds, bool skyFace);
@@ -1791,8 +1790,8 @@ void Renderer::Impl::recordDepthPrePass(VkCommandBuffer commands, SceneTargets& 
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
 }
 
-/// Every opaque, masked and sky batch, writing colour, velocity, emission and
-/// depth.
+/// Every opaque, masked and sky batch, writing colour, velocity (zero while
+/// Renderer::WRITES_VELOCITY is off), emission and depth.
 void Renderer::Impl::recordOpaque(VkCommandBuffer commands, const SceneTargets& targets, VkExtent2D region) {
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
@@ -2410,10 +2409,10 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     std::vector<gpu::Mat4> models = placeObjects(bundle);
     refractionCopy = refractionCopyOf(models, matrices, camera, region);
     const ShadowPlan plan = planShadows(bundle, models);
-    const std::uint32_t flashlight = placeLights(frame, frameLights, plan, camera);
+    placeLights(frame, frameLights, plan, camera);
     const std::uint8_t cameraZone = placeViewZone(frame, bundle, camera);
     placeSkyLayers(frame, bundle, camera, region, skyFace.has_value());
-    const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, flashlight, skyFace.has_value());
+    const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
     UTA_CHECK(uploadFrame(frame, frameLights, plan));
     UTA_CHECK(placeShapes(frame, camera, region, skyFace.has_value()));
     UTA_CHECK(placeCoronas(bundle, seconds, skyFace.has_value()));
@@ -2569,9 +2568,9 @@ ShadowPlan Renderer::Impl::planShadows(const ubundle::Bundle& bundle, std::span<
 }
 
 /// Each light's shadow faces from the plan, then the flashlight, last so it
-/// holds no tile (UTA-0015 SS 4.5). Returns the flashlight's index, or NONE.
-std::uint32_t Renderer::Impl::placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights,
-                                          const ShadowPlan& plan, const Camera& camera) {
+/// holds no tile (UTA-0015 SS 4.5).
+void Renderer::Impl::placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights, const ShadowPlan& plan,
+                                 const Camera& camera) {
     for (std::size_t i = 0; i < frameLights.size(); ++i) {
         frameLights[i].shadowFace = plan.firstFace[i];
         frameLights[i].shadowFaceCount = plan.faceCount[i];
@@ -2587,7 +2586,6 @@ std::uint32_t Renderer::Impl::placeLights(gpu::FrameData& frame, std::vector<gpu
     frame.sun = gpu::NONE;
     for (std::size_t i = 0; i < frameLights.size(); ++i)
         if (frameLights[i].effect == ubundle::SUN_EFFECT) frame.sun = static_cast<std::uint32_t>(i);
-    return flashlight;
 }
 
 /// The zone the camera is in (UTA-0089 SS 4.2): its pan speeds, its water and
@@ -2650,8 +2648,7 @@ void Renderer::Impl::placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle
 /// UTA-0015 SS 4.4: which volumetric lights glow, from the camera's zone,
 /// written for the fog's passes, and the constants those passes take.
 FogSetup Renderer::Impl::fogSetupOf(const ubundle::Bundle& bundle, const Camera& camera, VkExtent2D region,
-                                    std::span<const gpu::Light> frameLights, std::uint8_t cameraZone,
-                                    std::uint32_t flashlight, bool skyFace) {
+                                    std::span<const gpu::Light> frameLights, std::uint8_t cameraZone, bool skyFace) {
     const std::array<ubundle::Zone, 1> noZone{};
     const std::span<const ubundle::Zone> zoneSpan =
         bundle.zones ? std::span<const ubundle::Zone>(*bundle.zones) : std::span<const ubundle::Zone>(noZone);
@@ -2666,7 +2663,6 @@ FogSetup Renderer::Impl::fogSetupOf(const ubundle::Bundle& bundle, const Camera&
     fog.viewToWorld = viewToWorldOf(camera);
     fog.tanHalfFov = {static_cast<float>(tanVertical * region.width / region.height), static_cast<float>(tanVertical)};
     fog.volumeLightCount = static_cast<std::uint32_t>(glowing.indices.size());
-    fog.flashlight = flashlight;
     fog.hazeScale = config.hazeScale;
     // UTA-0356: frame k since a cut samples each froxel at the R3 sequence's
     // k-th point (Roberts, "The Unreasonable Effectiveness of Quasirandom

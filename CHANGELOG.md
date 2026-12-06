@@ -260,6 +260,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- **Faster baking, loading and drawing** (UTA-0579, UTA-0580, UTA-0581, UTA-0582, UTA-0585, UTA-0586, UTA-0589, UTA-0590)
+  Maps bake faster, and the baked files come out the same:
+  DM-FoT-SimpleX now takes about 3 minutes instead of over 4. A baked map
+  opens faster. While a door or lift moves, its shadows cost much less to
+  draw: about 2 ms less a frame on DM-FoT-SimpleX at High. The fog and the
+  upscaling to your screen cost less on every frame, and so does the frame
+  itself, which no longer works out motion that nothing uses yet. Moving
+  and shots cost less on maps with many doors and lifts. The launcher's
+  list appears in under a fifth of a second instead of about half a second.
+
 - **Maps load faster from disk, and their files are smaller** (UTA-0512)
   Baked maps pack their textures more tightly, so a map's file is about
   an eighth smaller and loads 30 to 40 milliseconds sooner from a hard

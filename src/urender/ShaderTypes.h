@@ -562,7 +562,7 @@ struct FogConstants {
     Mat4 viewToWorld;
     std::array<float, 2> tanHalfFov; ///< across, then down, for the drawn region
     std::uint32_t volumeLightCount;  ///< entries of VOLUME_LIGHTS in use
-    std::uint32_t flashlight;        ///< an index into LIGHTS, or NONE
+    std::uint32_t reserved0;         ///< unused: UTA-0586's cluster marks carry the flashlight
     float hazeScale;                 ///< Config::hazeScale
     /// UTA-0356: the share this frame's scattering takes over the history's; 1
     /// after a cut, when there is no history to read.
@@ -577,7 +577,7 @@ static_assert(sizeof(FogConstants) == 112);
 static_assert(offsetof(FogConstants, viewToWorld) == 0);
 static_assert(offsetof(FogConstants, tanHalfFov) == 64);
 static_assert(offsetof(FogConstants, volumeLightCount) == 72);
-static_assert(offsetof(FogConstants, flashlight) == 76);
+static_assert(offsetof(FogConstants, reserved0) == 76);
 static_assert(offsetof(FogConstants, hazeScale) == 80);
 static_assert(offsetof(FogConstants, historyWeight) == 84);
 static_assert(offsetof(FogConstants, reserved) == 88);

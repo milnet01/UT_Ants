@@ -50,7 +50,7 @@ layout(push_constant) uniform FogBlock {
     mat4 viewToWorld;
     vec2 tanHalfFov;
     uint volumeLightCount;
-    uint flashlight;
+    uint reserved0;
     float hazeScale;
     float historyWeight; // UTA-0356
     float reserved[2];

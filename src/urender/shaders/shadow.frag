@@ -2,9 +2,10 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
 
-// A shadow tile's depth pass. Depth only; a masked surface casts the shape its
-// cutout has, at SS 4.5's threshold, so light passes where the forward pass
-// shows a hole.
+// A masked caster's shadow-tile depth pass; a solid caster takes the
+// "shadow solid" pipeline, which has no fragment stage (UTA-0585). Depth only:
+// a masked surface casts the shape its cutout has, at SS 4.5's threshold, so
+// light passes where the forward pass shows a hole.
 
 #define UTA_SHADOW_PASS
 #include "scene_bindings.glsl"
