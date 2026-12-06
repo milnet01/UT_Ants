@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=653 -->
+<!-- ants-roadmap-id-high-water: UTA=654 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25745,6 +25745,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender.
+
+- 📋 [UTA-0654] **urender: free a map's texture bytes in RAM once they are on the GPU.**
+  From UTA-0590's RC-X04-05 (review-code 2026-12-03). Measured
+  2026-12-06: 77 MB held on DM-Deck16][, 160 MB on CTF-Darji16;
+  freeing it took CTF-Darji16 from 360 to 204 MB. Blocked by the
+  renderer's re-upload check: shapeOf reads each texture's bytes, so
+  freeing them forces an upload from empty textures. Touches
+  UTA-0014's re-upload rule. User chose its own item (2026-12-06).
+  Ledger row in docs/reviews/local/ledger-game-2026-12-03.json.
+  **Layman:** The game keeps a spare copy of every texture in memory after the graphics card has it; dropping it would save about 160 MB a map.
+  Kind: perf.
+  Source: review-code-2026-12-03.
+  Lanes: urender, ut-ants.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
