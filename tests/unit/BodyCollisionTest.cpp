@@ -205,6 +205,33 @@ TEST_CASE("UTA-0457 INV-7: a mover blocks where it is placed") {
     CHECK_FALSE(world.placeMover(1, {0, 0, 0}, {0, 0, 0}).has_value());
 }
 
+TEST_CASE("UTA-0589: a mover the body starts in, or meets only at its move's end, stops it", "[uworld][reach]") {
+    // Sweeps test only the movers near the move (UTA-0589): near its start,
+    // its end, and the box between, wherever placeMover last put them.
+    uta::ubundle::Collision collision;
+    collision.level = solidBlocks({});
+    collision.movers.push_back({7, solidBlocks({box({-8, -64, -100}, {8, 64, 100})})});
+    uta::ubundle::MoverShape shape;
+    shape.exportIndex = 7;
+    shape.location = {2000, 0, 0};
+    const std::vector<uta::ubundle::MoverShape> movers{shape};
+    auto built = BodyWorld::build(collision, movers);
+    REQUIRE(built.has_value());
+    auto& world = *built;
+
+    // Met only near the end of a long move.
+    const auto far = world.sweep(BODY, {0, 0, 0}, {2100, 0, 0});
+    REQUIRE(far.fraction < 1);
+    CHECK(std::abs(2100 * far.fraction + BODY.radius + SKIN - (2000 - 8)) < 0.01);
+
+    // Placed onto a resting body: it starts inside, and does not fit.
+    REQUIRE(world.placeMover(0, {10, 0, 0}, {0, 0, 0}).has_value());
+    const auto inside = world.sweep(BODY, {0, 0, 0}, {0, 300, 0});
+    CHECK(inside.startsInside);
+    CHECK(inside.fraction == 0);
+    CHECK_FALSE(world.fits(BODY, {0, 0, 0}));
+}
+
 TEST_CASE("UTA-0457 INV-7: a mover with no MOVR shape refuses the build") {
     uta::ubundle::Collision collision;
     collision.movers.push_back({7, solidBlocks({box({-8, -64, -100}, {8, 64, 100})})});

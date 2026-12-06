@@ -9,6 +9,7 @@
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
+#include <Jolt/Geometry/AABox.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/CollisionDispatch.h>
@@ -42,6 +43,13 @@ constexpr double OVERLAP = 0.01;
 /// past it the back-off is capped at SKIN / GRAZE (4 units), and the body
 /// stops closer than SKIN to a surface it is gliding along.
 constexpr double GRAZE = 1.0 / 32.0;
+
+/// UTA-0589: how far past a body's reach a mover or blocking actor is still
+/// tested. One unit, far over Jolt's own tolerance, so the box test drops
+/// only what Jolt could not have met; and over SKIN, so a sweep's reach
+/// holds its cast again from SKIN back.
+constexpr float REACH_MARGIN = static_cast<float>(1.0 * TO_JOLT);
+static_assert(REACH_MARGIN > SKIN * TO_JOLT);
 
 /// UT99 is Z up and Jolt's cylinder Y up. A rotation, not a mirror, so a
 /// triangle's front face stays its front face: (x, y, z) -> (x, z, -y).
@@ -145,6 +153,7 @@ struct Mover {
     Vec3 location{};
     JPH::RefConst<JPH::Shape> shape;  ///< the mesh rotated and scaled; null where it has no surface
     JPH::Mat44 place = JPH::Mat44::sIdentity(); ///< its location
+    JPH::AABox bounds; ///< the shape's, placed; empty where it has none
     std::uint32_t exportIndex = 0;
 };
 
@@ -171,6 +180,20 @@ Result<JPH::RefConst<JPH::Shape>> moverShape(const Mover& mover,
 
 JPH::Mat44 placeAt(const Vec3& location) { return JPH::Mat44::sTranslation(toJoltDirection(location)); }
 
+/// A shape's box where `place` puts it; empty for no shape.
+JPH::AABox boundsOf(const JPH::RefConst<JPH::Shape>& shape, JPH::Mat44Arg place) {
+    return shape == nullptr ? JPH::AABox() : shape->GetWorldSpaceBounds(place, JPH::Vec3::sOne());
+}
+
+/// The box a body covers moving from `from` by `delta`: its box at both
+/// ends, which holds every place between, widened by REACH_MARGIN.
+JPH::AABox reachOf(const JPH::Shape& body, const Vec3& from, const Vec3& delta) {
+    JPH::AABox box = body.GetWorldSpaceBounds(placeAt(from), JPH::Vec3::sOne());
+    box.Encapsulate(body.GetWorldSpaceBounds(placeAt(from + delta), JPH::Vec3::sOne()));
+    box.ExpandBy(JPH::Vec3::sReplicate(REACH_MARGIN));
+    return box;
+}
+
 /// A world point in a mover's pivot space: UTA-0119 SS 4.5's placement undone,
 /// q = R^T ((p - location) / postScale). None where a postScale is 0, which
 /// flattens the mover to nothing a point can be inside.
@@ -194,6 +217,7 @@ std::optional<Vec3> intoPivot(const Mover& mover, const Vec3& p) {
 struct PlacedBlocker {
     JPH::RefConst<JPH::Shape> shape;
     JPH::Mat44 place = JPH::Mat44::sIdentity();
+    JPH::AABox bounds; ///< boundsOf(shape, place)
 };
 
 struct BodyWorld::State {
@@ -223,7 +247,7 @@ struct BodyWorld::State {
     [[nodiscard]] OverlapCollector overlap(const JPH::Shape& body, const Vec3& at) const {
         const JPH::CollideShapeSettings settings;
         OverlapCollector deepest;
-        eachTarget([&](const JPH::Shape& target, JPH::Mat44Arg place) {
+        eachTarget(reachOf(body, at, {}), [&](const JPH::Shape& target, JPH::Mat44Arg place) {
             JPH::CollisionDispatch::sCollideShapeVsShape(&body, &target, JPH::Vec3::sOne(), JPH::Vec3::sOne(),
                                                          placeAt(at), place, JPH::SubShapeIDCreator(),
                                                          JPH::SubShapeIDCreator(), settings, deepest);
@@ -231,13 +255,16 @@ struct BodyWorld::State {
         return deepest;
     }
 
-    /// Each shape a body collides with, with its placement.
+    /// Each shape a body within `reach` may collide with, with its
+    /// placement: the level, and each mover and blocking actor whose box
+    /// meets `reach` (UTA-0589).
     template <typename Visit>
-    void eachTarget(Visit visit) const {
+    void eachTarget(const JPH::AABox& reach, Visit visit) const {
         if (level != nullptr) visit(*level, JPH::Mat44::sIdentity());
         for (const Mover& m : movers)
-            if (m.shape != nullptr) visit(*m.shape, m.place);
-        for (const PlacedBlocker& b : blockers) visit(*b.shape, b.place);
+            if (m.shape != nullptr && m.bounds.Overlaps(reach)) visit(*m.shape, m.place);
+        for (const PlacedBlocker& b : blockers)
+            if (b.bounds.Overlaps(reach)) visit(*b.shape, b.place);
     }
 };
 
@@ -275,6 +302,7 @@ Result<BodyWorld> BodyWorld::build(const ubundle::Collision& collision,
         UTA_TRY(auto made, moverShape(mover, mover.rotation));
         mover.shape = made;
         mover.place = placeAt(mover.location);
+        mover.bounds = boundsOf(mover.shape, mover.place);
         state->movers.push_back(std::move(mover));
     }
 
@@ -290,7 +318,9 @@ Result<BodyWorld> BodyWorld::build(const ubundle::Collision& collision,
         if (made.HasError())
             return fail(ErrorCode::MalformedData, "a blocking actor's cylinder was refused: " +
                                                       std::string(made.GetError()));
-        state->blockers.push_back({JPH::RefConst<JPH::Shape>(made.Get()), placeAt(blocker.location)});
+        PlacedBlocker placed{JPH::RefConst<JPH::Shape>(made.Get()), placeAt(blocker.location)};
+        placed.bounds = boundsOf(placed.shape, placed.place);
+        state->blockers.push_back(std::move(placed));
     }
     return BodyWorld(std::move(state));
 }
@@ -313,6 +343,7 @@ Result<void> BodyWorld::placeMover(std::size_t i, const Vec3& location,
     }
     mover.location = location;
     mover.place = placeAt(location);
+    mover.bounds = boundsOf(mover.shape, mover.place);
     return {};
 }
 
@@ -335,7 +366,8 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     JPH::ShapeCastSettings settings;
     settings.mActiveEdgeMovementDirection = toJoltDirection(delta);
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> closest;
-    state_->eachTarget([&](const JPH::Shape& target, JPH::Mat44Arg place) {
+    const JPH::AABox reach = reachOf(body, from, delta);
+    state_->eachTarget(reach, [&](const JPH::Shape& target, JPH::Mat44Arg place) {
         JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, &target, JPH::Vec3::sOne(), {}, place,
                                                            JPH::SubShapeIDCreator(), JPH::SubShapeIDCreator(),
                                                            closest);
@@ -354,7 +386,9 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
         if (!state_->inSolid(back) && state_->overlap(body, back).depth <= 0) {
             const JPH::ShapeCast recast(&body, JPH::Vec3::sOne(), placeAt(back),
                                         toJoltDirection(delta * ((moveLength + SKIN) / moveLength)));
-            state_->eachTarget([&](const JPH::Shape& target, JPH::Mat44Arg place) {
+            // It ends where the first cast does, and starts SKIN back, inside
+            // REACH_MARGIN: the first cast's reach holds it.
+            state_->eachTarget(reach, [&](const JPH::Shape& target, JPH::Mat44Arg place) {
                 JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(recast, settings, &target, JPH::Vec3::sOne(), {},
                                                                    place, JPH::SubShapeIDCreator(),
                                                                    JPH::SubShapeIDCreator(), again);

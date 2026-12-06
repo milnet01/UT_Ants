@@ -136,3 +136,14 @@ TEST_CASE("UTA-0457 INV-10: a body falling onto a blocking actor rests SKIN abov
     CHECK(world.fits(size, {0, 0, barrel.location.z + barrel.halfHeight + size.halfHeight + SKIN}));
     CHECK_FALSE(world.fits(size, {10, 0, 40}));
 }
+
+TEST_CASE("UTA-0589: a body inside a blocking actor says so", "[uworld][reach]") {
+    // Sweeps test only the blocking actors near the move (UTA-0589); the one
+    // a body starts in is near it.
+    const BodySize size;
+    const Blocker barrel{{0, 0, 30}, 22, 30};
+    const BodyWorld world = floorWorld({barrel});
+    const auto inside = world.sweep(size, {10, 0, 40}, {300, 0, 40});
+    CHECK(inside.startsInside);
+    CHECK(inside.fraction == 0);
+}
