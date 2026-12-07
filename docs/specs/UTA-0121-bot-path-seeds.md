@@ -167,12 +167,13 @@ The choices below are mine, the user being away and having left them to me.
 | `tools/ut-paths/Trace.h` | point and segment checks against a tree (§ 4.4), forwarded from `src/uworld/CollisionQuery.h`, where UTA-0112 § 4.10 and then UTA-0158 moved them |
 | `tools/ut-paths/Walkable.h`, `Walkable.cpp` | standing spots and the walk graph (§ 4.5) |
 | `tools/ut-paths/Seeds.h`, `Seeds.cpp` | the start, exits, network part, routes and nodes (§ 4.6, § 4.7) |
+| `tools/ut-paths/Suspects.h`, `Suspects.cpp` | `--suspect-spots`' spots (§ 4.2, UTA-0514) |
 | `tools/ut-paths/CMakeLists.txt`, `Library.cmake` | `ut-paths`, and `uta_paths`, the library of all but `main.cpp`, linking `uta_ubake` |
 | `tools/common/Json.h` | the shared string escaper (§ 4.8) |
 | `src/core/Md5.h`, `Md5.cpp` | RFC 1321 MD5 (§ 4.8) |
 
 `tools/CMakeLists.txt` adds `ut-paths`, and `uta_tools_common`, the
-interface library carrying `tools/common/`. `Cli.cpp`, `Walkable.cpp` and `Seeds.cpp` are built once into
+interface library carrying `tools/common/`. `Cli.cpp`, `Walkable.cpp`, `Seeds.cpp` and `Suspects.cpp` are built once into
 `uta_paths` (`tools/ut-paths/Library.cmake`, UTA-0433), which the tool and
 `uta_unit_tests` link. `src/ubake/Bake.h`
 declares the bake's `findLevel` and `findModel` in `detail`, so `sceneOf`
@@ -192,9 +193,14 @@ ut-paths --install <dir> --out <dir> --suspect-spots <file.unr> ...
 - Named maps narrow the work. A named map that is not such a row is refused.
 - Each map is read from `<install>/Maps/<map>.unr`, the name as the TSV
   spells it, a `-BP` name included, and writes `<out>/<map>.json` through a
-  temporary file and a rename. A map with no file there is skipped: named in
-  the output, and not a refusal. UT_MonsterHunt's GAME-0092 moved some census
-  maps out of `Maps/`.
+  temporary file and a rename. With no such file, the folder and file are
+  matched by folded name, as the resolver matches a package, the first in
+  name order winning (UTA-0372). A map with no file there is skipped: named
+  in the output, and not a refusal. Its entry adds, when not empty,
+  `elsewhere`, files of its name in other folders of the install, and
+  `differentNames`, `Maps/` names differing only in punctuation; neither is
+  read (UTA-0137). UT_MonsterHunt's GAME-0092 moved some census maps out of
+  `Maps/`.
 - **Amended by `UTA-0495`.** `--map-file` names one map file, anywhere, a
   staging folder included, and `--group` gives its group; there is no census
   and no named map. Its name is the file's stem, under the same plain-name

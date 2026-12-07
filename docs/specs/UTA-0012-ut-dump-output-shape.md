@@ -185,8 +185,9 @@ Otherwise, after `level`: `surfaces` (and `surfacesError` when it is null),
 `waypoints`, `playerStarts` (and `playerStartsError` when it is null), and
 under `--lighting` only `lighting` (and `lightingError` when it is null),
 under `--brushes` only `brushes`, and under `--zone-at` or `--zone-at-file`
-only `zoneAt` (and `zoneAtError` when it is null), as § 4.5 to § 4.7f give
-them.
+only `zoneAt` (and `zoneAtError` when it is null), and under `--embedded`
+only `embedded` (and `embeddedError` when it is null), as § 4.5 to § 4.7g
+give them.
 
 ### 4.5 Level, surfaces, credits and monsters
 
