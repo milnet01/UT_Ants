@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=666 -->
+<!-- ants-roadmap-id-high-water: UTA=667 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28025,10 +28025,30 @@ to.
   resolve (no --install or --system, or a missing package). They read
   null as no reading. Raw BoundingBox.Min.z is not wanted. The SS 4.10
   consumer row gains the new fields.
+  2026-12-07: built in 43530b28, local. Unit tier 1711/1711 after a red
+  run; --embedded over the whole Maps folder byte-identical to the
+  parent build with the new keys stripped. TheBoat-V2mini: 17
+  SteelBox/Chest rows with meshBottom below -CollisionHeight, matching
+  MHDecoFix. meshBottom is relative to Location. The whole-Maps run
+  takes about twice as long.
   **Layman:** Lets UT_MonsterHunt find boxes and other props stored sunk into the floor or floating, by reading the map file.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-07.
   Lanes: ut-dump, upkg.
+
+- 📋 [UTA-0667] **upkg: find why the LodMesh reader refuses about 3,000 placed meshes across the install's maps.**
+  Found by UTA-0666 (43530b28), 2026-12-07: over the install's Maps
+  folder, about 3,000 --embedded rows get meshBottom null because the
+  LodMesh reader refuses their mesh, with errors such as "declares -73
+  remap anchors" and "left N bytes unread". The same reader feeds
+  ubake's props, so these meshes may also be missing from bakes. Find
+  which meshes and packages, whether the reader or the files are wrong,
+  and fix the reader where it is. 4,021 further rows point at a
+  SkeletalMesh, which no reader handles; that is out of scope here.
+  **Layman:** Some decorations' 3D models fail to load from the map files; find out why and fix the loader.
+  Kind: investigate.
+  Source: in-session-2026-12-07 UTA-0666 Maps run.
+  Lanes: upkg, ubake.
 
 ## 0.5.0 — Map editor
 
