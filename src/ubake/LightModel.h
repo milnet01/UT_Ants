@@ -13,7 +13,7 @@
 // BAKER_REVISION records.
 //
 // NO PLATFORM MATHS LIBRARY IN THE SINE. sineOf and cosineOf are core/Angles.h's,
-// named here so the bake's code reads them as before; that file says how they
+// named here so the bake's code reads them unqualified; that file says how they
 // compute the same bits on every compiler, and tests/unit/BakeLightModelTest.cpp
 // holds them to it (INV-4).
 

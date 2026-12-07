@@ -26,7 +26,7 @@ inline constexpr std::uint8_t LT_PULSE = 2;
 inline constexpr std::uint8_t LT_BLINK = 3;
 inline constexpr std::uint8_t LT_FLICKER = 4;
 inline constexpr std::uint8_t LT_STROBE = 5;
-inline constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
+using ubundle::LT_BACKDROP_LIGHT;
 inline constexpr std::uint8_t LT_SUBTLE_PULSE = 7;
 
 /// SS 4.9's scalar for `light` at `seconds`: 1 for a steady light, and for

@@ -38,7 +38,7 @@ std::vector<std::uint32_t> allBut(std::size_t surfaces, const std::set<std::uint
 }
 
 std::array<float, 3> turned(const std::array<float, 3>& v, std::uint32_t yaw) noexcept {
-    // LightModel.h's sine, not the platform's, so every compiler bakes the same bits.
+    // core/Angles.h's sine, not the platform's, so every compiler bakes the same bits.
     const double c = detail::sineOfUnits(yaw + 16384u);
     const double s = detail::sineOfUnits(yaw);
     return {static_cast<float>(v[0] * c - v[1] * s), static_cast<float>(v[0] * s + v[1] * c), v[2]};

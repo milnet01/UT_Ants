@@ -5,6 +5,7 @@
 #include "ubake/LightProbes.h"
 
 #include "ubake/Actors.h"
+#include "ubake/Charts.h"
 #include "ubake/Geometry.h"
 #include "ubundle/Sky.h"
 
@@ -19,10 +20,6 @@
 namespace uta::ubake {
 namespace {
 
-/// LightType's value -- the 432 headers' Engine/Inc/EngineClasses.h.
-/// PolyFlags' values are Geometry.h's.
-constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
-
 /// Probes to one job. Any size gives the same bytes; this one keeps the number
 /// of jobs small.
 constexpr std::size_t PROBES_PER_JOB = 64;
@@ -32,11 +29,6 @@ using Cell = std::array<std::int32_t, 3>;
 Vec3 normalised(const Vec3& v) noexcept {
     const double size = length(v);
     return {v.x / size, v.y / size, v.z / size};
-}
-
-Vec3 positionOf(const ubundle::Geometry& geometry, std::uint32_t index) {
-    const auto& p = geometry.vertices[index].position;
-    return {p[0], p[1], p[2]};
 }
 
 /// SS 4.7 step 2: the triangle's first vertex's normal, normalised.
@@ -150,7 +142,7 @@ bool meetsSkyFirst(const Vec3& x, const Vec3& s, const SurfaceRays& rays, const 
 float sunSeenFrom(const Vec3& p, const Vec3& s, const SurfaceRays& rays) {
     std::size_t seen = meetsSkyFirst(p, s, rays) ? 1 : 0;
     std::size_t cast = 1;
-    const double within = detail::cosPolynomial(SUN_RADIUS); // LightModel.h's, not the platform's cos
+    const double within = detail::cosPolynomial(SUN_RADIUS); // core/Angles.h's, not the platform's cos
     for (const Vec3& w : directions()) {
         if (dot(w, s) < within) continue;
         ++cast;
@@ -421,7 +413,7 @@ std::vector<ubundle::Light> bakedLights(const std::vector<ubundle::Light>& light
     std::vector<ubundle::Light> out;
     for (const ubundle::Light& light : lights) {
         // An absorbed strip light is lit by its row's leader (UTA-0162 SS 4.3).
-        if (light.type == LT_BACKDROP_LIGHT || light.specialLit || light.strip == ubundle::STRIP_ABSORBED)
+        if (light.type == ubundle::LT_BACKDROP_LIGHT || light.specialLit || light.strip == ubundle::STRIP_ABSORBED)
             continue;
         // UTA-0338 SS 4.4: a sun is no actor; its caller adds it by hand.
         if (light.effect == ubundle::SUN_EFFECT) continue;
@@ -691,9 +683,9 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
         if ((batch.polyFlags & PF_FAKE_BACKDROP) != 0) continue;
         for (std::uint32_t i = batch.firstIndex; i + 3 <= batch.firstIndex + batch.indexCount;
              i += 3) {
-            const Vec3 a = positionOf(geometry, geometry.indices[i]);
-            const Vec3 b = positionOf(geometry, geometry.indices[i + 1]);
-            const Vec3 c = positionOf(geometry, geometry.indices[i + 2]);
+            const Vec3 a = charts::positionOf(geometry, geometry.indices[i]);
+            const Vec3 b = charts::positionOf(geometry, geometry.indices[i + 1]);
+            const Vec3 c = charts::positionOf(geometry, geometry.indices[i + 2]);
             const Vec3 n = normalOf(geometry, i / 3);
             // A coordinate or normal that is not finite seeds no candidate.
             if (!isFinite(a) || !isFinite(b) || !isFinite(c) || !isFinite(n)) continue;

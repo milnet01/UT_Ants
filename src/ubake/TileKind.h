@@ -1,9 +1,12 @@
 // Whether a material's repeats may move -- docs/specs/UTA-0277-per-tile-
 // variation.md SS 4.2 and SS 4.5.
 //
-// A FILE OF ITS OWN because it changes for its own reason: the judgement is
+// A FILE OF ITS OWN because the judgement changes for its own reason: it is
 // tuned on pictures, and neither the material making nor the geometry in
-// Bake.cpp moves when it is.
+// Bake.cpp moves when it is. tileSurfaces, the level's side of SS 4.2 step 1
+// and SS 4.5's view, lives here because only the judgement reads it; it
+// repeats buildGeometry's texture mapping (UTA-0109 SS 4.4), so it changes
+// when that does.
 //
 // SAME ON EVERY COMPILER (INV-1). The scores are sums, products and quotients
 // of doubles in a fixed order, with no library function whose rounding a

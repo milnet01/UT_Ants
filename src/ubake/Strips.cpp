@@ -16,17 +16,13 @@
 namespace uta::ubake {
 namespace {
 
-/// ELightType's value -- the 432 headers' Engine/Inc/EngineClasses.h.
-/// ELightEffect's are ubundle/Bundle.h's.
-constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
-
 /// SS 4.2 rule 2. Only LE_Cylinder lights: UTA-0258 measured plain rows over
 /// UTA-0334's 127 maps, and their lamps overlap, so the original's sum along a
 /// typical row is 1.8 times one lamp -- the strip, as bright as one, halved
 /// it. Cylinder rows sum to about one lamp, the premise SS 8 rests on. The
 /// rest are never drawn or never lit.
 bool excluded(const ubundle::Light& light) noexcept {
-    return light.effect != ubundle::LE_CYLINDER || light.type == LT_BACKDROP_LIGHT || light.specialLit
+    return light.effect != ubundle::LE_CYLINDER || light.type == ubundle::LT_BACKDROP_LIGHT || light.specialLit
            || light.brightness == 0;
 }
 

@@ -14,7 +14,7 @@
 namespace uta::ubake {
 namespace {
 
-/// SS 4.2 step 4's working size, and step 3's and the autocorrelation's.
+/// SS 4.2 step 4's working size. Step 3 and the autocorrelation work at HALF.
 constexpr std::size_t SIDE = 128;
 constexpr std::size_t HALF = SIDE / 2;
 /// The high-pass's box: blotches wider than this are removed (1/32 cycles a texel).

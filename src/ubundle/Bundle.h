@@ -460,6 +460,10 @@ inline constexpr std::uint8_t LE_SPOTLIGHT = 12;
 inline constexpr std::uint8_t LE_NON_INCIDENCE = 13; ///< no incidence term; falls off linearly
 inline constexpr std::uint8_t LE_CYLINDER = 17;      ///< no incidence term; fades by horizontal distance
 
+/// UT99's ELightType value for a light that lights only the sky, which the
+/// baker and the renderer leave out of the direct term -- the same header.
+inline constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
+
 /// Whether `effect` is one of UT99's two spot effects.
 [[nodiscard]] constexpr bool isSpotEffect(std::uint8_t effect) noexcept {
     return effect == LE_SPOTLIGHT || effect == LE_STATIC_SPOT;

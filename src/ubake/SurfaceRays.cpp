@@ -4,6 +4,8 @@
 
 #include "ubake/SurfaceRays.h"
 
+#include "ubake/Charts.h"
+
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -23,11 +25,6 @@ constexpr double INFINITE = std::numeric_limits<double>::infinity();
 
 Vec3 cross(const Vec3& a, const Vec3& b) noexcept {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-
-Vec3 positionOf(const ubundle::Geometry& geometry, std::uint32_t index) {
-    const auto& p = geometry.vertices[index].position;
-    return {p[0], p[1], p[2]};
 }
 
 /// Moller and Trumbore, from either side: the t at which o + t d meets the
@@ -93,9 +90,9 @@ SurfaceRays::SurfaceRays(const ubundle::Geometry& geometry, std::uint32_t passes
         if ((batch.polyFlags & passes) != 0) continue;
         for (std::uint32_t i = batch.firstIndex; i + 3 <= batch.firstIndex + batch.indexCount;
              i += 3) {
-            const Vec3 a = positionOf(geometry, geometry.indices[i]);
-            const Vec3 b = positionOf(geometry, geometry.indices[i + 1]);
-            const Vec3 c = positionOf(geometry, geometry.indices[i + 2]);
+            const Vec3 a = charts::positionOf(geometry, geometry.indices[i]);
+            const Vec3 b = charts::positionOf(geometry, geometry.indices[i + 1]);
+            const Vec3 c = charts::positionOf(geometry, geometry.indices[i + 2]);
             triangles_.push_back(Triangle{a, b - a, c - a, i / 3, batch.polyFlags});
         }
     }
@@ -151,6 +148,26 @@ std::uint32_t SurfaceRays::build(std::uint32_t first, std::uint32_t count) {
     return self;
 }
 
+template <typename Skip, typename Leaf>
+void SurfaceRays::walk(Skip&& skip, Leaf&& leaf) const {
+    if (nodes_.empty()) return;
+    // One stack a thread, reused: a bake casts rays by the hundred million.
+    thread_local std::vector<std::uint32_t> stack;
+    stack.assign(1, 0);
+    while (!stack.empty()) {
+        const Node& node = nodes_[stack.back()];
+        stack.pop_back();
+        if (skip(node)) continue;
+        if (node.count == 0) {
+            stack.push_back(node.right);
+            stack.push_back(node.left);
+            continue;
+        }
+        for (std::uint32_t i = node.first; i < node.first + node.count; ++i)
+            if (!leaf(i)) return;
+    }
+}
+
 std::optional<SurfaceRays::Hit> SurfaceRays::first(const Vec3& origin, const Vec3& direction, double limit) const {
     const std::optional<Nearest> found = nearest(origin, direction, limit, Hole{});
     if (!found) return std::nullopt;
@@ -160,30 +177,21 @@ std::optional<SurfaceRays::Hit> SurfaceRays::first(const Vec3& origin, const Vec
 std::optional<SurfaceRays::Nearest> SurfaceRays::nearest(const Vec3& origin, const Vec3& direction, double limit,
                                                          const Hole& hole) const {
     std::optional<Nearest> best;
-    if (nodes_.empty()) return best;
-    // One stack a thread, reused: a bake casts rays by the hundred million.
-    thread_local std::vector<std::uint32_t> stack;
-    stack.assign(1, 0);
-    while (!stack.empty()) {
-        const Node& node = nodes_[stack.back()];
-        stack.pop_back();
+    walk(
         // Inclusive at the best t, so a tie at it is still found.
-        if (!reaches(origin, direction, node.min, node.max, 0, best ? best->hit.t : limit)) continue;
-        if (node.count == 0) {
-            stack.push_back(node.right);
-            stack.push_back(node.left);
-            continue;
-        }
-        for (std::uint32_t i = node.first; i < node.first + node.count; ++i) {
+        [&](const Node& node) {
+            return !reaches(origin, direction, node.min, node.max, 0, best ? best->hit.t : limit);
+        },
+        [&](std::uint32_t i) {
             const Triangle& t = triangles_[i];
             const std::optional<Meeting> at = meetAt(origin, direction, t.a, t.ab, t.ac);
-            if (!at || !(at->t > 0) || at->t > limit) continue;
+            if (!at || !(at->t > 0) || at->t > limit) return true;
             // The tie rule: the lower triangle number wins.
-            if (best && (at->t > best->hit.t || (at->t == best->hit.t && t.index > best->hit.triangle))) continue;
-            if (hole && hole(t.index, at->u, at->v)) continue;
+            if (best && (at->t > best->hit.t || (at->t == best->hit.t && t.index > best->hit.triangle))) return true;
+            if (hole && hole(t.index, at->u, at->v)) return true;
             best = Nearest{Hit{t.index, at->t}, t.flags};
-        }
-    }
+            return true;
+        });
     return best;
 }
 
@@ -207,31 +215,22 @@ double boxReach(const Vec3& p, const Vec3& n, const Vec3& min, const Vec3& max) 
 template <typename Visit>
 void SurfaceRays::walkInFront(const Vec3& origin, const Vec3& normal, double radius, double margin,
                               Visit&& visit) const {
-    if (nodes_.empty()) return;
     const double reach = (radius + margin) * (radius + margin);
-    thread_local std::vector<std::uint32_t> stack;
-    stack.assign(1, 0);
-    while (!stack.empty()) {
-        const Node& node = nodes_[stack.back()];
-        stack.pop_back();
-        if (boxDistanceSquared(origin, node.min, node.max) > reach) continue;
-        if (boxReach(origin, normal, node.min, node.max) <= -margin) continue;
-        if (node.count == 0) {
-            stack.push_back(node.right);
-            stack.push_back(node.left);
-            continue;
-        }
-        for (std::uint32_t i = node.first; i < node.first + node.count; ++i) {
+    walk(
+        [&](const Node& node) {
+            return boxDistanceSquared(origin, node.min, node.max) > reach
+                   || boxReach(origin, normal, node.min, node.max) <= -margin;
+        },
+        [&](std::uint32_t i) {
             const Triangle& t = triangles_[i];
             const Vec3 b = t.a + t.ab, c = t.a + t.ac;
             const Vec3 lo{std::min({t.a.x, b.x, c.x}), std::min({t.a.y, b.y, c.y}), std::min({t.a.z, b.z, c.z})};
             const Vec3 hi{std::max({t.a.x, b.x, c.x}), std::max({t.a.y, b.y, c.y}), std::max({t.a.z, b.z, c.z})};
-            if (boxDistanceSquared(origin, lo, hi) > reach) continue;
+            if (boxDistanceSquared(origin, lo, hi) > reach) return true;
             if (std::max({dot(t.a - origin, normal), dot(b - origin, normal), dot(c - origin, normal)}) <= -margin)
-                continue;
-            if (!visit(i)) return;
-        }
-    }
+                return true;
+            return static_cast<bool>(visit(i));
+        });
 }
 
 bool SurfaceRays::anyInFront(const Vec3& origin, const Vec3& normal, double radius) const {
@@ -275,28 +274,18 @@ bool SurfaceRays::firstHas(const Vec3& origin, const Vec3& direction, std::uint3
 }
 
 bool SurfaceRays::blocked(const Vec3& a, const Vec3& b, const Hole& hole) const {
-    if (nodes_.empty()) return false;
     const Vec3 direction = b - a;
     // Any solid crossing blocks, so the order the tree yields them in does not
-    // matter. One stack a thread, as nearest's; `hole` casts no ray.
-    thread_local std::vector<std::uint32_t> stack;
-    stack.assign(1, 0);
-    while (!stack.empty()) {
-        const Node& node = nodes_[stack.back()];
-        stack.pop_back();
-        if (!reaches(a, direction, node.min, node.max, 0, 1)) continue;
-        if (node.count == 0) {
-            stack.push_back(node.right);
-            stack.push_back(node.left);
-            continue;
-        }
-        for (std::uint32_t i = node.first; i < node.first + node.count; ++i) {
-            const Triangle& t = triangles_[i];
-            const std::optional<Meeting> at = meetAt(a, direction, t.a, t.ab, t.ac);
-            if (at && at->t > 0 && at->t < 1 && !(hole && hole(t.index, at->u, at->v))) return true;
-        }
-    }
-    return false;
+    // matter.
+    bool crossed = false;
+    walk([&](const Node& node) { return !reaches(a, direction, node.min, node.max, 0, 1); },
+         [&](std::uint32_t i) {
+             const Triangle& t = triangles_[i];
+             const std::optional<Meeting> at = meetAt(a, direction, t.a, t.ab, t.ac);
+             crossed = at && at->t > 0 && at->t < 1 && !(hole && hole(t.index, at->u, at->v));
+             return !crossed;
+         });
+    return crossed;
 }
 
 } // namespace uta::ubake

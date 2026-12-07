@@ -202,6 +202,7 @@ Rgb lightAt(const ubundle::Light& light, const Vec3& x, const Vec3& n) noexcept 
         const Vec3 l{toLight.x / d, toLight.y / d, toLight.z / d};
         incidence = std::max(0.0, dot(n, l));
         if (ubundle::isSpotEffect(light.effect)) {
+            // A cone of 0 lights no point (ubundle::litDirectly), and 1 - c below would be 0.
             if (light.cone == 0) return {};
             const double c = 1 - light.cone / 256.0;
             spot = std::clamp((dot(directionOf(light.rotation), l * -1.0) - c) / (1 - c), 0.0, 1.0);

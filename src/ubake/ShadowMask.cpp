@@ -43,6 +43,9 @@ constexpr std::size_t KEPT_ORIGINS = std::size_t{1} << 16;
 /// rounds differently on another compiler cannot flip a pair's mark.
 constexpr double MOVER_PAD = 1;
 
+/// SS 4.3 step 2: bakeTexels samples each texel at 2 x 2 points.
+constexpr int SAMPLES_PER_TEXEL = 4;
+
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
 
 struct Box {
@@ -97,18 +100,19 @@ Vec3 litFrom(const Site& site, const Vec3& o) noexcept {
 /// SS 4.3 step 2: how much of `site` the origin `o` sees, 0 to 1. A point
 /// light is seen or not. A strip leader is seen in the share of
 /// SHADOW_MASK_STRIP_SAMPLES points along its segment that `o` sees, each
-/// weighed by UT99's falloff from it. The first sits (`offset` + 0.5) / 4
-/// of a step in, so the four samples of a texel stagger across one step
+/// weighed by UT99's falloff from it. The first sits (`sample` + 0.5) /
+/// SAMPLES_PER_TEXEL of a step in, `sample` being the texel's sample number,
+/// so the samples of a texel stagger across one step
 /// (UTA-0381). Looking at the nearest point alone, that point slid along
 /// the strip as `o` moved, and a straight edge cast a curved shadow. Where
 /// no point reaches `o`, the nearest point decides.
-double seenShare(const Site& site, const Vec3& o, int offset, const SurfaceRays& rays,
+double seenShare(const Site& site, const Vec3& o, int sample, const SurfaceRays& rays,
                  const SurfaceRays::Hole& hole) {
     const Vec3 nearest = litFrom(site, o);
     if (dot(site.span, site.span) != 0) {
         double seen = 0, total = 0;
         for (int k = 0; k < SHADOW_MASK_STRIP_SAMPLES; ++k) {
-            const double t = (k + (offset + 0.5) / 4.0) / SHADOW_MASK_STRIP_SAMPLES;
+            const double t = (k + (sample + 0.5) / SAMPLES_PER_TEXEL) / SHADOW_MASK_STRIP_SAMPLES;
             const Vec3 p = site.from + site.span * t;
             const double weight = falloff(length(p - o), site.reach);
             if (weight == 0) continue;
@@ -236,7 +240,7 @@ Spread bakeTexels(const Chart& chart, const charts::Outline& outline, double tex
                                                                bothSides ? 0.0 : SHADOW_MASK_LIFT);
                     visible += seen(origin, sample++);
                 }
-            const auto value = static_cast<std::uint8_t>(std::lround(255.0 * visible / 4.0));
+            const auto value = static_cast<std::uint8_t>(std::lround(255.0 * visible / SAMPLES_PER_TEXEL));
             texels[std::size_t{j} * chart.w + i] = value;
             spread.allLit = spread.allLit && value == 255;
             spread.allDark = spread.allDark && value == 0;
@@ -283,7 +287,7 @@ std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geomet
     std::vector<Vec3> origins;
     const auto originsOnce = [&]() -> std::span<const Vec3> {
         if (!origins.empty() || std::size_t{chart.w} * chart.h > KEPT_ORIGINS) return origins;
-        origins.reserve(std::size_t{4} * chart.w * chart.h);
+        origins.reserve(std::size_t{SAMPLES_PER_TEXEL} * chart.w * chart.h);
         for (std::uint32_t j = 0; j < chart.h; ++j)
             for (std::uint32_t i = 0; i < chart.w; ++i)
                 for (const double du : {0.25, 0.75})

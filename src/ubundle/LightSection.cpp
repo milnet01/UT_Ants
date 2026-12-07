@@ -104,12 +104,6 @@ Result<std::vector<std::byte>> encodeLights(const std::vector<Light>& lights) {
 } // namespace uta::ubundle::detail
 
 namespace uta::ubundle {
-namespace {
-
-// UT99's ELightType value litDirectly reads.
-constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
-
-} // namespace
 
 bool litDirectly(const Light& light) noexcept {
     // LT_BackdropLight lights only the sky; an absorbed strip light is lit by

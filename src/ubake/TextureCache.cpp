@@ -212,7 +212,8 @@ void TextureCache::store(const TextureCacheKey& key, const umat::Material& mater
     std::error_code ignored;
     std::filesystem::create_directories(path.parent_path(), ignored);
     const std::vector<std::byte> bytes = encode(key, material);
-    if (!fs::writeFileAtomically(path, bytes).has_value()) return; // best effort, as above
+    // A failed write is ignored: the bake already holds the material.
+    static_cast<void>(fs::writeFileAtomically(path, bytes));
 }
 
 void TextureCache::trim() {

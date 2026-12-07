@@ -116,6 +116,12 @@ private:
     [[nodiscard]] std::optional<Nearest> nearest(const Vec3& origin, const Vec3& direction, double limit,
                                                  const Hole& hole) const;
 
+    /// The tree walk every query shares: a node `skip(node)` names is pruned
+    /// with all below it, and `leaf(i)` is called on each triangle of every
+    /// leaf reached, in the tree's order, until it returns false.
+    template <typename Skip, typename Leaf>
+    void walk(Skip&& skip, Leaf&& leaf) const;
+
     /// anyInFront's and gatherInFront's walk, each test loosened by `margin`:
     /// calls `visit(i)` on every triangle that passes, until it returns false.
     template <typename Visit>
