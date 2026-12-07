@@ -42,7 +42,8 @@ inline constexpr int PRIME_STEPS = 256;
 /// and four bytes whose meaning the type decides. upkg::Spark (read from a
 /// package) and ubundle::FireSpark (stored in a bundle) have the same layout;
 /// each part keeps its own so ufire links uta_core alone. ubake/FireStill.cpp
-/// and urender/Materials.cpp copy one into this, field by field.
+/// and urender/Materials.cpp copy one into this, field by field. A field
+/// added here goes in all three.
 struct Spark {
     std::uint8_t type = 0;
     std::uint8_t heat = 0;

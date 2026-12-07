@@ -1,4 +1,4 @@
-// A LodMesh export: a model's vertices, frame by frame, and its faces --
+// A LodMesh or Mesh export: a model's vertices, frame by frame, and its faces --
 // docs/specs/UTA-0341-mesh-decorations.md SS 4.2.
 //
 // SCOPE: this reader transcribes, as Geometry.h's do. Which frame is drawn,
@@ -68,9 +68,9 @@ struct LodMesh {
 
 /// SS 4.2: a `LodMesh` export, or a `Mesh` (UTA-0450), whose triangles in
 /// Tris become the same faces, wedges and materials. Refuses another class
-/// (InvalidArgument; the class name is matched ignoring case), a LodMesh whose
-/// Tris is not empty,
-/// an export it does not consume to the last byte, a Verts count that is not
+/// (InvalidArgument; the class name is matched ignoring case), an export with
+/// no serialised data, a LodMesh whose Tris is not empty, an export it does
+/// not consume to the last byte, a Verts count that is not
 /// FrameVerts times AnimFrames, and a face, wedge or material index outside
 /// its table.
 [[nodiscard]] Result<LodMesh> readLodMesh(const Package& package, const ExportEntry& entry);

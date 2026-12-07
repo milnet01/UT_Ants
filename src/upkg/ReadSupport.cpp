@@ -42,4 +42,21 @@ Result<void> expectConsumed(const ByteReader& reader, std::string_view owner) {
     return {};
 }
 
+Result<Vector3> readVector(ByteReader& reader) {
+    Vector3 value;
+    UTA_TRY(value.x, reader.readFloat());
+    UTA_TRY(value.y, reader.readFloat());
+    UTA_TRY(value.z, reader.readFloat());
+    return value;
+}
+
+Result<Box> readBox(ByteReader& reader) {
+    Box box;
+    UTA_TRY(box.min, readVector(reader));
+    UTA_TRY(box.max, readVector(reader));
+    UTA_TRY(const std::uint8_t valid, reader.readU8());
+    box.valid = valid != 0;
+    return box;
+}
+
 } // namespace uta::upkg::detail

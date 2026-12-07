@@ -1,11 +1,14 @@
-// What every upkg export reader shares: the refusal they all return, and the
-// three checks each table, name index and export end goes through. One copy
-// each, so a change to a rule or its message reaches every reader.
+// What every upkg export reader shares: the refusal they all return, the
+// three checks each table, name index and export end goes through, and the
+// vector and box every layout stores alike. One copy each, so a change to a
+// rule or its message reaches every reader.
 
 #pragma once
 
 #include "core/Error.h"
 #include "upkg/ByteReader.h"
+#include "upkg/Geometry.h"
+#include "upkg/Properties.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -44,5 +47,14 @@ inline constexpr std::uint16_t OFFSET_FIELD_MIN_VERSION = 63;
 /// its end. Anywhere else means a field's width is wrong or a branch was
 /// missed, and a partial result is never returned (INV-1).
 [[nodiscard]] Result<void> expectConsumed(const ByteReader& reader, std::string_view owner);
+
+/// An FBox's width: two vectors and a validity byte.
+inline constexpr std::size_t BOX_BYTES = 25;
+
+/// An FVector: three floats.
+[[nodiscard]] Result<Vector3> readVector(ByteReader& reader);
+
+/// An FBox: its two corners, then a byte that is non-zero when it is valid.
+[[nodiscard]] Result<Box> readBox(ByteReader& reader);
 
 } // namespace uta::upkg::detail

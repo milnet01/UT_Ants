@@ -21,6 +21,8 @@ namespace uta::upkg {
 
 class ByteReader {
 public:
+    /// A `position` past the end is clamped to the end: the constructor
+    /// cannot refuse, so the first read refuses instead.
     explicit ByteReader(std::span<const std::byte> bytes, std::size_t position = 0) noexcept;
 
     // Multi-byte integers are little-endian and are assembled byte by byte

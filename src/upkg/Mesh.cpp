@@ -1,4 +1,4 @@
-// A LodMesh export -- docs/specs/UTA-0341-mesh-decorations.md SS 4.2.
+// A LodMesh or Mesh export -- docs/specs/UTA-0341-mesh-decorations.md SS 4.2.
 //
 // The layout was measured, not recalled: a parser of exactly these fields
 // consumed every LodMesh export of Botpack.u, UnrealShare.u and UnrealI.u
@@ -23,14 +23,17 @@
 namespace uta::upkg {
 namespace {
 
-constexpr std::string_view OWNER = "a LodMesh";
+/// How a refusal names the export: by the class it was read as.
+constexpr std::string_view LOD_OWNER = "a LodMesh";
+constexpr std::string_view MESH_OWNER = "a Mesh";
+
+std::string_view ownerOf(bool lod) { return lod ? LOD_OWNER : MESH_OWNER; }
 
 // Each element's width, for the tables stepped over and the count checks.
 constexpr std::size_t PACKED_VERTEX_BYTES = 4;
 constexpr std::size_t TRI_BYTES = 20;       // FMeshTri: a Mesh's triangles; empty in a LodMesh
 constexpr std::size_t CONNECT_BYTES = 8;    // FMeshVertConnect
 constexpr std::size_t LINK_BYTES = 4;       // a VertLinks entry
-constexpr std::size_t BOX_BYTES = 25;       // FBox: two vectors and a flag
 constexpr std::size_t SPHERE_BYTES = 16;    // FSphere: a vector and a radius
 constexpr std::size_t FLOAT_BYTES = 4;
 constexpr std::size_t U16_BYTES = 2;
@@ -43,33 +46,18 @@ constexpr std::size_t REFERENCE_MIN_BYTES = 1;
 /// SS 4.2 item 6: the nine 32-bit LOD settings after SpecialFaces.
 constexpr std::size_t LOD_SETTINGS_BYTES = 9 * 4;
 
-Result<Vector3> readVector(ByteReader& reader) {
-    Vector3 value;
-    UTA_TRY(value.x, reader.readFloat());
-    UTA_TRY(value.y, reader.readFloat());
-    UTA_TRY(value.z, reader.readFloat());
-    return value;
-}
-
-Result<Box> readBox(ByteReader& reader) {
-    Box box;
-    UTA_TRY(box.min, readVector(reader));
-    UTA_TRY(box.max, readVector(reader));
-    UTA_TRY(const std::uint8_t valid, reader.readU8());
-    box.valid = valid != 0;
-    return box;
-}
-
 /// A table's count, checked against what is left before anything is read.
-Result<std::int32_t> readCount(ByteReader& reader, std::size_t elementBytes, std::string_view what) {
+Result<std::int32_t> readCount(ByteReader& reader, std::size_t elementBytes, std::string_view what,
+                               std::string_view owner) {
     UTA_TRY(const std::int32_t count, reader.readIndex());
-    UTA_CHECK(detail::checkCount(reader, count, elementBytes, OWNER, what));
+    UTA_CHECK(detail::checkCount(reader, count, elementBytes, owner, what));
     return count;
 }
 
 /// A table of fixed-width elements nothing here keeps.
-Result<void> skipTable(ByteReader& reader, std::size_t elementBytes, std::string_view what) {
-    UTA_TRY(const std::int32_t count, readCount(reader, elementBytes, what));
+Result<void> skipTable(ByteReader& reader, std::size_t elementBytes, std::string_view what,
+                       std::string_view owner) {
+    UTA_TRY(const std::int32_t count, readCount(reader, elementBytes, what, owner));
     return reader.skip(static_cast<std::size_t>(count) * elementBytes);
 }
 
@@ -80,26 +68,27 @@ Result<void> skipLazyOffset(ByteReader& reader) {
     return {};
 }
 
-Result<std::string> nameAt(const Package& package, ByteReader& reader) {
+Result<std::string> nameAt(const Package& package, ByteReader& reader, std::string_view owner) {
     UTA_TRY(const std::int32_t raw, reader.readIndex());
-    UTA_TRY(const std::uint32_t index, detail::checkNameIndex(raw, package.names().size(), "a LodMesh's names"));
+    UTA_TRY(const std::uint32_t index,
+            detail::checkNameIndex(raw, package.names().size(), std::string{owner} + "'s names"));
     UTA_TRY(const std::string_view name, package.name(index));
     return std::string{name};
 }
 
-Result<void> readSequences(const Package& package, ByteReader& reader, LodMesh& mesh) {
-    UTA_TRY(const std::int32_t count, readCount(reader, SEQUENCE_MIN_BYTES, "sequences"));
+Result<void> readSequences(const Package& package, ByteReader& reader, LodMesh& mesh, std::string_view owner) {
+    UTA_TRY(const std::int32_t count, readCount(reader, SEQUENCE_MIN_BYTES, "sequences", owner));
     mesh.sequences.reserve(static_cast<std::size_t>(count));
     for (std::int32_t i = 0; i < count; ++i) {
         MeshSequence sequence;
-        UTA_TRY(sequence.name, nameAt(package, reader));
-        UTA_TRY([[maybe_unused]] const std::string group, nameAt(package, reader));
+        UTA_TRY(sequence.name, nameAt(package, reader, owner));
+        UTA_TRY([[maybe_unused]] const std::string group, nameAt(package, reader, owner));
         UTA_TRY(sequence.startFrame, reader.readI32());
         UTA_TRY(sequence.frameCount, reader.readI32());
-        UTA_TRY(const std::int32_t notifies, readCount(reader, NOTIFY_MIN_BYTES, "notifies"));
+        UTA_TRY(const std::int32_t notifies, readCount(reader, NOTIFY_MIN_BYTES, "notifies", owner));
         for (std::int32_t n = 0; n < notifies; ++n) {
             UTA_TRY([[maybe_unused]] const float time, reader.readFloat());
-            UTA_TRY([[maybe_unused]] const std::string function, nameAt(package, reader));
+            UTA_TRY([[maybe_unused]] const std::string function, nameAt(package, reader, owner));
         }
         UTA_TRY([[maybe_unused]] const float rate, reader.readFloat());
         mesh.sequences.push_back(std::move(sequence));
@@ -114,7 +103,8 @@ Result<void> readSequences(const Package& package, ByteReader& reader, LodMesh& 
 /// index Faces' own wedges and materials (UTA-0541). A Mesh draws from it
 /// (UTA-0450).
 Result<void> readTris(ByteReader& reader, LodMesh& mesh, bool lod) {
-    UTA_TRY(const std::int32_t count, readCount(reader, TRI_BYTES, "triangles"));
+    const std::string_view owner = ownerOf(lod);
+    UTA_TRY(const std::int32_t count, readCount(reader, TRI_BYTES, "triangles", owner));
     if (lod && count != 0)
         return std::unexpected(detail::malformed("a LodMesh holds " + std::to_string(count)
                                                  + " triangles in Tris, which only a Mesh draws from"));
@@ -154,11 +144,12 @@ Result<void> readTris(ByteReader& reader, LodMesh& mesh, bool lod) {
 
 /// SS 4.2 items 1 to 4: UMesh's fields, all of a Mesh.
 Result<void> readMeshPart(const Package& package, ByteReader& reader, LodMesh& mesh, bool lod) {
-    UTA_TRY(mesh.bounds, readBox(reader));
+    const std::string_view owner = ownerOf(lod);
+    UTA_TRY(mesh.bounds, detail::readBox(reader));
     UTA_CHECK(reader.skip(SPHERE_BYTES));
 
     UTA_CHECK(skipLazyOffset(reader));
-    UTA_TRY(const std::int32_t vertexCount, readCount(reader, PACKED_VERTEX_BYTES, "vertices"));
+    UTA_TRY(const std::int32_t vertexCount, readCount(reader, PACKED_VERTEX_BYTES, "vertices", owner));
     mesh.vertices.reserve(static_cast<std::size_t>(vertexCount));
     for (std::int32_t i = 0; i < vertexCount; ++i) {
         UTA_TRY(const std::uint32_t packed, reader.readU32());
@@ -166,41 +157,42 @@ Result<void> readMeshPart(const Package& package, ByteReader& reader, LodMesh& m
     }
     UTA_CHECK(skipLazyOffset(reader));
     UTA_CHECK(readTris(reader, mesh, lod));
-    UTA_CHECK(readSequences(package, reader, mesh));
+    UTA_CHECK(readSequences(package, reader, mesh, owner));
     UTA_CHECK(skipLazyOffset(reader));
-    UTA_CHECK(skipTable(reader, CONNECT_BYTES, "connects"));
-    UTA_CHECK(reader.skip(BOX_BYTES + SPHERE_BYTES));
+    UTA_CHECK(skipTable(reader, CONNECT_BYTES, "connects", owner));
+    UTA_CHECK(reader.skip(detail::BOX_BYTES + SPHERE_BYTES));
     UTA_CHECK(skipLazyOffset(reader));
-    UTA_CHECK(skipTable(reader, LINK_BYTES, "vertex links"));
+    UTA_CHECK(skipTable(reader, LINK_BYTES, "vertex links", owner));
 
-    UTA_TRY(const std::int32_t textureCount, readCount(reader, REFERENCE_MIN_BYTES, "textures"));
+    UTA_TRY(const std::int32_t textureCount, readCount(reader, REFERENCE_MIN_BYTES, "textures", owner));
     for (std::int32_t i = 0; i < textureCount; ++i) {
         UTA_TRY(const std::int32_t raw, reader.readIndex());
         mesh.textures.emplace_back(raw);
     }
-    UTA_CHECK(skipTable(reader, BOX_BYTES, "frame boxes"));
-    UTA_CHECK(skipTable(reader, SPHERE_BYTES, "frame spheres"));
+    UTA_CHECK(skipTable(reader, detail::BOX_BYTES, "frame boxes", owner));
+    UTA_CHECK(skipTable(reader, SPHERE_BYTES, "frame spheres", owner));
 
     UTA_TRY(mesh.frameVerts, reader.readI32());
     UTA_TRY(mesh.animFrames, reader.readI32());
     UTA_TRY([[maybe_unused]] const std::uint32_t andFlags, reader.readU32());
     UTA_TRY([[maybe_unused]] const std::uint32_t orFlags, reader.readU32());
-    UTA_TRY(mesh.scale, readVector(reader));
-    UTA_TRY(mesh.origin, readVector(reader));
+    UTA_TRY(mesh.scale, detail::readVector(reader));
+    UTA_TRY(mesh.origin, detail::readVector(reader));
     UTA_TRY(mesh.rotOrigin.pitch, reader.readI32());
     UTA_TRY(mesh.rotOrigin.yaw, reader.readI32());
     UTA_TRY(mesh.rotOrigin.roll, reader.readI32());
     UTA_TRY([[maybe_unused]] const std::int32_t curPoly, reader.readI32());
     UTA_TRY([[maybe_unused]] const std::int32_t curVertex, reader.readI32());
-    return skipTable(reader, FLOAT_BYTES, "texture LODs");
+    return skipTable(reader, FLOAT_BYTES, "texture LODs", owner);
 }
 
 /// SS 4.2 items 5 and 6: ULodMesh's fields.
 Result<void> readLodPart(ByteReader& reader, LodMesh& mesh) {
-    UTA_CHECK(skipTable(reader, U16_BYTES, "collapse points"));
-    UTA_CHECK(skipTable(reader, U16_BYTES, "face levels"));
+    const std::string_view owner = LOD_OWNER;
+    UTA_CHECK(skipTable(reader, U16_BYTES, "collapse points", owner));
+    UTA_CHECK(skipTable(reader, U16_BYTES, "face levels", owner));
 
-    UTA_TRY(const std::int32_t faceCount, readCount(reader, FACE_BYTES, "faces"));
+    UTA_TRY(const std::int32_t faceCount, readCount(reader, FACE_BYTES, "faces", owner));
     mesh.faces.reserve(static_cast<std::size_t>(faceCount));
     for (std::int32_t i = 0; i < faceCount; ++i) {
         MeshFace face;
@@ -210,9 +202,9 @@ Result<void> readLodPart(ByteReader& reader, LodMesh& mesh) {
         UTA_TRY(face.material, reader.readU16());
         mesh.faces.push_back(face);
     }
-    UTA_CHECK(skipTable(reader, U16_BYTES, "collapse wedges"));
+    UTA_CHECK(skipTable(reader, U16_BYTES, "collapse wedges", owner));
 
-    UTA_TRY(const std::int32_t wedgeCount, readCount(reader, WEDGE_BYTES, "wedges"));
+    UTA_TRY(const std::int32_t wedgeCount, readCount(reader, WEDGE_BYTES, "wedges", owner));
     mesh.wedges.reserve(static_cast<std::size_t>(wedgeCount));
     for (std::int32_t i = 0; i < wedgeCount; ++i) {
         MeshWedge wedge;
@@ -222,7 +214,7 @@ Result<void> readLodPart(ByteReader& reader, LodMesh& mesh) {
         mesh.wedges.push_back(wedge);
     }
 
-    UTA_TRY(const std::int32_t materialCount, readCount(reader, MATERIAL_BYTES, "materials"));
+    UTA_TRY(const std::int32_t materialCount, readCount(reader, MATERIAL_BYTES, "materials", owner));
     mesh.materials.reserve(static_cast<std::size_t>(materialCount));
     for (std::int32_t i = 0; i < materialCount; ++i) {
         MeshMaterial material;
@@ -230,31 +222,31 @@ Result<void> readLodPart(ByteReader& reader, LodMesh& mesh) {
         UTA_TRY(material.textureIndex, reader.readI32());
         mesh.materials.push_back(material);
     }
-    UTA_CHECK(skipTable(reader, FACE_BYTES, "special faces"));
+    UTA_CHECK(skipTable(reader, FACE_BYTES, "special faces", owner));
     UTA_CHECK(reader.skip(LOD_SETTINGS_BYTES));
-    return skipTable(reader, U16_BYTES, "remap anchors");
+    return skipTable(reader, U16_BYTES, "remap anchors", owner);
 }
 
 /// The tables index one another; a reader hands on no index it has not checked.
-Result<void> checkIndices(const LodMesh& mesh) {
+Result<void> checkIndices(const LodMesh& mesh, std::string_view owner) {
     if (mesh.frameVerts < 0 || mesh.animFrames < 0
         || static_cast<std::int64_t>(mesh.frameVerts) * mesh.animFrames != static_cast<std::int64_t>(mesh.vertices.size()))
         return std::unexpected(detail::malformed(
-            "a LodMesh holds " + std::to_string(mesh.vertices.size()) + " vertices, not FrameVerts "
+            std::string{owner} + " holds " + std::to_string(mesh.vertices.size()) + " vertices, not FrameVerts "
             + std::to_string(mesh.frameVerts) + " times AnimFrames " + std::to_string(mesh.animFrames)));
     for (const MeshFace& face : mesh.faces) {
         for (const std::uint16_t wedge : face.wedges)
             if (wedge >= mesh.wedges.size())
-                return std::unexpected(detail::malformed("a LodMesh face names wedge " + std::to_string(wedge)
+                return std::unexpected(detail::malformed(std::string{owner} + " face names wedge " + std::to_string(wedge)
                                                          + " of " + std::to_string(mesh.wedges.size())));
         if (face.material >= mesh.materials.size())
-            return std::unexpected(detail::malformed("a LodMesh face names material "
+            return std::unexpected(detail::malformed(std::string{owner} + " face names material "
                                                      + std::to_string(face.material) + " of "
                                                      + std::to_string(mesh.materials.size())));
     }
     for (const MeshWedge& wedge : mesh.wedges)
         if (std::cmp_greater_equal(wedge.vertex, mesh.frameVerts))
-            return std::unexpected(detail::malformed("a LodMesh wedge names vertex " + std::to_string(wedge.vertex)
+            return std::unexpected(detail::malformed(std::string{owner} + " wedge names vertex " + std::to_string(wedge.vertex)
                                                      + " of a frame's " + std::to_string(mesh.frameVerts)));
     // A sequence's start and length are never negative (UTA-0532). Its end
     // may pass AnimFrames: a stock mesh does (Botpack's grfinalgunM runs
@@ -262,7 +254,7 @@ Result<void> checkIndices(const LodMesh& mesh) {
     // it against AnimFrames, as ubake's props do.
     for (const MeshSequence& sequence : mesh.sequences)
         if (sequence.startFrame < 0 || sequence.frameCount < 0)
-            return std::unexpected(detail::malformed("a LodMesh sequence starts at frame "
+            return std::unexpected(detail::malformed(std::string{owner} + " sequence starts at frame "
                                                      + std::to_string(sequence.startFrame) + " and runs "
                                                      + std::to_string(sequence.frameCount)));
     return {};
@@ -287,16 +279,21 @@ Result<LodMesh> readLodMesh(const Package& package, const ExportEntry& entry) {
     const bool lod = equalsIgnoringAsciiCase(className, "LodMesh");
     if (!lod && !equalsIgnoringAsciiCase(className, "Mesh"))
         return std::unexpected(Error(ErrorCode::InvalidArgument, "a " + std::string{className} + " export is not a mesh"));
+    const std::string_view owner = ownerOf(lod);
     UTA_TRY(const PropertyList list, readPropertyList(package, entry));
     UTA_TRY(const std::span<const std::byte> data, package.serialBytes(entry));
+    // As readLevel: an export with no bytes states no mesh, so it is refused
+    // by name rather than as a package that ends early.
+    if (data.empty())
+        return std::unexpected(detail::malformed(std::string{owner} + " export has no serialised data"));
     ByteReader reader{data, list.nativeOffset};
 
     LodMesh mesh;
     UTA_CHECK(readMeshPart(package, reader, mesh, lod));
     // UTA-0450: a Mesh ends where a LodMesh's own tables begin.
     if (lod) UTA_CHECK(readLodPart(reader, mesh));
-    UTA_CHECK(detail::expectConsumed(reader, OWNER));
-    UTA_CHECK(checkIndices(mesh));
+    UTA_CHECK(detail::expectConsumed(reader, owner));
+    UTA_CHECK(checkIndices(mesh, owner));
     return mesh;
 }
 

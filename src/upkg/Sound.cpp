@@ -5,7 +5,6 @@
 #include "upkg/ReadSupport.h"
 
 #include <string>
-#include <utility>
 
 namespace uta::upkg {
 namespace {

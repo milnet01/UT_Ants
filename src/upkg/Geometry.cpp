@@ -24,7 +24,6 @@ constexpr std::size_t VERT_MIN_BYTES = 2;
 constexpr std::size_t ZONE_MIN_BYTES = 17;
 constexpr std::size_t LIGHT_MAP_MIN_BYTES = 30;
 constexpr std::size_t LIGHT_BITS_BYTES = 1;
-constexpr std::size_t BOX_BYTES = 25;
 constexpr std::size_t LEAF_HULL_BYTES = 4;
 constexpr std::size_t LEAF_MIN_BYTES = 11;
 constexpr std::size_t LIGHT_MIN_BYTES = 1;
@@ -33,13 +32,9 @@ constexpr std::size_t LIGHT_MIN_BYTES = 1;
 /// tables are separate exports the Model only references -- see readModel.
 constexpr std::uint16_t VERSION_INLINE_BSP_TABLES = 62;
 
-Result<Vector3> readVector(ByteReader& reader) {
-    Vector3 value;
-    UTA_TRY(value.x, reader.readFloat());
-    UTA_TRY(value.y, reader.readFloat());
-    UTA_TRY(value.z, reader.readFloat());
-    return value;
-}
+using detail::BOX_BYTES;
+using detail::readBox;
+using detail::readVector;
 
 /// Twelve bytes a vertex, and the count comes from the file (INV-4).
 Result<void> reserveVertices(const ByteReader& reader, std::vector<Vector3>& into,
@@ -103,15 +98,6 @@ Result<Plane> readPlane(ByteReader& reader) {
     UTA_TRY(plane.normal, readVector(reader));
     UTA_TRY(plane.w, reader.readFloat());
     return plane;
-}
-
-Result<Box> readBox(ByteReader& reader) {
-    Box box;
-    UTA_TRY(box.min, readVector(reader));
-    UTA_TRY(box.max, readVector(reader));
-    UTA_TRY(const std::uint8_t valid, reader.readU8());
-    box.valid = valid != 0;
-    return box;
 }
 
 Result<BspNode> readBspNode(ByteReader& reader) {
@@ -397,9 +383,6 @@ Result<Model> readModel(const Package& package, const ExportEntry& entry) {
             readTable<std::int32_t>(reader, LEAF_HULL_BYTES, "leaf hulls",
                                     [](ByteReader& bytes) { return bytes.readI32(); }));
 
-    // SS 4.1 refused a populated Leaves while SS 4.6 withheld the element's
-    // layout. readLeaf carries that layout and what it was measured against,
-    // so the table is read like any other from 2026-09-08.
     UTA_TRY(model.leaves, readTable<Leaf>(reader, LEAF_MIN_BYTES, "leaves", readLeaf));
 
     UTA_TRY(model.lights,

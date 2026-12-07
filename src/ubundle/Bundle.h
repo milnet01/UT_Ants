@@ -223,8 +223,9 @@ struct LiquidLook {
 inline constexpr std::uint16_t FIRE_SIZE_MAX = 1024;
 inline constexpr std::uint16_t FIRE_SPARKS_MAX = 4096;
 
-/// One stored spark, as `ufire::Spark` holds it. ubundle keeps its own type so
-/// its link list stays uta_core, uta_umap and uta_unav (UTA-0008 INV-10).
+/// One stored spark, as `ufire::Spark` and `upkg::Spark` hold it. ubundle keeps
+/// its own type so its link list stays uta_core, uta_umap and uta_unav
+/// (UTA-0008 INV-10). A field added here goes in all three.
 struct FireSpark {
     std::uint8_t type = 0;
     std::uint8_t heat = 0;

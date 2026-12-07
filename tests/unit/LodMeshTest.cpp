@@ -199,3 +199,51 @@ TEST_CASE("UTA-0541: a LodMesh whose Tris is not empty is refused", "[upkg][mesh
     REQUIRE_FALSE(mesh.has_value());
     CHECK(std::string{mesh.error().message()}.find("Tris") != std::string::npos);
 }
+
+TEST_CASE("UTA-0611: a refusal names the mesh class it read", "[upkg][mesh][uta-0611]") {
+    // A Mesh export's refusal says "a Mesh", and a LodMesh's "a LodMesh".
+    MapBuilder map;
+    const std::int32_t texture = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    const MeshSpec cube = cubeMesh(texture);
+    std::vector<std::uint8_t> oldPadded = map.lodMeshBytes(cube, false);
+    oldPadded.push_back(0);
+    map.addRawExport("Engine", "Mesh", "OldPadded", oldPadded);
+    std::vector<std::uint8_t> lodPadded = map.lodMeshBytes(cube);
+    lodPadded.push_back(0);
+    map.addRawExport("Engine", "LodMesh", "LodPadded", lodPadded);
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+
+    const auto old = uta::upkg::readLodMesh(*package, exportNamed(*package, "OldPadded"));
+    REQUIRE_FALSE(old.has_value());
+    const std::string oldMessage{old.error().message()};
+    INFO(oldMessage);
+    CHECK(oldMessage.starts_with("a Mesh "));
+    const auto lod = uta::upkg::readLodMesh(*package, exportNamed(*package, "LodPadded"));
+    REQUIRE_FALSE(lod.has_value());
+    const std::string lodMessage{lod.error().message()};
+    INFO(lodMessage);
+    CHECK(lodMessage.starts_with("a LodMesh "));
+}
+
+TEST_CASE("UTA-0611: a mesh export with no serialised data is refused with its reason", "[upkg][mesh][uta-0611]") {
+    // As readLevel: an export with no bytes states no mesh, so it is refused
+    // by name rather than as a package that ends early.
+    MapBuilder map;
+    map.addRawExport("Engine", "LodMesh", "HollowLod", {});
+    map.addRawExport("Engine", "Mesh", "HollowOld", {});
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+
+    for (const std::string_view name : {"HollowLod", "HollowOld"}) {
+        INFO(name);
+        const auto mesh = uta::upkg::readLodMesh(*package, exportNamed(*package, name));
+        REQUIRE_FALSE(mesh.has_value());
+        CHECK(mesh.error().code() == uta::ErrorCode::MalformedData);
+        const std::string message{mesh.error().message()};
+        INFO(message);
+        CHECK(message.find("no serialised data") != std::string::npos);
+    }
+}

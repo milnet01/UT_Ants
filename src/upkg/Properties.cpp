@@ -161,10 +161,7 @@ Result<PropertyValue> readValue(ByteReader& reader, const Package& package,
         return PropertyValue{readCountedString(chars)};
     }
     case PropertyType::Vector: {
-        Vector3 value;
-        UTA_TRY(value.x, reader.readFloat());
-        UTA_TRY(value.y, reader.readFloat());
-        UTA_TRY(value.z, reader.readFloat());
+        UTA_TRY(const Vector3 value, detail::readVector(reader));
         return PropertyValue{value};
     }
     case PropertyType::Rotator: {

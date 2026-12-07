@@ -107,8 +107,8 @@ struct BspNode {
 struct BspSurf {
     ObjectReference texture;
     std::uint32_t polyFlags = 0;
-    std::int32_t pBase = 0;
-    std::int32_t vNormal = 0;
+    std::int32_t pBase = 0;     // an index into Model::points, not a point
+    std::int32_t vNormal = 0;   // an index into Model::vectors, as are the two below
     std::int32_t vTextureU = 0;
     std::int32_t vTextureV = 0;
     std::int32_t iLightMap = 0;
@@ -121,7 +121,7 @@ struct BspSurf {
 /// One entry in a node's vertex pool: the point it uses, and the side it
 /// shares. UTA-0069 SS 4.5.
 struct Vert {
-    std::int32_t pVertex = 0;
+    std::int32_t pVertex = 0; // an index into Model::points
     std::int32_t iSide = 0;
 };
 
@@ -157,11 +157,9 @@ struct LightMapIndex {
 
 /// One BSP leaf. Three compact indices and a sixty-four-bit zone mask.
 ///
-/// SS 4.6 withheld this layout and SS 4.1 had the reader refuse a populated
-/// table rather than state one nothing had verified. It is derived now: this
-/// shape is the SOLE fit for all 842 exports in the reference install that
-/// populate the table, where every permutation of the same four fields fits
-/// none of them, and `iZone` indexes the export's own zone table on all
+/// This shape is the SOLE fit for all 842 exports in the reference install
+/// that populate the table, where every permutation of the same four fields
+/// fits none of them, and `iZone` indexes the export's own zone table on all
 /// 2784273 leaves. UTA-0069's ROADMAP bullet carries the derivation.
 struct Leaf {
     std::int32_t iZone = 0;       // indexes the Model's own zones
@@ -175,12 +173,6 @@ struct Leaf {
 /// The scalar fields are UTA-0004 SS 4.1's, unchanged. The tables are the
 /// members that item said the implementation would add; UTA-0069 SS 4.4 and
 /// SS 4.5 derive them, and UTA-0007 binds to these names (SS 3.2).
-///
-/// `leaves` IS a member from 2026-09-08. SS 4.1 kept it out while SS 4.6 had
-/// not derived the layout, on the ground that returning it would mean either
-/// stating a layout nothing had verified or shipping an empty element struct
-/// that reads as finished. Neither applies now -- see `Leaf` -- and that
-/// section reserved the name against this, so adding it is not a rename.
 struct Model {
     Vector3 boundsMin, boundsMax;       // FBox
     bool boundsValid = false;
