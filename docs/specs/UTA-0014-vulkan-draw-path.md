@@ -158,12 +158,10 @@ with its correctness graded by reading.
 
 ### 4.1 The library, and what it may link
 
+`src/urender/CMakeLists.txt` builds `uta_urender` as a static library from
+the sources it lists, and links:
+
 ```cmake
-# src/urender/CMakeLists.txt
-add_library(uta_urender STATIC
-    Device.cpp Resources.cpp Placement.cpp Pipelines.cpp Materials.cpp
-    Geometry.cpp Lights.cpp Clusters.cpp Probes.cpp Shadows.cpp Frame.cpp
-    Swapchain.cpp Present.cpp)
 target_link_libraries(uta_urender PUBLIC uta_core uta_ubundle
                                   PRIVATE uta_ufire Vulkan::Vulkan glm::glm)
 ```
@@ -893,8 +891,9 @@ does **not** come back as the value it was stored with — so an invariant
 comparing it against a literal could only pass by accident, and the two
 available alternatives are both worse: a per-batch bypass changes what a real
 frame looks like, and loosening the comparison to a tolerance stops it grading
-the transfer at all. `linearOutput` skips the output stage and nothing else, so
-INV-10 measures the sampler and the store and reaches a fixed answer.
+the transfer at all. `linearOutput` skips exposure and the tone map and leaves
+the sampler and the store alone, so INV-10 measures those and reaches a fixed
+answer. `Config::linearOutput` (§ 4.3) lists all it changes.
 
 **Exposure and tone mapping**, which UTA-0112 § 4.9 assigns here: a fixed
 exposure with no automatic adaptation, then the tone map.
@@ -963,8 +962,9 @@ upscaler:
    the target's UV units, +x right and +y down. `readback(Velocity)` widens it
    to 32-bit floats. `PF_Translucent` batches write none, per § 4.5: a blended surface has no
    single depth, so its velocity would be whatever drew last. **The writes are
-   off until `UTA-0075` consumes them** (`Renderer::WRITES_VELOCITY`); off,
-   the target holds its clear, zero.
+   off until a consumer reads them**, the temporal upscaler `UTA-0076` or a
+   TAA pass (`Renderer::WRITES_VELOCITY`); off, the target holds its clear,
+   zero.
 3. **A composite seam after the post stage**, so a UI pass can draw at output
    resolution into the presented image rather than into the image an upscaler
    consumes. `uui` does not exist yet; the seam is an empty pass with a stated

@@ -191,7 +191,10 @@ so a clone with no Unreal Tournament still builds and tests clean —
 that separation is what **S7** is measured on. On this machine add
 `-DUTA_REFERENCE_INSTALL=ON`: some of the tier's figures were measured on
 the reference install and are asserted only there (`UTA-0132`). Off, they
-are printed and not asserted.
+are printed and not asserted. `ctest --test-dir build -L real-assets` runs
+the tier. Its cases that replay the original's recordings fail unless
+`UTA_MOVEMENT_RECORDINGS` or `UTA_WEAPON_RECORDINGS` names a folder of
+recorded runs.
 
 **There is no `UTA_SANITIZE=address`.** That option takes `''` or
 `'thread'` and refuses anything else with a `FATAL_ERROR`, so reach for

@@ -570,6 +570,8 @@ A bake prints:
  "skippedLiquids": [{"material": "<id>", "why": "<a sentence>"}],
  "skippedFires": [{"material": "<id>", "why": "<a sentence>"}],
  "skippedReplacements": [{"file": "<path>", "why": "<a sentence>"}],
+ "props": {"triangles": 0, "skipped": [{"actor": "<name>", "why": "<a sentence>"}]},
+ "sounds": {"count": 0, "bytes": 0, "skipped": [{"path": "<path>", "why": "<a sentence>"}]},
  "tileQuestions": [{"material": "<id>", "hash": "<64 hex>", "lines": 0.0, "spots": 0.0,
                     "surfaces": 0, "view": {"at": [0, 0, 0], "normal": [0, 0, 0], "extent": 0.0,
                                             "clear": 0.0}}]}
@@ -579,8 +581,10 @@ A bake prints:
   could not write its file (UTA-0292 § 4.2).
 - `name` and `path` appear on `written`, `cached` and `over-budget`.
 - `rooms`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
-  `skippedLiquids`, `skippedFires`, `skippedReplacements` and `tileQuestions`
-  appear on `written` and `over-budget`.
+  `skippedLiquids`, `skippedFires`, `skippedReplacements`, `props`, `sounds`
+  and `tileQuestions` appear on `written` and `over-budget`.
+- The example leaves out `recipe` and `recipeUnused` (above), `sway`
+  (UTA-0055) and `grass` (UTA-0293 § 4.3), which the bake also prints.
 - `skippedFlames` names each flame surface with a sheet's flags that made no
   flame record, by its index in the level's surface list, and why. Added by
   `UTA-0263` § 6.

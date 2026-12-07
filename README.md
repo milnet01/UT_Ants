@@ -158,7 +158,7 @@ repeating it; add `--force` to bake it anyway. Each command prints one line
 of JSON saying what happened. A bake's line is its **bake report**: its
 `path` names the file, and its `budget.byTexture` names the map's ten
 largest textures, each as its package, group and name in lower case, such
-as `uttech1.floor.bmfloor4`, then a colon and which of its pictures it is.
+as `uttech2.floor.rclfflr9x`, then a colon and which of its pictures it is.
 `ut-bake --full-budget` lists every texture.
 
 A map can carry a **recipe**: a small text file of our own changes to it,
@@ -174,7 +174,7 @@ ut-ants recipe 10
 [map]
 file = DM-Deck16][
 
-[material uttech1.floor.bmfloor4]   # a texture, as the bake report names it
+[material uttech2.floor.rclfflr9x]   # a texture, as the bake report names it
 metallic = true
 ```
 
@@ -212,7 +212,9 @@ direction key twice quickly to dodge that way.
 
 Walking, you carry every stock weapon with full ammo. The left mouse button
 fires and the right one alt-fires; the sniper rifle's alt fire zooms. The
-number keys pick a weapon and the mouse wheel steps through them. T stands a
+number keys pick a weapon and the mouse wheel steps through them. Hold Q for
+a weapon wheel: point at a weapon and let go to pick it; the game slows while
+it is open. Y gives you a second Enforcer. T stands a
 target dummy a few metres ahead: it turns from green to red as it is hurt,
 and goes when it is killed. A crosshair marks your aim, and the weapon, its
 ammo, your health and the last hit's damage show under the frame counter.
@@ -228,8 +230,9 @@ off. The Options button (Menu on an Xbox controller) closes the map, as Escape
 does. Press the right stick in to switch to walking. Then the bottom face
 button (Cross, or A) jumps, and the right face button (Circle, or B) dodges
 the way the left stick points. Walking, the right trigger fires and the left
-one alt-fires, the shoulder buttons jump and duck, the pad's left and right
-step through the weapons, and its up stands a target dummy.
+one alt-fires, the left shoulder ducks, the right shoulder held opens the
+weapon wheel, the pad's left and right step through the weapons, its up
+stands a target dummy, and its down gives you a second Enforcer.
 
 P, or the controller's Share, Create or View button, prints exactly where the
 camera is, as a line `ut-shot` reads (below). From the launcher, that line

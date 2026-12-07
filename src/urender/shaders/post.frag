@@ -3,8 +3,8 @@
 
 // The output stage -- UTA-0014 SS 4.10. Exposure, then the tone map, into an
 // _SRGB target whose store encodes. It applies to every colour the frame
-// wrote, unlit surfaces and sky included; Config::linearOutput skips it and
-// nothing else.
+// wrote, unlit surfaces and sky included. Config::linearOutput skips exposure
+// and the tone map; Renderer.h's Config::linearOutput lists all it changes.
 
 #include "fog.glsl" // displayedToLinear, linearToDisplayed
 

@@ -172,11 +172,12 @@ const float LIGHT_GAIN = 1.0;
 // UTA-0187: UT99 multiplies its lightmap into the texture on display values,
 // so a surface in dim light is far darker than light times reflectance gives.
 // scene.frag models that as the light, in display units, raised to this power.
-// Fitted with AMBIENT_SCALE and EXPOSURE over DM-Deck16][, AS-Frigate and
+// Fitted with EXPOSURE and UTA-0156's ambient scale (UTA-0292 removed it) over
+// DM-Deck16][, AS-Frigate and
 // DM-Fetid at once, on baker revision 21 with the tone map as it then was --
 // PBR Neutral, toe included, which UTA-0192 later removed: pooled
 // block RMS 39.0 at 0.5, 37.1 at 0.75, 36.0 at 1 (the linear rule it replaces,
-// at AMBIENT_SCALE 0.5), 35.2 at 1.3, 34.8 at 1.6, 35.2 at 1.9 and 36.1 at 2.2.
+// at ambient scale 0.5), 35.2 at 1.3, 34.8 at 1.6, 35.2 at 1.9 and 36.1 at 2.2.
 // At 1.6 the maps score 30.5, 39.6 and 36.5. AS-Frigate's sky -- the defect
 // this item was filed for -- falls from 2.36 times the original's brightness to
 // 1.29 at pose 0, where the rest of that frame moves from 0.66 to 0.87. The sky

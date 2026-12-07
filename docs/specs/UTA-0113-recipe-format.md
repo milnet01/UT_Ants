@@ -121,15 +121,15 @@ ut-ants recipe 1
 
 [map]
 file = DM-Deck16][
-sha256 = 2f8a...e1          # optional: refuse the recipe for a different file
+# sha256 = <64 hex digits>   optional: refuse the recipe for a different file
 name = "Deck 16, the original"
 
-[material uttech1.wall.bmdirtyt]
+[material uttech2.light.rclflit2x]
 metallic = false
 emissive = true
 emissive-threshold = 200
 
-[material uttech1.floor.bmfloor4]
+[material uttech2.floor.rclfflr9x]
 upscale = 2
 ```
 
@@ -188,12 +188,11 @@ recipe, else the byte `0x01` followed by the 32 bytes of
 `bakeDigest(recipe)`. A map baked with no recipe keeps the name it has
 today.
 
-`bakeDigest` is the SHA-256 of:
-
-1. The ASCII text `uta-recipe-bake-1`, then `LF`.
-2. For each material in ascending `texture` order: `texture`, `LF`, then each
-   of the six fields in § 4.2's key order as a presence byte (`0` or `1`)
-   followed, when present, by its value as one byte.
+`bakeDigest` is the SHA-256 of the recipe's canonical bytes: a line naming
+the lowest version that holds the recipe, each material in ascending
+`texture` order, then each section later versions added. `bakeDigest`'s
+comment in `src/urecipe/Recipe.h` lists the bytes and is their one
+statement.
 
 `map`, `mapDigest` and `friendlyName` are left out: the map and its digest
 are already item 4 of the name, and a friendly name changes no pixel, so

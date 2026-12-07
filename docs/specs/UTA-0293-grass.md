@@ -128,7 +128,7 @@ At most `GRASS_CLUMP_LIMIT` clumps, 1 << 20. A map past it is planted again
 on a grid widened by `sqrt(count / GRASS_CLUMP_LIMIT)`, with a 2% margin,
 until it fits. Its grass is sparser, never absent. The bake report's
 `grass` entry gives the grid as `spacing`. A map with no grass writes no
-`VEGE`. `FORMAT_VERSION` becomes 35 and `BAKER_REVISION` 76.
+`VEGE`, and nothing grows on a bundle without GEOM or MATS. `FORMAT_VERSION` becomes 35 and `BAKER_REVISION` 76.
 `shapeOf` samples `VEGE` (`docs/fitting-a-map.md`).
 
 ### 4.4 Drawing

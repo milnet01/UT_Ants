@@ -189,8 +189,8 @@ public:
     enum class Target { Colour, Velocity, Emission };
 
     /// UTA-0014 SS 4.11 provision 2: whether the opaque pass writes motion
-    /// vectors. Off until UTA-0075 reads them, and this is the one switch that
-    /// turns them on. Off, the shaders skip the work and write zero.
+    /// vectors. Off until a consumer reads them (UTA-0076's temporal upscaler
+    /// or a TAA pass), and this is the one switch that turns them on. Off, the shaders skip the work and write zero.
     static constexpr bool WRITES_VELOCITY = false;
 
     /// Copy the last frame's `target` into host memory, tightly packed: RGBA8

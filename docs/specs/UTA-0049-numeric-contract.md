@@ -335,8 +335,8 @@ disagreement it exists to catch.
   assertion on a transcendental would lock in a value that is not
   actually guaranteed and would red the Windows leg the day one is
   exercised. **How that half of the contract would be covered instead**
-  (not built here): a lint over `src/uworld`, `src/ugame` and `src/ubake` refusing a
-  direct call to `std::sin`/`std::cos`/`std::exp`/`std::pow`/… (a
+  (not built here): a lint over `src/uworld`, `src/ugame` and `src/ubake`
+  refusing a direct call to `std::sin`/`std::cos`/`std::exp`/`std::pow`/… (a
   grep-based check or a clang-tidy rule banning those symbols outside a
   single project-owned polynomial/table-based implementation) — a
   build-time refusal shaped like §4.3's flag guard, not a runtime numeric
@@ -346,9 +346,8 @@ disagreement it exists to catch.
 - **MSVC verification.** §2 says why: no MSVC on this machine, and `ssh
   wintest` cannot build. The Windows CI leg is the actual gate for INV-1
   to INV-7 on that compiler.
-- **`usim`/`ubake` code.** Neither exists yet. This item locks the build
-  *configuration* the day they are written on top of it, rather than
-  waiting for UTA-0011 to discover the configuration was never enforced.
+- **The simulation's and the baker's own arithmetic.** This item locks the
+  build *configuration* they are built with, and tests none of their code.
 
 ## 10. What checks this
 
@@ -370,14 +369,11 @@ disagreement it exists to catch.
   half is still stated there and not yet enforced (§9).
 - **`docs/decisions/ADR-0002-bake-maps-offline.md`** — "the same map,
   recipe and baker version must produce the same bundle on any machine"
-  is the requirement this contract exists to keep true once `ubake`
-  exists; no line of that ADR changes, but this is the first spec that
+  is the requirement this contract exists to keep true for `ubake`; no line of that ADR changes, but this is the first spec that
   makes the requirement checkable rather than asserted.
 - **`ROADMAP.md` UTA-0049** — this spec is that item's contract.
-- **No other spec cites floating-point behaviour today** — UTA-0002 and
-  UTA-0003 are both non-numeric (error/logging/filesystem/jobs, and a
-  package-format reader). UTA-0011 (`ubake`, not yet specced) will be the
-  first consumer of INV-1 to INV-7, per §9's `usim`/`ubake` bullet.
+- **UTA-0011** (`ubake`) and the simulation (`src/uworld`, `src/ugame`)
+  build with the configuration INV-1 to INV-7 check.
 
 ## 12. Cold-eyes loop log
 

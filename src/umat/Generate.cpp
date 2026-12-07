@@ -96,7 +96,8 @@ Result<Material> generateScaled(std::string id, const Image& enlarged, std::uint
         if (settings.emissive)
             emit.push_back(emissiveOf(colour[l], height[l], settings.emissiveThreshold));
     }
-    // In MAPS order, which the static_assert pins to MapKind's.
+    // `chains` is written in the order the static_assert spells out, so a
+    // reordered MAPS fails to compile. The assert checks MAPS, not `chains`.
     static_assert(MAPS[0].kind == MapKind::Base && MAPS[1].kind == MapKind::Normal && MAPS[2].kind == MapKind::Rough
                   && MAPS[3].kind == MapKind::Height && MAPS[4].kind == MapKind::Emit);
     const std::array<const std::vector<Image>*, MAPS.size()> chains{&colour, &normal, &rough,

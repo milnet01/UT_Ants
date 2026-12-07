@@ -54,7 +54,8 @@ event PlayerInput(float DeltaTime)
 	if (Keys != "")
 	{
 		K = Rec.K;
-		// No mouse and no turn keys: turning is out of scope (spec section 9).
+		// No mouse and no turn axes: a weapon run's turn keys set ViewRotation
+		// in UTARec.InputTick instead (UTA-0465).
 		aMouseX = 0;
 		aMouseY = 0;
 		aBaseX = 0;

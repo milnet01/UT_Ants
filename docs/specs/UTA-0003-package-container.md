@@ -510,7 +510,8 @@ produce. It remains an encoder with no decode path.
   garbage rather than being refused.
 
 - **INV-6** — Every name index held by an opened `Package` is within its
-  name table, and every object reference is within the table it names.
+  name table, and every object reference in its import and export tables
+  is within the table it names.
   Neither can be out of range after `open` succeeds. Every import's outer
   chain ends rather than looping; `open` refuses a loop (UTA-0376, the
   user's decision of 2026-10-16).

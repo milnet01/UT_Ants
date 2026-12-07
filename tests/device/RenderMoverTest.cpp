@@ -85,7 +85,7 @@ TEST_CASE("SS 4.5: a mirrored mover is still drawn and not culled", "[device]") 
     CHECK(colourAt(renderer, bundle, 0) == PAINT);
 }
 
-// Velocity writes are off until UTA-0075 reads them (Renderer::WRITES_VELOCITY):
+// Velocity writes are off until a consumer reads them (Renderer::WRITES_VELOCITY):
 // off, the mover writes none either.
 TEST_CASE("SS 4.11: a mover that moved writes motion vectors and the still level beside it none", "[device]") {
     removeDisplay();
