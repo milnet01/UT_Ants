@@ -93,6 +93,9 @@ int main(int argc, char** argv) {
             }
             settings.duckDb = db;
         } else {
+            // A value-taking option lands here only after take refused it and
+            // said why, or after --duck's value was neither on nor off; only
+            // another argument is unknown.
             if (arg == "--duck" && value) std::cerr << "ut-mix: --duck takes on or off\n";
             else if (arg != "--install" && arg != "--out" && arg != "--duck" && arg != "--duck-db")
                 std::cerr << "ut-mix: unknown argument " << arg << "\n" << USAGE;

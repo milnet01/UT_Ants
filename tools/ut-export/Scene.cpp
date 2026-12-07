@@ -392,7 +392,7 @@ Result<Scene> buildScene(const ubundle::Bundle& bundle, std::string sceneKey, bo
             if (mover.still != 0) continue;
             Node node;
             node.name = pathOf(bundle, mover.exportIndex);
-            node.id = "mover:" + std::to_string(mover.exportIndex);
+            node.id = moverNodeId(mover.exportIndex);
             node.motion = "moving";
             node.mesh = newMesh(scene);
             const Place place = placeOf(mover);
@@ -497,6 +497,16 @@ std::string quoted(std::string_view text) {
     std::ostringstream out;
     writeJsonString(out, text);
     return out.str();
+}
+
+/// KHR_lights_punctual's name for `type`.
+const char* typeName(PunctualLight::Type type) {
+    switch (type) {
+    case PunctualLight::Type::Directional: return "directional";
+    case PunctualLight::Type::Point: return "point";
+    case PunctualLight::Type::Spot: return "spot";
+    }
+    return "point"; // unreachable: every enumerator is named above
 }
 
 std::string nativeLight(const PunctualLight& light) {
@@ -629,9 +639,8 @@ Result<std::vector<std::byte>> writeGlb(const Scene& scene) {
     for (const PunctualLight& l : scene.lights) {
         listedAs.push_back(l.punctual ? std::optional{static_cast<std::uint32_t>(lights.size())} : std::nullopt);
         if (!l.punctual) continue;
-        static constexpr const char* TYPES[] = {"directional", "point", "spot"};
         std::ostringstream o;
-        o << "{\"type\":\"" << TYPES[static_cast<int>(l.type)] << "\",\"color\":" << list(l.color)
+        o << "{\"type\":\"" << typeName(l.type) << "\",\"color\":" << list(l.color)
           << ",\"intensity\":" << number(l.intensity);
         if (l.range) o << ",\"range\":" << number(*l.range);
         if (l.type == PunctualLight::Type::Spot)

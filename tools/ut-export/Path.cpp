@@ -205,7 +205,7 @@ std::vector<MoverTrack> moverTracks(const ubundle::Bundle& bundle, const Scene& 
     std::vector<MoverTrack> out;
     if (!bundle.movers) return out;
     for (const ubundle::MoverShape& mover : *bundle.movers) {
-        const std::string id = "mover:" + std::to_string(mover.exportIndex);
+        const std::string id = moverNodeId(mover.exportIndex);
         if (std::ranges::none_of(scene.nodes, [&](const Node& n) { return n.id == id && n.motion == "moving"; }))
             continue;
         const ubundle::ActorPlacement* actor = placementOf(bundle, mover.exportIndex);
@@ -307,7 +307,7 @@ std::string moverEntries(const std::vector<MoverTrack>& tracks, double time, Pat
             entry = "\"translation\":" + list(toGltf(location)) +
                     ",\"rotation\":" + list(quaternionOf(toGltf(rotationOf(rotation))));
         }
-        entries += (entries.empty() ? "" : ",") + ("\"mover:" + std::to_string(mover.exportIndex) + "\":{" + entry + "}");
+        entries += (entries.empty() ? "" : ",") + ("\"" + moverNodeId(mover.exportIndex) + "\":{" + entry + "}");
         ++report.moverEntries;
     }
     return entries.empty() ? entries : "\"nodes\":{" + entries + "},";

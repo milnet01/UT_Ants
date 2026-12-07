@@ -114,6 +114,12 @@ struct Node {
     Vec3 scale{1, 1, 1};
 };
 
+/// A moving mover's xr.id, "mover:<exportIndex>". The camera path keys each
+/// mover's frame entries by the same id, so both files build it here.
+[[nodiscard]] inline std::string moverNodeId(std::uint32_t exportIndex) {
+    return "mover:" + std::to_string(exportIndex);
+}
+
 /// SS 4.4's light pairs, one element each; never empty.
 struct LightPairs {
     std::vector<std::uint32_t> chart, light;

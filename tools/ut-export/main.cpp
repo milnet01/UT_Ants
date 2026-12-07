@@ -68,6 +68,8 @@ int main(int argc, char** argv) {
         else if (arg == "--walkers" && values.takeWhole(at, whole, 1)) pathOptions.walkers = whole;
         else if (arg == "--seconds" && values.takeWhole(at, whole, 1)) pathOptions.seconds = whole;
         else {
+            // A value-taking option lands here only after take or takeWhole
+            // refused it and said why, so only another argument is unknown.
             if (arg != "--map" && arg != "--bundle" && arg != "--out" && arg != "--walkers" && arg != "--seconds" &&
                 arg != "--light-materials")
                 std::cerr << "ut-export: unknown argument " << arg << "\n" << USAGE;
