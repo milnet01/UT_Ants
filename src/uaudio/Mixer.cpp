@@ -160,8 +160,10 @@ void Mixer::stop(VoiceId voice) noexcept {
         if (!candidate.loop) {
             candidate.clip = nullptr;
         } else if (!candidate.stopping) {
+            // setLoop for its gain and ramp; the steps below replace the ones
+            // it set, keeping the sides the loop had: a stop fades where the
+            // sound is.
             setLoop(voice, 0.0f, 0.0f);
-            // Keep the sides it had: a stop fades where the sound is.
             candidate.leftStep = -candidate.leftNow / static_cast<float>(BLOCK);
             candidate.rightStep = -candidate.rightNow / static_cast<float>(BLOCK);
             candidate.stopping = true;
@@ -263,6 +265,7 @@ void Mixer::mixBlock(float* out, std::size_t frames, const GroupTaps* taps, std:
         std::array<float, GROUP_COUNT> factor{};
         for (std::size_t g = 0; g < GROUP_COUNT; ++g) {
             float& dip = duckDb_[g];
+            // release is 0 only when duckDb is 0: a 0 dB dip is no dip.
             if (g == indexOf(Group::Speech) || !settings_.duck || release == 0) {
                 dip = 0;
             } else if (speaking) {

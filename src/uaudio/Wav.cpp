@@ -62,15 +62,20 @@ Result<Clip> decodeWav(std::span<const std::byte> bytes) {
     }
     if (!format) return malformed("has no fmt chunk");
     if (!data) return malformed("has no data chunk");
+    // The tag names the encoding: one this reader does not decode, as the six
+    // compressed stock sounds are (SS 4.2), is UnsupportedVersion. Every other
+    // refusal, a PCM header outside what SS 4.2 accepts included, is
+    // MalformedData.
     if (format->tag != FORMAT_PCM)
-        return fail(ErrorCode::UnsupportedVersion,
-                    "a WAV sound in format tag " + std::to_string(format->tag) + " is not PCM; only tag 1 plays");
+        return fail(ErrorCode::UnsupportedVersion, "a WAV sound in format tag " + std::to_string(format->tag) +
+                                                       " is not PCM; only tag " + std::to_string(FORMAT_PCM) + " plays");
     if (format->channels != 1 && format->channels != 2)
         return malformed("has " + std::to_string(format->channels) + " channels; only 1 or 2 play");
     if (format->bits != 8 && format->bits != 16)
         return malformed("has " + std::to_string(format->bits) + "-bit samples; only 8 or 16 play");
     if (format->rate < MIN_RATE || format->rate > MAX_RATE)
-        return malformed("plays at " + std::to_string(format->rate) + " Hz, outside 4000 to 96000");
+        return malformed("plays at " + std::to_string(format->rate) + " Hz, outside " + std::to_string(MIN_RATE) + " to " +
+                         std::to_string(MAX_RATE));
 
     Clip clip;
     clip.rate = format->rate;

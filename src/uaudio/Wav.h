@@ -24,7 +24,7 @@ struct Clip {
     /// Interleaved when stereo, each in [-1, 1].
     std::vector<float> samples;
     /// How many voices of this clip may play at once (SS 4.5 item 2). The
-    /// mixer reads it clamped to 1..64.
+    /// mixer reads it clamped to 1..Mixer::MAX_VOICES.
     int voiceCap = 4;
 
     [[nodiscard]] std::size_t frames() const noexcept {

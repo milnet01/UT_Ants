@@ -231,8 +231,8 @@ records the change here (`write-spec` Step 8). It never lowers a target.
 playback device with an audio stream at 48000 Hz, stereo, `float`. SDL's
 stream callback calls `Mixer::mix` for as many frames as SDL asks.
 
-`Mixer` is not thread-safe. The game thread wraps every `play`, `stopAll`
-and settings change in `SDL_LockAudioStream`, which excludes the callback.
+`Mixer` is not thread-safe. The game thread wraps every `Mixer` call but
+`settings()` in `SDL_LockAudioStream`, which excludes the callback.
 `mix` allocates nothing, takes no lock and does no I/O, so the callback
 never waits on the game thread.
 

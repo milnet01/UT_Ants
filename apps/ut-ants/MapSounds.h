@@ -49,7 +49,7 @@ struct EmitterScan {
 
 class MapSounds {
 public:
-    /// Ambient loops at once, of the mixer's 64 voices.
+    /// Ambient loops at once, of the mixer's uaudio::Mixer::MAX_VOICES voices.
     static constexpr std::size_t VOICES = 16;
     /// How much louder a silent emitter must be to take a playing one's
     /// voice, so two near-equal hums do not swap every frame.

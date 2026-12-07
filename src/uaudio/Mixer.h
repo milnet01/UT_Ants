@@ -14,8 +14,8 @@
 // [-1, 1]; the voice limits do the real work.
 //
 // No SDL here: the client owns the device and calls mix() from its callback
-// (SS 4.8). NOT THREAD-SAFE: the caller excludes mix() while it plays, stops
-// or changes settings. mix() allocates nothing and takes no lock.
+// (SS 4.8). NOT THREAD-SAFE: the caller excludes mix() while it calls any
+// other member but settings(). mix() allocates nothing and takes no lock.
 //
 // LIFETIME: a voice points at its Clip. The caller keeps every clip it plays
 // alive until stopAll(), or until the voice ends.
