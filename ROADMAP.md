@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=667 -->
+<!-- ants-roadmap-id-high-water: UTA=668 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -24748,6 +24748,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     InputTick 162 lines, SKIP path copied six times; split.
   Verify: Compile UTARec.u; MovementRecording reader agrees with the
   header; one recording run in scratch.
+  2026-12-07: fixed locally in 67b7dc9a (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Batch-10
+  sweep 42dc706c. Not pushed; flips on the matrix.
   **Layman:** The recorder describes its own file format wrongly and repeats code; fix the description and tidy it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25078,6 +25081,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     position only; add size checks and a comment on each enum.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in 1dbef803 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Break up the longest game-rule functions and remove copied code so it is easier to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25107,6 +25113,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     is used as a level; split speed from depth.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in 5bc29d91 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Remove copied code in the game program so a later change cannot get one copy wrong.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25131,6 +25140,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     section writers; split.
   Verify: Build and run the unit tier; ut-dump output on three maps
   byte-identical before and after.
+  2026-12-07: fixed locally in 7fbb0638 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). ut-dump
+  output byte-identical over the whole Maps folder. Not pushed; flips on
+  the matrix.
   **Layman:** The map-inspection tool repeats the same logic in many places; share it so fixes land once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25160,6 +25173,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RR-255 LOW tools/ut-dump/Cli.cpp:660: local pawns counts monsters;
     rename.
   Verify: Build; unit tier green; no behaviour change.
+  2026-12-07: fixed locally in 57665322 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Some notes and names in the map-inspection tool are wrong or in the wrong place; fix them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25185,6 +25201,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RR-266 LOW tools/ut-shot/Cli.cpp:17: trim comment omits carriage
     returns.
   Verify: Build; unit tier green; ut-bench frame JSON keys unchanged.
+  2026-12-07: fixed locally in f1e1d5b3 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). ut-bench
+  frame device test passed on lavapipe with sync validation. Not pushed;
+  flips on the matrix.
   **Layman:** The benchmark and screenshot tools copy checks and carry wrong notes; share and correct them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25201,6 +25221,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     silently; switch or comment.
   Verify: Build; ExportSceneTest green; exported .glb identical on one
   map.
+  2026-12-07: fixed locally in 823f10cb (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). ut-export
+  .glb and .xrpath.json byte-identical on DM-Deck16][. Not pushed; flips
+  on the matrix.
   **Layman:** The export tool builds the same name in three places; build it once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25216,6 +25240,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RR-280 LOW tools/ut-tour/ut-tour.py:183: first holds the second
     reply; rename.
   Verify: tests/scripts/ut_tour_test.py green.
+  2026-12-07: fixed locally in aafb6d14 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** The walk-through tool is hard to follow in one long function; split it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25234,6 +25261,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     broken mutants.
   Verify: Run class-census and map-analyser on one map: output
   unchanged.
+  2026-12-07: fixed locally in ccc60675 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew).
+  map-analyser and class-census output byte-identical before and after.
+  Not pushed; flips on the matrix.
   **Layman:** Some helper scripts use unexplained numbers and wrong notes; explain them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25487,6 +25518,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     own throw now: history word and unclear; reword.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in d889d6d4 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Tidy a few confusing spots in the shared core code so later changes are safer.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25521,6 +25555,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     file function turned(); rename.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in 6e234db6 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Fix comments and names in the game rules that would mislead the next person to change them.
   Kind: refactor.
   Source: review-readability-2026-12-03, check-code-2026-12-03.
@@ -25537,6 +25574,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     tall; it is half the height.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in 542f6e17 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Fix two misleading comments in the controls code and remove one repeated check.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25560,6 +25600,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     half height; rename.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in b28fb0e3 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Fix comments and names in the movement code that would mislead the next person to change it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25583,6 +25626,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     other refusals MalformedData, with no stated rule.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in d67ad0d3 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Explain a few hidden rules in the sound code and stop copying numbers by hand.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25595,6 +25641,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     inline four levels deep; extract a helper.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in c2e057c3 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Make one hard-to-read part of the route builder easier to follow.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25623,6 +25672,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     again without saying it covers streamFeed.
   Verify: build and the unit tier stay green; replay hashes and mutation
   anchors (scripts/mutations/) unchanged where code moves.
+  2026-12-07: fixed locally in 5b0bd15e (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Fix comments in the game program that are out of date or in the wrong place.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25646,6 +25698,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RC-B17-10, RR-090 LOW tools/ut-paths/Cli.h:6: header names
     ut-paths-summary.json; suspect mode writes ut-paths-spots.json.
   Verify: Build; unit tier green; ut-paths outputs unchanged on one map.
+  2026-12-07: fixed locally in 0872b70d (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew).
+  MH-Sin_Hallway bundle byte-identical; ut-paths outputs identical. Not
+  pushed; flips on the matrix.
   **Layman:** Small naming and comment problems in the route tool would mislead the next person; fix them.
   Kind: refactor.
   Source: review-readability-2026-12-03, review-code-2026-12-03.
@@ -25666,6 +25722,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     docs/design.md.
   Verify: Build; unit tier green; RealMixTest reads the shared
   constants.
+  2026-12-07: fixed locally in 49ba46ec (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). RealMixTest
+  passed. Not pushed; flips on the matrix.
   **Layman:** Two measuring tools have notes and numbers kept in several places; keep each once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25685,6 +25744,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RR-278 LOW tools/ut-record/ut-record.py:381: K=1 passed with no
     reason.
   Verify: Compile UTARec.u; T rows unchanged in a sample recording.
+  2026-12-07: fixed locally in 55504bba (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). UTARec
+  recordings compared tick by tick (hammer-primary, sniper-body). Not
+  pushed; flips on the matrix.
   **Layman:** A few notes in the recorder are incomplete; complete them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25705,6 +25768,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     MapSounds.cpp, WeaponSounds.cpp; point at tests.
   Verify: ./scripts/ci.sh --docs and check-legs.sh green; configure
   succeeds.
+  2026-12-07: fixed locally in 2225ced5 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
+  flips on the matrix.
   **Layman:** Notes in the build scripts disagree with what they do; make them agree.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25721,6 +25787,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     "sought".
   Verify: cppcheck and typos no longer report these lines; unit tier
     green.
+  2026-12-07: fixed locally in 4b6da004 (batch 10, refactor: no red
+  run). Unit tier passed (1710-1712 cases as the tier grew).
+  RealWeaponTest passed, 48239 checks. Not pushed; flips on the matrix.
   **Layman:** Small clean-ups in test code so it is easier to read.
   Kind: refactor.
   Source: check-code-2026-12-03.
@@ -25997,6 +26066,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: test.
   Source: in-session-2026-12-07.
   Lanes: ugame.
+
+- 📋 [UTA-0668] **Tools refuse non-finite numbers: ut-bound-scan --tolerance inf and ut-mix --duck-db nan read through tools::readNumber.**
+  Found by the batch-10 sweep (42dc706c) of review-readability-2026-12-03
+  fixes: ut-bound-scan's --tolerance accepts inf (its only test is 0 or
+  more) and ut-mix's --duck-db accepts nan (it passes both range tests).
+  Switching both to tools::readNumber (UTA-0622) refuses them, which
+  changes what each tool accepts, so it was not done as a refactor.
+  Also two older ruff findings: E402 in tools/ut-compare/ut-compare.py
+  and subprocess.run without check= in scripts/mutation-probe.py.
+  **Layman:** Two developer tools accept nonsense numbers such as 'not a number'; make them refuse these.
+  Kind: review-fix.
+  Source: review-readability-2026-12-03 (batch-10 sweep).
+  Lanes: tools.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
