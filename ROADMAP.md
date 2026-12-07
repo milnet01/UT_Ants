@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=659 -->
+<!-- ants-roadmap-id-high-water: UTA=660 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25853,6 +25853,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender.
+
+- 📋 [UTA-0660] **ci.sh: cap side-by-side tests at 4 by default, not one per core.**
+  claude-config relays the user's "Share the machine" rules (2026-12-07, coding.md § 6): no one-per-core default. scripts/ci.sh sets TEST_JOBS from nproc (12 here) unless UTA_CI_TEST_JOBS is set; make the default 4. Its bare cmake --build --parallel also takes Ninja's core count when ci.sh runs alone (ci-matrix passes CMAKE_BUILD_PARALLEL_LEVEL=4); default that to 4 too. The comment's 2026-09-28 memory measurement stays as the reason memory was not the bound then. Python scripts: scanned, no pools or -n auto. Done: both defaults are 4 and the gate passes.
+  **Layman:** The test run uses at most four processor cores at once, so the computer stays usable and other projects keep enough memory.
+  Kind: fix.
+  Source: user-request-2026-12-07.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
