@@ -306,7 +306,7 @@ TEST_CASE("UTA-0467 INV-8: the sound set's name follows the sounds the file name
         return *name;
     };
     const std::string puff = nameOfPuff();
-    std::vector<std::uint8_t> grown = weaponsPackage();
+    std::vector<std::uint8_t> grown;
     {
         Packer packer;
         packer.addSound(SoundSpec{"Puff", "", {3, 3}});

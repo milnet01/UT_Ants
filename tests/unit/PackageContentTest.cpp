@@ -1208,7 +1208,7 @@ TEST_CASE("a Level declaring more reach specs than the export can hold is refuse
           "[upkg]") {
     // INV-4's breaking case: the count is checked against the bytes present
     // before anything is reserved from it. A reader that instead treated the
-    // short array as "no paths" and seeked to the end would consume its export
+    // short array as "no paths" and skipped to the end would consume its export
     // exactly and report an unpathed level, which UTA-0004 INV-1 cannot see.
     LevelExportWriter writer = levelWithSpecs(0);
     writer.setReachSpecCountOverride(0x00FFFFFF);

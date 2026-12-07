@@ -673,10 +673,10 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
         const bool atRest = hand.refireLeft <= 0 && hand.winding < 0 && hand.charging < 0;
         std::size_t eyeRow = atRest ? k : k + 1;
         if (!atRest && ourSpends.size() < theirSpends.size()) {
-            const std::int64_t theirs = theirSpends[ourSpends.size()];
+            const std::int64_t theirSpend = theirSpends[ourSpends.size()];
             const std::int64_t near = e.steady ? STEADY_TICK_ERROR : MAX_TICK_ERROR;
-            if (std::abs(theirs - static_cast<std::int64_t>(k)) <= near)
-                eyeRow = static_cast<std::size_t>(theirs);
+            if (std::abs(theirSpend - static_cast<std::int64_t>(k)) <= near)
+                eyeRow = static_cast<std::size_t>(theirSpend);
         }
         game.bodies[FIRER].eyeHeight = recording.weapon[eyeRow].eyeHeight;
 
@@ -801,10 +801,10 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
             Hit hit{tick, b, lost, velocity, traced};
             // A split kind broke: the tick again with its pieces pushing
             // nothing, which draws as this one did, gives their push.
-            for (const ugame::Shot& before : shotsBefore) {
-                const ugame::Projectile& kind = set.projectiles[before.kind];
-                if (kind.splitInto.empty() || std::ranges::count(game.shots, before.kind, &ugame::Shot::kind) >=
-                                                  std::ranges::count(shotsBefore, before.kind, &ugame::Shot::kind))
+            for (const ugame::Shot& old : shotsBefore) {
+                const ugame::Projectile& kind = set.projectiles[old.kind];
+                if (kind.splitInto.empty() || std::ranges::count(game.shots, old.kind, &ugame::Shot::kind) >=
+                                                  std::ranges::count(shotsBefore, old.kind, &ugame::Shot::kind))
                     continue;
                 ugame::WeaponSet still = set;
                 for (ugame::Projectile& p : still.projectiles)
@@ -848,13 +848,13 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                 std::size_t nearest = shotsBefore.size();
                 double least = 0;
                 for (std::size_t j = from; j < shotsBefore.size() && j <= from + gone; ++j) {
-                    const ugame::Shot& was = shotsBefore[j];
-                    if (was.kind != shot.kind || was.lifetime != shot.lifetime || was.damageScale != shot.damageScale)
+                    const ugame::Shot& candidate = shotsBefore[j];
+                    if (candidate.kind != shot.kind || candidate.lifetime != shot.lifetime || candidate.damageScale != shot.damageScale)
                         continue;
                     const double off =
                         carriedOn[j] ? uworld::length(carriedOn[j]->location - shot.location) +
                                            uworld::length(carriedOn[j]->velocity - shot.velocity) * row.dt
-                                     : uworld::length(was.location + was.velocity * row.dt - shot.location);
+                                     : uworld::length(candidate.location + candidate.velocity * row.dt - shot.location);
                     if (nearest == shotsBefore.size() || off < least) nearest = j, least = off;
                 }
                 REQUIRE(nearest < shotsBefore.size());
@@ -873,7 +873,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
         // The recording logs a shot before it moves in a frame, so its row
         // k + 1 is ours after tick k, and its first row is the launch. Ours
         // has flown once since its launch, which is backed out of it here.
-        const auto launched = [&](const ugame::Shot& shot) {
+        const auto launchOf = [&](const ugame::Shot& shot) {
             const ugame::Projectile& kind = set.projectiles[shot.kind];
             ugame::Shot was = shot;
             const Vec3 moving = shot.velocity - Vec3{0, 0, rules.gravityZ * kind.gravityAfter} * row.dt;
@@ -892,7 +892,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
             OurShot& s = ours[static_cast<std::size_t>(live[i])];
             ugame::Shot& shot = game.shots[i];
             if (s.first == tick && s.recorded < 0) {
-                ugame::Shot launch = launched(shot);
+                ugame::Shot launch = launchOf(shot);
                 const ugame::Projectile& kind = set.projectiles[shot.kind];
                 int best = -1;
                 for (std::size_t r = 0; r < theirOrder.size(); ++r) {
@@ -1005,7 +1005,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                 const auto rowAt = [&t](std::int64_t at) {
                     return std::ranges::find(t.rows, at, [](const auto& r) { return r.first; });
                 };
-                const auto before = rowAt(tick + s.late), after = rowAt(tick + 1 + s.late);
+                const auto prior = rowAt(tick + s.late), after = rowAt(tick + 1 + s.late);
                 ugame::Shot start = gameBefore.shots[was[i]];
                 // The tick again with this shot alone, keeping `off` of its
                 // speed off a surface, over the recorded shot's tick of this
@@ -1029,8 +1029,8 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                 }
                 // Its first bounce, ours or the recorded one's: a kind that
                 // flies straight till then turns at nothing else.
-                const bool turned = before != t.rows.end() && after != t.rows.end() && kind.gravity == 0 &&
-                                    uworld::length(vec(after->second.velocity) - vec(before->second.velocity)) > 0.01;
+                const bool turned = prior != t.rows.end() && after != t.rows.end() && kind.gravity == 0 &&
+                                    uworld::length(vec(after->second.velocity) - vec(prior->second.velocity)) > 0.01;
                 const bool lands = kind.strike == ugame::Strike::Stick && shot.stuck && !start.stuck;
                 // A disc (UTA-0466) bounces as a bouncing kind does until it settles.
                 const bool bounces = kind.strike == ugame::Strike::Bounce || kind.strike == ugame::Strike::Settle;
@@ -1077,18 +1077,18 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                     };
                     const bool both = all.size() == 1 && half.size() == 1;
                     const Vec3 scaled = both ? (all[0].velocity - half[0].velocity) * 2 : Vec3{};
-                    const double size = uworld::dot(scaled, scaled);
+                    const double scaledSquared = uworld::dot(scaled, scaled);
                     // Once each: ours flown keeping all and half its speed off
                     // the surface bounced once, and the recorded shot kept more
                     // of its speed along it than a second bounce would leave.
                     // A floor a chunk skids on turns both several times a tick.
-                    const bool once = both && size > 0 && all[0].bounces == start.bounces + 1 &&
+                    const bool once = both && scaledSquared > 0 && all[0].bounces == start.bounces + 1 &&
                                       half[0].bounces == start.bounces + 1 &&
                                       alongOf(velocity, scaled) > alongOf(all[0].velocity, scaled) * (1 + kind.bounceKeep) / 2;
                     if (s.raised && !buried && once && uworld::length(start.velocity) >= SETTLING) {
-                        const double draw = 1 - uworld::dot(all[0].velocity - velocity, scaled) / size;
+                        const double draw = 1 - uworld::dot(all[0].velocity - velocity, scaled) / scaledSquared;
                         // A unit a second of the speed the draw scales.
-                        const double slack = MAX_VELOCITY_ERROR / std::sqrt(size);
+                        const double slack = MAX_VELOCITY_ERROR / std::sqrt(scaledSquared);
                         if (draw < kind.bounceOff - kind.bounceOffRandom - slack ||
                             draw > kind.bounceOff + kind.bounceOffRandom + slack)
                             outOfRange(where);
@@ -1096,7 +1096,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                         const double off = drawn.size() == 1 ? uworld::length(drawn[0].location - at) : 0;
                         if (off > e.bounce) e.bounce = off, e.bounceAt = where;
                         if (detail && off > MAX_POSITION_ERROR)
-                            std::cout << "  " << where << ": draw " << draw << " of " << std::sqrt(size) << ", "
+                            std::cout << "  " << where << ": draw " << draw << " of " << std::sqrt(scaledSquared) << ", "
                                       << (drawn.size() == 1 ? str(drawn[0].location) + " v " + str(drawn[0].velocity) : "gone")
                                       << " | " << str(at) << " v " << str(velocity) << " off " << off << "\n";
                     }
@@ -1146,14 +1146,14 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
         if (s.late != 0 && s.recorded >= 0) lateLaunches.insert(s.first);
     for (const std::int64_t launch : lateLaunches) {
         std::set<std::int64_t> ourEnds, ourOthers, theirEnds, theirOthers;
-        std::set<std::string> launched;
+        std::set<std::string> launchedNames;
         for (const OurShot& s : ours) {
             if (s.rows.empty()) continue;
             (s.first == launch ? ourEnds : ourOthers).insert(s.rows.rbegin()->first);
-            if (s.first == launch && s.recorded >= 0) launched.insert(theirOrder[static_cast<std::size_t>(s.recorded)]);
+            if (s.first == launch && s.recorded >= 0) launchedNames.insert(theirOrder[static_cast<std::size_t>(s.recorded)]);
         }
         for (const auto& [name, t] : theirs)
-            if (!t.rows.empty()) (launched.contains(name) ? theirEnds : theirOthers).insert(t.rows.back().first + 1);
+            if (!t.rows.empty()) (launchedNames.contains(name) ? theirEnds : theirOthers).insert(t.rows.back().first + 1);
         // The frames the body fell through between two hits: ours ticks
         // after the first, a logged hit's frame is the row before it.
         const auto ourFall = [&rows](std::int64_t a, std::int64_t b) {
