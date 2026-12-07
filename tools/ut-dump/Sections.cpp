@@ -25,6 +25,7 @@
 #include "core/FileSystem.h"
 #include "ubake/Actors.h"
 #include "ubake/Collision.h"
+#include "ubake/Props.h"
 #include "ubake/Zones.h"
 #include "umap/Build.h"
 #include "unav/Build.h"
@@ -1487,6 +1488,56 @@ void writeZoneAt(std::ostream& out, const uta::upkg::Package& map, std::string_v
     out << "]";
 }
 
+/// UTA-0666: the rest of an `embedded` row -- what the actor stands on and
+/// how it moves, through its class defaults, and where its mesh's bottom sits
+/// -- for UT_MonsterHunt's check of props stored sunk or floating.
+void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
+                   const uta::upkg::PackageResolver& resolver, const uta::ubundle::ActorPlacement& actor,
+                   const uta::ubundle::ActorClass& actorClass) {
+    using uta::ubundle::ValueKind;
+    const auto byteOf = [&](std::string_view name) -> std::optional<std::uint8_t> {
+        const auto* record = uta::ubundle::resolvedProperty(name, ValueKind::Byte, actor, actorClass);
+        if (record == nullptr) return std::nullopt;
+        return std::get<std::uint8_t>(record->value);
+    };
+    const auto flagOf = [&](std::string_view name) -> std::optional<bool> {
+        const auto* record = uta::ubundle::resolvedProperty(name, ValueKind::Bool, actor, actorClass);
+        if (record == nullptr) return std::nullopt;
+        return std::get<bool>(record->value);
+    };
+    // The actor's own Base, by its name as the map spells it: a class default
+    // cannot name a placed actor.
+    std::optional<std::string> base;
+    OwnProperties{map, map.exports()[actor.exportIndex]}.each(
+        [&base](const uta::upkg::Package& origin, std::string_view name, const uta::upkg::Property& property) {
+            if (property.arrayIndex != 0 || asciiFolded(name) != "base") return;
+            const auto* reference = std::get_if<uta::upkg::ObjectReference>(&property.value);
+            if (reference == nullptr || reference->kind() == uta::upkg::ObjectReferenceKind::Null) return;
+            if (const auto named = origin.objectName(*reference); named.has_value()) base = std::string{*named};
+        });
+
+    out << ", \"physics\": ";
+    writeOptional(out, byteOf("physics"));
+    for (const auto& [key, name] : {std::pair{"bStatic", "bstatic"}, std::pair{"bPushable", "bpushable"},
+                                    std::pair{"bHidden", "bhidden"}, std::pair{"bCollideWorld", "bcollideworld"}}) {
+        out << ", \"" << key << "\": ";
+        writeOptional(out, flagOf(name));
+    }
+    out << ", \"base\": ";
+    if (base.has_value()) writeJsonString(out, *base);
+    else out << "null";
+    out << ", \"drawType\": ";
+    writeOptional(out, byteOf("drawtype"));
+    const auto bottom = uta::ubake::meshBottom(actor, actorClass, map, asciiFolded(mapName), resolver);
+    out << ", \"meshBottom\": ";
+    if (bottom.has_value()) {
+        writeOptional(out, std::optional<double>{*bottom});
+    } else {
+        out << "null, \"meshBottomError\": ";
+        writeJsonString(out, bottom.error());
+    }
+}
+
 /// UTA-0522: `--embedded` adds `embedded`, one row per placed monster,
 /// inventory item and decoration, in export order -- UT_MonsterHunt's Map
 /// Repair asks which monsters sit inside the level's solid, without starting
@@ -1574,15 +1625,16 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
                               && std::isfinite(location->z) && std::isfinite(*radius)
                               && std::isfinite(*height) && *radius > 0 && *height > 0;
         if (!readable) {
-            out << ", \"centreSolid\": null, \"floorGap\": null, \"embedded\": null, \"depth\": null}";
-            continue;
+            out << ", \"centreSolid\": null, \"floorGap\": null, \"embedded\": null, \"depth\": null";
+        } else {
+            const uta::dump::EmbeddedReading reading = uta::dump::readEmbedded(
+                *built->collision, uta::uworld::Vec3{location->x, location->y, location->z}, *radius, *height);
+            out << ", \"centreSolid\": " << (reading.centreSolid ? "true" : "false") << ", \"floorGap\": ";
+            writeOptional(out, reading.floorGap);
+            out << ", \"embedded\": " << (reading.embedded ? "true" : "false") << ", \"depth\": ";
+            writeOptional(out, reading.depth);
         }
-        const uta::dump::EmbeddedReading reading = uta::dump::readEmbedded(
-            *built->collision, uta::uworld::Vec3{location->x, location->y, location->z}, *radius, *height);
-        out << ", \"centreSolid\": " << (reading.centreSolid ? "true" : "false") << ", \"floorGap\": ";
-        writeOptional(out, reading.floorGap);
-        out << ", \"embedded\": " << (reading.embedded ? "true" : "false") << ", \"depth\": ";
-        writeOptional(out, reading.depth);
+        writeStanding(out, map, mapName, resolver, actor, actorClass);
         out << "}";
     }
     out << "]";

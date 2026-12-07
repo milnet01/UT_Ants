@@ -24,6 +24,7 @@
 
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <string>
@@ -82,6 +83,17 @@ struct FoundProps {
 /// `resolver`. A mesh that does not resolve or read skips its prop.
 [[nodiscard]] FoundProps findProps(const ubundle::Placements& placements, const upkg::Package& map,
                                    std::string_view mapName, const upkg::PackageResolver& resolver);
+
+/// UTA-0666: how far above its Location (below, where negative) the lowest
+/// vertex of the mesh frame `actor` draws sits: each vertex less the mesh's
+/// Origin, times its Scale and the actor's DrawScale, turned by RotOrigin,
+/// the lowest z of these, plus PrePivot.z -- SS 4.3's placement without the
+/// actor's own Rotation. Why not, where it is not drawn as a mesh, or its
+/// mesh does not resolve or read. `map`, `mapName` and `resolver` as findProps'.
+[[nodiscard]] std::expected<double, std::string> meshBottom(const ubundle::ActorPlacement& actor,
+                                                            const ubundle::ActorClass& actorClass,
+                                                            const upkg::Package& map, std::string_view mapName,
+                                                            const upkg::PackageResolver& resolver);
 
 /// The MATS id a prop's material slot wears with these extra flags, or none
 /// where its picture was not made.

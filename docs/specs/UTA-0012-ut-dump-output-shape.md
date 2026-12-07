@@ -449,8 +449,9 @@ in the level, from the file alone.
 
 `embedded` is `[{export, name, class, family, location, drawScale,
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
-embedded, depth}]`, one per placed actor of the three families, in export
-order.
+embedded, depth, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
+drawType, meshBottom}]`, one per placed actor of the three families, in
+export order. `UTA-0666` added the keys from `physics` on.
 
 - `family` is `monster` (`UnrealShare.ScriptedPawn`), `inventory`
   (`Engine.Inventory`) or `decoration` (`Engine.Decoration`), by the class or
@@ -478,6 +479,24 @@ order.
   blocking actors are not in it.
 - An actor with no stored `Location`, or no finite positive size, has
   `centreSolid`, `floorGap`, `embedded` and `depth` all `null`.
+- `physics` and `drawType` are the actor's `Physics` and `DrawType` bytes,
+  as numbers. `bStatic`, `bPushable`, `bHidden` and `bCollideWorld` are
+  booleans. Each comes through the class defaults, and is `null` where
+  nothing sets it.
+- `base` is the name, as the map spells it, of the object the actor's own
+  `Base` names. It is `null` where the actor stores no `Base` or a None one.
+- `meshBottom` is a number: how far above the actor's `Location` (below,
+  where negative) its mesh's lowest vertex sits. Each vertex of the frame the
+  actor draws is taken less the LodMesh's `Origin`, times its `Scale` and
+  the actor's `DrawScale`, and turned by its `RotOrigin`
+  (`ubake::meshBottom`, the placement `ubake/Props.cpp` bakes a prop by).
+  The lowest z of these, plus `PrePivot.z`, is the value. The actor's own
+  `Rotation` is not applied. `DrawScale` and `PrePivot` come through the
+  class defaults, as the bake reads them.
+- `meshBottom` is `null`, with `meshBottomError` a string after it, where
+  nothing sets `DrawType`, it is not Mesh (2), the `Mesh` is None, its
+  package is not in the install or does not open, or the mesh does not read
+  or has no frame. `meshBottomError` is present only then.
 
 `embedded` is `null`, with `embeddedError` a string, when the level's Model
 does not read, its collision does not build, or its actors do not build.
@@ -541,6 +560,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | Map Repair's warp zone check; GAME-0120 | `wiring.actors`' `warpZone` and `teleporter` | It finds warp zones with nothing on the other side, and teleporters switched off (UTA-0509) |
 | GAME-0301, Map Repair's `flicker` check | `surfaces.nodePolygons`' `node`, `surface` and `vertices` (a `null` vertex skips the node), joined to `surfaces.list`' `index`, `texture`, `polyFlags`, `brush` and `normal` | It finds coplanar, overlapping faces that may fight to be drawn (UTA-0523) |
 | GAME-0303, Map Repair's monsters check | `embedded`' `name`, `class`, `family`, `location`, `drawScale`, `classDrawScale`, `embedded` and `depth`; `embedded` itself is checked for `null` | It finds placed monsters stuck in the level from the file alone (UTA-0522) |
+| GAME-0371, Map Repair's sunk check | `embedded`' `physics`, `bStatic`, `bPushable`, `bHidden`, `bCollideWorld`, `base`, `drawType` and `meshBottom`, with `null` read as no reading | It finds props stored sunk into the floor or floating, from the file alone (UTA-0666) |
 | `analysis/mapcheck` checks | `nodeList`'s `name`, `class`; `edgeList`'s `from`, `to`, `reachFlags`, `collisionRadius`, `collisionHeight` (the route check); `classCounts` (paths, starts); `importedPackages` (load) | Per-map checks |
 | `analysis/pathtriage.py` | `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit`; `classCounts`; `wiring.dangling` | Path triage |
 | `analysis/pathverify.py` | `classCounts`; `level.actors`; `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit` | Path verification |

@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <map>
 #include <string>
 #include <string_view>
@@ -126,6 +127,63 @@ std::size_t frameOf(const upkg::LodMesh& mesh, const std::string& sequence, floa
     return 0;
 }
 
+/// SS 4.1 item 4 and SS 4.3: the mesh an actor's Mesh names and the frame it
+/// draws, or why not.
+struct DrawnMesh {
+    MeshFound found;
+    std::size_t frame = 0;
+};
+
+std::expected<DrawnMesh, std::string> drawnMesh(const ubundle::ActorPlacement& actor,
+                                                const ubundle::ActorClass& actorClass, const upkg::Package& map,
+                                                std::string_view mapName, const upkg::PackageResolver& resolver) {
+    const auto get = [&](std::string_view name, ubundle::ValueKind kind) {
+        return detail::resolvedRecord(name, kind, actor.properties, actorClass.defaults);
+    };
+    const std::string meshPath = objectPath(get("mesh", ubundle::ValueKind::Object));
+    if (meshPath.empty()) return std::unexpected("its Mesh is None");
+    auto found = meshAt(meshPath, map, mapName, resolver);
+    if (!found.has_value()) return std::unexpected(std::move(found).error());
+    // upkg checks FrameVerts x AnimFrames against the vertices held, which
+    // 8 x 0 passes with none; reading frame 0 would then run past them
+    // (UTA-0531).
+    if (found->mesh.animFrames <= 0 && found->mesh.frameVerts > 0)
+        return std::unexpected("its Mesh " + meshPath + " has no frame");
+    const auto* const sequence = get("animsequence", ubundle::ValueKind::Name);
+    const auto* const animFrame = get("animframe", ubundle::ValueKind::Float);
+    const std::size_t frame =
+        frameOf(found->mesh, sequence == nullptr ? std::string{} : asciiFolded(std::get<std::string>(sequence->value)),
+                animFrame == nullptr ? 0.0F : std::get<float>(animFrame->value));
+    return DrawnMesh{std::move(*found), frame};
+}
+
+/// The actor's DrawScale. Actor.uc's own default is 1; absent means Actor's
+/// defaults did not resolve, and a zero would draw nothing. One that is not
+/// finite is 1 too (UTA-0542).
+float drawScaleOf(const ubundle::ActorPlacement& actor, const ubundle::ActorClass& actorClass) {
+    const auto* const drawScale =
+        detail::resolvedRecord("drawscale", ubundle::ValueKind::Float, actor.properties, actorClass.defaults);
+    const float value = drawScale == nullptr ? 1.0F : std::get<float>(drawScale->value);
+    return std::isfinite(value) ? value : 1.0F;
+}
+
+/// SS 4.3: the mesh's Scale times the actor's DrawScale, per axis.
+Vec scaleOf(const upkg::LodMesh& mesh, float drawScale) noexcept {
+    return {static_cast<double>(mesh.scale.x) * drawScale, static_cast<double>(mesh.scale.y) * drawScale,
+            static_cast<double>(mesh.scale.z) * drawScale};
+}
+
+/// SS 4.3: stored vertex `index` in its actor's frame, before the actor's own
+/// Rotation, Location and PrePivot: less the mesh's Origin, times `scale`,
+/// turned by RotOrigin.
+Vec inActorFrame(const upkg::LodMesh& mesh, const Vec& scale, std::size_t index) {
+    const auto& v = mesh.vertices[index];
+    const Vec local = {(v[0] - static_cast<double>(mesh.origin.x)) * scale[0],
+                       (v[1] - static_cast<double>(mesh.origin.y)) * scale[1],
+                       (v[2] - static_cast<double>(mesh.origin.z)) * scale[2]};
+    return core::rotated(local, {mesh.rotOrigin.pitch, mesh.rotOrigin.yaw, mesh.rotOrigin.roll});
+}
+
 Vec minus(const Vec& a, const Vec& b) noexcept { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 
 Vec cross(const Vec& a, const Vec& b) noexcept {
@@ -153,32 +211,18 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         if (hidden != nullptr && std::get<bool>(hidden->value)) continue;
 
         // SS 4.1 item 4.
-        const std::string meshPath = objectPath(get("mesh", ubundle::ValueKind::Object));
-        if (meshPath.empty()) {
-            out.skipped.push_back({actor.path, "its Mesh is None"});
+        auto drawn = drawnMesh(actor, actorClass, map, mapName, resolver);
+        if (!drawn.has_value()) {
+            out.skipped.push_back({actor.path, std::move(drawn).error()});
             continue;
         }
-        auto found = meshAt(meshPath, map, mapName, resolver);
-        if (!found.has_value()) {
-            out.skipped.push_back({actor.path, std::move(found).error()});
-            continue;
-        }
-        // upkg checks FrameVerts x AnimFrames against the vertices held, which
-        // 8 x 0 passes with none; placeProp would then read frame 0 past them
-        // (UTA-0531).
-        if (found->mesh.animFrames <= 0 && found->mesh.frameVerts > 0) {
-            out.skipped.push_back({actor.path, "its Mesh " + meshPath + " has no frame"});
-            continue;
-        }
+        MeshFound& found = drawn->found;
 
         PropSite prop;
         prop.exportIndex = actor.exportIndex;
         prop.actorPath = actor.path;
-        prop.mesh = std::move(found->mesh);
-        const auto* const sequence = get("animsequence", ubundle::ValueKind::Name);
-        const auto* const animFrame = get("animframe", ubundle::ValueKind::Float);
-        prop.frame = frameOf(prop.mesh, sequence == nullptr ? std::string{} : asciiFolded(std::get<std::string>(sequence->value)),
-                             animFrame == nullptr ? 0.0F : std::get<float>(animFrame->value));
+        prop.mesh = std::move(found.mesh);
+        prop.frame = drawn->frame;
 
         // SS 4.4: each material slot's first source.
         const std::string skin = objectPath(get("skin", ubundle::ValueKind::Object));
@@ -192,8 +236,8 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
             if (source.path.empty()) source.path = skin;
             if (source.path.empty() && slot >= 0 && std::cmp_less(slot, prop.mesh.textures.size())
                 && prop.mesh.textures[static_cast<std::size_t>(slot)].kind() != upkg::ObjectReferenceKind::Null) {
-                source.holder = found->holder;
-                source.holderName = found->holderName;
+                source.holder = found.holder;
+                source.holderName = found.holderName;
                 source.reference = prop.mesh.textures[static_cast<std::size_t>(slot)];
             }
             if (source.empty()) source.path = texture;
@@ -212,12 +256,7 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         prop.prePivot = detail::finiteVector("prepivot", actor.properties, actorClass.defaults);
         const auto* const rotation = get("rotation", ubundle::ValueKind::Rotator);
         if (rotation != nullptr) prop.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
-        const auto* const drawScale = get("drawscale", ubundle::ValueKind::Float);
-        // Actor.uc's own default is 1; absent means Actor's defaults did not
-        // resolve, and a zero would draw nothing. One that is not finite is 1
-        // too (UTA-0542).
-        prop.drawScale = drawScale == nullptr ? 1.0F : std::get<float>(drawScale->value);
-        if (!std::isfinite(prop.drawScale)) prop.drawScale = 1.0F;
+        prop.drawScale = drawScaleOf(actor, actorClass);
         out.props.push_back(std::move(prop));
     }
     return out;
@@ -230,17 +269,10 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
     const std::size_t first = prop.frame * frameVerts;
 
     // SS 4.3: every vertex of the frame in the world.
-    const Vec scale = {static_cast<double>(mesh.scale.x) * prop.drawScale,
-                       static_cast<double>(mesh.scale.y) * prop.drawScale,
-                       static_cast<double>(mesh.scale.z) * prop.drawScale};
-    const std::array<std::int32_t, 3> rotOrigin = {mesh.rotOrigin.pitch, mesh.rotOrigin.yaw, mesh.rotOrigin.roll};
+    const Vec scale = scaleOf(mesh, prop.drawScale);
     std::vector<Vec> world(frameVerts);
     for (std::size_t i = 0; i < frameVerts; ++i) {
-        const auto& v = mesh.vertices[first + i];
-        const Vec local = {(v[0] - static_cast<double>(mesh.origin.x)) * scale[0],
-                           (v[1] - static_cast<double>(mesh.origin.y)) * scale[1],
-                           (v[2] - static_cast<double>(mesh.origin.z)) * scale[2]};
-        const Vec turned = core::rotated(core::rotated(local, rotOrigin), prop.rotation);
+        const Vec turned = core::rotated(inActorFrame(mesh, scale, first + i), prop.rotation);
         for (std::size_t k = 0; k < 3; ++k)
             world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
     }
@@ -313,6 +345,29 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
         out.batches.back().indexCount += 3;
     }
     return out;
+}
+
+std::expected<double, std::string> meshBottom(const ubundle::ActorPlacement& actor,
+                                              const ubundle::ActorClass& actorClass, const upkg::Package& map,
+                                              std::string_view mapName, const upkg::PackageResolver& resolver) {
+    const auto* const drawType =
+        detail::resolvedRecord("drawtype", ubundle::ValueKind::Byte, actor.properties, actorClass.defaults);
+    if (drawType == nullptr) return std::unexpected("nothing sets its DrawType");
+    if (const std::uint8_t type = std::get<std::uint8_t>(drawType->value); type != DT_MESH)
+        return std::unexpected("its DrawType is " + std::to_string(type) + ", not Mesh");
+    auto drawn = drawnMesh(actor, actorClass, map, mapName, resolver);
+    if (!drawn.has_value()) return std::unexpected(std::move(drawn).error());
+    const upkg::LodMesh& mesh = drawn->found.mesh;
+    const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
+    if (frameVerts == 0) return std::unexpected("its Mesh has no vertices");
+    const Vec scale = scaleOf(mesh, drawScaleOf(actor, actorClass));
+    double lowest = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < frameVerts; ++i)
+        lowest = std::min(lowest, inActorFrame(mesh, scale, drawn->frame * frameVerts + i)[2]);
+    const double bottom =
+        lowest + static_cast<double>(detail::finiteVector("prepivot", actor.properties, actorClass.defaults)[2]);
+    if (!std::isfinite(bottom)) return std::unexpected("its Mesh's Scale or Origin is not a finite number");
+    return bottom;
 }
 
 ubundle::Geometry mergeGeometry(const std::vector<const ubundle::Geometry*>& parts) {

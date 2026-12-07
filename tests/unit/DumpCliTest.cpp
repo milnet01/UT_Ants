@@ -16,6 +16,7 @@
 
 #include "common/Json.h"
 #include "core/Ascii.h"
+#include "support/FCoordsPort.h"
 #include "support/UnrealPackageBuilder.h"
 #include "upkg/Package.h"
 #include "ut-dump/Cli.h"
@@ -25,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -38,6 +40,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+namespace fcoords = uta::test::fcoords;
 using namespace uta::test::bake;
 
 namespace {
@@ -1881,13 +1884,13 @@ TEST_CASE("UTA-0522: --embedded lists each placed monster - item and decoration 
     };
     row("Standing", R"("class": "FixturePawn", "family": "monster", "location": [8, 8, 30], "drawScale": 1, )"
                     R"("classDrawScale": 1, "collisionRadius": 10, "collisionHeight": 20, "centreSolid": false, )"
-                    R"("floorGap": null, "embedded": false, "depth": 0})");
+                    R"("floorGap": null, "embedded": false, "depth": 0, )");
     row("Big", R"("class": "FixturePawn", "family": "monster", "location": [8, 8, 30], "drawScale": 2, )"
                R"("classDrawScale": 1, "collisionRadius": 20, "collisionHeight": 40, )");
     // No place, or an unread class's unknown size: no reading, never a guess.
     row("Unplaced", R"("class": "FixturePawn", "family": "monster", "location": null, "drawScale": 1, )"
                     R"("classDrawScale": 1, "collisionRadius": 10, "collisionHeight": 20, "centreSolid": null, )"
-                    R"("floorGap": null, "embedded": null, "depth": null})");
+                    R"("floorGap": null, "embedded": null, "depth": null, )");
     row("Inventory3", R"("class": "Inventory", "family": "inventory", "location": [8, 8, 30], "drawScale": null, )"
                       R"("classDrawScale": null, "collisionRadius": null, "collisionHeight": null, )"
                       R"("centreSolid": null, )");
@@ -1935,6 +1938,96 @@ TEST_CASE("UTA-0524: --embedded sizes a monster as the engine does in play", "[d
     // Not: the class's 10/20, doubled; the stored size is never used.
     row("Irrelevant", R"("class": "FixturePawn", "family": "monster", "location": [8, 8, 30], "drawScale": 2, )"
                       R"("classDrawScale": 1, "collisionRadius": 20, "collisionHeight": 40, )");
+}
+
+TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type and mesh bottom", "[dump]") {
+    // UT_MonsterHunt's Map Repair finds props stored sunk into the floor or
+    // floating: it compares where the mesh's lowest vertex sits with where the
+    // actor stands. Each field comes through the class defaults; Base is the
+    // actor's own.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t skin = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    // A cube of side 32, its z halved and its origin 4 below its centre: the
+    // stored bottom, -16, sits 12 below the origin, 6 once scaled.
+    MeshSpec squat = cubeMesh(skin);
+    squat.scale = {1.0F, 1.0F, 0.5F};
+    squat.origin = {0.0F, 0.0F, -4.0F};
+    const std::int32_t cube = map.addLodMesh("Cube", squat);
+    // Tipped 45 degrees by RotOrigin, stretched along x and shifted by its
+    // origin: the lowest corner is a rotated one, not a stored z.
+    MeshSpec tipped = cubeMesh(skin);
+    tipped.scale = {1.5F, 1.0F, 1.0F};
+    tipped.origin = {2.0F, 0.0F, 0.0F};
+    tipped.rotOrigin = {8192, 0, 0};
+    const std::int32_t tilted = map.addLodMesh("Tilted", tipped);
+    const std::int32_t lift = map.addObject("Engine", "Mover", "Lift1", {});
+    const std::int32_t gone = map.importTexture("NoSuchPkg", "", "Gone", "LodMesh");
+
+    const std::int32_t decoration = map.importClass("Engine", "Decoration");
+    const std::int32_t crate = map.addClass(
+        "Crate", decoration,
+        {byteProperty("DrawType", 2), objectProperty("Mesh", cube), byteProperty("Physics", 2),
+         boolProperty("bStatic", true), boolProperty("bPushable", true), floatProperty("DrawScale", 1)});
+    const std::int32_t flat = map.addClass("Flat", decoration, {byteProperty("DrawType", 1), objectProperty("Mesh", cube)});
+    map.addActor("Box", crate,
+                 {vectorProperty("Location", 8, 8, 30), floatProperty("DrawScale", 2), vectorProperty("PrePivot", 1, 1, 3),
+                  boolProperty("bStatic", false), boolProperty("bHidden", true), objectProperty("Base", lift)})
+        .addActor("Tipped", crate, {vectorProperty("Location", 8, 8, 30), objectProperty("Mesh", tilted)})
+        .addActor("Sprite", flat, {vectorProperty("Location", 8, 8, 30)})
+        .addActor("Lost", crate, {vectorProperty("Location", 8, 8, 30), objectProperty("Mesh", gone)})
+        .addActorOfClass("Engine", "Inventory", {vectorProperty("Location", 8, 8, 30)});
+    const fs::path mapPath = writeMap(dir, map);
+    Packer engine;
+    engine.addClass("Decoration");
+    writeFile(dir.path() / "System" / "Engine.u", engine.build());
+    const Run result = run({"--system", (dir.path() / "System").string(), "--embedded", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    const std::size_t section = result.out.find("\"embedded\": [");
+    REQUIRE(section != std::string::npos);
+    // The row's text from its "physics" key to its end.
+    const auto tail = [&](std::string_view name) {
+        const std::size_t at = result.out.find("\"name\": \"" + std::string{name} + "\", ", section);
+        REQUIRE(at != std::string::npos);
+        const std::size_t from = result.out.find("\"physics\": ", at);
+        REQUIRE(from != std::string::npos);
+        return result.out.substr(from, result.out.find('}', from) + 1 - from);
+    };
+    // -6 doubled by DrawScale, then PrePivot's 3.
+    CHECK(tail("Box") == R"("physics": 2, "bStatic": false, "bPushable": true, "bHidden": true, )"
+                         R"("bCollideWorld": null, "base": "Lift1", "drawType": 2, "meshBottom": -9})");
+
+    // UMesh::GetFrame's order, as INV-4 of BakePropsTest checks the bake's:
+    // RotOrigin, then Scale times DrawScale, applied to V - Origin. No
+    // Location and no Rotation: the bottom is the actor's own offset.
+    fcoords::Coords coords;
+    fcoords::multiply(coords, fcoords::Rotator{tipped.rotOrigin[0], tipped.rotOrigin[1], tipped.rotOrigin[2]},
+                      fcoords::Trig::Exact);
+    fcoords::multiply(coords, fcoords::Scale{{tipped.scale[0], tipped.scale[1], tipped.scale[2]}});
+    double lowest = std::numeric_limits<double>::max();
+    for (const auto& v : tipped.vertices)
+        lowest = std::min(lowest, fcoords::transformPointBy({v[0] - tipped.origin[0], v[1] - tipped.origin[1],
+                                                             v[2] - tipped.origin[2]}, coords).z);
+    const std::string tippedRow = tail("Tipped");
+    const std::string head = R"("physics": 2, "bStatic": true, "bPushable": true, "bHidden": null, )"
+                             R"("bCollideWorld": null, "base": null, "drawType": 2, "meshBottom": )";
+    REQUIRE(tippedRow.starts_with(head));
+    CHECK(std::abs(std::stod(tippedRow.substr(head.size())) - lowest) < 0.01);
+    // The stored z alone would say -16; the tipped corner is lower.
+    CHECK(lowest < -16.5);
+
+    // Not drawn as a mesh, or a mesh that does not resolve: null, and why.
+    CHECK(tail("Sprite") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
+                            R"("bCollideWorld": null, "base": null, "drawType": 1, "meshBottom": null, )"
+                            R"("meshBottomError": "its DrawType is 1, not Mesh"})");
+    CHECK(tail("Lost").starts_with(R"("physics": 2, "bStatic": true, "bPushable": true, "bHidden": null, )"
+                                   R"("bCollideWorld": null, "base": null, "drawType": 2, "meshBottom": null, )"
+                                   R"("meshBottomError": "its Mesh's package nosuchpkg is not in the install)"));
+    // A class nothing resolves: every field unknown.
+    CHECK(tail("Inventory4") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
+                                R"("bCollideWorld": null, "base": null, "drawType": null, "meshBottom": null, )"
+                                R"("meshBottomError": "nothing sets its DrawType"})");
 }
 
 TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so", "[dump]") {
