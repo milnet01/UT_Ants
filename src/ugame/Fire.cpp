@@ -1,6 +1,7 @@
 // The firing archetypes -- docs/specs/UTA-0019-weapon-set.md SS 4.4. Each
-// takes its numbers from the mode it is given and none of its own: a number
-// fixed here would be one INV-4 could not change from the file.
+// takes every number a weapon file sets from the mode it is given, so INV-4
+// holds. The constants here are numbers the original scripts fix in code
+// (flak places, fan and cluster shapes, the disc's knock), which no file sets.
 
 #include "ugame/Fire.h"
 
@@ -265,10 +266,9 @@ Vec3 turned(const Vec3& v, std::int32_t pitch, std::int32_t yaw, std::int32_t ro
 }
 
 /// `mode`'s cone for `body`'s next shot: widened by each shot of the hold so
-/// far (Enforcer.AltFiring's AltAccuracy), to its most.
-/// A mode's cone for its next shot. A doubled weapon's guns both take the
-/// double spread (Enforcer.TraceFire widens either while the other is
-/// carried); each grows by its own shots.
+/// far (Enforcer.AltFiring's AltAccuracy), to its most. A doubled weapon's
+/// guns both take the double spread (Enforcer.TraceFire widens either while
+/// the other is carried); each grows by its own shots.
 std::uint32_t spreadOf(const Body& body, const FireMode& mode, bool second) {
     const bool doubled = body.weapons[static_cast<std::size_t>(body.weapon)].doubled;
     const std::uint32_t spread = doubled ? mode.doubleSpread : mode.spread;
@@ -292,8 +292,6 @@ void launchAll(Tick& tick, int index, const FireMode& mode, std::uint32_t kind, 
         }
         return;
     }
-    // UT_Eightball: one alone leaves from the start along the aim; several
-    // leave around a circle, shifted 7.5 right and 7 down.
     const auto [forward, right, up] = axesOf(body.yaw, body.pitch);
     if (mode.rule == FireRule::FlakSpread) {
         for (std::uint32_t i = 0; i < count; ++i) {
@@ -303,6 +301,8 @@ void launchAll(Tick& tick, int index, const FireMode& mode, std::uint32_t kind, 
         }
         return;
     }
+    // UT_Eightball: one alone leaves from the start along the aim; several
+    // leave around a circle, shifted 7.5 right and 7 down.
     const bool several = count > 1;
     const double radius = mode.rule == FireRule::RocketFan ? FAN_RADIUS : CLUSTER_RADIUS;
     for (std::uint32_t i = 0; i < count; ++i) {
@@ -385,9 +385,9 @@ void deflect(Tick& tick, const Body& body, const FireMode& mode) {
         const uworld::BodyHit level = tick.world.trace(body.move.location, shot.location);
         if (level.fraction < 1 || level.startsInside) continue;
         const double side = mode.deflectPush - distance;
-        const Vec3 turned = shot.velocity + right * (uworld::dot(shot.velocity, right) > 0 ? side : -side);
-        const double length = uworld::length(turned);
-        if (length > 0) shot.velocity = turned * (uworld::length(shot.velocity) / length);
+        const Vec3 pushed = shot.velocity + right * (uworld::dot(shot.velocity, right) > 0 ? side : -side);
+        const double length = uworld::length(pushed);
+        if (length > 0) shot.velocity = pushed * (uworld::length(shot.velocity) / length);
     }
 }
 
@@ -476,9 +476,9 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
         const Body* struck = hit.body < 0 ? nullptr : &tick.game.bodies[static_cast<std::size_t>(hit.body)];
         const double inset =
             struck == nullptr ? 0 : struck->hitInset * struck->size.radius - HIT_EARLY * uworld::length(end - start);
-        const double distance =
+        const double distanceFactor =
             mode.distanceScale > 0 ? (uworld::length(stop - start) + inset) / mode.distanceScale : 1;
-        const double effect = damageScale * distance;
+        const double effect = damageScale * distanceFactor;
         if (hit.body >= 0) {
             const bool inReach = mode.reach == 0 || uworld::length(stop - body.move.location) <= mode.reach;
             // ChainSaw: its cut pulls along the aim (a momentum below 0), its
@@ -491,7 +491,7 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
             // and throws it back by charge too (S2), the charge counted as at
             // least 1 (ImpactHammer.ProcessTraceHit).
             const double push = mode.rule == FireRule::Hammer ? std::max(effect, 1.0) : effect;
-            tick.owed.push_back(Owed{index, mode.selfDamage * distance, aim * (-mode.selfMomentum * push), index});
+            tick.owed.push_back(Owed{index, mode.selfDamage * distanceFactor, aim * (-mode.selfMomentum * push), index});
         }
         if (mode.deflectRadius > 0) deflect(tick, body, mode);
         break;

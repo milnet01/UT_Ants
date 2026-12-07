@@ -700,6 +700,8 @@ Result<WeaponSet> parse(std::string_view text) {
         const std::size_t line = next->number;
         if (next->kind == ini::Line::Kind::Header) continue;
         if (next->kind == ini::Line::Kind::Key) {
+            // A section is open: ini::Reader refuses a key before any [section],
+            // and every heading either opens one or is refused.
             open->entries.push_back(Entry{std::string(next->key), std::move(next->value), line});
             continue;
         }

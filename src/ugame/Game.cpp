@@ -1,6 +1,8 @@
 // The game's tick -- docs/specs/UTA-0019-weapon-set.md SS 4.5. The order of a
 // tick is: each body switches weapon and moves; each fires; the shots fly
-// and strike; then the damage and momentum owed land together.
+// and strike; the waves spread; a body whose steered shell is gone starts
+// to recover; then the damage and momentum owed land together; last, the
+// time scale is set.
 
 #include "ugame/Game.h"
 
@@ -92,7 +94,7 @@ void switchWeapon(const WeaponSet& set, Game& game, int index, const uworld::Mov
     // weapon recovers, is dropped (Weapon.PutDown's flag, which only Finish reads).
     if (body.guide != Body::Guide::None) return;
     const int asked = askedWeapon(set, body, command);
-    bool pressed = false;
+    bool putDownStartedNow = false;
     if (asked >= 0 && asked != switchingTo(body)) {
         // A weapon already going down keeps going; only what comes up changes.
         // One coming up goes down at once early in its select, the select
@@ -107,14 +109,14 @@ void switchWeapon(const WeaponSet& set, Game& game, int index, const uworld::Mov
                 body.switching = Body::Switch::PutDown;
                 body.switchLeft = SELECT_TWEEN * rate * (risen + dt);
                 body.next = -1;
-                pressed = true;
+                putDownStartedNow = true;
             } else {
                 body.next = asked;
             }
         } else if (body.pending < 0 || body.switching != Body::Switch::PutDown) {
             body.switching = Body::Switch::PutDown;
             body.switchLeft = body.weapon >= 0 ? set.weapons[static_cast<std::size_t>(body.weapon)].putDown : 0;
-            pressed = true;
+            putDownStartedNow = true;
         }
         if (body.next < 0) body.pending = asked;
         dropWeaponState(body);
@@ -128,7 +130,7 @@ void switchWeapon(const WeaponSet& set, Game& game, int index, const uworld::Mov
     // and the weapon fires on the tick after the last, as the Active
     // state's FinishAnim resumes a tick on.
     if (body.switching == Body::Switch::PutDown) {
-        if (!pressed) body.switchLeft -= dt;
+        if (!putDownStartedNow) body.switchLeft -= dt;
         if (body.switchLeft > 0) return;
         game.cues.push_back(Cue{Cue::Kind::Select, index, static_cast<std::uint32_t>(body.pending), -1,
                                 body.move.location});
@@ -458,8 +460,9 @@ bool chargeTick(Tick& tick, int index, const FireMode& mode, bool held) {
         const double step = last ? charge.stepLast : charge.step;
         if (room && body.stepHeld > step && carried.ammo >= mode.ammo) {
             carried.ammo -= mode.ammo;
-            // UT_Eightball loads on its animation, which runs on past
-            // the step; UT_BioRifle's Count starts again from nothing.
+            // A Count charge (UT_Eightball) loads on its animation, which
+            // runs on past the step, so the time past it carries over; a
+            // Damage charge (UT_BioRifle) starts its next step from nothing.
             if (count) ++body.loaded, body.stepHeld -= step;
             else body.charged += body.stepHeld, body.stepHeld = 0;
             keepLock(tick, index, mode);
@@ -739,7 +742,7 @@ std::int32_t rawDifference(std::int32_t a, std::int32_t b) { return (a & 0xFFFF)
 
 /// Roll caps and smoothing in GuidedWarshell.MoveRocket.
 constexpr std::int32_t ROLL_MAX = 12000;
-constexpr std::int32_t ROLL_MIN = 53535;
+constexpr std::int32_t ROLL_MIN = 53535; ///< -12001 wrapped to a turn (65536 - 12001): the cap on a leftward roll
 constexpr double ROLL_GAIN = 10;
 constexpr double ROLL_SMOOTH = 5;
 

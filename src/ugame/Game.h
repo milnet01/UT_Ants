@@ -229,7 +229,8 @@ void giveAll(const WeaponSet& set, Body& body);
 /// SS 4.5: one tick. `commands` holds one per body, in order; a dead body's
 /// is ignored. Each body switches weapon and moves, and a hard landing hurts
 /// it at once where `rules.landingDamage` is on (UTA-0108); then each fires; then
-/// the shots fly; then damage and momentum land, so no body's order changes
+/// the shots fly; then the waves spread, and a body whose steered shell is
+/// gone starts to recover; then damage and momentum land, so no body's order changes
 /// what another's shot hits. Last, `game.timeScale` is set: WHEEL_TIME_SCALE
 /// where exactly one body is human, it is alive and its command has the
 /// wheel open; else 1 (UTA-0020 SS 4.3).

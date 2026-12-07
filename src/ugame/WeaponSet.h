@@ -28,8 +28,9 @@ inline constexpr std::uint32_t WEAPON_SET_VERSION = 2;
 /// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class Archetype : std::uint8_t { InstantHit, Projectile, Beam, Melee, Throw, Teleport, Guide };
 
-/// What charging scales: an instant hit's or a melee's damage and momentum,
-/// or how many projectiles a projectile mode spawns.
+/// What charging scales: the damage and momentum of an instant hit, a melee
+/// or a projectile mode's shots (their splash too, and its radius where the
+/// kind caps it), or how many projectiles a projectile mode spawns.
 /// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class ChargeScales : std::uint8_t { Damage, Count };
 
