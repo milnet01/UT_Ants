@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=664 -->
+<!-- ants-roadmap-id-high-water: UTA=665 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25984,6 +25984,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: investigate.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
+
+- 📋 [UTA-0665] **ugame mutation probe: four stale entries make the full run exit 1.**
+  Found closing UTA-0618 (same at its parent): in
+  scripts/mutations/ugame.py, "a hold's shots not counted" matches
+  `++body.burst;` twice in Game.cpp; "a body hit is not moved in" names a
+  HIT_INSET constant that no longer exists; "a combo by the ball's
+  centre" and "a combo by any margin" name entersCylinder text no longer
+  in Fire.cpp. Re-anchor each on current code and confirm a test kills
+  it, or delete it with the reason.
+  **Layman:** Four of the deliberate-bug checks for the game code no longer find the code they test, so they check nothing.
+  Kind: test.
+  Source: in-session-2026-12-07.
+  Lanes: ugame.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
