@@ -31,8 +31,10 @@ public:
     /// `events`, each drawn at least once.
     void advance(double seconds, std::span<const ugame::Event> events);
 
-    /// The frame's shapes: every body of `game` but the first, which is the
-    /// player's own; every shot, by its kind in `set`; and what `advance` holds.
+    /// The frame's shapes: every living body of `game` but the first, which is
+    /// the player's own; every shot, by its kind in `set`, but the shell the
+    /// player steers, which is where the view is; each Redeemer wave whose kind
+    /// `set` has; and what `advance` holds.
     [[nodiscard]] std::vector<urender::Shape> shapes(const ugame::Game& game, const ugame::WeaponSet& set) const;
 
 private:

@@ -1,9 +1,9 @@
 # ut-ants, the client -- UTA-0016. A RUNTIME target (docs/design.md § Programs).
 #
-# Cli.cpp, Console.cpp, DevCommands.cpp, FlyCamera.cpp, FrameRate.cpp, MapList.cpp, Png.cpp, Capture.cpp, StandIns.cpp and Walker.cpp
-# need no window,
-# and tests/CMakeLists.txt compiles them into the unit tests. main.cpp, Audio.cpp and
-# Launcher.cpp are the SDL half, run by hand: no CI leg has a display.
+# Every source but main.cpp, Audio.cpp and Launcher.cpp needs no window, and
+# tests/CMakeLists.txt compiles those into the unit tests; its list is the one
+# to keep. main.cpp, Audio.cpp and Launcher.cpp are the SDL half, run by hand:
+# no CI leg has a display.
 add_executable(ut-ants main.cpp Audio.cpp Cli.cpp FlyCamera.cpp FrameRate.cpp Launcher.cpp MapList.cpp MapSounds.cpp WeaponSounds.cpp Png.cpp Capture.cpp
                StandIns.cpp Walker.cpp Console.cpp)
 # UTA-0067 SS 4.1: the dev commands are compiled only into a build that has them.

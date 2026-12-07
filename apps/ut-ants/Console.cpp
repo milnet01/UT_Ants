@@ -303,6 +303,8 @@ std::unique_ptr<LineFeed> streamFeed(std::istream& in) { return std::make_unique
 void Script::frame(const Registry& registry, ConsoleTarget& target, std::ostream& out) {
     if (waiting_ > 0 && --waiting_ > 0) return;
     while (auto line = feed_->next()) {
+        // A line from Windows. fileFeed strips its own; this covers
+        // streamFeed's and linesFeed's, which do not.
         if (!line->empty() && line->back() == '\r') line->pop_back();
         std::uint32_t wait = 0;
         for (const Reply& reply : registry.run(*line, target)) {

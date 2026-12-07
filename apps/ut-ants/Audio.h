@@ -11,8 +11,8 @@
 // long hold underruns the device.
 //
 // main.cpp loads the bundles' sounds into a bank (UTA-0478) and plays the
-// map's ambient ones through MapSounds (UTA-0480). Weapon sounds come with
-// UTA-0467.
+// map's ambient ones through MapSounds (UTA-0480) and the weapons' through
+// WeaponSounds (UTA-0467).
 
 #pragma once
 

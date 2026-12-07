@@ -60,11 +60,6 @@ namespace {
 
 using namespace uta::client;
 
-/// Whether ut-bake, beside this program, says `install` is usable. ut-bake
-/// writes its reasons on standard error, which it shares with this process, so
-/// a refusal explains itself. Its standard output, one JSON object, is read and
-/// dropped: the exit code decides, as docs/specs/UTA-0011-map-baker.md SS 4.8
-/// lets a caller.
 /// UTA-0478 SS 4.6: decodes `map`'s sounds into `bank`, then those of the
 /// weapon set's bundle at `soundsBundle`, where one is named; the map's win a
 /// shared path, being added first. Says on standard error how many are ready
@@ -106,6 +101,11 @@ bool loadSounds(uta::uaudio::SoundBank& bank, uta::ubundle::Bundle& map, const s
     return true;
 }
 
+/// Whether ut-bake, beside this program, says `install` is usable. ut-bake
+/// writes its reasons on standard error, which it shares with this process, so
+/// a refusal explains itself. Its standard output, one JSON object, is read and
+/// dropped: the exit code decides, as docs/specs/UTA-0011-map-baker.md SS 4.8
+/// lets a caller.
 bool installIsUsable(const std::filesystem::path& install) {
     const std::string bakerText = besideThisProgram("ut-bake");
     const std::string installText = uta::fs::utf8(install);
@@ -282,8 +282,9 @@ private:
 };
 
 /// What a viewer run keeps between frames: the renderer, the camera, and
-/// what the keys change. run() builds one and draws it each frame; F12's
-/// capture and each event's action are its two methods.
+/// what the keys change. run() builds one and draws it each frame; its
+/// methods below draw the overlay, write F12's capture, switch walking and
+/// handle each event.
 struct Viewer {
     SDL_Window* const window;
     const uta::ubundle::Bundle& bundle;
@@ -819,8 +820,6 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
             view = camera.camera(viewer.config.width, viewer.config.height);
         }
         view.flashlight = viewer.flashlight;
-        // UTA-0480 SS 4.4: the map's hums, as heard from where this frame is
-        // drawn. One short hold of the audio lock.
         // UTA-0467 SS 4.5: the weapons' sounds, once there is a set to name
         // them. The set is the viewer's, which outlives every walk.
         if (!weaponSounds && viewer.weapons) {
@@ -829,6 +828,8 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
                 std::cerr << "ut-ants: " << weaponSounds->missing()
                           << " weapon sounds are not in the sound bundle and stay silent\n";
         }
+        // UTA-0480 SS 4.4: the map's hums, as heard from where this frame is
+        // drawn. One short hold of the audio lock.
         audio.withMixer([&](uta::uaudio::Mixer& mixer) {
             const uta::uaudio::Listener listener = uta::client::listenerAt(view.location, view.rotation);
             mapSounds.update(listener, mixer);

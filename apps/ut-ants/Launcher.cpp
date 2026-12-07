@@ -217,11 +217,12 @@ std::vector<MapFile> offeredMaps(const std::filesystem::path& install, std::stri
     return playableMaps(std::move(maps), *prefixes);
 }
 
-/// UTA-0478 SS 4.6 item 4: the weapon set's sound bundle, baked into `bakes`
-/// or found already there, for the viewer's --sounds. Empty, having said why
-/// on standard error, when ut-bake gives none: a map then opens with its own
-/// sounds alone.
-std::filesystem::path weaponSounds(const std::filesystem::path& install, const std::filesystem::path& bakes) {
+/// UTA-0478 SS 4.6 item 4: runs ut-bake to the end for the weapon set's sound
+/// bundle, baked into `bakes` or found already there, for the viewer's
+/// --sounds. Blocks for the whole run, so call it off the UI thread. Empty,
+/// having said why on standard error, when ut-bake gives none: a map then
+/// opens with its own sounds alone.
+std::filesystem::path bakeWeaponSounds(const std::filesystem::path& install, const std::filesystem::path& bakes) {
     const std::string baker = besideThisProgram("ut-bake");
     const std::string installText = fs::utf8(install);
     const std::string bakesText = fs::utf8(bakes);
@@ -257,7 +258,7 @@ public:
         if (removed != 0) note += "Baked maps from an older baker removed: " + std::to_string(removed) + ". ";
         // UTA-0590: on a worker, so the list draws while it runs. Started
         // after the removals above, which work in the same directory.
-        soundsBaking_ = std::async(std::launch::async, weaponSounds, options.install, paths_.bakes);
+        soundsBaking_ = std::async(std::launch::async, bakeWeaponSounds, options.install, paths_.bakes);
         results_.reserve(maps_.size());
         for (const MapFile& map : maps_) results_.push_back(readResult(paths_.results, map.name));
         // UTA-0386: every map's marks, so the list can show them. One that

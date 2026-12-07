@@ -18,6 +18,8 @@ namespace {
 constexpr std::uint8_t DEFAULT_RADIUS = 32;
 constexpr std::uint8_t DEFAULT_VOLUME = 128;
 constexpr std::uint8_t DEFAULT_PITCH = 64;
+/// The SoundPitch that plays a clip at its own rate: spec SS 4.3 divides by it.
+constexpr float UNIT_PITCH = 64.0f;
 
 /// The sound properties one list holds, each null where it holds none.
 struct Sound {
@@ -75,12 +77,14 @@ EmitterScan ambientEmitters(const ubundle::Placements& placements, const uaudio:
             continue;
         }
         if (sound.radius == nullptr || sound.volume == nullptr || sound.pitch == nullptr) ++scan.guessed;
+        // SS 4.3's radius is RADIUS_UNITS steps of SoundRadius + 1, so a
+        // SoundRadius of 0 still carries one step.
         scan.emitters.push_back(
             {.position = sound.location ? *sound.location : std::array<float, 3>{},
              .clip = clip,
              .radius = RADIUS_UNITS * (static_cast<float>(sound.radius ? *sound.radius : DEFAULT_RADIUS) + 1.0f),
              .volume = static_cast<float>(volume) / 255.0f,
-             .pitch = static_cast<float>(sound.pitch ? *sound.pitch : DEFAULT_PITCH) / 64.0f});
+             .pitch = static_cast<float>(sound.pitch ? *sound.pitch : DEFAULT_PITCH) / UNIT_PITCH});
     }
     return scan;
 }

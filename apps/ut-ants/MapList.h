@@ -60,8 +60,9 @@ struct BakeAnswer {
 };
 
 /// ut-bake's top-level `verdict`, `path`, `bakerVersion` and `error`
-/// (docs/specs/UTA-0011-map-baker.md SS 4.8). A run that wrote no JSON or an
-/// unexpected verdict is a failure that names the exit code.
+/// (docs/specs/UTA-0011-map-baker.md SS 4.8). A run that wrote no JSON, or
+/// said written or cached with no bundle, is a failure that names the exit
+/// code; an unknown verdict is a failure that names the verdict.
 [[nodiscard]] BakeAnswer readBakeAnswer(std::string_view output, int exitCode);
 
 /// Where the launcher keeps what it writes.
