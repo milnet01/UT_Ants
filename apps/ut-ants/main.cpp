@@ -2,9 +2,9 @@
 //
 // Checks the install by running ut-bake (docs/design.md rule 16), opens one
 // baked map, and flies a camera through it -- or, given no map, opens the map
-// launcher (UTA-0170, Launcher.cpp). Everything that needs no window is in
-// the files apps/ut-ants/CMakeLists.txt compiles into the unit tests too. This
-// file and Launcher.cpp are the SDL half, run by hand: no CI leg has a
+// launcher (UTA-0170, Launcher.cpp). The files that need no window are the
+// ones tests/CMakeLists.txt compiles into the unit tests too. This file,
+// Audio.cpp and Launcher.cpp are the SDL half, run by hand: no CI leg has a
 // display (docs/specs/UTA-0014-vulkan-draw-path.md SS 4.12).
 
 #include "BuildCommit.h" // generated -- UTA-0200

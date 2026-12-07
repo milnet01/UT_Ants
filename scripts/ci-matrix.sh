@@ -82,7 +82,14 @@ banner() {
         '################################################################'
 }
 
-for tool in gcc-14 g++-14 clang-19 clang++-19; do
+# Each Linux leg's compilers, read from the run_leg lines below, so a version
+# is written once.
+leg_tools=$(sed -nE 's/^run_leg .*CC=([^ ]+) CXX=([^ ]+).*/\1 \2/p' "$0")
+if [[ -z $leg_tools ]]; then
+    printf 'ci-matrix: read no CC= CXX= pair from the run_leg lines in %s.\n' "$0" >&2
+    exit 2
+fi
+for tool in $leg_tools; do
     if ! command -v "$tool" >/dev/null; then
         printf 'ci-matrix: %s is not installed, so its leg cannot run.\n' "$tool" >&2
         printf '  Install gcc14-c++ and clang19, or run scripts/ci.sh for one leg.\n' >&2
@@ -196,8 +203,10 @@ fi
 # three Linux trees fill 0.2 GB, so 2G keeps many pushes' changed files.
 # Beside the shared cache by default: a UT_Ants folder there where the
 # machine keeps one cache per project, else <shared>-uta-gate. A cache
-# directory reads ITS OWN ccache.conf, so the settings CMakeLists.txt asks
-# for are passed here.
+# directory reads ITS OWN ccache.conf, so the two settings CMakeLists.txt
+# asks for are passed here. The sloppiness is the shared cache's own: SDL3 and
+# Jolt build precompiled headers, which ccache caches only with pch_defines and
+# time_macros set.
 if command -v ccache >/dev/null; then
     shared_cache=$(ccache -k cache_dir)
     if [[ -d $(dirname "$shared_cache")/UT_Ants ]]; then

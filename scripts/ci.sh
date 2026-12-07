@@ -12,8 +12,9 @@
 #
 # WHY --docs EXISTS. Skipping outright is how a prose typo reaches a repository
 # whose own suite forbids it; rebuilding and re-testing for a typo is how a
-# person learns to reach for --no-verify. So --docs omits the compiler legs and
-# NOTHING ELSE: every check that does not need a compiler runs in both modes.
+# person learns to reach for --no-verify. So --docs omits the compiler legs,
+# and the bundle-origin check that needs their ut-origin, and NOTHING ELSE:
+# every check that does not need a compiler runs in both modes.
 # Both gates pick the mode from one list, scripts/docs-only.sh -- the local
 # hook as ants.gate.docsCommand, ci.yml over the push's range (UTA-0236) -- and
 # GitHub runs the full gate whenever that range is unknown. A mode cheaper than
@@ -281,17 +282,6 @@ fi
 # are the only ones below the exit above.
 
 step "configure ($GENERATOR, $CONFIG)"
-# Name the compiler. This script IS the pipeline -- GitHub calls this same
-# file -- but GitHub calls it once PER COMPILER, and a developer's machine
-# runs it once with whatever CXX resolves to. So the STEPS never drift, and
-# the MATRIX does: a local green covers one leg of three, and saying which
-# one is the difference between that being understood and being missed.
-#
-# To run another leg locally, set CC and CXX the way the workflow does:
-#   CC=clang-19 CXX=clang++-19 ./scripts/ci.sh
-# Named after the configure, from the cache: an unset CXX says nothing about
-# which compiler CMake then found.
-
 # UTA_CI_DEPS_DIR: a directory of the fetched libraries' sources, kept between
 # GitHub runs so each configure does not clone them again (about 12 s of a
 # 29 s fresh configure, measured 2026-09-28). ci.yml keys it on the files
@@ -325,6 +315,16 @@ esac
 configure=(-S . -B "$BUILD_DIR" -G "$GENERATOR" "${deps_args[@]}")
 $multi_config || configure+=(-DCMAKE_BUILD_TYPE="$CONFIG")
 cmake "${configure[@]}"
+# Name the compiler. This script IS the pipeline -- GitHub calls this same
+# file -- but GitHub calls it once PER COMPILER, and a developer's machine
+# runs it once with whatever CXX resolves to. So the STEPS never drift, and
+# the MATRIX does: a local green covers one leg of three, and saying which
+# one is the difference between that being understood and being missed.
+#
+# To run another leg locally, set CC and CXX the way the workflow does:
+#   CC=clang-19 CXX=clang++-19 ./scripts/ci.sh
+# Named after the configure, from the cache: an unset CXX says nothing about
+# which compiler CMake then found.
 compiler=$(sed -n 's/^CMAKE_CXX_COMPILER:[A-Z]*=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null)
 compiler=${compiler:-${CXX:-the generator\'s own}} # a Visual Studio generator caches none
 printf '   compiler: %s\n' "$compiler"
