@@ -134,8 +134,7 @@ struct Camera {
 /// UTA-0333's copy of the tiles into the haze's atlas; Depth is UTA-0260's
 /// pre-pass; Grass UTA-0293's blades; Flames UTA-0263's flames, UTA-0215's
 /// water specks, UTA-0321's coronas and UTA-0019's stand-in shapes; Post the
-/// output stage, upscaling included. Only the blit out is in none. UTA-0352 split the old "scene" step into Depth, Opaque,
-/// Translucent and Flames.
+/// output stage, upscaling included. Only the blit out is in none.
 enum class GpuPass : std::uint8_t {
     Fires, Shadows, Clusters, Fog, Depth, Opaque, Grass, Translucent, Flames, Bloom, Post
 };

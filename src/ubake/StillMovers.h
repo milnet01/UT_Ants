@@ -2,7 +2,7 @@
 // baked over -- docs/specs/UTA-0439-still-movers.md SS 4.3.
 //
 // The renderer places movers with exact sine and cosine (UTA-0119 SS 3
-// decision 7); the bake uses LightModel.h's, so its bytes are the same on
+// decision 7); the bake uses core/Angles.h's, so its bytes are the same on
 // every compiler (UTA-0011 INV-5).
 
 #pragma once

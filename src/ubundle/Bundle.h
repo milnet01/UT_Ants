@@ -783,8 +783,8 @@ struct Bundle {
 /// already draws, so it needs no lamp code of its own, and empties LAMP and
 /// LPRB's added and switched cubes. With `on`, each adding record's light joins
 /// LITE at LITE's size plus its index -- the index its SMSK pairs name -- its
-/// flames join FLAM tied to it, its shape joins MOVR as a mover standing still
-/// where it was baked, and the added cubes join the probes'; the restoring
+/// flames join FLAM tied to it, its shape joins MOVR where it was baked, as a
+/// mover that never moves but is not charted (its still byte stays 0), and the added cubes join the probes'; the restoring
 /// records go with their pairs. Without, the adding records go with their
 /// pairs, and each restoring light joins LITE in order, its pairs renamed to
 /// its new index; the probes are kept. With `on` and a restoring record, the
@@ -810,8 +810,9 @@ void applyAddedLamps(Bundle& bundle, bool on);
 /// what its SMSK pairs name. LPRB's `sunSeen` stays for the renderer.
 void applySun(Bundle& bundle);
 
-/// UTA-0341 SS 4.6: appends PROP to MOVR as one shape standing still at the
-/// origin, as applyAddedLamps appends a lamp's, and empties PROP; a bundle
+/// UTA-0341 SS 4.6: appends PROP to MOVR as one shape at the origin, a mover
+/// that never moves but is not charted (its still byte stays 0), as
+/// applyAddedLamps appends a lamp's, and empties PROP; a bundle
 /// with no PROP is untouched. The result is for drawing only.
 void applyProps(Bundle& bundle);
 

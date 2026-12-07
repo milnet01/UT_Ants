@@ -117,10 +117,13 @@ field). With it set, a lit surface writes to `outEmission`, in place of its
 emission:
 
 ```glsl
-outEmission = vec4(luma(pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER))),
-                   luma(indirect * (open * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER))),
+outEmission = vec4(dot(directAsShown(direct), LUMA),
+                   dot(indirectAsShown(indirect, open), LUMA),
                    0.0, 1.0);
 ```
+
+`directAsShown` and `indirectAsShown` are `light.glsl`'s; `LUMA` is
+`luma.glsl`'s.
 
 These are the two summands `colour` multiplies by reflectance. Any other
 surface writes zero terms. Bloom strength is 0 while `lightTerms` is set, so

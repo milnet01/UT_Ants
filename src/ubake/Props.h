@@ -11,7 +11,7 @@
 // the frame in the world, wearing the materials made.
 //
 // THE SAME BYTES ON EVERY COMPILER: placement in double, through
-// LightModel.h's portable sine.
+// core/Angles.h's portable sine.
 
 #pragma once
 

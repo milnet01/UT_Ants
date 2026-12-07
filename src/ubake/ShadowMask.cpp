@@ -103,9 +103,8 @@ Vec3 litFrom(const Site& site, const Vec3& o) noexcept {
 /// weighed by UT99's falloff from it. The first sits (`sample` + 0.5) /
 /// SAMPLES_PER_TEXEL of a step in, `sample` being the texel's sample number,
 /// so the samples of a texel stagger across one step
-/// (UTA-0381). Looking at the nearest point alone, that point slid along
-/// the strip as `o` moved, and a straight edge cast a curved shadow. Where
-/// no point reaches `o`, the nearest point decides.
+/// (UTA-0381); sampling the whole strip keeps a straight edge's shadow
+/// straight. Where no point reaches `o`, the nearest point decides.
 double seenShare(const Site& site, const Vec3& o, int sample, const SurfaceRays& rays,
                  const SurfaceRays::Hole& hole) {
     const Vec3 nearest = litFrom(site, o);

@@ -14,7 +14,8 @@
 // Where it lives is the caller's: ut-bake's --texture-cache, off unless given
 // (user, 2026-09-29). Measured that day, six random Monster Hunt maps shared 11
 // of 491 materials while baking one map again took half the time, so it pays
-// on a repeat bake rather than a new map. 4 GB cap, oldest-used removed first.
+// on a repeat bake rather than a new map. TEXTURE_CACHE_CAP_BYTES caps it,
+// oldest-used removed first.
 
 #pragma once
 

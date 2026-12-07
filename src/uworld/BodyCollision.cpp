@@ -74,6 +74,9 @@ Vec3 cross(const Vec3& a, const Vec3& b) {
 /// The sine and cosine are core/Angles.h's, never the platform's: a mover
 /// turning is simulation (UTA-0017 SS 4.6). The renderer's twin is urender's
 /// Placement.cpp rotationOf; uworld may not link urender (rule 4).
+/// core::rotated (core/Angles.h) applies the same rotation to a point rather
+/// than building the matrix, so its sums run in another order and its bits
+/// may differ from a point multiplied by this matrix.
 using Matrix = std::array<std::array<double, 3>, 3>;
 
 Matrix rotationOf(const std::array<std::int32_t, 3>& rotation) {

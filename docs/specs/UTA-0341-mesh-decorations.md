@@ -84,7 +84,8 @@ An actor failing item 4 is skipped and named in the bake report's
 
 A new reader, `upkg::readLodMesh` (`src/upkg/Mesh.h`), reads a `LodMesh`
 export, or a `Mesh` (UTA-0450, below). It refuses any other class with a
-named reason, and refuses an export it does not consume to the last byte.
+named reason, an export with no serialised data ("export has no serialised
+data"), and an export it does not consume to the last byte.
 
 The layout, after the export's property list:
 
