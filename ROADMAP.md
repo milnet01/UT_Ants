@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=660 -->
+<!-- ants-roadmap-id-high-water: UTA=661 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25901,6 +25901,20 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   **Layman:** The test run uses at most four processor cores at once, so the computer stays usable and other projects keep enough memory.
   Kind: fix.
   Source: user-request-2026-12-07.
+
+- 📋 [UTA-0661] **ubake: settle whether a surface's class or its look decides that it carries its own look.**
+  Found closing RR-020 (UTA-0612, review-readability 2026-12-03): four
+  copies of the "carries its own look" test disagree. Tile scores
+  exclude a liquid or fire class; the green map excludes a liquid look
+  and a fire class; the pane flag excludes a liquid or fire look;
+  hasOwnLook in src/ubake/Grass.cpp is a fourth copy. They differ only
+  when a liquid or fire class has no readable look (liquidSkipped /
+  fireSkipped). Decide which rule is meant, then share one test; the
+  change alters bundles for such surfaces, so re-bake and say which.
+  **Layman:** The map baker decides in four places whether water or fire draws itself, and the four places use slightly different rules.
+  Kind: investigate.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
