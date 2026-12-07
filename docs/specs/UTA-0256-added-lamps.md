@@ -188,7 +188,7 @@ write order.
 
 ### 4.5 ArcaneTemple's lamps — `recipes/`
 
-`recipes/DM-ArcaneTemple.recipe` ships with the lamps views 3 to 6 need,
+`recipes/dm-arcanetemple.recipe` ships with the lamps views 3 to 6 need,
 each copying a torch the map already has. Where each goes is chosen by hand,
 by § 3's rule, and checked by § 7's measurement.
 

@@ -335,7 +335,7 @@ disagreement it exists to catch.
   assertion on a transcendental would lock in a value that is not
   actually guaranteed and would red the Windows leg the day one is
   exercised. **How that half of the contract would be covered instead**
-  (not built here): a lint over `src/usim` and `src/ubake` refusing a
+  (not built here): a lint over `src/uworld`, `src/ugame` and `src/ubake` refusing a
   direct call to `std::sin`/`std::cos`/`std::exp`/`std::pow`/… (a
   grep-based check or a clang-tidy rule banning those symbols outside a
   single project-owned polynomial/table-based implementation) — a

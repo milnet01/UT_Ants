@@ -79,8 +79,9 @@ ones most worth it.
 4. **Probes are seeded from the surfaces, not from the level's box**, so a box
    that is mostly sky costs nothing (§ 2 item 6). Sky surfaces seed nothing.
 5. **Empty space is the level's collision tree**, UTA-0111 § 4.5's rule.
-   `isEmpty` already implements it in `tools/ut-paths/Trace.cpp`, so that file
-   moves into `ubake` rather than being written twice (§ 4.10).
+   `isEmpty` already implemented it in `tools/ut-paths/Trace.cpp`, so that code
+   moved into `ubake` rather than being written twice (§ 4.10). It now lives
+   in `src/uworld/CollisionQuery.cpp`.
 6. **Rays meet the surfaces the renderer draws — `GEOM` — not the collision
    tree.** `GEOM` names each surface's material, which gives bounced light its
    colour. It is also what UTA-0014's shadow maps will be drawn from.
@@ -679,7 +680,7 @@ The format becomes `32`, and `BAKER_REVISION` `67`.
   depends on a job.
 - **INV-11** — The moved emptiness code behaves as it did in place.
   *Test:* `tests/unit/PathTraceTest.cpp`, unchanged, against
-  `src/ubake/CollisionQuery.cpp`.
+  `src/uworld/CollisionQuery.cpp`, where UTA-0158 moved it.
   *Breaks when:* the move changes a line of behaviour.
 - **INV-12** — § 4.6 step 2's reach. `probeReachOf` spans exactly the
   navigation points' Locations, each resolved actor-first then class default,
@@ -869,7 +870,7 @@ the matching `COLL` tree from `PathFixture.h`'s `worldOf`, one region per box.
 - `docs/specs/UTA-0110-lights-and-placements.md` — § 9's line on turning light
   numbers into colour points at § 4.3 here as the model UTA-0014 draws with.
 - `docs/specs/UTA-0121-bot-path-seeds.md` — § 4.4 names
-  `src/ubake/CollisionQuery.cpp` as where `isEmpty` and `trace` now live.
+  `src/uworld/CollisionQuery.h` as where `isEmpty` and `trace` now live.
   Recorded when built.
 - `CHANGELOG.md` — an `### Added` entry, and a `### Changed` entry for format
   version `8`.
