@@ -18,7 +18,7 @@ TEST_CASE("UTA-0056 INV-10: speech stays clear over the flak cannon at default s
     WARN("speech margin " << f.speechMarginDb << " dB; limiter " << f.limiterReductionDb << " dB; impact voices "
                           << f.mostImpactVoices << "; mix " << f.mixSeconds * 1000 << " ms for "
                           << f.soundSeconds << " s");
-    CHECK(f.speechMarginDb >= 6.0);
-    CHECK(f.limiterReductionDb <= 6.0);
-    CHECK(f.mostImpactVoices <= 4);
+    CHECK(f.speechMarginDb >= uta::tools::mix::MIN_SPEECH_MARGIN_DB);
+    CHECK(f.limiterReductionDb <= uta::tools::mix::MAX_LIMITER_REDUCTION_DB);
+    CHECK(f.mostImpactVoices <= uta::tools::mix::MAX_IMPACT_VOICES);
 }

@@ -195,7 +195,7 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
     constexpr std::uint32_t BLOCK = 8;
     constexpr std::uint32_t KEEP = 48; // of BLOCK * BLOCK pixels, lit in both
     struct Block {
-        double refDirect = 0, refBounce = 0, refLater = 0, refSky = 0, renDirect = 0, renIndirect = 0;
+        double refDirect = 0, refFirst = 0, refLater = 0, refSky = 0, renDirect = 0, renIndirect = 0;
     };
     std::vector<Block> kept;
     for (std::uint32_t by = 0; by + BLOCK <= height; by += BLOCK)
@@ -210,7 +210,7 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
                     if (r[LIT] <= 0 || t[0] + t[1] <= 0) continue;
                     ++lit;
                     sum.refDirect += r[DIRECT];
-                    sum.refBounce += r[FIRST];
+                    sum.refFirst += r[FIRST];
                     sum.refLater += r[LATER];
                     sum.refSky += r[SKY];
                     sum.renDirect += t[0];
@@ -218,7 +218,7 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
                 }
             if (lit < KEEP) continue;
             const double n = lit;
-            kept.push_back({sum.refDirect / n, sum.refBounce / n, sum.refLater / n, sum.refSky / n,
+            kept.push_back({sum.refDirect / n, sum.refFirst / n, sum.refLater / n, sum.refSky / n,
                             sum.renDirect / n, sum.renIndirect / n});
         }
 
@@ -229,7 +229,7 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
     std::size_t stopsCount = 0;
     double totalGap = 0, directGap = 0, indirectGap = 0, sky = 0, later = 0;
     for (const Block& b : kept) {
-        const double ref = b.refDirect + b.refBounce + b.refLater + b.refSky;
+        const double ref = b.refDirect + b.refFirst + b.refLater + b.refSky;
         const double ren = b.renDirect + b.renIndirect;
         score.reference += ref;
         score.renderer += ren;
@@ -237,7 +237,7 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
         directGap += std::abs(b.renDirect - b.refDirect);
         // The renderer's probes hold every bounce, sky light included (UTA-0112
         // SS 4.7 step 7 and SS 4.12); later bounces also have their own column.
-        indirectGap += std::abs(b.renIndirect - (b.refBounce + b.refSky + b.refLater));
+        indirectGap += std::abs(b.renIndirect - (b.refFirst + b.refSky + b.refLater));
         sky += b.refSky;
         later += b.refLater;
         if (ref > 0 && ren > 0) {

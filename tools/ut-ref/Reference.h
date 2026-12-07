@@ -84,7 +84,7 @@ struct Score {
     double renderer = 0;     ///< the renderer's
     double total = 0;        ///< mean absolute block gap, over `reference`
     double direct = 0;       ///< the direct term's gap
-    double indirect = 0;     ///< the indirect term's against first bounce and sky
+    double indirect = 0;     ///< the indirect term's against every bounce and the sky
     double sky = 0;          ///< the sky's share of `reference`
     double later = 0;        ///< later bounces' share of `reference`
     double stops = 0;        ///< mean absolute log2 ratio, on blocks both light

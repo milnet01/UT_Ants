@@ -116,14 +116,15 @@ int main(int argc, char** argv) {
         std::cerr << "ut-mix: " << out << ": " << uta::sanitised(written.error().message()) << "\n";
         return 1;
     }
-    const uta::tools::mix::Figures& f = rendered->figures;
+    namespace mix = uta::tools::mix;
+    const mix::Figures& f = rendered->figures;
     std::cout << "wrote " << out << "\n"
-              << "speech margin:     " << f.speechMarginDb << " dB (target >= 6: "
-              << verdict(f.speechMarginDb >= 6) << ")\n"
-              << "limiter reduction: " << f.limiterReductionDb << " dB (target <= 6: "
-              << verdict(f.limiterReductionDb <= 6) << ")\n"
-              << "most impact voices: " << f.mostImpactVoices << " (target <= 4: " << verdict(f.mostImpactVoices <= 4)
-              << ")\n"
+              << "speech margin:     " << f.speechMarginDb << " dB (target >= " << mix::MIN_SPEECH_MARGIN_DB << ": "
+              << verdict(f.speechMarginDb >= mix::MIN_SPEECH_MARGIN_DB) << ")\n"
+              << "limiter reduction: " << f.limiterReductionDb << " dB (target <= " << mix::MAX_LIMITER_REDUCTION_DB
+              << ": " << verdict(f.limiterReductionDb <= mix::MAX_LIMITER_REDUCTION_DB) << ")\n"
+              << "most impact voices: " << f.mostImpactVoices << " (target <= " << mix::MAX_IMPACT_VOICES << ": "
+              << verdict(f.mostImpactVoices <= mix::MAX_IMPACT_VOICES) << ")\n"
               << "mix time:          " << f.mixSeconds * 1000 << " ms for " << f.soundSeconds << " s of sound\n";
     return 0;
 }

@@ -133,6 +133,7 @@ int trace(std::vector<std::string_view> args) {
     for (const ubundle::Light& light : *bundle->lights)
         if (light.effect == ubundle::SUN_EFFECT) lights.push_back(light);
     const ref::Reference reference(*bundle->geometry, std::move(lights), sky, *materials, bundle->paintedSky);
+    // Two cores stay free so the machine stays usable during a long trace.
     // hardware_concurrency is 0 where it cannot tell; unsigned, so subtracting
     // first would wrap to billions of threads (UTA-0372).
     const unsigned cores = std::thread::hardware_concurrency();
