@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 
 namespace uta::ubake {
 namespace {
@@ -32,22 +33,17 @@ Vec cross(const Vec& a, const Vec& b) {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
 
-/// Node `node`'s corners, or none where an index leaves its table.
-std::vector<Vec> cornersOf(const upkg::Model& model, const upkg::BspNode& node) {
-    const std::size_t count = node.numVertices;
-    if (count < 3 || node.iVertPool < 0 || static_cast<std::uint64_t>(node.iVertPool) + count > model.verts.size())
-        return {};
-    std::vector<Vec> corners;
-    for (std::size_t k = 0; k < count; ++k) {
-        const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-        if (!within(point, model.points.size())) return {};
-        const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
-        // A point that is not finite makes the plane cut NaN, and hullOn's
-        // sort is undefined on NaN (UTA-0531).
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return {};
-        corners.push_back({p.x, p.y, p.z});
-    }
-    return corners;
+/// Node `node`'s corners, or none where it has fewer than three, an index
+/// leaves its table, or a point is not finite.
+std::vector<Vec> finiteCornersOf(const upkg::Model& model, const upkg::BspNode& node) {
+    if (node.numVertices < 3) return {};
+    auto corners = cornersOf(model, node);
+    if (!corners.has_value()) return {};
+    // A point that is not finite makes the plane cut NaN, and hullOn's sort
+    // is undefined on NaN (UTA-0531).
+    for (const Vec& p : *corners)
+        if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) return {};
+    return std::move(*corners);
 }
 
 /// The convex hull of `points` on the plane with unit normal `normal`, in
@@ -139,7 +135,7 @@ Result<Hiding> hideBrushes(const upkg::Package& map, const upkg::Model& model,
         for (const upkg::BspNode& each : model.nodes) {
             if (!within(each.iSurf, model.surfs.size()) || !own.contains(static_cast<std::uint32_t>(each.iSurf)))
                 continue;
-            const std::vector<Vec> corners = cornersOf(model, each);
+            const std::vector<Vec> corners = finiteCornersOf(model, each);
             for (std::size_t k = 0; k < corners.size(); ++k) {
                 const Vec& p = corners[k];
                 const Vec& q = corners[(k + 1) % corners.size()];

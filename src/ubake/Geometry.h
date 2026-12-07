@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <span>
 #include <string>
@@ -34,6 +35,30 @@ namespace uta::ubake {
 [[nodiscard]] constexpr bool within(std::int64_t index, std::size_t size) noexcept {
     return index >= 0 && static_cast<std::uint64_t>(index) < size;
 }
+
+/// Where a node's corners stop reading: the first index of it that leaves
+/// its table.
+struct CornerFault {
+    enum class Table : std::uint8_t {
+        Verts,  ///< its `iVertPool` run of `numVertices` entries leaves `verts`
+        Points, ///< an entry's `pVertex` leaves `points`
+    };
+    Table table = Table::Verts;
+    std::int64_t index = 0; ///< the `iVertPool` or `pVertex` named
+};
+
+/// Node `node`'s corners as indices into `points`, in its pool's order: the
+/// `pVertex` of each of its `numVertices` entries of `verts` from
+/// `iVertPool`. Every index is the file's own and unchecked by upkg (UTA-0069
+/// SS 3.2); the first that leaves its table is the fault. Whether a fault
+/// skips the node or refuses the bake is the caller's.
+[[nodiscard]] std::expected<std::vector<std::uint32_t>, CornerFault> cornerIndicesOf(const upkg::Model& model,
+                                                                                      const upkg::BspNode& node);
+
+/// cornerIndicesOf's corners as the points they name. Neither checks how
+/// many there are, nor whether a point is finite.
+[[nodiscard]] std::expected<std::vector<std::array<double, 3>>, CornerFault> cornersOf(const upkg::Model& model,
+                                                                                       const upkg::BspNode& node);
 
 /// What sliceSway did to a map's moving surfaces -- UTA-0055 SS 4.2.
 struct SwayReport {

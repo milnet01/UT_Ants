@@ -117,19 +117,15 @@ Result<ubundle::CollisionTree> buildCollision(const upkg::Model& model) {
                 return refuse(n, "names iSurf " + std::to_string(node.iSurf) + ", past its "
                                      + std::to_string(model.surfs.size()) + " surfs");
             out.polyFlags = model.surfs[static_cast<std::size_t>(node.iSurf)].polyFlags;
-            if (node.iVertPool < 0
-                || static_cast<std::uint64_t>(node.iVertPool) + node.numVertices > model.verts.size())
+            const auto corners = cornerIndicesOf(model, node);
+            if (!corners.has_value() && corners.error().table == CornerFault::Table::Verts)
                 return refuse(n, "names vertex pool " + std::to_string(node.iVertPool) + ", whose "
                                      + std::to_string(node.numVertices) + " vertices run past its "
                                      + std::to_string(model.verts.size()) + " verts");
-            for (std::size_t k = 0; k < node.numVertices; ++k) {
-                const std::int32_t point =
-                    model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-                if (!within(point, model.points.size()))
-                    return refuse(n, "names pVertex " + std::to_string(point) + ", past its "
-                                         + std::to_string(model.points.size()) + " points");
-                tree.outline.push_back(static_cast<std::uint32_t>(point));
-            }
+            if (!corners.has_value())
+                return refuse(n, "names pVertex " + std::to_string(corners.error().index) + ", past its "
+                                     + std::to_string(model.points.size()) + " points");
+            tree.outline.insert(tree.outline.end(), corners->begin(), corners->end());
             out.outlineCount = node.numVertices;
         }
         tree.nodes.push_back(out);

@@ -41,6 +41,12 @@ Vec cross(const Vec& a, const Vec& b) {
 /// Vertices and indices are counted by a u32 -- SS 4.3.
 constexpr std::uint64_t COUNT_LIMIT = std::uint64_t{1} << 32;
 
+/// SS 4.3 step 3a: the share of a node's area invisible zone portals must
+/// cover to hide it. UTA-0310 measured the rule in the original on fully
+/// covered sheets; the 1% short of whole is the spec's margin, not a
+/// measurement.
+constexpr double PORTAL_COVER_SHARE = 0.99;
+
 std::unexpected<Error> refuse(std::size_t node, std::string_view what, std::int64_t value,
                               std::size_t size, std::string_view table) {
     return fail(ErrorCode::MalformedData,
@@ -49,21 +55,13 @@ std::unexpected<Error> refuse(std::size_t node, std::string_view what, std::int6
                     + std::string(table));
 }
 
-/// A node's polygon, or none where an index it needs leaves its table -- that
-/// node is left to buildGeometry's loop, which refuses it.
+/// A node's polygon, or none where it has fewer than three corners or an
+/// index it needs leaves its table -- that node is left to buildGeometry's
+/// loop, which refuses it.
 std::vector<Vec> polygonOf(const upkg::Model& model, const upkg::BspNode& node) {
-    const std::size_t count = node.numVertices;
-    if (count < 3 || node.iVertPool < 0
-        || static_cast<std::uint64_t>(node.iVertPool) + count > model.verts.size())
-        return {};
-    std::vector<Vec> points;
-    points.reserve(count);
-    for (std::size_t k = 0; k < count; ++k) {
-        const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-        if (!within(point, model.points.size())) return {};
-        points.push_back(toDouble(model.points[static_cast<std::size_t>(point)]));
-    }
-    return points;
+    if (node.numVertices < 3) return {};
+    auto points = cornersOf(model, node);
+    return points.has_value() ? std::move(*points) : std::vector<Vec>{};
 }
 
 using Flat = std::vector<std::array<double, 2>>;
@@ -133,6 +131,31 @@ double uncoveredArea(const Flat& subject, std::vector<Flat> covers) {
 }
 
 } // namespace
+
+std::expected<std::vector<std::uint32_t>, CornerFault> cornerIndicesOf(const upkg::Model& model,
+                                                                       const upkg::BspNode& node) {
+    const std::size_t count = node.numVertices;
+    if (node.iVertPool < 0 || static_cast<std::uint64_t>(node.iVertPool) + count > model.verts.size())
+        return std::unexpected(CornerFault{CornerFault::Table::Verts, node.iVertPool});
+    std::vector<std::uint32_t> corners;
+    corners.reserve(count);
+    for (std::size_t k = 0; k < count; ++k) {
+        const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
+        if (!within(point, model.points.size())) return std::unexpected(CornerFault{CornerFault::Table::Points, point});
+        corners.push_back(static_cast<std::uint32_t>(point));
+    }
+    return corners;
+}
+
+std::expected<std::vector<std::array<double, 3>>, CornerFault> cornersOf(const upkg::Model& model,
+                                                                         const upkg::BspNode& node) {
+    const auto indices = cornerIndicesOf(model, node);
+    if (!indices.has_value()) return std::unexpected(indices.error());
+    std::vector<Vec> points;
+    points.reserve(indices->size());
+    for (const std::uint32_t index : *indices) points.push_back(toDouble(model.points[index]));
+    return points;
+}
 
 std::vector<bool> hiddenBehindPortals(const upkg::Model& model) {
     const std::size_t count = model.nodes.size();
@@ -206,7 +229,7 @@ std::vector<bool> hiddenBehindPortals(const upkg::Model& model) {
         // UTA-0364: the area covered once, however many portals overlap on it.
         const double covered = own - uncoveredArea(flat, std::move(covers));
         // NaN compares false, so a node with a non-finite point is drawn and refused.
-        if (own > 0 && covered >= 0.99 * own) hidden[n] = true;
+        if (own > 0 && covered >= PORTAL_COVER_SHARE * own) hidden[n] = true;
     }
     return hidden;
 }
@@ -434,18 +457,14 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
         // 4. Its polygon; draw checks its points' bound (4b) and its
         // surface's point and vectors (4c). Every index is the file's own and
         // unchecked by upkg (UTA-0069 SS 3.2).
-        if (node.iVertPool < 0
-            || static_cast<std::uint64_t>(node.iVertPool) + count > model.verts.size())
-            return refuse(n, "vertex pool", node.iVertPool, model.verts.size(), "verts");
-        std::vector<Vec> points;
-        points.reserve(count);
-        for (std::size_t k = 0; k < count; ++k) {
-            const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-            if (!within(point, model.points.size()))
-                return refuse(n, "pVertex", point, model.points.size(), "points");
-            points.push_back(toDouble(model.points[static_cast<std::size_t>(point)]));
+        auto points = cornersOf(model, node);
+        if (!points.has_value()) {
+            const CornerFault fault = points.error();
+            return fault.table == CornerFault::Table::Verts
+                       ? refuse(n, "vertex pool", fault.index, model.verts.size(), "verts")
+                       : refuse(n, "pVertex", fault.index, model.points.size(), "points");
         }
-        UTA_CHECK(drawing.draw(n, std::move(points)));
+        UTA_CHECK(drawing.draw(n, std::move(*points)));
     }
     // UTA-0109 SS 4.6: a recipe's covers, each drawn as its node's surface.
     // Hide.cpp gives only nodes it checked; another caller may not.
@@ -471,14 +490,14 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
                            .clothStill = slicing.clothStill,
                            .vertices = slicing.vertices,
                            .clothVertices = slicing.clothVertices};
-    for (Drawn& node : drawn) {
-        if (node.sway == SIZE_MAX || slicing.pieces[node.sway].empty()) continue;
-        totals.remove(node.corners.size()); // its pieces are drawn instead
-        const ubundle::SwayKind kind = swaying[node.sway].kind;
-        for (const SwayPiece& piece : slicing.pieces[node.sway]) {
-            std::vector<ubundle::GeometryVertex>& fan = node.pieces.emplace_back();
+    for (Drawn& polygon : drawn) {
+        if (polygon.sway == SIZE_MAX || slicing.pieces[polygon.sway].empty()) continue;
+        totals.remove(polygon.corners.size()); // its pieces are drawn instead
+        const ubundle::SwayKind kind = swaying[polygon.sway].kind;
+        for (const SwayPiece& piece : slicing.pieces[polygon.sway]) {
+            std::vector<ubundle::GeometryVertex>& fan = polygon.pieces.emplace_back();
             for (std::size_t k = 0; k < piece.points.size(); ++k) {
-                ubundle::GeometryVertex vertex = node.mapping.vertexAt(piece.points[k]);
+                ubundle::GeometryVertex vertex = polygon.mapping.vertexAt(piece.points[k]);
                 vertex.sway = kind;
                 vertex.swayWeight = piece.weights[k];
                 vertex.swayCell = piece.cell;
@@ -503,12 +522,13 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
     ubundle::Geometry geometry;
     geometry.vertices.reserve(static_cast<std::size_t>(totals.vertices));
     geometry.indices.reserve(static_cast<std::size_t>(totals.indices));
-    for (Drawn& node : drawn) {
-        if (geometry.batches.empty() || geometry.batches.back().material != node.material
-            || geometry.batches.back().polyFlags != node.polyFlags || geometry.batches.back().panRate != node.panRate)
-            geometry.batches.push_back(ubundle::GeometryBatch{node.material, node.polyFlags,
+    for (Drawn& polygon : drawn) {
+        if (geometry.batches.empty() || geometry.batches.back().material != polygon.material
+            || geometry.batches.back().polyFlags != polygon.polyFlags
+            || geometry.batches.back().panRate != polygon.panRate)
+            geometry.batches.push_back(ubundle::GeometryBatch{polygon.material, polygon.polyFlags,
                                                               static_cast<std::uint32_t>(geometry.indices.size()),
-                                                              0, node.panRate});
+                                                              0, polygon.panRate});
 
         // 8. A fan from the first vertex; a swaying node's, one a piece.
         const auto fan = [&](const std::vector<ubundle::GeometryVertex>& corners) {
@@ -522,8 +542,8 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
             geometry.batches.back().indexCount += 3 * (count - 2);
             geometry.vertices.insert(geometry.vertices.end(), corners.begin(), corners.end());
         };
-        if (node.pieces.empty()) fan(node.corners);
-        for (const std::vector<ubundle::GeometryVertex>& piece : node.pieces) fan(piece);
+        if (polygon.pieces.empty()) fan(polygon.corners);
+        for (const std::vector<ubundle::GeometryVertex>& piece : polygon.pieces) fan(piece);
     }
     return geometry;
 }

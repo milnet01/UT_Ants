@@ -3,6 +3,7 @@
 
 #include "ubake/Props.h"
 
+#include "core/Angles.h"
 #include "core/Ascii.h"
 #include "ubake/Actors.h"
 #include "ubake/Geometry.h"
@@ -32,7 +33,8 @@ constexpr std::uint8_t STY_TRANSLUCENT = 4;
 constexpr std::uint8_t STY_MODULATED = 5;
 /// Actor.uc's MultiSkins has eight slots.
 constexpr std::int32_t MULTI_SKINS = 8;
-/// A wedge placeProp has not yet made a vertex for.
+/// A vertex slot not yet filled: a wedge placeProp has made no vertex for,
+/// or a part's vertex mergeGeometry has not yet copied.
 constexpr std::uint32_t NOT_MADE = 0xFFFFFFFFu;
 
 using Vec = std::array<double, 3>;
@@ -122,17 +124,6 @@ std::size_t frameOf(const upkg::LodMesh& mesh, const std::string& sequence, floa
         return frame >= 0 && frame < mesh.animFrames ? static_cast<std::size_t>(frame) : 0;
     }
     return 0;
-}
-
-/// UTA-0119 SS 4.5's Y * P * R applied to `v`: roll about X, then pitch about
-/// Y, then yaw about Z, as urender's rotationOf builds it.
-Vec rotated(const Vec& v, const std::array<std::int32_t, 3>& rotation) noexcept {
-    const double cp = cosineOf(rotation[0]), sp = sineOf(rotation[0]);
-    const double cy = cosineOf(rotation[1]), sy = sineOf(rotation[1]);
-    const double cr = cosineOf(rotation[2]), sr = sineOf(rotation[2]);
-    const Vec rolled = {v[0], cr * v[1] + sr * v[2], -sr * v[1] + cr * v[2]};
-    const Vec pitched = {cp * rolled[0] - sp * rolled[2], rolled[1], sp * rolled[0] + cp * rolled[2]};
-    return {cy * pitched[0] - sy * pitched[1], sy * pitched[0] + cy * pitched[1], pitched[2]};
 }
 
 Vec minus(const Vec& a, const Vec& b) noexcept { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
@@ -249,7 +240,7 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
         const Vec local = {(v[0] - static_cast<double>(mesh.origin.x)) * scale[0],
                            (v[1] - static_cast<double>(mesh.origin.y)) * scale[1],
                            (v[2] - static_cast<double>(mesh.origin.z)) * scale[2]};
-        const Vec turned = rotated(rotated(local, rotOrigin), prop.rotation);
+        const Vec turned = core::rotated(core::rotated(local, rotOrigin), prop.rotation);
         for (std::size_t k = 0; k < 3; ++k)
             world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
     }

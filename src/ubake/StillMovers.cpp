@@ -2,6 +2,7 @@
 
 #include "ubake/StillMovers.h"
 
+#include "core/Angles.h"
 #include "ubake/LightModel.h"
 
 #include <cmath>
@@ -11,13 +12,8 @@ namespace uta::ubake {
 
 Vec3 placed(const Vec3& location, const std::array<std::int32_t, 3>& rotation, const std::array<float, 3>& postScale,
             const Vec3& q) noexcept {
-    const double cp = cosineOf(rotation[0]), sp = sineOf(rotation[0]);
-    const double cy = cosineOf(rotation[1]), sy = sineOf(rotation[1]);
-    const double cr = cosineOf(rotation[2]), sr = sineOf(rotation[2]);
-    const Vec3 r{q.x, cr * q.y + sr * q.z, -sr * q.y + cr * q.z};   // roll, about X
-    const Vec3 p{cp * r.x - sp * r.z, r.y, sp * r.x + cp * r.z};    // pitch
-    const Vec3 y{cy * p.x - sy * p.y, sy * p.x + cy * p.y, p.z};    // yaw, about Z
-    return location + Vec3{postScale[0] * y.x, postScale[1] * y.y, postScale[2] * y.z};
+    const std::array<double, 3> y = core::rotated({q.x, q.y, q.z}, rotation);
+    return location + Vec3{postScale[0] * y[0], postScale[1] * y[1], postScale[2] * y[2]};
 }
 
 std::optional<ubundle::Geometry> chartedGeometry(const ubundle::Geometry& level,

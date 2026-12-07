@@ -55,28 +55,19 @@ std::map<std::uint32_t, std::vector<Vec>> cornersBySurface(const upkg::Model& mo
         if (node.numVertices < 3 || !within(node.iSurf, model.surfs.size())) continue;
         const auto surface = static_cast<std::uint32_t>(node.iSurf);
         if (!candidate[surface] || broken[surface]) continue;
-        const std::size_t count = node.numVertices;
-        bool ok = node.iVertPool >= 0 && static_cast<std::uint64_t>(node.iVertPool) + count <= model.verts.size();
-        std::vector<Vec> points;
-        for (std::size_t k = 0; ok && k < count; ++k) {
-            const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-            if (!within(point, model.points.size())) {
-                ok = false;
-                break;
-            }
-            const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
-            const Vec at{p.x, p.y, p.z};
-            for (const double part : at)
-                if (!(std::abs(part) <= MAX_COORDINATE)) ok = false;
-            points.push_back(at);
-        }
+        const auto points = cornersOf(model, node);
+        bool ok = points.has_value();
+        if (ok)
+            for (const Vec& at : *points)
+                for (const double part : at)
+                    if (!(std::abs(part) <= MAX_COORDINATE)) ok = false;
         if (!ok) {
             broken[surface] = true;
             corners.erase(surface);
             continue;
         }
         auto& all = corners[surface];
-        all.insert(all.end(), points.begin(), points.end());
+        all.insert(all.end(), points->begin(), points->end());
     }
     return corners;
 }

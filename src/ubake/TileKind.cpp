@@ -217,21 +217,14 @@ std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model&
         if ((surf.polyFlags & PF_INVISIBLE) != 0 || surf.texture.kind() == upkg::ObjectReferenceKind::Null) continue;
         // Nor one buildGeometry leaves out: hidden by portals (step 3a), or omitted.
         if (hidden[n] || std::ranges::binary_search(omitted, static_cast<std::uint32_t>(node.iSurf))) continue;
-        if (node.iVertPool < 0 || static_cast<std::size_t>(node.iVertPool) + node.numVertices > model.verts.size())
-            continue;
+        const auto corners = cornersOf(model, node);
+        if (!corners.has_value()) continue;
         if (!within(surf.pBase, model.points.size()) || !within(surf.vNormal, model.vectors.size())
             || !within(surf.vTextureU, model.vectors.size()) || !within(surf.vTextureV, model.vectors.size()))
             continue;
         const SurfaceMaterial* const made = materials(surf.texture, (surf.polyFlags & PF_MASKED) != 0);
         if (made == nullptr || !(made->uSize > 0) || !(made->vSize > 0)) continue;
-        std::vector<Vec> points;
-        bool inRange = true;
-        for (std::size_t k = 0; k < node.numVertices; ++k) {
-            const std::int32_t point = model.verts[static_cast<std::size_t>(node.iVertPool) + k].pVertex;
-            if (!within(point, model.points.size())) inRange = false;
-            else points.push_back(toDouble(model.points[static_cast<std::size_t>(point)]));
-        }
-        if (!inRange) continue;
+        const std::vector<Vec>& points = *corners;
         // buildGeometry's step 5: no area along its surface's normal draws nothing.
         const Vec along = toDouble(model.vectors[static_cast<std::size_t>(surf.vNormal)]);
         double facing = 0;

@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <numbers>
 
@@ -99,6 +100,20 @@ inline constexpr double RADIANS_PER_UNIT = std::numbers::pi / 32768.0;
     const double below = -past(low), above = past(high);
     const std::int32_t nearest = below <= above ? low : high;
     return nearest == -32768 ? 32768 : nearest;
+}
+
+/// UTA-0119 SS 4.5's Y * P * R applied to `v`, for a rotation of pitch, yaw
+/// and roll in UT units: roll about X, then pitch about Y, then yaw about Z, as
+/// urender's rotationOf builds it. Baked bytes hang on these operations in
+/// this order.
+[[nodiscard]] constexpr std::array<double, 3> rotated(const std::array<double, 3>& v,
+                                                      const std::array<std::int32_t, 3>& rotation) noexcept {
+    const double cp = cosineOf(rotation[0]), sp = sineOf(rotation[0]);
+    const double cy = cosineOf(rotation[1]), sy = sineOf(rotation[1]);
+    const double cr = cosineOf(rotation[2]), sr = sineOf(rotation[2]);
+    const std::array<double, 3> rolled = {v[0], cr * v[1] + sr * v[2], -sr * v[1] + cr * v[2]};
+    const std::array<double, 3> pitched = {cp * rolled[0] - sp * rolled[2], rolled[1], sp * rolled[0] + cp * rolled[2]};
+    return {cy * pitched[0] - sy * pitched[1], sy * pitched[0] + cy * pitched[1], pitched[2]};
 }
 
 } // namespace uta::core
