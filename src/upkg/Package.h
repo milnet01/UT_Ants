@@ -9,10 +9,12 @@
 // measured how large they get -- and the choice stays with the caller so that
 // memory-mapping one later is a caller's decision rather than a rewrite.
 //
-// Everything reachable from an opened Package is in range. Every name index
-// and every object reference is validated as its table is read, so a package
-// that opened cannot later hand out an out-of-range index (INV-6). That is
-// why validation is not deferred to the accessors.
+// Every name index and every object reference in the header's tables is
+// validated as its table is read, so those tables cannot later hand out an
+// out-of-range index (INV-6). That is why validation is not deferred to the
+// accessors. A reference read from an object's own data -- a property value,
+// or a field a Level, Model or LodMesh reader reads -- is NOT validated here;
+// its reader must check it against its table before using it.
 
 #pragma once
 
@@ -55,7 +57,8 @@ public:
     }
 
     /// Zero-based index into the relevant table. Meaningless when kind() is
-    /// Null. Total for any reference reachable from an opened Package.
+    /// Null. In range for any reference in an opened Package's import and
+    /// export tables; one read from object data is unchecked.
     [[nodiscard]] std::uint32_t index() const noexcept {
         // Negate through a wider type: raw_ can be INT32_MIN, whose magnitude
         // no std::int32_t holds.

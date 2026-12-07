@@ -2,8 +2,10 @@
 // its lamps, docs/specs/UTA-0256-added-lamps.md SS 4.1, its sun,
 // docs/specs/UTA-0338-baked-sun.md SS 4.1, and the map's lights it switches
 // off, UTA-0256 SS 4.6 (UTA-0308), and its painted sky opened,
-// docs/specs/UTA-0350-painted-skies.md SS 4.1, with its haze (UTA-0391), and
-// its hidden brushes, docs/specs/UTA-0109-map-geometry.md SS 4.6 (UTA-0396).
+// docs/specs/UTA-0350-painted-skies.md SS 4.1, with its haze (UTA-0391), its
+// hidden brushes, docs/specs/UTA-0109-map-geometry.md SS 4.6 (UTA-0396), its
+// colour grade (UTA-0053), and a material's replacement picture turned off,
+// docs/specs/UTA-0181-replacement-folder.md SS 4.6.
 
 #include "urecipe/Recipe.h"
 

@@ -2,7 +2,7 @@
 // adding an entry touches no logic.
 //
 // SEED ENTRIES ARE NOT EDITED BY HAND. INV-8's census in
-// tests/real/RealInstallTest.cpp re-derives them from SS 4.7's rules and prints
+// tests/real/RealMaterialsTest.cpp re-derives them from SS 4.7's rules and prints
 // every row missing here. A seed entry found wrong in play is REPLACED by a
 // Play entry at its fingerprint, never corrected in place.
 

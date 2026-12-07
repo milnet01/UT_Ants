@@ -8,12 +8,14 @@ namespace {
 
 /// A zone index, as the descent reads it, mapped to a room position.
 ///
-/// Three ways this yields NO_ROOM and each is its own rule. Zone 0 is the
+/// Four ways this yields NO_ROOM and each is its own rule. Zone 0 is the
 /// engine's null zone and is never a room (SS 4.2 measured no leaf naming it
 /// across the reference install). ZONE_REFUSED marks a leaf whose zone the
-/// build refused (SS 6). And a zone at or past the table's size is out of
+/// build refused (SS 6). A zone at or past the table's size is out of
 /// range -- which is what makes an EMPTY roomForZone safe, the case the two
-/// maps in SS 4.2's census with no zone table at all produce.
+/// maps in SS 4.2's census with no zone table at all produce. And an in-range
+/// zone no leaf names holds NO_ROOM in the table itself (SS 4.2); a descent
+/// reaches one through a node's own iZone.
 [[nodiscard]] std::uint32_t roomForZone(const RoomMap& map, std::uint8_t zone) {
     if (zone == 0 || zone == ZONE_REFUSED) return NO_ROOM;
     if (static_cast<std::size_t>(zone) >= map.roomForZone.size()) return NO_ROOM;

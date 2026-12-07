@@ -299,8 +299,10 @@ it is why this is a type rather than a bare `std::int32_t`: subtracting
 one at each call site is subtracting it in some of them.
 
 `Package::open` validates every reference in both tables against the
-table it names. `ObjectReference::index()` is therefore total for any
-reference reachable from an opened package.
+table it names. `ObjectReference::index()` is therefore in range for any
+reference in those tables. A reference read from an object's own data — a
+property value, or a field a Level, Model or LodMesh reader reads — is not
+validated by `open`; its reader must check it before using it.
 
 ### 4.7 The package, and an object's bytes
 

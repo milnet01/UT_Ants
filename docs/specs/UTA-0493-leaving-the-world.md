@@ -27,10 +27,10 @@ heals restores it. Neither reads `MoveRules::landingDamage`, so
    (`src/uworld/BodyCollision.h`) answers sweeps, traces and fits. Nothing
    in `src/ugame/` or `src/uworld/` calls `umap::roomAt` or
    `ubundle::zoneAt`.
-4. **`roomAt`'s one "no room" hides six cases.** `umap::roomAt`
+4. **`roomAt`'s one "no room" hides several cases.** `umap::roomAt`
    (`src/umap/Rooms.cpp`) returns `NO_ROOM` for the engine's null zone, a
-   refused zone, a zone past the table, a bad child or leaf index, a cycle,
-   and an empty tree. Only the first means "outside the level". Treating
+   refused zone, a zone past the table, a zone no leaf names, a bad child or
+   leaf index, a cycle, and an empty tree. Only the first means "outside the level". Treating
    the rest as outside would kill a body standing in a zone the bake failed
    to read.
 

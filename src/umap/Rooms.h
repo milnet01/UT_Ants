@@ -16,7 +16,9 @@
 // TWO INDEX SPACES, and confusing them is silent. A ZONE INDEX is the source
 // Model's own numbering and is what `Room::zoneIndex` holds; a ROOM POSITION
 // is an index into `RoomMap::rooms` and is what `roomAt` returns.
-// `roomForZone` is the bridge, and every consumer starts there.
+// `RoomMap::roomForZone` is the bridge. It is a raw, unguarded table, so a
+// lookup starts at `roomAt` or `zoneNumberAt`, which check a zone before
+// indexing it.
 //
 // NO PER-PLAYER STATE LIVES HERE, and that is a security property rather than
 // an omission -- INV-7. Exploration is ugame's, recorded server-side; design
@@ -129,13 +131,14 @@ struct RoomMap {
 [[nodiscard]] std::uint32_t roomAt(const RoomMap& map, Point3 point);
 
 /// What a point is in, for a rule that must not act on a lookup that failed
-/// -- UTA-0493 SS 4.1. `roomAt`'s NO_ROOM is six cases; this keeps apart the
-/// one that means outside the level.
+/// -- UTA-0493 SS 4.1. `roomAt`'s NO_ROOM covers every case Rooms.cpp's
+/// `roomForZone` and `descend` list; this keeps apart the one that means
+/// outside the level.
 struct ZoneHit {
     enum class Kind : std::uint8_t {
         Zone,    ///< in `zone`, which names a room
         Outside, ///< the descent ends at zone 0, on a map that has rooms
-        Unknown, ///< every other NO_ROOM: refused, out of range, bad tree, no rooms
+        Unknown, ///< every other NO_ROOM: refused, out of range, named by no leaf, bad tree, no rooms
     };
     Kind kind = Kind::Unknown;
     std::uint8_t zone = 0; ///< the source Model's zone number; set only for Zone

@@ -22,7 +22,8 @@ struct MapSpec {
 };
 
 /// MapKind order and UTA-0052 SS 4.2's formats (UTA-0009 INV-8). `chains` in
-/// generate() pairs with this by position.
+/// generateScaled() pairs with this by position; that order is kept by hand,
+/// and nothing checks it.
 constexpr std::array<MapSpec, 5> MAPS{{
     {MapKind::Base, "base", ubundle::BlockFormat::BC7},
     {MapKind::Normal, "normal", ubundle::BlockFormat::BC5},

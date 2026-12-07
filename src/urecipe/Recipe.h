@@ -18,7 +18,7 @@
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
 // and no umat, whose CuratedOverride a MaterialAssignment's fields mirror,
-// `upscale` aside. ubake makes the one from the other.
+// `upscale` and `replacement` aside. ubake makes the one from the other.
 //
 // STRICT. An unknown section or key, a repeat, a value out of range or a
 // malformed line refuses the whole recipe, naming its line (SS 4.2): a
@@ -164,7 +164,8 @@ struct Recipe {
 /// file order. A `[lamp]` needs header version 2, a `[sun]` version 3,
 /// a `[switch-off]` or a lamp with no `fitting` version 4, a `[sky]`
 /// version 5, a lamp's `mesh` version 6, a sky's `haze` version 7, a
-/// `[hide]` version 8, and a `[grade]` version 9.
+/// `[hide]` version 8, a `[grade]` version 9, and a material's
+/// `replacement` version 10.
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
@@ -182,19 +183,29 @@ struct Recipe {
 /// the friendly name are left out -- the first two are already in the bake
 /// name, and a name changes no pixel. The bytes, in this order; a section the
 /// recipe lacks adds none:
-///   1. `uta-recipe-bake-<N>` and a line break, N the header write gives it.
+/// "A line" below is the text and a line break; a word is four bytes,
+/// little-endian.
+///   1. The line `uta-recipe-bake-<N>`, N the header write gives it.
 ///      A recipe using nothing a later version added keeps its older digest.
-///   2. Each material, sorted: its texture, a line break, then each override
-///      field as a presence byte and, when present, its value as one byte.
-///   3. Each lamp, in file order (UTA-0256 SS 4.1): name, light and fitting
-///      as text, then its place and yaw as four-byte words; its mesh, only
-///      when it has one.
-///   4. The sun (UTA-0338 SS 4.1): five four-byte words.
-///   5. The switched-off names, in file order (UTA-0256 SS 4.6).
-///   6. The sky (UTA-0350 SS 4.1): its textures, top, horizon and clouds; its
-///      haze only when it is not SKY_HAZE_DEFAULT (UTA-0391).
-///   7. Each hidden brush, in file order (UTA-0109 SS 4.6).
-///   8. The grade (UTA-0053): contrast, saturation and warmth, a byte each.
+///   2. Each material, sorted: its texture as a line, then each override
+///      field as a presence byte and, when present, its value as one byte;
+///      `replacement` only from version 10, and then in every material.
+///   3. Each lamp, in file order (UTA-0256 SS 4.1): the line `lamp`; its
+///      name and light as lines; its fitting's count as a word, then each
+///      fitting brush as a line; its place and yaw as words; and, only when
+///      it has a mesh, the line `mesh` and the mesh as a line.
+///   4. The sun (UTA-0338 SS 4.1): the line `sun`, then five words.
+///   5. The switched-off names (UTA-0256 SS 4.6): the line `switch-off`,
+///      then each name as a line, in file order.
+///   6. The sky (UTA-0350 SS 4.1): the line `sky`, each texture as a line,
+///      then top and horizon, three bytes each, and clouds as a byte; its
+///      haze, only when it is not SKY_HAZE_DEFAULT (UTA-0391), as the line
+///      `haze` and a byte.
+///   7. Each hidden brush, in file order (UTA-0109 SS 4.6): the line `hide`,
+///      its name, brush and cover brush as lines, then its cover polygon as
+///      a word.
+///   8. The grade (UTA-0053): the line `grade`, then contrast, saturation
+///      and warmth, a byte each.
 [[nodiscard]] std::array<std::byte, 32> bakeDigest(const Recipe& recipe);
 
 } // namespace uta::urecipe
