@@ -70,7 +70,8 @@ into `NewAccel` and calls `ProcessMove`. The exec function `Jump` sets
 ```
 tools/common/ut_original.py        shared with ut-compare: the install copy, set_ini,
                                    headless_env, read_only, compiling a package,
-                                   changed_since, free_display
+                                   changed_since, free_display, running the client
+                                   on a private display (run_client)
 tools/ut-compare/ut-compare.py     imports the above; behaviour unchanged
 tools/ut-record/ut-record.py       the recorder
 tools/ut-record/runs.txt           the scripted runs
@@ -82,7 +83,8 @@ tests/unit/MovementRecordingTest.cpp
 
 `ut-compare`'s helpers move to `tools/common/ut_original.py` rather than
 being copied. Compiling a package takes its name and source folder instead of
-the `MUTATOR` constant.
+the `MUTATOR` constant. Running the client takes a step each tool supplies,
+which holds that tool's own wait rules.
 
 ### 4.2 How input is driven
 

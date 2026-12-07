@@ -151,9 +151,10 @@ class Launch(Case):
                                         returncode=None)
         fake_time = types.SimpleNamespace(time=lambda: clock["now"], sleep=sleep)
         with mock.patch.object(record, "time", fake_time), \
-                mock.patch.object(record.subprocess, "Popen", lambda *a, **k: process), \
-                mock.patch.object(record, "free_display", lambda: ":150"), \
-                mock.patch.object(record, "read_only", lambda install: []):
+                mock.patch.object(ut_original, "time", fake_time), \
+                mock.patch.object(ut_original.subprocess, "Popen", lambda *a, **k: process), \
+                mock.patch.object(ut_original, "free_display", lambda: ":150"), \
+                mock.patch.object(ut_original, "read_only", lambda install: []):
             message = self.refusal(lambda: record.launch(self.root, self.root, self.root, "DM-X", log,
                                                          ["MapName=DM-X", "Runs[0]=walk 1 2 3 0;0 W;end 1"], 600))
         self.assertIn("no run began", message)

@@ -169,6 +169,43 @@ def changed_since(install, since):
             for p in (install / d).iterdir() if p.is_file() and since < p.stat().st_mtime < time.time() + 60]
 
 
+def run_client(copy, system, install, url, log, width, height, deadline_seconds, step):
+    """Run the client at `url` on a private display, headless and under
+    read_only, logging to `log`, and stop it and the display afterwards.
+
+    `step(display, started)` runs about once a second while the client runs,
+    for at most `deadline_seconds` from `started`, the client's start by
+    time.time(), and returns True to stop it; any wait the tool wants before
+    the stop is the step's own."""
+    display = free_display()
+    xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{width}x{height}x24", "+extension", "GLX"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    client = None
+    try:
+        time.sleep(2)
+        # Another program may have taken the display after free_display chose
+        # it; say so rather than wait on a client with nowhere to draw (UTA-0372).
+        if xvfb.poll() is not None:
+            fail(f"Xvfb could not start on {display} (exit {xvfb.returncode})")
+        client = subprocess.Popen(
+            read_only(install) + ["./ut-bin-amd64", url, "-ini=UnrealTournament.ini", "-userini=User.ini",
+                                  "-nohomedir", "-nosound", f"-log={log}", "-forcelogflush"],
+            cwd=system, env=headless_env(copy, display), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        started = time.time()
+        while time.time() < started + deadline_seconds and client.poll() is None:
+            time.sleep(1)
+            if step(display, started):
+                break
+    finally:
+        for process in (client, xvfb):
+            if process and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+
+
 def free_display():
     for n in range(120, 200):
         if not Path(f"/tmp/.X11-unix/X{n}").exists() and not Path(f"/tmp/.X{n}-lock").exists():

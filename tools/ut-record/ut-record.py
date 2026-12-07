@@ -72,16 +72,14 @@ from ut_original import (
     changed_since,
     compile_package,
     fail,
-    free_display,
-    headless_env,
     prepare_copy,
-    read_only,
     refuse_work_in_install,
+    run_client,
     set_ini,
 )
 
 PACKAGE = "UTARec"
-MAX_RUNS = 64   # UTARec's Runs[64]; change both. More runs on a map take more launches.
+MAX_RUNS = 64   # UTARec's MaxRuns; change both. More runs on a map take more launches.
 MAX_STEPS = 32  # UTARec's MaxSteps; change both
 KEYS = set("FBLRJDWPAN<>^_")
 DIRECTIVES = {"aim", "weapon", "switch", "target", "side", "give", "incoming", "turn"}  # a weapon run's, before its keys
@@ -223,48 +221,30 @@ def launch(copy, system, install, map_name, log, ini_lines, deadline_seconds, wh
     has_runs = any(l.startswith("Runs[") for l in ini_lines)
     (system / f"{PACKAGE}.ini").write_text(f"[{PACKAGE}.{PACKAGE}]\n" + "".join(l + "\n" for l in ini_lines))
     log.unlink(missing_ok=True)
-    display = free_display()
-    xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{SIZE[0]}x{SIZE[1]}x24", "+extension", "GLX"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    client = None
-    try:
-        time.sleep(2)
-        if xvfb.poll() is not None:
-            fail(f"Xvfb could not start on {display} (exit {xvfb.returncode})")
-        url = (f"{map_name}.unr?Game=Botpack.DeathMatchPlus?Mutator={PACKAGE}.{PACKAGE}"
-               f"?Class={PACKAGE}.UTARecPawn")
-        client = subprocess.Popen(
-            read_only(install) + ["./ut-bin-amd64", url, "-ini=UnrealTournament.ini", "-userini=User.ini",
-                                  "-nohomedir", "-nosound", f"-log={log}", "-forcelogflush"],
-            cwd=system, env=headless_env(copy, display), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        started = time.time()
-        done = False
-        mutator_started = None
-        while time.time() < started + deadline_seconds and client.poll() is None:
-            time.sleep(1)
-            text = log.read_text(errors="replace") if log.exists() else ""
-            if "UTAREC" not in text and time.time() > started + 90:
-                break  # the map never loaded, or the mutator never ran
-            if "UTAREC" in text and mutator_started is None:
-                mutator_started = time.time()
-            if (has_runs and mutator_started is not None and time.time() > mutator_started + 30
-                    and not any(f"UTAREC {m}" in text for m in ("1 BEGIN", "SKIP", "DONE", "NOK"))):
-                fail(f"no run began within 30 s of the mutator starting (spec section 6); see {log}")
-            if while_running and "UTAREC CAL READY" in text:
-                while_running(display)
-                while_running = None
-            if "UTAREC DONE" in text or "UTAREC NOK" in text:
-                done = True
-                time.sleep(2)
-                break
-    finally:
-        for process in (client, xvfb):
-            if process and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
+    url = f"{map_name}.unr?Game=Botpack.DeathMatchPlus?Mutator={PACKAGE}.{PACKAGE}?Class={PACKAGE}.UTARecPawn"
+    done = False
+    mutator_started = None
+
+    def step(display, started):
+        nonlocal done, mutator_started, while_running
+        text = log.read_text(errors="replace") if log.exists() else ""
+        if "UTAREC" not in text and time.time() > started + 90:
+            return True  # the map never loaded, or the mutator never ran
+        if "UTAREC" in text and mutator_started is None:
+            mutator_started = time.time()
+        if (has_runs and mutator_started is not None and time.time() > mutator_started + 30
+                and not any(f"UTAREC {m}" in text for m in ("1 BEGIN", "SKIP", "DONE", "NOK"))):
+            fail(f"no run began within 30 s of the mutator starting (spec section 6); see {log}")
+        if while_running and "UTAREC CAL READY" in text:
+            while_running(display)
+            while_running = None
+        if "UTAREC DONE" in text or "UTAREC NOK" in text:
+            done = True
+            time.sleep(2)
+            return True
+        return False
+
+    run_client(copy, system, install, url, log, *SIZE, deadline_seconds, step)
     text = log.read_text(errors="replace") if log.exists() else ""
     lines = [l[l.index("UTAREC") + len("UTAREC "):] for l in text.splitlines() if "UTAREC " in l]
     if "NOK" in lines:

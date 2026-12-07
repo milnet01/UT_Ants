@@ -23,7 +23,7 @@
 //   UTAREC 1 T <tick> <time> <dt> <keys> <fwd> <strafe> <x> <y> <z> <vx> <vy> <vz> <ax> <ay> <az> <physics> <dodge> <anim> <base>
 //   UTAREC 1 END run=<name> ticks=<n>
 // and, in a weapon run, per tick before the T row it shares a tick with:
-//   UTAREC 1 W <tick> <weapon> <state> <anim> <ammo> <pitch> <yaw> <eyeheight> <bFire> <bAltFire>
+//   UTAREC 1 W <tick> <weapon> <state> <anim> <frame> <ammo> <pitch> <yaw> <eyeheight> <bFire> <bAltFire>
 //   UTAREC 1 P <tick> <name> <class> <x> <y> <z> <vx> <vy> <vz> <physics>   (each projectile)
 //   UTAREC 1 G <tick> <x> <y> <z> <vx> <vy> <vz> <physics> <health>          (the target)
 // and whenever a pawn takes damage:
@@ -34,9 +34,11 @@
 //=============================================================================
 class UTARec expands Mutator config(UTARec);
 
-const MaxSteps = 32; // ut-record.py refuses more steps a run; change both
+// ut-record.py's MAX_STEPS and MAX_RUNS refuse more; change both sides together.
+const MaxSteps = 32; // key lines a run
+const MaxRuns = 64;  // runs a launch
 
-var config string Runs[64]; // ut-record.py refuses more than 64; change both
+var config string Runs[MaxRuns];
 var config string MapName;
 var config float Rate;      // the frame-rate cap this launch runs at
 var config float K;         // what a held key leaves in its axis (section 4.6)
@@ -52,8 +54,8 @@ var int Tick;
 var string RunName;
 var vector Pose;
 var int PoseYaw;
-var float StepTime[32];
-var string StepKeys[32];
+var float StepTime[MaxSteps];
+var string StepKeys[MaxSteps];
 var int Steps;
 var float EndTime;
 var bool bStartsLogged;
@@ -277,7 +279,7 @@ function bool LaunchIncoming(UTARecPawn P)
 	C = class<Projectile>(DynamicLoadObject(IncomingClass, class'Class'));
 	if (C == None)
 	{
-		log("UTAREC SKIP "$RunName$" no projectile "$IncomingClass);
+		SkipRun("no projectile "$IncomingClass);
 		return false;
 	}
 	Dir = Normal(P.Location - Target.Location);
@@ -409,14 +411,18 @@ function LogStarts()
 	bStartsLogged = true;
 }
 
+// Ends the run in hand unrecorded, saying why, and moves to the next.
+function SkipRun(string Why)
+{
+	log("UTAREC SKIP "$RunName$" "$Why);
+	Phase = 0;
+	Index++;
+}
+
 // Called once per player input tick. Returns the keys held this tick, or ""
 // when no run is active (the player's own input is left alone).
 function string InputTick(UTARecPawn P, float DeltaTime)
 {
-	local string Keys;
-	local Projectile Pr;
-	local ShockWave Wave;
-
 	if (!bStartsLogged)
 		LogStarts();
 	if (P.IsInState('PlayerWaiting'))
@@ -429,11 +435,7 @@ function string InputTick(UTARecPawn P, float DeltaTime)
 		// Died (a pit, lava) or otherwise left walking: the run is abandoned,
 		// and a dead player is put back for the next one.
 		if (Phase != 0)
-		{
-			log("UTAREC SKIP "$RunName$" left PlayerWalking for "$P.GetStateName()$" at tick "$Tick);
-			Phase = 0;
-			Index++;
-		}
+			SkipRun("left PlayerWalking for "$P.GetStateName()$" at tick "$Tick);
 		if (P.IsInState('Dying'))
 			P.ServerReStartPlayer();
 		return "";
@@ -444,112 +446,121 @@ function string InputTick(UTARecPawn P, float DeltaTime)
 		P.ConsoleCommand("exit");
 		return "";
 	}
-
 	if (Phase == 0)
-	{
-		if (Index >= ArrayCount(Runs) || Runs[Index] == "")
-		{
-			log("UTAREC DONE "$Index);
-			P.ConsoleCommand("exit");
-			Index = ArrayCount(Runs);
-			return "";
-		}
-		if (!ParseRun(Runs[Index]))
-		{
-			log("UTAREC SKIP "$RunName$" unreadable");
-			Index++;
-			return "";
-		}
-		Phase = 1;
-		Waited = 0;
-		Still = 0;
-		// What the last run left flying or spreading would reach this one
-		// (UTA-0465: a Redeemer's shell, its ShockWave).
-		foreach AllActors(class'Projectile', Pr)
-			Pr.Destroy();
-		foreach AllActors(class'ShockWave', Wave)
-			Wave.Destroy();
-		if (!P.SetLocation(Pose))
-		{
-			log("UTAREC SKIP "$RunName$" pose refused");
-			Phase = 0;
-			Index++;
-			return "";
-		}
-		P.Velocity = vect(0,0,0);
-		P.Acceleration = vect(0,0,0);
-		// The last run's blasts shook the view (PlayerPawn.ShakeView), which
-		// moves the eye and so where this run's shots start (UTA-0465).
-		P.ShakeTimer = 0;
-		P.ShakeMag = 0;
-		P.ShakeVert = 0;
-		P.EyeHeight = P.BaseEyeHeight;
-		P.SetRotation(rot(0,1,0) * PoseYaw);
-		P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
-		P.SetPhysics(PHYS_Falling); // it lands, then walks
-		if (!Equip(P))
-		{
-			log("UTAREC SKIP "$RunName$" no weapon "$WeaponClass$" or "$SwitchClass);
-			Phase = 0;
-			Index++;
-			return "";
-		}
-		if (!PlaceTarget())
-		{
-			log("UTAREC SKIP "$RunName$" target refused");
-			Phase = 0;
-			Index++;
-			return "";
-		}
-		return "-";
-	}
-
+		return StartRun(P);
 	if (Phase == 1)
-	{
-		Waited += DeltaTime;
-		P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
-		if (Ready(P))
-			Still += DeltaTime;
-		else
-			Still = 0;
-		if (Still >= SettleSeconds)
-		{
-			Phase = 2;
-			Tick = 0;
-			TurnYaw = 0;
-			TurnPitch = 0;
-			if (WeaponClass == "")
-				log("UTAREC 1 BEGIN run="$RunName$" map="$MapName$" rate="$Rate$" pose="$Pose.X$","$Pose.Y$","$Pose.Z$","$PoseYaw);
-			else
-				log("UTAREC 1 BEGIN run="$RunName$" map="$MapName$" rate="$Rate$" pose="$Pose.X$","$Pose.Y$","$Pose.Z$","$PoseYaw
-					$" aim="$AimPitch$" weapon="$WeaponClass$" switch="$SwitchClass$" target="$TargetDist
-					$" side="$TargetSide$" give="$GiveClass$" incoming="$IncomingClass);
-			log("UTAREC 1 PAWN class="$P.Class.Name$" GroundSpeed="$P.GroundSpeed$" AirSpeed="$P.AirSpeed
-				$" AccelRate="$P.AccelRate$" JumpZ="$P.JumpZ$" AirControl="$P.AirControl$" MaxStepHeight="$P.MaxStepHeight
-				$" CollisionRadius="$P.CollisionRadius$" CollisionHeight="$P.CollisionHeight$" DodgeClickTime="$P.DodgeClickTime
-				$" BaseEyeHeight="$P.BaseEyeHeight$" Mass="$P.Mass$" TimeDilation="$Level.TimeDilation
-				$" ZoneGravityZ="$P.Region.Zone.ZoneGravity.Z$" ZoneGroundFriction="$P.Region.Zone.ZoneGroundFriction
-				$" Bots="$BotCount()$" Handedness="$P.Handedness$" Health="$P.Health);
-		}
-		else if (Waited >= SkipSeconds)
-		{
-			log("UTAREC SKIP "$RunName$" never settled");
-			Phase = 0;
-			Index++;
-		}
-		return "-";
-	}
+		return Settle(P, DeltaTime);
+	return RunTick(P, DeltaTime);
+}
 
-	// Phase 2: running. Tick 0 is the first tick after the player settled.
+// Phase 0: reads the next run, puts the player at its pose with its kit and
+// its target, and starts it settling. Exits the game after the last run.
+function string StartRun(UTARecPawn P)
+{
+	local Projectile Pr;
+	local ShockWave Wave;
+
+	if (Index >= ArrayCount(Runs) || Runs[Index] == "")
+	{
+		log("UTAREC DONE "$Index);
+		P.ConsoleCommand("exit");
+		Index = ArrayCount(Runs);
+		return "";
+	}
+	if (!ParseRun(Runs[Index]))
+	{
+		SkipRun("unreadable");
+		return "";
+	}
+	Phase = 1;
+	Waited = 0;
+	Still = 0;
+	// What the last run left flying or spreading would reach this one
+	// (UTA-0465: a Redeemer's shell, its ShockWave).
+	foreach AllActors(class'Projectile', Pr)
+		Pr.Destroy();
+	foreach AllActors(class'ShockWave', Wave)
+		Wave.Destroy();
+	if (!P.SetLocation(Pose))
+	{
+		SkipRun("pose refused");
+		return "";
+	}
+	P.Velocity = vect(0,0,0);
+	P.Acceleration = vect(0,0,0);
+	// The last run's blasts shook the view (PlayerPawn.ShakeView), which
+	// moves the eye and so where this run's shots start (UTA-0465).
+	P.ShakeTimer = 0;
+	P.ShakeMag = 0;
+	P.ShakeVert = 0;
+	P.EyeHeight = P.BaseEyeHeight;
+	P.SetRotation(rot(0,1,0) * PoseYaw);
+	P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
+	P.SetPhysics(PHYS_Falling); // it lands, then walks
+	if (!Equip(P))
+	{
+		SkipRun("no weapon "$WeaponClass$" or "$SwitchClass);
+		return "";
+	}
+	if (!PlaceTarget())
+	{
+		SkipRun("target refused");
+		return "";
+	}
+	return "-";
+}
+
+// Phase 1: holds the aim until the player has been Ready for SettleSeconds,
+// then begins the run; skips it after SkipSeconds.
+function string Settle(UTARecPawn P, float DeltaTime)
+{
+	Waited += DeltaTime;
+	P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
+	if (Ready(P))
+		Still += DeltaTime;
+	else
+		Still = 0;
+	if (Still >= SettleSeconds)
+	{
+		Phase = 2;
+		Tick = 0;
+		TurnYaw = 0;
+		TurnPitch = 0;
+		LogBegin(P);
+	}
+	else if (Waited >= SkipSeconds)
+		SkipRun("never settled");
+	return "-";
+}
+
+// The run's BEGIN and PAWN lines.
+function LogBegin(UTARecPawn P)
+{
+	if (WeaponClass == "")
+		log("UTAREC 1 BEGIN run="$RunName$" map="$MapName$" rate="$Rate$" pose="$Pose.X$","$Pose.Y$","$Pose.Z$","$PoseYaw);
+	else
+		log("UTAREC 1 BEGIN run="$RunName$" map="$MapName$" rate="$Rate$" pose="$Pose.X$","$Pose.Y$","$Pose.Z$","$PoseYaw
+			$" aim="$AimPitch$" weapon="$WeaponClass$" switch="$SwitchClass$" target="$TargetDist
+			$" side="$TargetSide$" give="$GiveClass$" incoming="$IncomingClass);
+	log("UTAREC 1 PAWN class="$P.Class.Name$" GroundSpeed="$P.GroundSpeed$" AirSpeed="$P.AirSpeed
+		$" AccelRate="$P.AccelRate$" JumpZ="$P.JumpZ$" AirControl="$P.AirControl$" MaxStepHeight="$P.MaxStepHeight
+		$" CollisionRadius="$P.CollisionRadius$" CollisionHeight="$P.CollisionHeight$" DodgeClickTime="$P.DodgeClickTime
+		$" BaseEyeHeight="$P.BaseEyeHeight$" Mass="$P.Mass$" TimeDilation="$Level.TimeDilation
+		$" ZoneGravityZ="$P.Region.Zone.ZoneGravity.Z$" ZoneGroundFriction="$P.Region.Zone.ZoneGroundFriction
+		$" Bots="$BotCount()$" Handedness="$P.Handedness$" Health="$P.Health);
+}
+
+// Phase 2: running. Tick 0 is the first tick after the player settled.
+// Returns the keys the script holds now; ends the run at its end time.
+function string RunTick(UTARecPawn P, float DeltaTime)
+{
+	local string Keys;
+
 	if (Tick == 0)
 	{
 		StartTime = Level.TimeSeconds;
 		if (!LaunchIncoming(P))
-		{
-			Phase = 0;
-			Index++;
 			return "-";
-		}
 	}
 	if (Level.TimeSeconds - StartTime >= EndTime)
 	{

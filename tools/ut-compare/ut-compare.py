@@ -53,11 +53,9 @@ from ut_original import (
     changed_since,
     compile_package,
     fail,
-    free_display,
-    headless_env,
     prepare_copy,
-    read_only,
     refuse_work_in_install,
+    run_client,
     set_ini,
 )
 
@@ -86,39 +84,18 @@ def capture_original(copy, system, install, map_name, cameras, width, height, vo
     log = out / "original.log"
     stamp = time.time()
     time.sleep(1)  # so a shot's mtime is after the stamp
-    display = free_display()
-    xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{width}x{height}x24", "+extension", "GLX"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    client = None
-    try:
-        time.sleep(2)
-        # Another program may have taken the display after free_display chose
-        # it; say so rather than report 0 frames from the original (UTA-0372).
-        if xvfb.poll() is not None:
-            fail(f"Xvfb could not start on {display} (exit {xvfb.returncode})")
-        url = f"{map_name}.unr?Game=Botpack.DeathMatchPlus?Mutator={MUTATOR}.{MUTATOR}?SpectatorOnly=1"
-        client = subprocess.Popen(
-            read_only(install) + ["./ut-bin-amd64", url, "-ini=UnrealTournament.ini", "-userini=User.ini", "-nohomedir", "-nosound",
-             f"-log={log}", "-forcelogflush"], cwd=system,
-            env=headless_env(copy, display),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        # 90 s for the client to start and load the map, then 10 a camera.
-        # UTACam's defaultproperties spend StartSeconds (6) once, then
-        # HoldSeconds (4) and ShotSeconds (2) a camera; lengthen these with them.
-        deadline = time.time() + 90 + 10 * len(cameras)
-        while time.time() < deadline and client.poll() is None:
-            time.sleep(1)
-            if log.exists() and "UTACAM DONE" in log.read_text(errors="replace"):
-                time.sleep(3)
-                break
-    finally:
-        for process in (client, xvfb):
-            if process and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
+    url = f"{map_name}.unr?Game=Botpack.DeathMatchPlus?Mutator={MUTATOR}.{MUTATOR}?SpectatorOnly=1"
+
+    def step(display, started):
+        if log.exists() and "UTACAM DONE" in log.read_text(errors="replace"):
+            time.sleep(3)
+            return True
+        return False
+
+    # 90 s for the client to start and load the map, then 10 a camera.
+    # UTACam's defaultproperties spend StartSeconds (6) once, then
+    # HoldSeconds (4) and ShotSeconds (2) a camera; lengthen these with them.
+    run_client(copy, system, install, url, log, width, height, 90 + 10 * len(cameras), step)
 
     text = log.read_text(errors="replace") if log.exists() else ""
     poses = [l[l.index("UTACAM"):] for l in text.splitlines() if "UTACAM POSE" in l]
