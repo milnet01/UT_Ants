@@ -63,7 +63,7 @@ constexpr std::array<std::array<std::uint8_t, GLYPH_HEIGHT>, OVERLAY_CHARACTERS.
 }};
 
 /// The crosshair, in overlay pixels (the text's own scale): each arm's
-/// length, its gap from the centre, its thickness, and the black edge around it.
+/// length, its gap from the centre and its thickness.
 constexpr std::uint32_t ARM_LENGTH = 8;
 constexpr std::uint32_t ARM_GAP = 3;
 constexpr std::uint32_t ARM_THICKNESS = 1;

@@ -13,8 +13,8 @@ namespace uta::urender {
 
 namespace {
 
-/// A light's cycle: LightPeriod in 32nds of a second, so the default of 32 is
-/// one second and no byte is a zero-length cycle.
+/// A light's cycle, LightPeriod + 1 in 32nds of a second: period 31 is one
+/// second, and the + 1 keeps period 0 from being a zero-length cycle.
 double cycleSeconds(std::uint8_t period) noexcept { return (period + 1) / 32.0; }
 
 /// Where in its cycle a light is at `seconds`, in [0, 1), LightPhase shifting it.

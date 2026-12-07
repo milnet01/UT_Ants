@@ -74,20 +74,8 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
                                         static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount,
                                         geometry.indices.size()));
             // SS 4.5: PF_Invisible cannot appear, and is not drawn if it does.
-            //
-            // UTA-0188 REMOVED PF_PORTAL FROM THIS TEST, and the removal is the
-            // fix rather than a relaxation. In UT99 a zone portal is a surface
-            // like any other: the polygon dividing an air zone from a water
-            // zone IS the water, wearing the water texture. Discarding every
-            // portal threw that away -- AS-Frigate's sea is one surface under
-            // 56 nodes, flagged PF_PORTAL and nothing else that says "water",
-            // and the band showed the hull behind it.
-            //
-            // What made the old test look safe is that it conflated two cases.
-            // A portal meant to be unseen is flagged PF_INVISIBLE as well, and
-            // ubake's Geometry.cpp already drops those before a batch is built
-            // -- so the surfaces still arriving here are the ones UT99 draws,
-            // and the PF_PORTAL half of this test could only ever remove those.
+            // A PF_Portal batch is drawn: in UT99 it is the visible surface,
+            // such as the water between an air zone and a water zone.
             if ((batch.polyFlags & gpu::PF_INVISIBLE) != 0) continue;
             if (batch.indexCount == 0) continue;
             Bounds bounds{{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}}};
@@ -132,8 +120,6 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
     }
 
     UTA_TRY(scene.vertices, Buffer::upload(gpu, std::as_bytes(std::span(vertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT));
-    // A buffer of no bytes cannot be created; a level with no vertex draws nothing.
-    if (surfaceVertices.empty()) surfaceVertices.push_back(SurfaceVertex{white});
     UTA_TRY(scene.surfaceVertices, Buffer::upload(gpu, std::as_bytes(std::span(surfaceVertices)),
                                                   VK_BUFFER_USAGE_VERTEX_BUFFER_BIT));
     UTA_TRY(scene.indices, Buffer::upload(gpu, std::as_bytes(std::span(indices)), VK_BUFFER_USAGE_INDEX_BUFFER_BIT));

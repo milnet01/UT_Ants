@@ -54,8 +54,8 @@ Vec normalised(const Vec& v) noexcept {
     return {v[0] / length, v[1] / length, v[2] / length};
 }
 
-/// A view looking from `eye` along `forward`, as viewOf's: +X right, +Y up, +Z
-/// forward. `up` need only not be parallel to `forward`.
+/// A view looking from `eye` along `forwardIn`, as viewOf's: +X right, +Y up,
+/// +Z forward. `upHint` need only not be parallel to `forwardIn`.
 gpu::Mat4 lookAlong(const std::array<float, 3>& eye, const Vec& forwardIn, const Vec& upHint) noexcept {
     const Vec forward = normalised(forwardIn);
     const Vec right = normalised(cross(upHint, forward));

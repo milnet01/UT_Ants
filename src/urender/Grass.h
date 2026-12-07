@@ -34,7 +34,7 @@ struct GrassReach {
     float end = 0;       ///< GRASS_END: nothing past it is drawn
 };
 
-/// High: GRASS_END 1536 units; Ultra: 2560. GRASS_FAR is a third of GRASS_END,
+/// Ultra reaches further than High. GRASS_FAR is a third of GRASS_END,
 /// GRASS_FADE three fifths -- first values, SS 13. All zero below High.
 [[nodiscard]] GrassReach grassReachOf(Tier tier) noexcept;
 

@@ -110,13 +110,8 @@ private:
 
 /// The tile size `light` wants: its sphere of influence at
 /// SHADOW_UNITS_PER_TEXEL, rounded up to a power of two, within the tile
-/// limits. 0 only when the light shadows nothing.
-///
-/// UTA-0166: this reads the light and nothing else. Sized from the light's
-/// screen size it changed whenever the camera did, which re-admitted every
-/// light and left a different few holding tiles each frame -- and a light with
-/// no tile scatters no fog at all, so shafts and haze switched on and off as
-/// the camera turned.
+/// limits. 0 only when the light shadows nothing. It reads the light alone, so
+/// a still level keeps its tiles as the camera moves (UTA-0166).
 [[nodiscard]] std::uint32_t shadowTileSize(const ubundle::Light& light,
                                            double unitsPerTexel = SHADOW_UNITS_PER_TEXEL) noexcept;
 

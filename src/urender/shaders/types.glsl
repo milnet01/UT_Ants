@@ -27,6 +27,8 @@ const float MASK_THRESHOLD = 0.5;
 
 // UTA-0014 SS 4.6: at most this many lights a cluster, and the bit a cluster's
 // count carries when it had to drop some. ShaderTypes.h states the same two.
+// cluster.comp's shared memory grows with the capacity; 64 fills the 16 KiB
+// Vulkan promises.
 const uint CLUSTER_CAPACITY = 64u;
 const uint CLUSTER_OVERFLOW = 0x80000000u;
 

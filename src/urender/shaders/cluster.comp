@@ -26,9 +26,10 @@ layout(local_size_x = CLUSTER_GROUP_SIZE) in;
 
 // UTA-0352: each invocation's kept list lives in shared memory, a column per
 // invocation. In registers, a list indexed by a different slot in each lane
-// made AMD's compiler loop over the lanes for every access. 32 invocations
-// keep the two lists to 16 KiB, the least shared memory Vulkan promises; a
-// wider group needs more.
+// made AMD's compiler loop over the lanes for every access. The two lists take
+// CLUSTER_CAPACITY x CLUSTER_GROUP_SIZE words each: 64 x 32 is 16 KiB, the
+// least shared memory Vulkan promises, so a wider group or a larger capacity
+// needs more.
 shared uint chosenLists[CLUSTER_CAPACITY][CLUSTER_GROUP_SIZE];
 // Each kept light's key: its brightness times its falloff at the box.
 shared float strengthLists[CLUSTER_CAPACITY][CLUSTER_GROUP_SIZE];

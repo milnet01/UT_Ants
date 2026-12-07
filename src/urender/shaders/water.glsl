@@ -99,8 +99,8 @@ vec4 waterPicture(uint base, vec2 uv, vec2 at, vec2 duv1, vec2 duv2, uint seed) 
 // fitted: the original draws none.
 const float CAUSTIC_CELL = 64.0;     // world units across one noise cell
 const float CAUSTIC_SPEED = 0.25;    // cells a second each layer drifts
-// The focused light's mean, as a share of the surface's reflectance; its
-// lines reach about nine times it. Added, not multiplied: caustics are light
+// The focused light's scale, as a share of the surface's reflectance: the
+// caustics average about 1.6 times it, and their brightest lines nine times. Added, not multiplied: caustics are light
 // arriving from the surface, so they show in a pool the map leaves dim.
 const float CAUSTIC_LIGHT = 0.03;
 
@@ -111,10 +111,11 @@ float causticLines(vec2 q, float t, uint seed, vec2 drift) {
 }
 
 // The light the caustics add, per unit reflectance, at world point `p`,
-// facing `normal`, at light time `t`. pow(1 - |x|, 8) averages 1/9 over an
-// even x, so its mean is CAUSTIC_LIGHT. The pattern lies on the axis plane the
-// surface faces most, so a slope never smears it; floors take it whole and
-// walls half.
+// facing `normal`, at light time `t`. pow(1 - |x|, 8) would average 1/9 over
+// an even x, but value noise bunches near its middle, so it averages about
+// 0.17 and the mean is about 1.6 CAUSTIC_LIGHT. The pattern lies on the axis
+// plane the surface faces most, so a slope never smears it; floors take it
+// whole and walls half.
 float causticLight(vec3 p, vec3 normal, float t) {
     vec3 a = abs(normal);
     vec2 plane = a.z >= a.x && a.z >= a.y ? p.xy : (a.x >= a.y ? p.yz : p.xz);
