@@ -25,6 +25,7 @@
 #include <functional>
 #include <limits>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -360,4 +361,50 @@ TEST_CASE("UTA-0341 SS 4.3: a prop's normals take in faces with no picture", "[u
         CHECK(vertex.normal[2] > 0.1F);
     }
     CHECK(top > 0);
+}
+
+TEST_CASE("UTA-0666: a mesh bottom reads each stock mesh once and keeps a failure", "[ubake][props]") {
+    // ut-dump --embedded asks for the bottom of every placed actor across a
+    // library of maps that place the same stock meshes.
+    Fixture fixture;
+    fixture.map.addLodMesh("Own", cubeMesh(fixture.map.addTexture(TextureSpec{"Skin", "", picture(1), false})));
+    MapBuilder stock;
+    stock.addLodMesh("Cube", cubeMesh(stock.addTexture(TextureSpec{"Skin", "", picture(1), false})));
+    MemoryPackages packages = memoryPackagesFor(fixture);
+    packages.add("stock", stock.build());
+    const uta::upkg::PackageResolver resolver = packages.resolver();
+    const std::vector<std::byte> bytes = asByteVector(fixture.map.build());
+    const auto map = uta::upkg::Package::open(bytes);
+    REQUIRE(map.has_value());
+
+    using uta::ubundle::PropertyRecord;
+    using uta::ubundle::ValueKind;
+    uta::ubundle::ActorClass prop;
+    prop.defaults = {PropertyRecord{"DrawType", 0, ValueKind::Byte, std::uint8_t{2}}};
+    const auto actor = [](std::string mesh, float drawScale) {
+        uta::ubundle::ActorPlacement out;
+        out.properties = {PropertyRecord{"Mesh", 0, ValueKind::Object, std::move(mesh)},
+                          PropertyRecord{"DrawScale", 0, ValueKind::Float, drawScale}};
+        return out;
+    };
+    uta::ubake::MeshBottoms bottoms;
+    const auto bottom = [&](const std::string& mesh, float drawScale) {
+        return bottoms(actor(mesh, drawScale), prop, *map, MAP_NAME, resolver);
+    };
+
+    // The stock cube, side 32: read once, whatever each actor's DrawScale.
+    CHECK(bottom("stock.cube", 1) == -16.0);
+    CHECK(bottom("stock.cube", 2) == -32.0);
+    CHECK(bottom("stock.cube", 1) == -16.0);
+    CHECK(bottoms.meshReads() == 1);
+    // A mesh that does not resolve is asked once, and says why each time.
+    const auto lost = bottom("nosuchpkg.gone", 1);
+    REQUIRE_FALSE(lost.has_value());
+    CHECK(lost.error().starts_with("its Mesh's package nosuchpkg is not in the install"));
+    CHECK(bottom("nosuchpkg.gone", 1) == lost);
+    CHECK(bottoms.meshReads() == 2);
+    // The map's own mesh is read every time: another map may hold another.
+    CHECK(bottom("dm-fixture.own", 1) == -16.0);
+    CHECK(bottom("dm-fixture.own", 1) == -16.0);
+    CHECK(bottoms.meshReads() == 4);
 }

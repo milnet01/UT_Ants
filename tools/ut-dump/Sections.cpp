@@ -1492,8 +1492,8 @@ void writeZoneAt(std::ostream& out, const uta::upkg::Package& map, std::string_v
 /// how it moves, through its class defaults, and where its mesh's bottom sits
 /// -- for UT_MonsterHunt's check of props stored sunk or floating.
 void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
-                   const uta::upkg::PackageResolver& resolver, const uta::ubundle::ActorPlacement& actor,
-                   const uta::ubundle::ActorClass& actorClass) {
+                   const uta::upkg::PackageResolver& resolver, uta::ubake::MeshBottoms& meshBottoms,
+                   const uta::ubundle::ActorPlacement& actor, const uta::ubundle::ActorClass& actorClass) {
     using uta::ubundle::ValueKind;
     const auto byteOf = [&](std::string_view name) -> std::optional<std::uint8_t> {
         const auto* record = uta::ubundle::resolvedProperty(name, ValueKind::Byte, actor, actorClass);
@@ -1528,7 +1528,7 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
     else out << "null";
     out << ", \"drawType\": ";
     writeOptional(out, byteOf("drawtype"));
-    const auto bottom = uta::ubake::meshBottom(actor, actorClass, map, asciiFolded(mapName), resolver);
+    const auto bottom = meshBottoms(actor, actorClass, map, asciiFolded(mapName), resolver);
     out << ", \"meshBottom\": ";
     if (bottom.has_value()) {
         writeOptional(out, std::optional<double>{*bottom});
@@ -1544,7 +1544,8 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
 /// the game. Each reading is Embedded.h's, against the level's collision
 /// tree; movers are not in it.
 void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
-                   const uta::upkg::Level& level, const uta::upkg::PackageResolver& resolver) {
+                   const uta::upkg::Level& level, const uta::upkg::PackageResolver& resolver,
+                   uta::ubake::MeshBottoms& meshBottoms) {
     const auto built = buildLevel(map, mapName, level, resolver, {.collision = true});
     if (!built.has_value()) return writeRefusal(out, "embedded", built.error());
 
@@ -1634,7 +1635,7 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
             out << ", \"embedded\": " << (reading.embedded ? "true" : "false") << ", \"depth\": ";
             writeOptional(out, reading.depth);
         }
-        writeStanding(out, map, mapName, resolver, actor, actorClass);
+        writeStanding(out, map, mapName, resolver, meshBottoms, actor, actorClass);
         out << "}";
     }
     out << "]";
@@ -1643,7 +1644,7 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
 } // namespace
 
 void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::PackageResolver& resolver,
-                 const Sections& sections, bool first) {
+                 uta::ubake::MeshBottoms& meshBottoms, const Sections& sections, bool first) {
     if (!first) {
         out << ",\n";
     }
@@ -1827,7 +1828,7 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
     if (sections.brushes) writeBrushes(out, *package, uta::fs::utf8(path.stem()), *level, classes);
     if (sections.zoneAt.has_value())
         writeZoneAt(out, *package, uta::fs::utf8(path.stem()), *level, resolver, *sections.zoneAt);
-    if (sections.embedded) writeEmbedded(out, *package, uta::fs::utf8(path.stem()), *level, resolver);
+    if (sections.embedded) writeEmbedded(out, *package, uta::fs::utf8(path.stem()), *level, resolver, meshBottoms);
 
     out << "\n }";
 }

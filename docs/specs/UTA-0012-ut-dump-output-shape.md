@@ -489,10 +489,11 @@ export order. `UTA-0666` added the keys from `physics` on.
   where negative) its mesh's lowest vertex sits. Each vertex of the frame the
   actor draws is taken less the LodMesh's `Origin`, times its `Scale` and
   the actor's `DrawScale`, and turned by its `RotOrigin`
-  (`ubake::meshBottom`, the placement `ubake/Props.cpp` bakes a prop by).
+  (`ubake::MeshBottoms`, the placement `ubake/Props.cpp` bakes a prop by).
   The lowest z of these, plus `PrePivot.z`, is the value. The actor's own
   `Rotation` is not applied. `DrawScale` and `PrePivot` come through the
-  class defaults, as the bake reads them.
+  class defaults, as the bake reads them. Each mesh is read once per run,
+  its failure too, so a library's stock meshes cost one read each.
 - `meshBottom` is `null`, with `meshBottomError` a string after it, where
   nothing sets `DrawType`, it is not Mesh (2), the `Mesh` is None, its
   package is not in the install or does not open, or the mesh does not read

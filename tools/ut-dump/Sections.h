@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+namespace uta::ubake {
+class MeshBottoms;
+} // namespace uta::ubake
+
 namespace uta::dump {
 
 /// The opt-in sections the command line asked for, one per flag.
@@ -35,8 +39,9 @@ struct Sections {
 
 /// One package's JSON object, read from `path` with class ancestry resolved
 /// through `resolver`; after a separating comma unless it is the `first`. A
-/// package that does not open is reported inside the object.
+/// package that does not open is reported inside the object. `meshBottoms`
+/// keeps `embedded`'s mesh reads across packages; one per `resolver`.
 void dumpPackage(std::ostream& out, const std::filesystem::path& path, const uta::upkg::PackageResolver& resolver,
-                 const Sections& sections, bool first);
+                 uta::ubake::MeshBottoms& meshBottoms, const Sections& sections, bool first);
 
 } // namespace uta::dump

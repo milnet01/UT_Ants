@@ -11,12 +11,14 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -127,6 +129,33 @@ std::size_t frameOf(const upkg::LodMesh& mesh, const std::string& sequence, floa
     return 0;
 }
 
+/// SS 4.1 item 4: the object path an actor's Mesh names, or why none.
+std::expected<std::string, std::string> meshPathOf(const ubundle::ActorPlacement& actor,
+                                                   const ubundle::ActorClass& actorClass) {
+    std::string path =
+        objectPath(detail::resolvedRecord("mesh", ubundle::ValueKind::Object, actor.properties, actorClass.defaults));
+    if (path.empty()) return std::unexpected("its Mesh is None");
+    return path;
+}
+
+/// SS 4.3: the frame of `mesh`, read from `meshPath`, that `actor` draws, or
+/// why none.
+std::expected<std::size_t, std::string> drawnFrame(const upkg::LodMesh& mesh, const std::string& meshPath,
+                                                   const ubundle::ActorPlacement& actor,
+                                                   const ubundle::ActorClass& actorClass) {
+    const auto get = [&](std::string_view name, ubundle::ValueKind kind) {
+        return detail::resolvedRecord(name, kind, actor.properties, actorClass.defaults);
+    };
+    // upkg checks FrameVerts x AnimFrames against the vertices held, which
+    // 8 x 0 passes with none; reading frame 0 would then run past them
+    // (UTA-0531).
+    if (mesh.animFrames <= 0 && mesh.frameVerts > 0) return std::unexpected("its Mesh " + meshPath + " has no frame");
+    const auto* const sequence = get("animsequence", ubundle::ValueKind::Name);
+    const auto* const animFrame = get("animframe", ubundle::ValueKind::Float);
+    return frameOf(mesh, sequence == nullptr ? std::string{} : asciiFolded(std::get<std::string>(sequence->value)),
+                   animFrame == nullptr ? 0.0F : std::get<float>(animFrame->value));
+}
+
 /// SS 4.1 item 4 and SS 4.3: the mesh an actor's Mesh names and the frame it
 /// draws, or why not.
 struct DrawnMesh {
@@ -137,24 +166,13 @@ struct DrawnMesh {
 std::expected<DrawnMesh, std::string> drawnMesh(const ubundle::ActorPlacement& actor,
                                                 const ubundle::ActorClass& actorClass, const upkg::Package& map,
                                                 std::string_view mapName, const upkg::PackageResolver& resolver) {
-    const auto get = [&](std::string_view name, ubundle::ValueKind kind) {
-        return detail::resolvedRecord(name, kind, actor.properties, actorClass.defaults);
-    };
-    const std::string meshPath = objectPath(get("mesh", ubundle::ValueKind::Object));
-    if (meshPath.empty()) return std::unexpected("its Mesh is None");
-    auto found = meshAt(meshPath, map, mapName, resolver);
+    auto meshPath = meshPathOf(actor, actorClass);
+    if (!meshPath.has_value()) return std::unexpected(std::move(meshPath).error());
+    auto found = meshAt(*meshPath, map, mapName, resolver);
     if (!found.has_value()) return std::unexpected(std::move(found).error());
-    // upkg checks FrameVerts x AnimFrames against the vertices held, which
-    // 8 x 0 passes with none; reading frame 0 would then run past them
-    // (UTA-0531).
-    if (found->mesh.animFrames <= 0 && found->mesh.frameVerts > 0)
-        return std::unexpected("its Mesh " + meshPath + " has no frame");
-    const auto* const sequence = get("animsequence", ubundle::ValueKind::Name);
-    const auto* const animFrame = get("animframe", ubundle::ValueKind::Float);
-    const std::size_t frame =
-        frameOf(found->mesh, sequence == nullptr ? std::string{} : asciiFolded(std::get<std::string>(sequence->value)),
-                animFrame == nullptr ? 0.0F : std::get<float>(animFrame->value));
-    return DrawnMesh{std::move(*found), frame};
+    const auto frame = drawnFrame(found->mesh, *meshPath, actor, actorClass);
+    if (!frame.has_value()) return std::unexpected(frame.error());
+    return DrawnMesh{std::move(*found), *frame};
 }
 
 /// The actor's DrawScale. Actor.uc's own default is 1; absent means Actor's
@@ -173,11 +191,10 @@ Vec scaleOf(const upkg::LodMesh& mesh, float drawScale) noexcept {
             static_cast<double>(mesh.scale.z) * drawScale};
 }
 
-/// SS 4.3: stored vertex `index` in its actor's frame, before the actor's own
-/// Rotation, Location and PrePivot: less the mesh's Origin, times `scale`,
-/// turned by RotOrigin.
-Vec inActorFrame(const upkg::LodMesh& mesh, const Vec& scale, std::size_t index) {
-    const auto& v = mesh.vertices[index];
+/// SS 4.3: stored vertex `v` of `mesh` in its actor's frame, before the
+/// actor's own Rotation, Location and PrePivot: less the mesh's Origin, times
+/// `scale`, turned by RotOrigin.
+Vec inActorFrame(const upkg::LodMesh& mesh, const Vec& scale, const std::array<std::int16_t, 3>& v) {
     const Vec local = {(v[0] - static_cast<double>(mesh.origin.x)) * scale[0],
                        (v[1] - static_cast<double>(mesh.origin.y)) * scale[1],
                        (v[2] - static_cast<double>(mesh.origin.z)) * scale[2]};
@@ -272,7 +289,7 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
     const Vec scale = scaleOf(mesh, prop.drawScale);
     std::vector<Vec> world(frameVerts);
     for (std::size_t i = 0; i < frameVerts; ++i) {
-        const Vec turned = core::rotated(inActorFrame(mesh, scale, first + i), prop.rotation);
+        const Vec turned = core::rotated(inActorFrame(mesh, scale, mesh.vertices[first + i]), prop.rotation);
         for (std::size_t k = 0; k < 3; ++k)
             world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
     }
@@ -347,25 +364,84 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
     return out;
 }
 
-std::expected<double, std::string> meshBottom(const ubundle::ActorPlacement& actor,
-                                              const ubundle::ActorClass& actorClass, const upkg::Package& map,
-                                              std::string_view mapName, const upkg::PackageResolver& resolver) {
+std::expected<upkg::LodMesh, std::string> MeshBottoms::read(const std::string& path, const upkg::Package& map,
+                                                            std::string_view mapName,
+                                                            const upkg::PackageResolver& resolver) {
+    ++reads_;
+    auto found = meshAt(path, map, mapName, resolver);
+    if (!found.has_value()) return std::unexpected(std::move(found).error());
+    return std::move(found->mesh);
+}
+
+std::expected<double, std::string> MeshBottoms::operator()(const ubundle::ActorPlacement& actor,
+                                                           const ubundle::ActorClass& actorClass,
+                                                           const upkg::Package& map, std::string_view mapName,
+                                                           const upkg::PackageResolver& resolver) {
     const auto* const drawType =
         detail::resolvedRecord("drawtype", ubundle::ValueKind::Byte, actor.properties, actorClass.defaults);
     if (drawType == nullptr) return std::unexpected("nothing sets its DrawType");
     if (const std::uint8_t type = std::get<std::uint8_t>(drawType->value); type != DT_MESH)
         return std::unexpected("its DrawType is " + std::to_string(type) + ", not Mesh");
-    auto drawn = drawnMesh(actor, actorClass, map, mapName, resolver);
-    if (!drawn.has_value()) return std::unexpected(std::move(drawn).error());
-    const upkg::LodMesh& mesh = drawn->found.mesh;
-    const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
+    auto meshPath = meshPathOf(actor, actorClass);
+    if (!meshPath.has_value()) return std::unexpected(std::move(meshPath).error());
+    const std::string& path = *meshPath;
+
+    std::optional<upkg::LodMesh> whole; // where this call read it
+    const auto load = [&]() -> std::expected<Shape, std::string> {
+        auto read = this->read(path, map, mapName, resolver);
+        if (!read.has_value()) return std::unexpected(std::move(read).error());
+        whole = std::move(*read);
+        Shape shape;
+        shape.mesh.bounds = whole->bounds;
+        shape.mesh.frameVerts = whole->frameVerts;
+        shape.mesh.animFrames = whole->animFrames;
+        shape.mesh.sequences = whole->sequences;
+        shape.mesh.scale = whole->scale;
+        shape.mesh.origin = whole->origin;
+        shape.mesh.rotOrigin = whole->rotOrigin;
+        return shape;
+    };
+    const auto dot = path.find('.');
+    const bool mapOwn = dot != std::string::npos && std::string_view{path}.substr(0, dot) == mapName;
+    std::expected<Shape, std::string> own = std::unexpected(std::string{});
+    std::expected<Shape, std::string>* entry = &own;
+    if (mapOwn) {
+        own = load();
+    } else {
+        auto at = meshes_.find(path);
+        if (at == meshes_.end()) at = meshes_.emplace(path, load()).first;
+        entry = &at->second;
+    }
+    if (!entry->has_value()) return std::unexpected(entry->error());
+    Shape& shape = **entry;
+
+    const auto frame = drawnFrame(shape.mesh, path, actor, actorClass);
+    if (!frame.has_value()) return std::unexpected(frame.error());
+    const auto frameVerts = static_cast<std::size_t>(shape.mesh.frameVerts);
     if (frameVerts == 0) return std::unexpected("its Mesh has no vertices");
-    const Vec scale = scaleOf(mesh, drawScaleOf(actor, actorClass));
-    double lowest = std::numeric_limits<double>::infinity();
-    for (std::size_t i = 0; i < frameVerts; ++i)
-        lowest = std::min(lowest, inActorFrame(mesh, scale, drawn->frame * frameVerts + i)[2]);
+    const float drawScale = drawScaleOf(actor, actorClass);
+    const auto [lowest, fresh] = shape.lowest.try_emplace({*frame, std::bit_cast<std::uint32_t>(drawScale)}, 0.0);
+    if (fresh) {
+        auto points = shape.frames.find(*frame);
+        if (points == shape.frames.end()) {
+            if (!whole.has_value()) {
+                auto again = read(path, map, mapName, resolver);
+                if (!again.has_value()) {
+                    shape.lowest.erase(lowest);
+                    return std::unexpected(std::move(again).error());
+                }
+                whole = std::move(*again);
+            }
+            const auto first = whole->vertices.begin() + static_cast<std::ptrdiff_t>(*frame * frameVerts);
+            points = shape.frames.emplace(*frame, std::vector(first, first + static_cast<std::ptrdiff_t>(frameVerts))).first;
+        }
+        const Vec scale = scaleOf(shape.mesh, drawScale);
+        double low = std::numeric_limits<double>::infinity();
+        for (const auto& v : points->second) low = std::min(low, inActorFrame(shape.mesh, scale, v)[2]);
+        lowest->second = low;
+    }
     const double bottom =
-        lowest + static_cast<double>(detail::finiteVector("prepivot", actor.properties, actorClass.defaults)[2]);
+        lowest->second + static_cast<double>(detail::finiteVector("prepivot", actor.properties, actorClass.defaults)[2]);
     if (!std::isfinite(bottom)) return std::unexpected("its Mesh's Scale or Origin is not a finite number");
     return bottom;
 }

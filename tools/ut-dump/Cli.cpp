@@ -15,6 +15,7 @@
 #include "core/Ascii.h"
 #include "core/FileSystem.h"
 #include "ubake/Install.h"
+#include "ubake/Props.h"
 #include "upkg/Class.h"
 #include "upkg/Geometry.h"
 #include "upkg/Package.h"
@@ -414,6 +415,8 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         err << "ut-dump: Engine.u not found; class ancestry will not "
                "resolve across packages and navigation graphs will be empty\n";
     }
+    // UTA-0666: each stock mesh read once for the run, not once per row.
+    uta::ubake::MeshBottoms meshBottoms;
 
     if (ndjson) {
         // The shape agreed with UT_MonsterHunt, whose reader refuses an unknown
@@ -422,7 +425,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         out << "{\"schema\":" << SCHEMA << "}\n";
         for (const fs::path& file : files) {
             std::ostringstream package;
-            dumpPackage(package, file, resolver, sections, true);
+            dumpPackage(package, file, resolver, meshBottoms, sections, true);
             out << oneLine(package.str()) << '\n' << std::flush;
         }
         return written(out, err);
@@ -431,7 +434,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     out << "{\n \"schema\": " << SCHEMA << ",\n \"packages\": [\n";
     bool first = true;
     for (const fs::path& file : files) {
-        dumpPackage(out, file, resolver, sections, first);
+        dumpPackage(out, file, resolver, meshBottoms, sections, first);
         first = false;
     }
     out << "\n ]\n}\n";

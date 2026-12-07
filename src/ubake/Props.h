@@ -23,12 +23,15 @@
 #include "upkg/Package.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace uta::ubake {
@@ -85,15 +88,46 @@ struct FoundProps {
                                    std::string_view mapName, const upkg::PackageResolver& resolver);
 
 /// UTA-0666: how far above its Location (below, where negative) the lowest
-/// vertex of the mesh frame `actor` draws sits: each vertex less the mesh's
+/// vertex of the mesh frame an actor draws sits: each vertex less the mesh's
 /// Origin, times its Scale and the actor's DrawScale, turned by RotOrigin,
 /// the lowest z of these, plus PrePivot.z -- SS 4.3's placement without the
-/// actor's own Rotation. Why not, where it is not drawn as a mesh, or its
-/// mesh does not resolve or read. `map`, `mapName` and `resolver` as findProps'.
-[[nodiscard]] std::expected<double, std::string> meshBottom(const ubundle::ActorPlacement& actor,
-                                                            const ubundle::ActorClass& actorClass,
-                                                            const upkg::Package& map, std::string_view mapName,
-                                                            const upkg::PackageResolver& resolver);
+/// actor's own Rotation.
+///
+/// KEPT FOR A RUN, because a library's maps place the same stock meshes: a
+/// mesh in a package the resolver holds is read once, and a failure is kept
+/// with its reason. What is kept is only what the bottom needs -- the mesh
+/// without its vertices and faces, the vertices of each frame asked for, and
+/// each lowest z by frame and DrawScale -- so a later row computes nothing
+/// twice and gets the same bytes. A mesh the map itself holds is read on
+/// every call: another map may hold another under the same path. One object
+/// per resolver.
+class MeshBottoms {
+public:
+    /// `actor`'s bottom, or why not, where it is not drawn as a mesh or its
+    /// mesh does not resolve or read. `map`, `mapName` and `resolver` as
+    /// findProps'.
+    [[nodiscard]] std::expected<double, std::string> operator()(const ubundle::ActorPlacement& actor,
+                                                                const ubundle::ActorClass& actorClass,
+                                                                const upkg::Package& map, std::string_view mapName,
+                                                                const upkg::PackageResolver& resolver);
+
+    /// How many times a mesh was looked up and read, for the test that the
+    /// cache holds.
+    [[nodiscard]] std::size_t meshReads() const noexcept { return reads_; }
+
+private:
+    struct Shape {
+        upkg::LodMesh mesh; ///< without its vertices, faces, wedges, materials and textures
+        std::map<std::size_t, std::vector<std::array<std::int16_t, 3>>> frames; ///< each frame's vertices
+        std::map<std::pair<std::size_t, std::uint32_t>, double> lowest; ///< by frame and DrawScale's bits
+    };
+
+    std::expected<upkg::LodMesh, std::string> read(const std::string& path, const upkg::Package& map,
+                                                   std::string_view mapName, const upkg::PackageResolver& resolver);
+
+    std::map<std::string, std::expected<Shape, std::string>> meshes_; ///< by the path the actor's Mesh names
+    std::size_t reads_ = 0;
+};
 
 /// The MATS id a prop's material slot wears with these extra flags, or none
 /// where its picture was not made.
