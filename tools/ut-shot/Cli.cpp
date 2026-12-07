@@ -6,7 +6,6 @@
 #include "common/Options.h"
 #include "core/FileSystem.h"
 
-#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -15,7 +14,7 @@ namespace uta::shot {
 
 namespace {
 
-/// Trim ASCII spaces and tabs from both ends. details.txt is written by
+/// Trim ASCII spaces, tabs and carriage returns from both ends. details.txt is written by
 /// std::format with no padding, but a field is easier to read back than to
 /// prove nobody ever hand-edits one.
 std::string_view trim(std::string_view text) {
@@ -24,29 +23,9 @@ std::string_view trim(std::string_view text) {
     return text.substr(first, text.find_last_not_of(" \t\r") - first + 1);
 }
 
-bool parseUnsigned(std::string_view text, std::uint32_t& out) {
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
-    return error == std::errc{} && end == text.data() + text.size();
-}
-
-/// from_chars and NOT stod, because details.txt is written by std::format,
-/// which always writes a full stop, while stod reads the LOCALE's separator.
-/// Under a comma locale stod stops at the point -- measured, `0.500` consumed
-/// one character -- so the field would read as unset and the frame would
-/// silently redraw at the default. The floor is GCC 14, Clang 19 and MSVC
-/// 19.40 (docs/design.md), each of which has from_chars for double.
-bool parseDouble(std::string_view text, double& out) {
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
-    return error == std::errc{} && end == text.data() + text.size() && std::isfinite(out);
-}
-
 /// A render scale the renderer can use. Config clamps to the tier's floor and
 /// to 1, so the boundary this refuses is the one clamping cannot rescue.
 bool usableScale(double scale) { return std::isfinite(scale) && scale > 0; }
-
-bool usableSize(std::uint32_t width, std::uint32_t height) {
-    return width > 0 && height > 0 && width <= tools::MAX_DIMENSION && height <= tools::MAX_DIMENSION;
-}
 
 void usage(std::ostream& err) {
     err << "usage: ut-shot [options] <bundle> <width> <height> <out prefix> < cameras\n"
@@ -93,17 +72,17 @@ CaptureDetails parseCaptureDetails(std::string_view text) {
         if (key == "tier") {
             details.tier = urender::tierNamed(value);
         } else if (key == "render-scale") {
-            if (double scale = 0; parseDouble(value, scale) && usableScale(scale))
+            if (double scale = 0; tools::readNumber(value, scale) && usableScale(scale))
                 details.renderScale = scale;
         } else if (key == "light-seconds") {
-            if (double seconds = 0; parseDouble(value, seconds)) details.lightSeconds = seconds;
+            if (double seconds = 0; tools::readNumber(value, seconds)) details.lightSeconds = seconds;
         } else if (key == "render-size") {
             // "<width>x<height>", as captureDetails writes it.
             const auto by = value.find('x');
             if (by == std::string_view::npos) continue;
             std::uint32_t width = 0, height = 0;
-            if (parseUnsigned(value.substr(0, by), width) &&
-                parseUnsigned(value.substr(by + 1), height) && usableSize(width, height)) {
+            if (tools::readNumber(value.substr(0, by), width) &&
+                tools::readNumber(value.substr(by + 1), height) && tools::usableSize(width, height)) {
                 details.width = width;
                 details.height = height;
             }
@@ -147,7 +126,7 @@ std::optional<Options> parseOptions(std::span<const std::string_view> args, std:
             const auto text = values.take(index);
             if (!text) return std::nullopt;
             double scale = 0;
-            if (!parseDouble(*text, scale) || !usableScale(scale)) {
+            if (!tools::readNumber(*text, scale) || !usableScale(scale)) {
                 err << "ut-shot: --render-scale wants a number above 0, given " << *text << "\n";
                 return std::nullopt;
             }
@@ -156,7 +135,7 @@ std::optional<Options> parseOptions(std::span<const std::string_view> args, std:
             const auto text = values.take(index);
             if (!text) return std::nullopt;
             double seconds = 0;
-            if (!parseDouble(*text, seconds)) {
+            if (!tools::readNumber(*text, seconds)) {
                 err << "ut-shot: --light-time wants a number of seconds, given " << *text << "\n";
                 return std::nullopt;
             }
@@ -222,8 +201,8 @@ std::optional<Options> parseOptions(std::span<const std::string_view> args, std:
         return std::nullopt;
     }
     options.bundle = std::string(rest[0]);
-    if (!parseUnsigned(rest[1], options.width) || !parseUnsigned(rest[2], options.height) ||
-        !usableSize(options.width, options.height)) {
+    if (!tools::readNumber(rest[1], options.width) || !tools::readNumber(rest[2], options.height) ||
+        !tools::usableSize(options.width, options.height)) {
         usage(err);
         return std::nullopt;
     }

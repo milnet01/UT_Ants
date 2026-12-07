@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -21,7 +20,6 @@
 #include <fstream>
 #include <optional>
 #include <string>
-#include <system_error>
 
 namespace uta::bench {
 namespace {
@@ -46,11 +44,6 @@ struct Arguments {
     std::optional<std::string_view> bundle;
 };
 
-bool whole(std::string_view text, std::uint32_t& into) {
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), into);
-    return error == std::errc{} && end == text.data() + text.size();
-}
-
 std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostream& err) {
     Arguments parsed;
     tools::OptionValues values("ut-bench", args, err);
@@ -71,17 +64,16 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
             const std::size_t by = size->find('x');
             // UTA-0409: past MAX_DIMENSION the device cannot make the frame,
             // and an unchecked size draws through invalid Vulkan calls.
-            if (by == std::string_view::npos || !whole(size->substr(0, by), parsed.width)
-                || !whole(size->substr(by + 1), parsed.height) || parsed.width == 0 || parsed.height == 0
-                || parsed.width > tools::MAX_DIMENSION || parsed.height > tools::MAX_DIMENSION) {
+            if (by == std::string_view::npos || !tools::readNumber(size->substr(0, by), parsed.width)
+                || !tools::readNumber(size->substr(by + 1), parsed.height)
+                || !tools::usableSize(parsed.width, parsed.height)) {
                 err << "ut-bench: --size takes <width>x<height>, each from 1 to " << tools::MAX_DIMENSION << "\n";
                 return std::nullopt;
             }
         } else if (arg == "--render-scale") {
             const std::optional<std::string_view> text = values.take(i);
             if (!text) return std::nullopt;
-            const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), parsed.renderScale);
-            if (error != std::errc{} || end != text->data() + text->size() || !(parsed.renderScale > 0)
+            if (!tools::readNumber(*text, parsed.renderScale) || !(parsed.renderScale > 0)
                 || parsed.renderScale > 1) {
                 err << "ut-bench: --render-scale takes a number above 0 and at most 1\n";
                 return std::nullopt;
@@ -344,7 +336,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     const auto draw = [&](const urender::Camera& camera, Timed* into) {
         if (const auto drawn = renderer.draw(*bundle, camera); !drawn) {
             failure = std::string(drawn.error().message());
-            return false;
+            return;
         }
         if (into != nullptr) {
             const urender::FrameStats stats = renderer.lastFrameStats();
@@ -361,7 +353,6 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
                 into->submitAndWait.push_back(stats.frameMilliseconds - stats.recordMilliseconds - gpu);
             }
         }
-        return true;
     };
     std::vector<Timed> still(views->size()), moving(views->size() - 1);
     for (std::size_t v = 0; v < views->size() && failure.empty(); ++v) {
@@ -436,9 +427,9 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     }
     tableRow(err, "every still frame", allStill);
     if (!moving.empty()) tableRow(err, "every moving frame", allMoving);
-    err << std::format("  disturbed: {:.1f}% of the still frames took over twice their view's median, held up by "
+    err << std::format("  disturbed: {:.1f}% of the still frames took over {} times their view's median, held up by "
                        "another program on the GPU or a busy processor; the moving figures include such frames\n",
-                       100 * disturbedShare);
+                       100 * disturbedShare, detail::DISTURBED_OVER_MEDIAN);
     shaderRows(err, shaders);
     return EXIT_OK;
 }

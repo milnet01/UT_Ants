@@ -26,6 +26,13 @@ namespace uta::tools {
 /// unchecked value sized the readback before the device said so (UTA-0224).
 inline constexpr std::uint32_t MAX_DIMENSION = 16384;
 
+/// Whether a frame `width` by `height` can be drawn: each side from 1 to
+/// MAX_DIMENSION. A zero side has no pixels, and a longer one overflows the
+/// readback or draws through calls the device refuses.
+[[nodiscard]] inline bool usableSize(std::uint32_t width, std::uint32_t height) {
+    return width > 0 && height > 0 && width <= MAX_DIMENSION && height <= MAX_DIMENSION;
+}
+
 /// Whether a horizontal field of view, in degrees, can be drawn: finite and
 /// strictly between 0 and 180. tan() of half of anything else is zero,
 /// negative or infinite (UTA-0224).

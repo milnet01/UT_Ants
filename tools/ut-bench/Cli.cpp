@@ -29,7 +29,7 @@ namespace {
 using detail::EXIT_FAILED;
 using detail::EXIT_OK;
 using detail::EXIT_USAGE;
-using detail::SCHEMA;
+using detail::BAKE_SCHEMA;
 
 using uta::tools::writeJsonString;
 
@@ -345,7 +345,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     std::vector<MapReport> reports;
     for (const std::string_view map : parsed->maps) reports.push_back(measure(map, *parsed, jobs, err));
 
-    out << "{\"schema\": " << SCHEMA << ", \"workload\": \"bake\", ";
+    out << "{\"schema\": " << BAKE_SCHEMA << ", \"workload\": \"bake\", ";
     detail::writeMachineAndBuild(out, build, load);
     out << ", \"bakerVersion\": ";
     writeJsonString(out, ubake::bakerVersion());

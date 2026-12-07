@@ -1,8 +1,9 @@
-// ut-bench: bake maps several times and say where the time went -- UTA-0129,
-// docs/specs/UTA-0129-benchmark-tool.md.
+// ut-bench: bake maps several times and say where the time went, or time a
+// baked map's frames -- UTA-0129, docs/specs/UTA-0129-benchmark-tool.md.
 //
-// Everything but argv and what compiled this program lives in Cli.cpp, which
-// the unit tests compile too.
+// Everything but argv and what compiled this program lives in Cli.cpp (the
+// bake workload) and Frame.cpp (the frame workload), which the unit tests
+// compile too.
 
 #include "BuildCommit.h" // generated -- apps/ut-ants/WriteBuildCommit.cmake
 #include "Cli.h"

@@ -9,12 +9,14 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <ostream>
 #include <span>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <vector>
 
 namespace uta::tools {
@@ -23,6 +25,21 @@ namespace uta::tools {
 /// its usage and exits 0, as ut-bake and ut-bench do.
 [[nodiscard]] inline bool asksForHelp(std::span<const std::string_view> args) {
     return std::ranges::any_of(args, [](std::string_view arg) { return arg == "--help" || arg == "-h"; });
+}
+
+/// Whether all of `text` reads as one number, written to `into` only when it
+/// does. A floating-point number must also be finite. from_chars and NOT stod:
+/// stod reads the locale's decimal separator, so under a comma locale it stops
+/// at the point -- measured, `0.500` consumed one character.
+template <class Number>
+[[nodiscard]] bool readNumber(std::string_view text, Number& into) {
+    Number read{};
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), read);
+    if (error != std::errc{} || end != text.data() + text.size()) return false;
+    if constexpr (std::is_floating_point_v<Number>)
+        if (!std::isfinite(read)) return false;
+    into = read;
+    return true;
 }
 
 class OptionValues {
@@ -54,8 +71,7 @@ public:
         const std::optional<std::string_view> text = take(at);
         if (!text) return false;
         unsigned read = 0;
-        const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), read);
-        if (error != std::errc{} || end != text->data() + text->size() || read < least) {
+        if (!readNumber(*text, read) || read < least) {
             err_ << tool_ << ": " << option << " takes a whole number of at least " << least << "\n";
             return false;
         }

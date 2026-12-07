@@ -5,6 +5,7 @@
 #include "core/Log.h"
 
 #include "common/Camera.h"
+#include "common/Options.h"
 
 #include "core/FileSystem.h"
 #include "ubake/LightProbes.h"
@@ -12,7 +13,6 @@
 #include "ubundle/Bundle.h"
 #include "ubundle/Sky.h"
 
-#include <charconv>
 #include <optional>
 #include <cstdint>
 #include <cstdio>
@@ -49,18 +49,6 @@ void usage() {
            "ut-shot --light-terms --light-time 0 at the same size.\n";
 }
 
-// A side past MAX_DIMENSION, or a field of view outside (0, 180), would give
-// an overflowing buffer or a garbage image (UTA-0372). Both limits are the
-// camera-line reader's, common/Camera.h.
-bool usableSize(std::uint32_t width, std::uint32_t height) {
-    return width >= 1 && height >= 1 && width <= tools::MAX_DIMENSION && height <= tools::MAX_DIMENSION;
-}
-
-bool number(std::string_view text, auto& value) {
-    const auto read = std::from_chars(text.data(), text.data() + text.size(), value);
-    return read.ec == std::errc{} && read.ptr == text.data() + text.size();
-}
-
 std::vector<float> readFloats(const std::string& path, std::size_t count) {
     std::ifstream in(path, std::ios::binary);
     std::vector<float> out(count);
@@ -95,8 +83,9 @@ int trace(std::vector<std::string_view> args) {
     }
     std::uint32_t width = 0, height = 0;
     int samples = 0, depth = 0;
-    if (args.size() != 7 || !number(args[2], width) || !number(args[3], height) || !number(args[4], samples)
-        || !number(args[5], depth) || !usableSize(width, height) || samples < 1 || depth < 1
+    if (args.size() != 7 || !tools::readNumber(args[2], width) || !tools::readNumber(args[3], height)
+        || !tools::readNumber(args[4], samples) || !tools::readNumber(args[5], depth)
+        || !tools::usableSize(width, height) || samples < 1 || depth < 1
         || depth > ref::MAX_DEPTH) {
         usage();
         return 2;
@@ -184,8 +173,8 @@ int trace(std::vector<std::string_view> args) {
 int score(const std::vector<std::string_view>& args) {
     std::uint32_t width = 0, height = 0;
     int views = 0;
-    if (args.size() != 5 || !number(args[2], width) || !number(args[3], height) || !number(args[4], views)
-        || !usableSize(width, height) || views < 1) {
+    if (args.size() != 5 || !tools::readNumber(args[2], width) || !tools::readNumber(args[3], height)
+        || !tools::readNumber(args[4], views) || !tools::usableSize(width, height) || views < 1) {
         usage();
         return 2;
     }
