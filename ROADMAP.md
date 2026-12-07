@@ -28031,6 +28031,11 @@ to.
   SteelBox/Chest rows with meshBottom below -CollisionHeight, matching
   MHDecoFix. meshBottom is relative to Location. The whole-Maps run
   takes about twice as long.
+  2026-12-07: per-mesh cache in 0e925c69 (UT_MonsterHunt asked; their
+  monsters check reads --embedded by default). Whole Maps folder 567.5 s
+  -> 297.6 s, one A/B cc-job under load 7-11, output byte-identical;
+  peak memory 403 -> 442 MB. Unit tier 1712/1712; the new read-count
+  test was seen failing with the cache broken.
   **Layman:** Lets UT_MonsterHunt find boxes and other props stored sunk into the floor or floating, by reading the map file.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-07.
