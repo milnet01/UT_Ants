@@ -30,7 +30,9 @@ BspSide bspSideAt(const upkg::Model& model, const Vec3& point) {
 namespace {
 
 /// UTA-0516: which spots a walk from `start` reaches, each join taken both
-/// ways. None when the start stands on no spot.
+/// ways. None when the start stands on no spot. walkGraph already lists each
+/// join from both ends, but a graph built another way, as the tests build
+/// theirs, need not, so the walk adds the reverse of every join itself.
 std::vector<char> reachedFrom(const WalkGraph& graph, std::optional<std::uint32_t> start) {
     const std::size_t count = graph.spots.size();
     std::vector<char> reached(count, 0);

@@ -330,14 +330,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         return code;
     }
     const std::optional<Arguments> parsed = parse(args, err);
-    if (!parsed.has_value()) {
-        usage(err);
-        return EXIT_USAGE;
-    }
-    if (parsed->help) {
-        usage(err);
-        return EXIT_OK;
-    }
+    if (const std::optional<int> stop = tools::usageExit(parsed, usage, err)) return *stop;
 
     const std::optional<double> load = detail::conditions(build, err);
 

@@ -30,11 +30,11 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-constexpr int SCHEMA = 1;
+constexpr int SUMMARY_SCHEMA = 1; ///< ut-paths-summary.json's
+constexpr int SPOTS_SCHEMA = 1;   ///< ut-paths-spots.json's
 
 constexpr int EXIT_OK = 0;
 constexpr int EXIT_FAILED = 1;
-constexpr int EXIT_USAGE = 2;
 
 constexpr std::string_view EXIT_OFF_NET = "EXIT_OFF_NET";
 constexpr std::string_view PARTITIONED = "PARTITIONED";
@@ -251,16 +251,16 @@ void lookElsewhere(const stdfs::path& install, const Row& row, Entry& entry) {
         std::error_code ignored;
         if (!dir->is_directory(ignored)) continue;
         const std::string dirName = ubake::detail::utf8(dir->path().filename());
-        const bool maps = ubake::detail::fold(dirName) == "maps";
+        const bool isMapsFolder = ubake::detail::fold(dirName) == "maps";
         std::error_code inner;
         for (stdfs::directory_iterator file(dir->path(), inner), stop; !inner && file != stop; file.increment(inner)) {
             if (!file->is_regular_file(ignored)
                 || ubake::detail::fold(ubake::detail::utf8(file->path().extension())) != ".unr")
                 continue;
             const std::string stem = ubake::detail::utf8(file->path().stem());
-            if (!maps && ubake::detail::fold(stem) == wanted) {
+            if (!isMapsFolder && ubake::detail::fold(stem) == wanted) {
                 entry.elsewhere.push_back(dirName + "/" + ubake::detail::utf8(file->path().filename()));
-            } else if (maps && alphanumericFolded(stem) == wantedAlphanumeric) {
+            } else if (isMapsFolder && alphanumericFolded(stem) == wantedAlphanumeric) {
                 entry.differentNames.push_back(stem);
             }
         }
@@ -366,9 +366,9 @@ Entry runNamedFile(const stdfs::path& install, std::optional<ubake::Install>& in
     return runFile(install, installed, outDir, row, file, err);
 }
 
-/// runMap, with anything it throws refused as that map's failure. walkGraph
-/// rethrows a worker's exception, and one map must not end a library run
-/// (UTA-0224).
+/// `run`'s entry, with anything it throws refused as `map`'s failure.
+/// walkGraph rethrows a worker's exception, and one map must not end a library
+/// run (UTA-0224).
 template <typename Run>
 Entry guarded(const std::string& map, std::ostream& err, Run run) {
     try {
@@ -441,7 +441,7 @@ SpotsEntry runSuspects(const stdfs::path& install, std::optional<ubake::Install>
 
 std::string spotsSummaryOf(const std::vector<SpotsEntry>& entries) {
     std::ostringstream out;
-    out << "{\"schema\": " << SCHEMA << ", \"maps\": [";
+    out << "{\"schema\": " << SPOTS_SCHEMA << ", \"maps\": [";
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const SpotsEntry& entry = entries[i];
         out << (i == 0 ? "\n  " : ",\n  ") << "{\"map\": ";
@@ -496,7 +496,7 @@ int runSuspectsCli(const Arguments& parsed, std::ostream& out, std::ostream& err
 
 std::string summaryOf(const std::vector<Entry>& entries) {
     std::ostringstream out;
-    out << "{\"schema\": " << SCHEMA << ", \"maps\": [";
+    out << "{\"schema\": " << SUMMARY_SCHEMA << ", \"maps\": [";
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const Entry& entry = entries[i];
         out << (i == 0 ? "\n  " : ",\n  ") << "{\"map\": ";
@@ -531,14 +531,7 @@ std::string summaryOf(const std::vector<Entry>& entries) {
 
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) {
     const std::optional<Arguments> parsed = parse(args, err);
-    if (!parsed.has_value()) {
-        usage(err);
-        return EXIT_USAGE;
-    }
-    if (parsed->help) {
-        usage(err);
-        return EXIT_OK;
-    }
+    if (const std::optional<int> stop = tools::usageExit(parsed, usage, err)) return *stop;
     if (parsed->suspects) return runSuspectsCli(*parsed, out, err);
     std::optional<std::vector<Row>> rows;
     if (!parsed->mapFile) {

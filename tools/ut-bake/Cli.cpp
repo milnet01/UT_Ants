@@ -35,7 +35,6 @@ constexpr int SCHEMA = 1;
 
 constexpr int EXIT_OK = 0;
 constexpr int EXIT_FAILED = 1;
-constexpr int EXIT_USAGE = 2;
 
 /// UTA-0264: a written bake lists this many of its largest textures. A whole
 /// list runs to thousands of lines and is read only when a bake is over budget,
@@ -597,14 +596,7 @@ std::string jsonNumber(double value) {
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err,
            std::uint64_t budgetBytes) {
     const std::optional<Arguments> parsed = parse(args, err);
-    if (!parsed.has_value()) {
-        usage(err);
-        return EXIT_USAGE;
-    }
-    if (parsed->help) {
-        usage(err);
-        return EXIT_OK;
-    }
+    if (const std::optional<int> stop = tools::usageExit(parsed, usage, err)) return *stop;
     if (parsed->check.has_value()) return runCheck(*parsed->check, out, err);
     if (parsed->gameTypes.has_value()) return runGameTypes(*parsed->gameTypes, out, err);
     if (parsed->weaponSounds.has_value()) return runWeaponSounds(*parsed, out, err);

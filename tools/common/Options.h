@@ -27,6 +27,24 @@ namespace uta::tools {
     return std::ranges::any_of(args, [](std::string_view arg) { return arg == "--help" || arg == "-h"; });
 }
 
+/// The start every tool's runCli shares: with no `parsed` arguments, the
+/// usage on `err` and exit code 2; with arguments asking for help, the usage
+/// and 0; else nothing, and the tool goes on to run. `Arguments` has a
+/// `help` flag.
+template <class Arguments>
+[[nodiscard]] std::optional<int> usageExit(const std::optional<Arguments>& parsed, void (*usage)(std::ostream&),
+                                           std::ostream& err) {
+    if (!parsed.has_value()) {
+        usage(err);
+        return 2;
+    }
+    if (parsed->help) {
+        usage(err);
+        return 0;
+    }
+    return std::nullopt;
+}
+
 /// Whether all of `text` reads as one number, written to `into` only when it
 /// does. A floating-point number must also be finite. from_chars and NOT stod:
 /// stod reads the locale's decimal separator, so under a comma locale it stops

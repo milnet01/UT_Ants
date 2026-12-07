@@ -42,7 +42,12 @@ struct Scene {
     std::vector<Vec3> teleporters;                          ///< each teleporter's Location
 };
 
-enum class Route { Found, Mover, None };
+/// SS 4.7's route to one exit, its JSON `route` word.
+enum class Route {
+    Found, ///< walkable with every mover solid
+    Mover, ///< walkable only through a mover's box: the mover flag
+    None,  ///< not walkable either way; NoRoute says why
+};
 
 /// SS 4.7's Why no route; `Routed` for an exit whose route is not `None`.
 enum class NoRoute { Routed, StartOffGraph, ExitOffGraph, Teleporter, Mover, Walled };

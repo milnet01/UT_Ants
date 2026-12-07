@@ -695,13 +695,16 @@ Proposal propose(const Scene& scene, const WalkGraph& graph, bool partitioned) {
     return proposal;
 }
 
+/// SS 4.3's per-map file's `schema`.
+constexpr int PROPOSAL_SCHEMA = 1;
+
 std::string toJson(std::string_view map, std::string_view md5, std::string_view group,
                    const Scene& scene, const Proposal& proposal) {
     const auto any = [&](Route route) {
         return std::find(proposal.routes.begin(), proposal.routes.end(), route) != proposal.routes.end();
     };
     std::ostringstream out;
-    out << "{\n  \"schema\": 1,\n  \"map\": ";
+    out << "{\n  \"schema\": " << PROPOSAL_SCHEMA << ",\n  \"map\": ";
     tools::writeJsonString(out, map);
     out << ",\n  \"md5\": ";
     tools::writeJsonString(out, md5);
