@@ -21,6 +21,7 @@ Options:
   --calibrate        hold real keys with xdotool and report K, the value a held
                      key leaves in its axis (spec section 4.6)
   --starts MAP       print the map's player starts, to choose poses from
+  --map MAP          the map --calibrate plays (default DM-Deck16][)
 
 A run in the runs file:
 
@@ -87,6 +88,9 @@ TIME_DILATION = 1.1  # hardcore mode (DeathMatchPlus.SetGameSpeed)
 # The game as shipped (spec section 4.4, INV-2): what each recording's PAWN line must show.
 SHIPPED = {"DodgeClickTime": 0.25, "AirControl": 0.35, "TimeDilation": TIME_DILATION, "Bots": 0}
 SKIP_SECONDS = 5  # UTARec's SkipSeconds
+# Calibration and --starts script no keys, so K goes unused; any value above 0
+# keeps UTARec's guard (UTAREC NOK) from ending a --starts launch.
+UNUSED_K = "K=1"
 SIZE = ("640", "480")
 
 
@@ -95,7 +99,7 @@ class Run:
         self.name, self.map, self.pose = name, map_name, pose
         self.steps = []  # (seconds, keys)
         self.end = None
-        self.directives = {}  # aim, weapon, switch, target: a weapon run's
+        self.directives = {}  # a weapon run's, by name from DIRECTIVES
 
     def keys_at(self, t):
         keys = "-"
@@ -377,7 +381,7 @@ def calibrate(args, install, copy, system, out):
                 time.sleep(0.5)
 
         lines = launch(copy, system, install, args.map, out / f"calibrate-{rate}.log",
-                       ["bCalibrate=True", f"MapName={args.map}", f"Rate={rate}", "K=1"], 120, press)
+                       ["bCalibrate=True", f"MapName={args.map}", f"Rate={rate}", UNUSED_K], 120, press)
         rows = [l.split()[1:] for l in lines if l.startswith("CAL ") and l != "CAL READY"]
         held = [float(r[1]) for r in rows if float(r[1]) != 0] + [abs(float(r[2])) for r in rows if float(r[2]) != 0]
         print(f"ut-record: {rate} fps: {len(held)} held ticks, from {min(held, default=0)} to {max(held, default=0)}")
@@ -395,7 +399,7 @@ def calibrate(args, install, copy, system, out):
 def starts(args, install, copy, system, out):
     pin_settings(system, 60)
     lines = launch(copy, system, install, args.starts, out / "starts.log",
-                   [f"MapName={args.starts}", "Rate=60", "K=1"], 120)
+                   [f"MapName={args.starts}", "Rate=60", UNUSED_K], 120)
     for line in lines:
         if line.startswith("START "):
             print(line)

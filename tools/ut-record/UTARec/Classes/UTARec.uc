@@ -490,9 +490,9 @@ function string StartRun(UTARecPawn P)
 	P.Acceleration = vect(0,0,0);
 	// The last run's blasts shook the view (PlayerPawn.ShakeView), which
 	// moves the eye and so where this run's shots start (UTA-0465).
-	P.ShakeTimer = 0;
-	P.ShakeMag = 0;
-	P.ShakeVert = 0;
+	ClearViewShake(P);
+	// The eye only eases back from a shake, and Ready waits for it: put it
+	// back now.
 	P.EyeHeight = P.BaseEyeHeight;
 	P.SetRotation(rot(0,1,0) * PoseYaw);
 	P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
@@ -581,13 +581,22 @@ function string RunTick(UTARecPawn P, float DeltaTime)
 	{
 		// No view shake: a blast's ShakeView rolls the view and moves the eye,
 		// so where shots start, and our game has none (UTA-0465). PlayerTick's
-		// ViewShake runs after this and finds nothing to do.
-		P.ShakeTimer = 0;
-		P.ShakeMag = 0;
-		P.ShakeVert = 0;
+		// ViewShake runs after this and finds nothing to do. The eye is left
+		// to the game here: steps and landings move it, and the W row logs it.
+		ClearViewShake(P);
+		// ViewShake reads VertTimer only while ShakeTimer runs, and a new
+		// shake (ClientShake) zeroes it first; cleared here all the same.
 		P.VertTimer = 0;
 	}
 	return Keys;
+}
+
+// Stops a view shake: its time left, its roll and its push on the eye.
+function ClearViewShake(UTARecPawn P)
+{
+	P.ShakeTimer = 0;
+	P.ShakeMag = 0;
+	P.ShakeVert = 0;
 }
 
 // The tick's row: this tick's input, and the state the last tick left.
@@ -605,7 +614,7 @@ function LogTick(UTARecPawn P, string Keys, float DeltaTime)
 		BaseName = string(P.Base.Name);
 	log("UTAREC 1 T "$Tick$" "$Level.TimeSeconds$" "$DeltaTime$" "$Keys$" "$P.aBaseY$" "$P.aStrafe
 		$" "$Vec(P.Location)$" "$Vec(P.Velocity)$" "$Vec(P.Acceleration)
-		$" "$GetEnum(enum'EPhysics', P.Physics)$" "$GetEnum(enum'EDodgeDir', P.DodgeDir)$" "$P.AnimSequence$" "$BaseName);
+		$" "$PhysicsName(P.Physics)$" "$GetEnum(enum'EDodgeDir', P.DodgeDir)$" "$P.AnimSequence$" "$BaseName);
 	Tick++;
 }
 
