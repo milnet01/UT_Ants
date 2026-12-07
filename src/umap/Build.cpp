@@ -436,6 +436,7 @@ void simplifyRun(const std::vector<Point2>& pts, std::size_t first, std::size_t 
                             " samples at a spacing of " + std::to_string(spacing));
         }
         count[static_cast<std::size_t>(axis)] = static_cast<std::size_t>(steps);
+        // After the second axis, total is width times depth: the column count.
         if (axis == 1 && total > static_cast<double>(MAX_COLUMNS)) {
             return fail(ErrorCode::MalformedData,
                         "a level bounding box needs " + std::to_string(total) +

@@ -34,6 +34,8 @@ Result<Found> load(const std::filesystem::path& path, std::string_view mapName,
     return Found{std::move(*recipe), path};
 }
 
+/// Any status error but not-found counts as present, so an unreadable recipe is
+/// loaded and its read error reported instead of the lookup passing it over.
 bool isPresent(const std::filesystem::path& path) {
     std::error_code ec;
     return std::filesystem::status(path, ec).type() != std::filesystem::file_type::not_found;

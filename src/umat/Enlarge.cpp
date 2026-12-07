@@ -1,6 +1,7 @@
 // umat -- see Enlarge.h.
 
 #include "umat/Enlarge.h"
+#include "umat/ImageChecks.h"
 #include "umat/Wrap.h"
 
 #include <algorithm>
@@ -126,7 +127,9 @@ std::vector<std::byte> stretchAxis(const std::vector<std::byte>& in, std::uint32
                                    std::uint32_t lines) -> std::size_t {
         return alongRows ? (std::size_t{line} * lineLength + along) * 4 : (std::size_t{along} * lines + line) * 4;
     };
-    constexpr std::int64_t ONE = 1 << 16;
+    // Fixed point with FRACTION_BITS fraction bits: ONE is 1.0.
+    constexpr int FRACTION_BITS = 16;
+    constexpr std::int64_t ONE = std::int64_t{1} << FRACTION_BITS;
     for (std::uint32_t j = 0; j < outLength; ++j) {
         // The source position of output texel j's centre, less half a texel.
         const std::int64_t position = (std::int64_t{2 * j + 1} * length * ONE) / (std::int64_t{2} * outLength) - ONE / 2;
@@ -139,7 +142,7 @@ std::vector<std::byte> stretchAxis(const std::vector<std::byte>& in, std::uint32
                 const std::int64_t pa = std::to_integer<int>(in[index(a, line, length, count) + c]);
                 const std::int64_t pb = std::to_integer<int>(in[index(b, line, length, count) + c]);
                 out[index(j, line, outLength, count) + c] =
-                    static_cast<std::byte>((pa * (ONE - fraction) + pb * fraction + ONE / 2) >> 16);
+                    static_cast<std::byte>((pa * (ONE - fraction) + pb * fraction + ONE / 2) >> FRACTION_BITS);
             }
     }
     return out;
@@ -150,7 +153,7 @@ std::vector<std::byte> stretchAxis(const std::vector<std::byte>& in, std::uint32
 Result<Image> toPowerOfTwo(const Image& rgba) {
     constexpr std::uint32_t LIMIT = ubundle::MAX_TEXTURE_EDGE;
     if (rgba.channels != 4 || rgba.width == 0 || rgba.height == 0 || rgba.width > LIMIT || rgba.height > LIMIT
-        || rgba.pixels.size() != std::size_t{rgba.width} * rgba.height * 4)
+        || !detail::holdsRgbaBytes(rgba))
         return fail(ErrorCode::InvalidArgument,
                     "toPowerOfTwo: not a well-formed RGBA image up to " + std::to_string(LIMIT) + " a side");
     const std::uint32_t width = std::bit_ceil(rgba.width), height = std::bit_ceil(rgba.height);
@@ -198,9 +201,9 @@ std::vector<std::byte> halveAxis(const std::vector<std::byte>& in, std::uint32_t
 
 Result<Image> resized(const Image& rgba, std::uint32_t width, std::uint32_t height) {
     constexpr std::uint32_t LIMIT = ubundle::MAX_TEXTURE_EDGE;
-    const auto fits = [](std::uint32_t edge) { return std::has_single_bit(edge) && edge <= LIMIT; };
-    if (rgba.channels != 4 || !fits(rgba.width) || !fits(rgba.height) || !fits(width) || !fits(height)
-        || rgba.pixels.size() != std::size_t{rgba.width} * rgba.height * 4)
+    using detail::isTextureEdge;
+    if (rgba.channels != 4 || !isTextureEdge(rgba.width) || !isTextureEdge(rgba.height) || !isTextureEdge(width)
+        || !isTextureEdge(height) || !detail::holdsRgbaBytes(rgba))
         return fail(ErrorCode::InvalidArgument,
                     "resized: not a power-of-two RGBA image and size up to " + std::to_string(LIMIT) + " a side");
     Image out = rgba;

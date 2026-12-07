@@ -5,6 +5,7 @@
 // implementation is instantiated HERE and in no other translation unit.
 
 #include "umat/Material.h"
+#include "umat/ImageChecks.h"
 
 #include "bc7enc.h"
 
@@ -53,8 +54,7 @@ namespace {
 
     const std::uint32_t width = levels[0].width;
     const std::uint32_t height = levels[0].height;
-    if (!std::has_single_bit(width) || width > ubundle::MAX_TEXTURE_EDGE || !std::has_single_bit(height)
-        || height > ubundle::MAX_TEXTURE_EDGE)
+    if (!detail::isTextureEdge(width) || !detail::isTextureEdge(height))
         return fail(code, "compress: base level " + std::to_string(width) + "x" + std::to_string(height)
                               + " is not a power of two in [1, " + std::to_string(ubundle::MAX_TEXTURE_EDGE)
                               + "] in both axes");

@@ -47,7 +47,7 @@ Result<std::uint32_t> numberOf(std::string_view value, std::uint32_t max, std::s
     return ini::numberOf(FORMAT, value, max, line);
 }
 
-Result<std::array<std::byte, 32>> digestOf(std::string_view value, std::size_t line) {
+Result<std::array<std::byte, 32>> sha256FromHex(std::string_view value, std::size_t line) {
     const auto nibble = [](char character) -> int {
         if (character >= '0' && character <= '9') return character - '0';
         if (character >= 'a' && character <= 'f') return character - 'a' + 10;
@@ -303,7 +303,7 @@ Result<void> setMapKey(Recipe& recipe, std::string_view key, const std::string& 
         if (value.empty()) return refuse(line, "file names no map");
         recipe.map = asciiFolded(value);
     } else if (key == "sha256") {
-        UTA_TRY(recipe.mapDigest, digestOf(value, line));
+        UTA_TRY(recipe.mapDigest, sha256FromHex(value, line));
     } else if (key == "name") {
         recipe.friendlyName = value;
     } else {

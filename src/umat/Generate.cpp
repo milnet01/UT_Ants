@@ -5,6 +5,7 @@
 #include "core/Ascii.h"
 #include "umat/Derive.h"
 #include "umat/Enlarge.h"
+#include "umat/ImageChecks.h"
 
 #include <array>
 #include <bit>
@@ -51,12 +52,11 @@ Result<void> wellFormed(std::string_view caller, const std::string& id, const Im
     const std::string who = std::string(caller) + ": '" + id + "'";
     if (base.channels != 4)
         return fail(code, who + " has " + std::to_string(base.channels) + " channels; a base is RGBA");
-    if (!std::has_single_bit(base.width) || base.width > ubundle::MAX_TEXTURE_EDGE
-        || !std::has_single_bit(base.height) || base.height > ubundle::MAX_TEXTURE_EDGE)
+    if (!detail::isTextureEdge(base.width) || !detail::isTextureEdge(base.height))
         return fail(code, who + " is " + std::to_string(base.width) + "x" + std::to_string(base.height)
                               + ", not a power of two in [1, " + std::to_string(ubundle::MAX_TEXTURE_EDGE)
                               + "] in both axes");
-    if (base.pixels.size() != std::size_t{base.width} * base.height * 4)
+    if (!detail::holdsRgbaBytes(base))
         return fail(code, who + " holds " + std::to_string(base.pixels.size())
                               + " bytes, which its dimensions do not");
     return {};
