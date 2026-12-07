@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=661 -->
+<!-- ants-roadmap-id-high-water: UTA=663 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25913,6 +25913,28 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   change alters bundles for such surfaces, so re-bake and say which.
   **Layman:** The map baker decides in four places whether water or fire draws itself, and the four places use slightly different rules.
   Kind: investigate.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0662] **ubake Props: walk an export's path with detail::pathOfExport, so a broken outer chain cannot pick the wrong export.**
+  Found closing RR-026 (UTA-0613, review-readability 2026-12-03).
+  Props walks an export's outer chain with its own loop; on a broken or
+  looping chain it matches a shortened path and can pick the wrong
+  export. Fix: use detail::pathOfExport, with a red-first test on a
+  looping chain. Bundles change only for such packages.
+  **Layman:** The map baker could pick the wrong object for a prop when a game file is damaged in one particular way.
+  Kind: fix.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0663] **ubake Hide: the cover search skips invisible surfaces, as UTA-0109 § 4.6 step 2 says.**
+  Found closing RR-154 (UTA-0613, review-readability 2026-12-03).
+  UTA-0109 § 4.6 step 2 says "the first node drawing a surface"; the
+  code also takes a node whose surface is invisible. Fix the code to the
+  spec, red-first. It may refuse a recipe that bakes today: re-bake every
+  recipe with a hide step and name any that now refuses.
+  **Layman:** The step that hides parts of a map can pick a surface that is never drawn, which the design says it should not.
+  Kind: fix.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
