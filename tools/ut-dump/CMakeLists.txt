@@ -3,7 +3,8 @@
 # already links uta_upkg; linking it is what gives this both graphs without a
 # second path from a runtime target into upkg.
 #
-# Cli.cpp is the command line as a function; tests/CMakeLists.txt compiles it
-# into the unit tests too, as it does ut-origin's.
-add_executable(ut-dump main.cpp Cli.cpp Embedded.cpp)
+# Cli.cpp is the command line as a function, and Sections.cpp the report it
+# writes per package; tests/CMakeLists.txt compiles both into the unit tests
+# too, as it does ut-origin's.
+add_executable(ut-dump main.cpp Cli.cpp Sections.cpp Embedded.cpp)
 target_link_libraries(ut-dump PRIVATE uta_ubake uta_unav_build uta_tools_common)

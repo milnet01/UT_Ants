@@ -190,6 +190,7 @@ target_link_libraries(uta_unit_tests PRIVATE uta_paths uta_bench)
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-origin/Cli.cpp")
 # And ut-dump's -- UTA-0136's navigation graph.
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-dump/Cli.cpp"
+                                      "${PROJECT_SOURCE_DIR}/tools/ut-dump/Sections.cpp"
                                       "${PROJECT_SOURCE_DIR}/tools/ut-dump/Embedded.cpp")
 # And map-pic's -- UTA-0316.
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/map-pic/Cli.cpp")

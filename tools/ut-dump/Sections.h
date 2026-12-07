@@ -1,0 +1,42 @@
+// ut-dump's report on one package, as Sections.cpp writes it -- UTA-0012.
+// Compiled into the ut-dump binary and into the unit tests, as Cli.cpp is.
+
+#pragma once
+
+#include "upkg/Class.h"
+#include "upkg/Properties.h"
+
+#include <filesystem>
+#include <optional>
+#include <ostream>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace uta::dump {
+
+/// The opt-in sections the command line asked for, one per flag.
+struct Sections {
+    bool navGraph = false;
+    bool wiringGraph = false;
+    /// UTA-0508: the classes `wiring.actors` is limited to, folded; absent for all.
+    std::optional<std::set<std::string>> wiringClasses;
+    bool surfaceList = false;
+    /// UTA-0523: `surfaces.nodes`, each drawn node's world polygon.
+    bool nodePolygons = false;
+    bool lighting = false;
+    bool brushes = false;
+    /// UTA-0497: the points `zoneAt` looks up; absent when neither option is given.
+    std::optional<std::vector<uta::upkg::Vector3>> zoneAt;
+    /// UTA-0522: `embedded`, each placed monster's, item's and decoration's
+    /// reading against the level's solid.
+    bool embedded = false;
+};
+
+/// One package's JSON object, read from `path` with class ancestry resolved
+/// through `resolver`; after a separating comma unless it is the `first`. A
+/// package that does not open is reported inside the object.
+void dumpPackage(std::ostream& out, const std::filesystem::path& path, const uta::upkg::PackageResolver& resolver,
+                 const Sections& sections, bool first);
+
+} // namespace uta::dump
