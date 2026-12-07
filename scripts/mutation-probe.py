@@ -38,9 +38,11 @@ HOW TO READ THE RESULT.
                mutate is unknown. Same -- lengthen it until it is unique.
   COMPILE-FAIL the mutation does not build. Same -- it is not a result.
 
-Exit status is 0 when the survivors are exactly the declared ones. A NEW
-survivor exits 1: it means an edit made some rule untested and no other check
-in this repository would have said so.
+Exit status is 0 when the survivors are exactly the declared ones and every
+mutation applied and built. A NEW survivor exits 1: it means an edit made some
+rule untested and no other check in this repository would have said so. A
+NOT-APPLIED, NOT-UNIQUE or COMPILE-FAIL mutation also exits 1, as does a
+declared survivor that this run KILLED.
 
 THREE TRAPS, ALL PAID FOR ONCE ALREADY.
 

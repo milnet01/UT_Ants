@@ -100,6 +100,7 @@ LIGHT_SIZE, LIGHT_EFFECT, LIGHT_RADIUS = 73, 29, 33
 LE_CYLINDER = 17       # src/ubake/LightModel.cpp
 WIDE_RADIUS = 128      # LightRadius; AActor::WorldLightRadius makes it 3225 UT units
 UP_PITCH = 14000  # UT units; nearly straight up, as UTA-0334's survey shot
+CAMERA_LIFT = 20  # UT units each camera sits above its nav node; a chosen value, not a measured one
 SUN_CLASSES = ("clear", "fewClouds", "warmClear")
 
 # Maps checked by eye against wider views where the measured class is wrong:
@@ -130,7 +131,7 @@ def cameras(package):
         p = points[i]
         far = max(points, key=lambda q: d2(p, q))
         yaw = round(math.atan2(far[1] - p[1], far[0] - p[0]) * 32768 / math.pi) % 65536
-        lines.append(f"{p[0]:.1f} {p[1]:.1f} {p[2] + 20:.1f} {UP_PITCH} {yaw} 0 {FOV:g}")
+        lines.append(f"{p[0]:.1f} {p[1]:.1f} {p[2] + CAMERA_LIFT:.1f} {UP_PITCH} {yaw} 0 {FOV:g}")
     return lines
 
 
@@ -341,9 +342,9 @@ def analyse(install, out, report_path, shoot):
     return row
 
 
-# The `needs` keys mapsWith does not count. `lights` was left out when the
-# summary was written (b017f66), with no reason recorded; add it by removing
-# it here.
+# The `needs` keys mapsWith does not count; the module docstring's "each need
+# but `lights`" says so. No reason is recorded for leaving `lights` out. To
+# count it, remove it here and from that docstring sentence.
 NOT_IN_MAPS_WITH = {"lights"}
 
 

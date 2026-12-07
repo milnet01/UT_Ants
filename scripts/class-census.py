@@ -278,7 +278,16 @@ def skip_script(package, cursor, script_size):
 
 # --- the class ----------------------------------------------------------
 
+# A property tag's info byte, as UTA-0003 SS 4.8 lays it out: the type in bits
+# 0-3, the size code in bits 4-6, and bit 7 the array flag -- except for a
+# Bool, whose value it is.
+TYPE_BOOL = 3      # its value is in the info byte; no value bytes follow
+TYPE_STRUCT = 10   # a struct name (compact index) follows the info byte
+ARRAY_FLAG = 0x80
+# Size codes 0-4 are the size itself; 5, 6 and 7 say how wide the size field is.
 FIXED_SIZES = {0: 1, 1: 2, 2: 4, 3: 12, 4: 16}
+SIZE_IN_U8 = 5
+SIZE_IN_U16 = 6     # any other code (7) is a u32
 
 
 def skip_properties(package, cursor, end):
@@ -292,21 +301,23 @@ def skip_properties(package, cursor, end):
         info = cursor.u8()
         kind = info & 0x0F
         code = (info >> 4) & 0x07
-        if kind == 10:
+        if kind == TYPE_STRUCT:
             cursor.index()
         if code in FIXED_SIZES:
             size = FIXED_SIZES[code]
-        elif code == 5:
+        elif code == SIZE_IN_U8:
             size = cursor.u8()
-        elif code == 6:
+        elif code == SIZE_IN_U16:
             size = cursor.u16()
         else:
             size = cursor.u32()
-        if info & 0x80 and kind != 3:
+        if info & ARRAY_FLAG and kind != TYPE_BOOL:
+            # The array index: one byte below 0x80, else two (0x80 set,
+            # 0x40 clear) or four (both set), most significant first.
             first = cursor.u8()
             if first >= 0x80:
                 cursor.skip(1 if first & 0x40 == 0 else 3)
-        if kind != 3:
+        if kind != TYPE_BOOL:
             cursor.skip(size)
         count += 1
 
