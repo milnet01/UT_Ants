@@ -14,6 +14,71 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Walk, run, jump and dodge by UT99's rules** (UTA-0017, UTA-0457, UTA-0377)
+  In the map launcher's viewer, G or pressing the pad's right stick
+  switches from flying to walking. Walking, falling, air control,
+  dodging, friction, jump height and stepping up stairs follow UT99's
+  player, measured against recordings of the original game. The game
+  moves in 85 steps a second, so movement is the same at any frame rate,
+  and runs at 110% speed by default. The player is a round body UT99's
+  size: it stops at walls and slides along them.
+  Barrels, chairs, pylons and the other props a map makes solid block it
+  too.
+
+- **Teleporters and jump pads work** (UTA-0205, UTA-0463, UTA-0464)
+  Stepping into a teleporter sends you to its destination, so a map whose
+  first room is left only by teleporter can now be explored. A teleporter
+  the map has switched off sends nobody. Two kinds of jump pad that maps
+  bring with them throw you to their target, and most of the teleporter
+  kinds maps bring with them send you as the stock one does. A kind whose
+  workings the map does not carry still does nothing.
+
+- **A weapon wheel** (UTA-0020)
+  Hold R1 on a controller, or Q on the keyboard, and your guns appear in
+  a ring. Point at one with the right stick or the mouse and let go to
+  pick it. While the ring is open the game slows to a fifth of its speed,
+  but only when you are the only person playing.
+
+- **See where a jump will land** (UTA-0021)
+  In the air, a ring on the ground shows where you will come down, and the
+  view tips down a little as you take off so the landing is in sight.
+  Your aim does not move with it, so shots go where you pointed.
+  `--no-landing-marker` and `--no-take-off-pitch` turn them off.
+
+- **Optional platforming help, off by default** (UTA-0022)
+  `--coyote-time` lets a jump start just after you walk off a ledge,
+  `--mantle` climbs onto a ledge in reach while you hold jump and push
+  into it, and `--high-step` walks up steps higher than UT99's. They
+  change how the body moves, so they will become a server's choice.
+
+- **See-through water** (UTA-0273, UTA-0448)
+  At Ultra, water shows what is under it, bent by its ripples, darkens
+  with depth and fades softly where it meets the shore. It copies only
+  the part of the picture the water can show, which keeps its cost down.
+
+- **Floors and walls stay sharp at a low angle** (UTA-0461)
+  Textures are filtered at 16x anisotropy, or the most the graphics card
+  allows, so a floor no longer blurs into the distance.
+
+- **Groundwork for a later upscaler** (UTA-0075)
+  The renderer can shake the camera by under a pixel each frame and
+  record how each pixel moves, the inputs FSR, XeSS, DLSS and temporal
+  anti-aliasing all take. Both are off until one of those uses them, so
+  nothing on screen changes.
+
+- **ut-dump: `--wiring-classes` limits the wiring graph to named classes** (UTA-0508)
+  It lists only actors of the named classes or classes built on them,
+  and implies `--wiring-graph`. On one Monster Hunt map,
+  `--wiring-classes WarpZoneInfo,Teleporter` cut the output from 522 KB
+  to 12 KB.
+- **ut-dump: the wiring graph joins warp zones and says which teleporters are on** (UTA-0509)
+  Each warp zone carries `warpZone` with its `thisTag` and
+  `otherSideURL`, and each teleporter `teleporter.bEnabled`, so a map
+  checker can find a warp zone with nothing on its other side.
+- **ut-dump says whether a map's lighting was ever built, by default** (UTA-0513)
+  The `surfaces` object now carries `withLightMap` and `lightMaps`,
+  which before needed the slower `--lighting`.
+
 - **Your own pictures can replace the game's textures.** (UTA-0181, UTA-0106)
   A PNG in your replacements folder, named after a texture, is used on every
   map that uses that texture, the next time the map is baked. A broken or
@@ -192,8 +257,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   as it is hurt, is thrown by blasts, and goes when it is killed. A
   crosshair marks the aim, and the weapon, its ammo, your health and the
   last hit's damage show under the frame-rate counter. Shots, beams and
-  explosions are plain coloured shapes for now, with no weapon models and
-  no sound. On a controller, walking moves fire and alt-fire onto the
+  explosions are plain coloured shapes for now, with no weapon models. On
+  a controller, walking moves fire and alt-fire onto the
   triggers; the shoulder buttons still jump and duck.
 
 - **Keyboard, mouse and gamepad drive one set of game actions** (UTA-0018)
@@ -214,16 +279,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   box. H hides and shows it. Screenshots taken with F12 and `ut-shot`
   images never include it.
 
-- **Shiny surfaces catch the light: metal, polished and smooth surfaces show a glint that moves as you move** (UTA-0298)
-  Each light a surface already takes now also adds a highlight, sharp on a
-  smooth material and broad and faint on a rough one, using the roughness
-  and metalness the materials already carry. A metal reflects the room's
-  baked light in place of its own diffuse colour. A highlight moves light
-  toward the glint and adds none, so no surface draws brighter overall;
-  a non-metal's glint takes its texture's colour. Most surfaces carry the
-  default roughness, so on most maps the change is faint. Drawn at Ultra
-  only for now: it costs 1 to 3 ms a
-  frame at High, and UTA-0451 is to bring it down. The renderer also has
+- **Shiny surfaces catch the light: metal, polished and smooth surfaces show a glint that moves as you move** (UTA-0298, UTA-0451)
+  A surface now catches one highlight toward where its lights come from,
+  sharp on a smooth material and broad and faint on a rough one, using
+  the roughness and metalness the materials already carry. A metal
+  reflects the room's baked light in place of its own diffuse colour. A
+  highlight moves light toward the glint and adds none, so no surface
+  draws brighter overall; a non-metal's glint takes its texture's colour.
+  Only a metal, or a material with a roughness map smoother than the
+  default, shows one, so on most maps the change is faint. Drawn from
+  High up, where it costs 0.1 ms a frame or less. The renderer also has
   its first per-effect switch, `Config::specular`, for the graphics menu
   to come (UTA-0297).
 
@@ -286,6 +351,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   recorded on its node.
 
 ### Fixed
+
+- **Walking works on maps with a door or lift that has no solid shape** (UTA-0462)
+  On AS-Guardia and other maps, G refused to walk because one mover had
+  no surface to collide with. Such a mover now blocks nothing and walking
+  starts.
+- **A rocket that hits you directly explodes where the original's does** (UTA-0498)
+  The blast went off slightly away from where UT99's does, so its push
+  was off by about 2 units a second.
 
 - **Tool fixes from the 2026-12-03 review** (UTA-0539, UTA-0553, UTA-0554, UTA-0555, UTA-0556, UTA-0557, UTA-0524)
   `ut-paths --suspect-spots` now checks maps that have no exit. `ut-dump`
