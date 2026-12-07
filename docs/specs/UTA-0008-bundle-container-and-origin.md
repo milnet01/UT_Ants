@@ -515,7 +515,7 @@ namespace uta::ubundle {
 
 inline constexpr std::uint32_t FORMAT_VERSION = /* § 4.3 */;
 
-enum class BundleKind : std::uint8_t { Map = 0, Character = 1 };
+enum class BundleKind : std::uint8_t { Map = 0, Character = 1, Sounds = 2 };
 
 struct BundleHeader {
     std::uint32_t formatVersion = FORMAT_VERSION;
@@ -764,7 +764,7 @@ the same defect one layer along.
 
 - **INV-12** — `combine` returns `Derived` for all three input pairs
   containing a `Derived`, and `Authored` only for (`Authored`, `Authored`).
-  And a header whose `kind` is neither `0` nor `1`, whose `reserved` field is
+  And a header whose `kind` is not `0`, `1` or `2` (§ 4.3), whose `reserved` field is
   non-zero, or whose section `compression` byte is non-zero, is refused rather
   than accepted with a default.
   *Test:* `tests/unit/BundleFormatTest.cpp`, asserting all four `combine`

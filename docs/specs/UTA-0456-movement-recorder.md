@@ -91,9 +91,10 @@ so every movement value is the stock player's. The client URL asks for it
 with `?Class=UTARec.UTARecPawn`; `TournamentGameInfo.Login` accepts any
 subclass of `TournamentPlayer`.
 
-It overrides `PlayerInput`. While a run is active it first writes the
-tick's log row (§ 4.5), then sets the input variables to what the held keys
-would leave, then calls `Super.PlayerInput`:
+It overrides `PlayerInput`. While a run is active it sets the input
+variables to what the held keys would leave, presses the fire buttons a
+weapon run holds (UTA-0019), writes the tick's log row (§ 4.5), then calls
+`Super.PlayerInput`:
 
 | Key | Letter | Sets |
 |-----|--------|------|
