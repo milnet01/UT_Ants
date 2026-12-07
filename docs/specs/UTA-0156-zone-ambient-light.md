@@ -253,7 +253,8 @@ intensity by `levelBrightness`, for every effect. The fog's in-scattering calls
 outside `ComputeFromActor`. The flashlight is ours rather than the level's and
 carries `1`.
 
-**The point falloff stays SurrealEngine's, by measurement.** The same reading
+**The point falloff stayed SurrealEngine's here, by measurement; UTA-0187
+later took UT99's** (UTA-0112 § 4.3). The same reading
 found UT99's own point falloff. `spatial_None` writes
 `shadow × (h / R) × LightSqrt[v²]`, where `LightSqrt` is `(1 + 2v³ − 3v²) / v`
 and `h` is the light's distance from the surface's plane, so UT99's shape is
@@ -262,8 +263,10 @@ original worse: with fog zeroed over DM-Deck16][, AS-Frigate and DM-Fetid,
 pooled block RMS `37.5` against `36.6`, and own exposures `5.30`, `7.35` and
 `7.82` against `5.26`, `5.68` and `5.80`. Two ways of adding the light in UT99's
 lightmap units rather than linear light scored worse still, `40.8` and
-`41.9` at best. So UTA-0112 § 4.3's falloff is unchanged; the evidence is
-`ut-ants-uta0156/variants165.py` and UTA-0165's roadmap body.
+`41.9` at best. So this item left UTA-0112 § 4.3's falloff unchanged; the
+evidence is `ut-ants-uta0156/variants165.py` and UTA-0165's roadmap body.
+The measurement held only while light met texture linearly: UTA-0187's
+display-value combine made UT99's shape the better fit.
 
 ## 5. Invariants
 

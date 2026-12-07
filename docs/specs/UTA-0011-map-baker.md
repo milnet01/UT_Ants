@@ -102,9 +102,10 @@ of a bundle plugs into this baker rather than starting a second one.
 
 `uta_ubake` links `uta_core`, `uta_upkg`, `uta_umat`, `uta_unav_build`,
 `uta_umap_build`, `uta_ubundle`, since `UTA-0158` `uta_uworld`, which holds
-the collision-tree query, and, since `UTA-0113`, `uta_urecipe`. The two `_build` libraries hold the
-graph and room builders. `docs/design.md` rule 2 keeps it out of both
-runtime targets. The link-closure test that asserts so belongs to the first
+the collision-tree query, since `UTA-0113` `uta_urecipe`, and, since
+`UTA-0286`, `uta_ufire`, in that order; `src/ubake/CMakeLists.txt` asserts
+the list. The two `_build` libraries hold the graph and room builders.
+`docs/design.md` rule 2 keeps it out of both runtime targets. The link-closure test that asserts so belongs to the first
 item that builds a runtime target (§ 9).
 
 `tools/ut-bake/Cli.cpp` is compiled into the `ut-bake` binary and into the
@@ -479,13 +480,18 @@ choose between them (§ 15).
 ut-bake --check <install>
 ut-bake --game-types <install>
 ut-bake --install <install> --out <dir> [--force] [--fit-budget] [--texture-cache <dir>]
-        [--full-budget] [--recipe <file>] [--light-materials <file>] <map>
+        [--full-budget] [--recipe <file>] [--replacements <dir> | --no-replacements]
+        [--light-materials <file>] <map>
 ut-bake --install <install> --out <dir> [--force] --weapon-sounds <weapons file>
 ut-bake --help
 ```
 
 **`--weapon-sounds` was added by `UTA-0478`**, whose § 4.4 owns the form
 and its report. A map bake's report gains `"sounds"` (that item's § 4.3).
+
+**`--replacements` and `--no-replacements` were added by `UTA-0181`**,
+whose § 4.1 owns them. A map bake's report gains `"skippedReplacements"`,
+each replacement picture the bake left unused and why (that item's § 4.5).
 
 **`--recipe` was added by `UTA-0113`.** It names the map's recipe; without
 it the bake looks for one as `UTA-0113` § 4.3 orders. A bake's report gains
@@ -563,6 +569,7 @@ A bake prints:
  "skippedFlames": [{"surface": 0, "why": "<a sentence>"}],
  "skippedLiquids": [{"material": "<id>", "why": "<a sentence>"}],
  "skippedFires": [{"material": "<id>", "why": "<a sentence>"}],
+ "skippedReplacements": [{"file": "<path>", "why": "<a sentence>"}],
  "tileQuestions": [{"material": "<id>", "hash": "<64 hex>", "lines": 0.0, "spots": 0.0,
                     "surfaces": 0, "view": {"at": [0, 0, 0], "normal": [0, 0, 0], "extent": 0.0,
                                             "clear": 0.0}}]}
@@ -572,8 +579,8 @@ A bake prints:
   could not write its file (UTA-0292 § 4.2).
 - `name` and `path` appear on `written`, `cached` and `over-budget`.
 - `rooms`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
-  `skippedLiquids`, `skippedFires` and `tileQuestions` appear on `written` and
-  `over-budget`.
+  `skippedLiquids`, `skippedFires`, `skippedReplacements` and `tileQuestions`
+  appear on `written` and `over-budget`.
 - `skippedFlames` names each flame surface with a sheet's flags that made no
   flame record, by its index in the level's surface list, and why. Added by
   `UTA-0263` § 6.

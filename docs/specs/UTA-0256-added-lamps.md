@@ -151,9 +151,9 @@ After `buildActors`, for each recipe lamp, in file order:
    copied, `base` transformed, and stored in `flames`.
    A `mesh` must name an actor of the map whose class is `Engine.Decoration`
    or descends from it, whose DrawType resolves to DT_Mesh (2), and whose
-   Mesh resolves to an object; else refuse, naming the lamp and the name. It
-   is checked and not copied: nothing draws a mesh until UTA-0341, so the
-   bundle is that of the same lamp without it.
+   Mesh resolves to an object; else refuse, naming the lamp and the name.
+   Its prop's triangles, as UTA-0341 § 4.5 places them, join `shape` and are
+   transformed with it (amended by UTA-0341).
 4. **Bakes see the lamp's light and never its fitting.** SMSK pairs the
    lamp's light with level polygons as it pairs any light (UTA-0326 § 4.1),
    occluded by the level alone. The pairs of the map's own lights are those a
