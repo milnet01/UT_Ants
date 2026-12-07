@@ -209,6 +209,8 @@ Result<ubundle::ActorClass> classEntry(std::string path, const upkg::ClassSite& 
 
     // A class whose parent is missing says so here, with `resolved` still true.
     entry.end = endOf(ancestry.end);
+    // A package is folded, as `site.package` is; a class stays as spelled, as
+    // `site.name` does.
     if (ancestry.end == upkg::AncestryEnd::PackageMissing)
         entry.missing = detail::fold(ancestry.missingPackage);
     else if (ancestry.end == upkg::AncestryEnd::ClassMissing)

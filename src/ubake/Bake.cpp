@@ -77,9 +77,9 @@ Error malformed(std::string_view mapName, const std::string& message) {
     return Error(ErrorCode::MalformedData, prefixFor(mapName) + ": " + message);
 }
 
-/// `result`, its error naming the map -- SS 4.5's refusals all do.
+/// `result`, its error prefixed "baking <map>" -- SS 4.5's refusals all name the map.
 template <class T>
-Result<T> naming(Result<T> result, std::string_view mapName) {
+Result<T> withMapContext(Result<T> result, std::string_view mapName) {
     if (!result.has_value()) return std::unexpected(result.error().withContext(prefixFor(mapName)));
     return result;
 }
@@ -1168,7 +1168,7 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
     // results are still TAKEN in id order, which is what keeps TEXS
     // independent of which job finishes first (INV-1). IN_FLIGHT bounds how
     // many variants' working images exist at once, so peak memory stays near
-    // one variant's. The Install resolver opens and caches, and is not safe
+    // IN_FLIGHT variants'. The Install resolver opens and caches, and is not safe
     // from two threads, so it is called under a lock; the packages it hands
     // back are only read.
     constexpr std::size_t IN_FLIGHT = 4;
@@ -1326,7 +1326,7 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
     std::vector<ubundle::Light> probeLights = bakedLights(mapLights, actors.placements);
     if (sun) probeLights.push_back(ubundle::lightOfSun(*sun)); // SS 4.4: the base layer, never `added`
     UTA_TRY(ubundle::LightProbes probes,
-            naming(bakeLightProbes(scene.geometry, scene.level, probeLights, scene.albedo, jobs, scene.reach,
+            withMapContext(bakeLightProbes(scene.geometry, scene.level, probeLights, scene.albedo, jobs, scene.reach,
                                    scene.own, scene.sky, scene.painted),
                    mapName));
     // Each further layer stands at the probes' own lattice, or the baker is at
@@ -1353,7 +1353,7 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
         std::vector<ubundle::Light> onLights = bakedLights(actors.lights, actors.placements);
         if (sun) onLights.push_back(ubundle::lightOfSun(*sun));
         UTA_TRY(const ubundle::LightProbes layer,
-                naming(bakeLightProbes(scene.geometry, scene.level, onLights, scene.albedo, jobs, scene.reach,
+                withMapContext(bakeLightProbes(scene.geometry, scene.level, onLights, scene.albedo, jobs, scene.reach,
                                        scene.own, scene.sky, scene.painted),
                        mapName));
         UTA_TRY(probes.switched, cubesOf(layer, "switched-off"));
@@ -1364,7 +1364,7 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
             if (!lamp.restores) lampLights.push_back(lamp.light);
     if (!lampLights.empty()) {
         UTA_TRY(const ubundle::LightProbes layer,
-                naming(bakeLightProbes(scene.geometry, scene.level, bakedLights(lampLights, actors.placements),
+                withMapContext(bakeLightProbes(scene.geometry, scene.level, bakedLights(lampLights, actors.placements),
                                        scene.albedo, jobs, scene.reach),
                        mapName));
         UTA_TRY(probes.added, cubesOf(layer, "added-lamp"));
@@ -1457,24 +1457,24 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
 
     // 1. The level, and 2. its world.
     UTA_TRY(const upkg::ExportEntry* const levelExport, findLevel(map, mapName));
-    UTA_TRY(const upkg::Level level, naming(upkg::readLevel(map, *levelExport), mapName));
+    UTA_TRY(const upkg::Level level, withMapContext(upkg::readLevel(map, *levelExport), mapName));
     UTA_TRY(const upkg::ExportEntry* const modelExport, findModel(map, level, mapName));
-    UTA_TRY(upkg::Model model, naming(upkg::readModel(map, *modelExport), mapName));
+    UTA_TRY(upkg::Model model, withMapContext(upkg::readModel(map, *modelExport), mapName));
 
     // 3. ROOM, with default options; the report rides along.
     phase.emplace(&times, "rooms");
-    UTA_TRY(umap::RoomBuildResult rooms, naming(umap::buildRoomMap(model), mapName));
+    UTA_TRY(umap::RoomBuildResult rooms, withMapContext(umap::buildRoomMap(model), mapName));
 
     // 4. NAVG and WIRG.
     phase.emplace(&times, "nav");
-    UTA_TRY(unav::NavGraph nav, naming(unav::buildNavGraph(map, level, resolver), mapName));
+    UTA_TRY(unav::NavGraph nav, withMapContext(unav::buildNavGraph(map, level, resolver), mapName));
     phase.emplace(&times, "wiring");
-    UTA_TRY(unav::WiringGraph wiring, naming(unav::buildWiringGraph(map), mapName));
+    UTA_TRY(unav::WiringGraph wiring, withMapContext(unav::buildWiringGraph(map), mapName));
 
     // 5. PLAC and LITE -- UTA-0110 SS 4.7, moved ahead of the materials by
     // UTA-0119 SS 4.6: the movers are found from them.
     phase.emplace(&times, "actors");
-    UTA_TRY(Actors actors, naming(buildActors(map, mapName, level, resolver), mapName));
+    UTA_TRY(Actors actors, withMapContext(buildActors(map, mapName, level, resolver), mapName));
     // UTA-0156 SS 4.3: each zone's ambient and fog flag, from the actors step 5 placed.
     std::vector<ubundle::Zone> zones = buildZones(model, actors.placements);
     // UTA-0156 SS 4.5: the level's brightness rides on every light, ahead of
@@ -1485,7 +1485,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // 6. The movers, and each one's Model -- UTA-0119 SS 4.6. A Model that
     // does not read keeps its refusal's own code, naming the actor (INV-9).
     phase.emplace(&times, "movers");
-    UTA_TRY(const std::vector<MoverSite> movers, naming(findMovers(map, actors.placements), mapName));
+    UTA_TRY(const std::vector<MoverSite> movers, withMapContext(findMovers(map, actors.placements), mapName));
     std::vector<upkg::Model> moverModels;
     moverModels.reserve(movers.size());
     for (const MoverSite& mover : movers) {
@@ -1601,12 +1601,12 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // sheets, and their openings are covered.
     Hiding hiding;
     if (recipe != nullptr && !recipe->hidden.empty()) {
-        UTA_TRY(hiding, naming(hideBrushes(map, model, recipe->hidden), mapName));
+        UTA_TRY(hiding, withMapContext(hideBrushes(map, model, recipe->hidden), mapName));
     }
     std::vector<std::uint32_t> omitted;
     std::ranges::set_union(flames.surfaces, hiding.surfaces, std::back_inserter(omitted));
     SwayReport sway; // UTA-0055 SS 4.2
-    UTA_TRY(ubundle::Geometry geometry, naming(buildGeometry(model, lookup, zones.size(), omitted, &sway,
+    UTA_TRY(ubundle::Geometry geometry, withMapContext(buildGeometry(model, lookup, zones.size(), omitted, &sway,
                                                              &rooms.map, hiding.covers),
                                                mapName));
     std::vector<TileQuestion> tileQuestions = judgeTileKinds(materials, tileSurfaces(model, lookup, omitted), tileLimits);
@@ -1651,7 +1651,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     std::optional<std::vector<ubundle::AddedLamp>> lamps;
     if (recipe != nullptr && !recipe->lamps.empty()) {
         phase.emplace(&times, "lamps");
-        UTA_TRY(lamps, naming(buildLamps(map, model, recipe->lamps, actors.lights, actors.placements, lookup, flames,
+        UTA_TRY(lamps, withMapContext(buildLamps(map, model, recipe->lamps, actors.lights, actors.placements, lookup, flames,
                                          rooms.map, zones.size(), propShape),
                               mapName));
     }
@@ -1661,7 +1661,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     if (recipe != nullptr && !recipe->switchedOff.empty()) {
         phase.emplace(&times, "lamps");
         UTA_TRY(std::vector<ubundle::AddedLamp> restoring,
-                naming(switchOff(map, recipe->switchedOff, actors.lights, flames.flames), mapName));
+                withMapContext(switchOff(map, recipe->switchedOff, actors.lights, flames.flames), mapName));
         if (!lamps) lamps.emplace();
         for (ubundle::AddedLamp& record : restoring) lamps->push_back(std::move(record));
     }
@@ -1672,7 +1672,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     shapes.reserve(movers.size());
     for (std::size_t i = 0; i < movers.size(); ++i) {
         UTA_TRY(ubundle::MoverShape shape,
-                naming(buildMover(movers[i], moverModels[i], actors.placements, lookup), mapName));
+                withMapContext(buildMover(movers[i], moverModels[i], actors.placements, lookup), mapName));
         // UTA-0156 SS 4.3: a mover takes the zone at its placed location.
         const std::uint8_t zone = ubundle::zoneAt(rooms.map, shape.location, zones.size());
         for (ubundle::GeometryVertex& vertex : shape.geometry.vertices) vertex.zone = zone;
@@ -1683,11 +1683,11 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // the Model step 6 read -- UTA-0111 SS 4.6.
     phase.emplace(&times, "collision");
     ubundle::Collision collision;
-    UTA_TRY(collision.level, naming(buildCollision(model), mapName));
+    UTA_TRY(collision.level, withMapContext(buildCollision(model), mapName));
     collision.movers.reserve(movers.size());
     for (std::size_t i = 0; i < movers.size(); ++i) {
         UTA_TRY(ubundle::MoverCollision tree,
-                naming(buildMoverCollision(movers[i], moverModels[i], actors.placements), mapName));
+                withMapContext(buildMoverCollision(movers[i], moverModels[i], actors.placements), mapName));
         collision.movers.push_back(std::move(tree));
     }
 
@@ -1764,7 +1764,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
         phase.emplace(&times, "occlusion");
         // UTA-0439 SS 4.3: over GEOM and each still mover after it, placed.
         const std::optional<ubundle::Geometry> charted = chartedGeometry(geometry, shapes);
-        UTA_TRY(ubundle::Occlusion baked, naming(bakeOcclusion(charted ? *charted : geometry, jobs), mapName));
+        UTA_TRY(ubundle::Occlusion baked, withMapContext(bakeOcclusion(charted ? *charted : geometry, jobs), mapName));
         occlusion = std::move(baked);
     }
 
@@ -1828,7 +1828,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                return ubundle::litDirectly(light);
            }))) {
         phase.emplace(&times, "shadow-mask");
-        UTA_TRY(ubundle::ShadowMask mask, naming(bakeShadowMask(result.bundle, jobs, materials.cutouts), mapName));
+        UTA_TRY(ubundle::ShadowMask mask, withMapContext(bakeShadowMask(result.bundle, jobs, materials.cutouts), mapName));
         result.bundle.shadowMask = std::move(mask);
     }
 
@@ -1983,7 +1983,7 @@ Result<BakeOutcome> bakeToDirectory(const BakeRequest& request, JobSystem& jobs)
     if (recipe.has_value()) outcome.recipe = recipe->path;
     outcome.path = request.outDir / (outcome.name + ".utab");
     phase.emplace(&times, "closure");
-    UTA_TRY(const upkg::Package map, naming(upkg::Package::open(mapBytes), mapName));
+    UTA_TRY(const upkg::Package map, withMapContext(upkg::Package::open(mapBytes), mapName));
     UTA_TRY(const std::vector<std::string> imported, detail::closure(map, install.resolver()));
     std::vector<const upkg::Package*> readers{&map};
     const upkg::PackageResolver resolver = install.resolver();

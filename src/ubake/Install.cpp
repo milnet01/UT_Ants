@@ -194,9 +194,10 @@ std::optional<std::uint32_t> recordedVersion(const fsys::path& root) {
             std::string line;
             const auto take = [&] {
                 const std::string folded = detail::fold(line);
-                if (folded.starts_with("firstrun=")) {
+                constexpr std::string_view KEY = "firstrun=";
+                if (folded.starts_with(KEY)) {
                     std::uint32_t value = 0;
-                    const char* first = line.data() + 9;
+                    const char* first = line.data() + KEY.size();
                     const char* last = line.data() + line.size();
                     if (auto [end, error] = std::from_chars(first, last, value); error == std::errc{} && end != first)
                         version = std::max(version.value_or(0), value);

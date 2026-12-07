@@ -12,6 +12,7 @@
 #include "ubake/Install.h"
 #include "ubake/Name.h"
 #include "ubake/Sounds.h"
+#include "ubake/TextureCache.h"
 #include "ugame/WeaponSet.h"
 #include "umat/Material.h"
 #include "urecipe/Lookup.h"
@@ -71,7 +72,9 @@ void usage(std::ostream& err) {
            "unless --force is given. A map whose textures exceed the budget is refused;\n"
            "with --fit-budget its textures are shrunk until they fit instead, and the\n"
            "bake is named apart from a full one (UTA-0245). --texture-cache keeps\n"
-           "made textures in <dir> between bakes, capped at 4 GB, so baking a map\n"
+           "made textures in <dir> between bakes, capped at "
+        << (TEXTURE_CACHE_CAP_BYTES >> 30)
+        << " GB, so baking a map\n"
            "again is faster; the output is the same either way (UTA-0148).\n"
            "A written bake lists its "
         << BUDGET_LIST_SHORT
@@ -563,6 +566,9 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
         err << "ut-bake: already baked: " << uta::sanitised(detail::utf8(outcome->path)) << "\n";
         return EXIT_OK;
     case Verdict::OverBudget: {
+        // Measured again only for its message, which names what is over. After
+        // --fit-budget this re-measure can pass where the fit judged it does not
+        // fit; then the plain "over budget" is all there is to say.
         const auto verdict = umat::enforceBudget(outcome->result->budget);
         err << "ut-bake: nothing written: "
             << uta::sanitised(verdict.has_value() ? std::string_view("over budget") : verdict.error().message())

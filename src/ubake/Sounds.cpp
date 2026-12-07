@@ -197,20 +197,7 @@ std::string soundSetNameOf(std::string_view bakerVersion, const std::vector<std:
         addText(hasher, path);
         addByte(hasher, LF);
     }
-    std::vector<const ClosureEntry*> sorted;
-    for (const ClosureEntry& entry : closure) sorted.push_back(&entry);
-    std::sort(sorted.begin(), sorted.end(),
-              [](const ClosureEntry* a, const ClosureEntry* b) { return a->name < b->name; });
-    for (const ClosureEntry* entry : sorted) {
-        addText(hasher, entry->name);
-        addByte(hasher, LF);
-        if (entry->digest.has_value()) {
-            addByte(hasher, std::byte{0x01});
-            hasher.add(*entry->digest);
-        } else {
-            addByte(hasher, std::byte{0x00});
-        }
-    }
+    addClosure(hasher, closure);
     return hex(hasher.finish());
 }
 

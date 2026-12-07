@@ -29,6 +29,10 @@
 #include <string_view>
 #include <vector>
 
+namespace uta {
+class Sha256;
+} // namespace uta
+
 namespace uta::ubake {
 
 /// Bumped by hand whenever any code a bake runs changes what a bake writes:
@@ -100,6 +104,14 @@ namespace detail {
 
 /// Lower-case hex, two digits a byte.
 [[nodiscard]] std::string hex(std::span<const std::byte> bytes);
+
+/// SS 4.4's encoding of a digest that may be absent: 0x01 and its 32 bytes,
+/// else the one byte 0x00.
+void addOptionalDigest(Sha256& hasher, const std::optional<std::array<std::byte, 32>>& digest);
+
+/// `closure` sorted by name, each entry its name, LF and addOptionalDigest of
+/// its digest -- the tail of the bake name and of the sound set's name.
+void addClosure(Sha256& hasher, std::span<const ClosureEntry> closure);
 
 } // namespace detail
 

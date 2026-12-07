@@ -22,10 +22,8 @@ namespace {
 constexpr std::byte LF{0x0A};
 
 /// Every package `package` imports, folded -- upkg::importedPackages, the
-/// supported call (UTA-0070). It yields the set the outer-chain walk this
-/// replaced did: every chain that ends does so at an import whose outer is
-/// null, and each such import is its own chain's end. So bake names do not
-/// move.
+/// supported call (UTA-0070). The set feeds the bake name through closure(),
+/// so any change to what it holds renames every bake.
 std::set<std::string> foldedImports(const upkg::Package& package) {
     std::set<std::string> out;
     if (const auto names = upkg::importedPackages(package); names.has_value())
@@ -73,6 +71,8 @@ std::string fittedName(std::string_view name, std::uint64_t budgetBytes) {
     addText(hasher, "uta-bake-fitted-1");
     addByte(hasher, LF);
     addText(hasher, name);
+    // At the default budget the name stays UTA-0245's own, so fitted bakes
+    // made before the budget joined the name keep theirs (UTA-0367).
     if (budgetBytes != umat::TEXTURE_BUDGET_BYTES) {
         addByte(hasher, LF);
         addText(hasher, std::to_string(budgetBytes));
@@ -95,12 +95,7 @@ std::string bakeNameOf(const NameInputs& inputs) {
     addByte(hasher, LF);
     // Item 3: 0x00 for no recipe, so a bake without one keeps its name, else
     // 0x01 and the recipe's bake digest (UTA-0113 SS 4.4).
-    if (inputs.recipeDigest.has_value()) {
-        addByte(hasher, std::byte{0x01});
-        hasher.add(*inputs.recipeDigest);
-    } else {
-        addByte(hasher, std::byte{0x00});
-    }
+    addOptionalDigest(hasher, inputs.recipeDigest);
     // UTA-0181 SS 4.2: the replacements, counted, each its key and its digest
     // -- 0x01 and the 32 bytes, or 0x00 for a file that could not be read.
     const auto count = static_cast<std::uint32_t>(inputs.replacements.size());
@@ -108,19 +103,27 @@ std::string bakeNameOf(const NameInputs& inputs) {
     for (const Replacement& replacement : inputs.replacements) {
         addText(hasher, replacement.key());
         addByte(hasher, LF);
-        if (replacement.digest.has_value()) {
-            addByte(hasher, std::byte{0x01});
-            hasher.add(*replacement.digest);
-        } else {
-            addByte(hasher, std::byte{0x00});
-        }
+        addOptionalDigest(hasher, replacement.digest);
     }
     addText(hasher, inputs.mapName);
     addByte(hasher, LF);
     hasher.add(inputs.mapDigest);
+    addClosure(hasher, inputs.closure);
+    return hex(hasher.finish());
+}
 
+void addOptionalDigest(Sha256& hasher, const std::optional<std::array<std::byte, 32>>& digest) {
+    if (digest.has_value()) {
+        addByte(hasher, std::byte{0x01});
+        hasher.add(*digest);
+    } else {
+        addByte(hasher, std::byte{0x00});
+    }
+}
+
+void addClosure(Sha256& hasher, std::span<const ClosureEntry> closure) {
     std::vector<const ClosureEntry*> sorted;
-    for (const ClosureEntry& entry : inputs.closure) sorted.push_back(&entry);
+    for (const ClosureEntry& entry : closure) sorted.push_back(&entry);
     std::sort(sorted.begin(), sorted.end(),
               [](const ClosureEntry* a, const ClosureEntry* b) { return a->name < b->name; });
     for (const ClosureEntry* entry : sorted) {
@@ -128,14 +131,8 @@ std::string bakeNameOf(const NameInputs& inputs) {
         addByte(hasher, LF);
         // An absent package still contributes its name, so installing or
         // repairing it later renames the bake (INV-3).
-        if (entry->digest.has_value()) {
-            addByte(hasher, std::byte{0x01});
-            hasher.add(*entry->digest);
-        } else {
-            addByte(hasher, std::byte{0x00});
-        }
+        addOptionalDigest(hasher, entry->digest);
     }
-    return hex(hasher.finish());
 }
 
 Result<std::vector<std::string>> closure(const upkg::Package& map,
