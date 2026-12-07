@@ -12,7 +12,7 @@
 
 #include "flame.glsl"
 #include "liquid.glsl"
-#include "light.glsl" // LIGHT_GAIN, DISPLAY_LIGHT_POWER
+#include "light.glsl" // indirectAsShown
 #include "probes.glsl"
 #include "refraction_bend.h"
 #include "types.glsl"
@@ -72,7 +72,7 @@ bool waterSeesSky(vec3 r, uint zone) {
 // scales the indirect light a surface of albedo 1 would show. Black where
 // there are none (SS 6). Glass panes use it too (scene.frag, UTA-0272).
 vec3 waterProbeReflection(vec3 x, vec3 r) {
-    return indirectAt(frameProbeLattice(), x, r) * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER);
+    return indirectAsShown(indirectAt(frameProbeLattice(), x, r), 1.0);
 }
 
 // SS 4.4, Quilez's third technique (variation.glsl): the picture `base` sampled

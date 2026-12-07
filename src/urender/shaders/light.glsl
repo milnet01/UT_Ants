@@ -189,4 +189,16 @@ const float LIGHT_GAIN = 1.0;
 // alone (ut-ants-uta0187/ramp.py).
 const float DISPLAY_LIGHT_POWER = 1.6;
 
+// Light as a surface shows it, before its reflectance multiplies it in. Direct
+// light goes through the gain and the power. Indirect light is a probe's, held
+// already through the power (UTA-0253), so it takes only the gain's share,
+// darkened by `open`, how open the space above the surface is (1 for fully).
+vec3 directAsShown(vec3 direct) {
+    return pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER));
+}
+
+vec3 indirectAsShown(vec3 indirect, float open) {
+    return indirect * (open * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER));
+}
+
 #endif

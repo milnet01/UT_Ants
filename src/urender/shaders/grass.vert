@@ -23,7 +23,12 @@ layout(location = 5) flat out uint clumpIndex;
 // pipeline. Off, the blade's previous place is not worked out.
 layout(constant_id = 0) const bool WRITES_VELOCITY = false;
 
-const uint VERTICES_PER_BLADE = 15u;
+// A blade's strip: points in pairs, left and right, from the root up, and the
+// tip alone, so an odd count. Its triangles are every three points in a row,
+// and urender/Grass.h states the corners they draw.
+const uint STRIP_POINTS = 7u;
+const uint STRIP_LEVELS = STRIP_POINTS / 2u; // the pairs' heights above the root's, the tip's the last
+const uint VERTICES_PER_BLADE = (STRIP_POINTS - 2u) * 3u;
 // The blades stand within CLUMP_RADIUS of the clump's foot, BLADE_LOW to
 // BLADE_HIGH tall, and lean and bend at most LEAN + GUST_BEND + FLUTTER_BEND
 // of their height at the tip: 6 + 0.66 x 20 = 19.2 units at the most, inside
@@ -56,7 +61,7 @@ float unitOf(uint h) {
     return float(h >> 8) * (1.0 / 16777216.0);
 }
 
-// A blade's corner `strip` (0 to 6) at light time `time`, shrunk by `shrink`.
+// A blade's point `strip` (0 to STRIP_POINTS - 1) at light time `time`, shrunk by `shrink`.
 // Even corners on the left, odd on the right, rising in pairs to the tip.
 vec3 bladePoint(GrassClump clump, uint blade, uint strip, float time, float shrink, out vec3 normal,
                 out float share) {
@@ -76,8 +81,8 @@ vec3 bladePoint(GrassClump clump, uint blade, uint strip, float time, float shri
     vec2 reach = vec2(cos(leanAngle), sin(leanAngle)) * LEAN + wind * (GUST_BEND * gust) + wind * (FLUTTER_BEND * flutter);
 
     uint level = strip / 2u;
-    share = float(level) / 3.0;
-    float side = strip == 6u ? 0.0 : float(strip % 2u) - 0.5;
+    share = float(level) / float(STRIP_LEVELS);
+    float side = strip == STRIP_POINTS - 1u ? 0.0 : float(strip % 2u) - 0.5;
     vec3 across = vec3(cos(facing), sin(facing), 0.0);
     // The bend grows with the square of the height up the blade.
     vec3 centre = root + vec3(reach * (share * share), share) * height;

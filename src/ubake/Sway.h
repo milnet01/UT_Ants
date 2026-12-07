@@ -35,7 +35,8 @@ inline constexpr double CLOTH_SLICE_MAX = 64.0;
 inline constexpr double WATER_SLICE_MAX = 256.0;
 /// SS 4.2: the most sliced vertices a map writes.
 inline constexpr std::size_t SWAY_VERTEX_BUDGET = 524288;
-/// SS 4.4: a spacing's cell byte is the spacing over this.
+/// SS 4.4: a spacing's cell byte is the spacing over this. scene.vert
+/// multiplies by the same 16 to read it back.
 inline constexpr double SWAY_CELL_UNITS = 16.0;
 /// SS 4.3: a hanging vertex this far below its patch's top is fully free.
 inline constexpr double CLOTH_FULL_DROP = 256.0;

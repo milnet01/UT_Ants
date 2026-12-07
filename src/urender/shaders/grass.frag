@@ -67,13 +67,11 @@ void main() {
     vec3 indirect = indirectAt(lattice, probePoint, n);
     // UTA-0338 SS 4.5, as scene.frag: off a chart, the sun through the probes.
     if (!charted && frame.sun != NONE) direct += lightAt(lights[frame.sun], worldPosition, n) * sunSeenAt(lattice, probePoint);
-    vec3 colour = reflectance * (pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER))
-                                 + indirect * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER));
+    vec3 colour = reflectance * (directAsShown(direct) + indirectAsShown(indirect, 1.0));
 
     // UTA-0015 SS 4.3: the fog between the eye and the blade, as scene.frag.
     float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
-    vec3 fogAt = vec3(gl_FragCoord.xy / frame.viewportSize, fogCoordinate(viewDepth) - 0.5 / float(FOG_GRID.z));
-    vec4 fogged = textureLod(fogVolume, fogAt, 0.0);
+    vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, viewDepth), 0.0);
     colour = colour * fogged.a + fogged.rgb;
 
     outColour = vec4(colour, 1.0);

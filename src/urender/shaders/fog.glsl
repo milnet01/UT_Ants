@@ -92,6 +92,13 @@ float fogCoordinate(float z) {
     return log(max(z, FOG_NEAR) / FOG_NEAR) / log(FOG_FAR / FOG_NEAR);
 }
 
+// The fog volume's texture coordinate for a fragment at `screenUv` across the
+// view, `z` deep in view. Texel k holds the integral to slice k's far edge
+// (fog_integrate.comp), which the half-slice offset lines up.
+vec3 fogVolumeAt(vec2 screenUv, float z) {
+    return vec3(screenUv, fogCoordinate(z) - 0.5 / float(FOG_GRID.z));
+}
+
 // Henyey-Greenstein, with `cosTheta` 1 when looking straight into the light.
 float phaseOf(float cosTheta) {
     float g = FOG_ANISOTROPY;

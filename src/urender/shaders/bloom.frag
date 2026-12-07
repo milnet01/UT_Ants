@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 // UTA-0053's emissive bloom: one step of the chain, as LearnOpenGL's physically
 // based bloom writes it (learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom),
@@ -6,6 +7,8 @@
 // Duty: Advanced Warfare". A downsample is its 13-tap filter, the first one
 // weighted by a Karis average so one bright texel does not sparkle; an upsample
 // is its 3x3 tent, added into the level above by the pipeline's blend.
+
+#include "luma.glsl"
 
 layout(set = 0, binding = 0) uniform sampler2D source;
 
@@ -29,7 +32,7 @@ vec3 tap(vec2 uv) {
 }
 
 float karisWeight(vec3 colour) {
-    float luma = dot(colour, vec3(0.2126, 0.7152, 0.0722)) * 0.25;
+    float luma = dot(colour, LUMA) * 0.25;
     return 1.0 / (1.0 + luma);
 }
 

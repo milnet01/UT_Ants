@@ -10,6 +10,7 @@
 #include "scene_bindings.glsl"
 #include "clusters.glsl"
 #include "light.glsl"
+#include "luma.glsl"
 #include "shadows.glsl"
 
 // UTA-0298: the highlight, gathered beside each light's diffuse light when the
@@ -23,7 +24,6 @@
 // sum, whose luminance is that sum.
 bool specularOn = false;
 vec3 specularDirection = vec3(0.0); // sum of unit directions to the lights, each times its weight
-const vec3 SPECULAR_LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 // `received` is the light this one brings the fragment, shadow included; the
 // caller adds the same to its direct light.
@@ -32,7 +32,7 @@ void gatherSpecular(Light light, vec3 position, vec3 received) {
                                          : litFrom(light, position) - position;
     float d = length(l);
     if (d == 0.0) return;
-    specularDirection += l * (dot(received, SPECULAR_LUMA) / d);
+    specularDirection += l * (dot(received, LUMA) / d);
 }
 
 // GGX's lobe with Smith's shadowing (k = alpha / 2), times pi, toward the
@@ -43,7 +43,7 @@ void gatherSpecular(Light light, vec3 position, vec3 received) {
 // one broad glint rather than one sharp one between them.
 float specularShare(vec3 n, vec3 view, float roughness, vec3 direct) {
     float length_ = length(specularDirection);
-    float weight = dot(direct, SPECULAR_LUMA);
+    float weight = dot(direct, LUMA);
     if (length_ == 0.0 || weight <= 0.0) return 0.0;
     vec3 l = specularDirection / length_;
     float coherence = min(length_ / weight, 1.0);

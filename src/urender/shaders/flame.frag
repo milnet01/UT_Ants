@@ -29,8 +29,7 @@ void main() {
     // veil a flame. The transmittance to this depth dims it as it dims the
     // wall behind; the in-scattering is already on that wall.
     float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
-    vec3 fogAt = vec3(gl_FragCoord.xy / frame.viewportSize, fogCoordinate(viewDepth) - 0.5 / float(FOG_GRID.z));
-    colour *= textureLod(fogVolume, fogAt, 0.0).a;
+    colour *= textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, viewDepth), 0.0).a;
     // UTA-0215 SS 4.3: only a flame in the water fades, as scene.frag's surfaces.
     colour *= zones[zone].water != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0;
     outColour = vec4(colour, 0.0);

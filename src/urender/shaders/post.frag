@@ -7,11 +7,14 @@
 // and the tone map; Renderer.h's Config::linearOutput lists all it changes.
 
 #include "fog.glsl" // displayedToLinear, linearToDisplayed
+#include "luma.glsl"
 
 layout(set = 0, binding = 0) uniform sampler2D hdr;
 // UTA-0053: the bloom chain's top level, half the target's size.
 layout(set = 0, binding = 1) uniform sampler2D bloom;
 
+// ShaderTypes.h's PostConstants lays this block out, and fxaa.frag and
+// fsr_easu.frag copy its head: change all four together.
 layout(push_constant) uniform PostBlock {
     float exposure;
     uint linearOutput;
@@ -71,7 +74,6 @@ vec3 toneMap(vec3 colour) {
 // k above 1 steepens the middle as a film grade does. Gamma 2.0 rather than
 // the sRGB encode: a square root and a square cost less than the encode's two
 // powers, and FSR 1's input uses the same.
-const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722); // Rec. 709, the sRGB primaries
 const float WARMTH_TILT = 0.1;
 
 vec3 graded(vec3 colour, vec3 grade) {

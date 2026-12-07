@@ -40,7 +40,7 @@ void main() {
     vec3 previousPosition = inPosition;
     if (inSway.y != SWAY_NONE) {
         float weight = float(inSway.z) / 255.0;
-        float cell = 16.0 * float(inSway.w);
+        float cell = 16.0 * float(inSway.w); // the byte is the spacing over ubake's SWAY_CELL_UNITS
         Sway now = swayAt(inPosition, inNormal, inSway.y, weight, cell, frame.flameSeconds);
         position += now.offset;
         normal = now.normal;

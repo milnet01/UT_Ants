@@ -12,6 +12,7 @@
 #define UTA_VARIATION_GLSL
 
 #include "flame.glsl"
+#include "luma.glsl"
 
 // World units across one noise cell: four repeats of a 256-texel texture at
 // DrawScale 1, the same span water.glsl varies its picture over. This spec's
@@ -56,7 +57,6 @@ float patchFlattening(uint picture, vec2 uv) {
     float last = float(textureQueryLevels(textures[nonuniformEXT(picture)]) - 1);
     vec3 patchColour = textureLod(textures[nonuniformEXT(picture)], uv, max(last - PATCH_LEVELS_ABOVE_LAST, 0.0)).rgb;
     vec3 mean = textureLod(textures[nonuniformEXT(picture)], vec2(0.5), last).rgb;
-    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     return clamp((dot(mean, LUMA) + 1e-3) / (dot(patchColour, LUMA) + 1e-3), 1.0 / PATCH_MOST, PATCH_MOST);
 }
 

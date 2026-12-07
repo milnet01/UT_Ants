@@ -24,7 +24,8 @@ namespace uta::urender {
 inline constexpr std::uint32_t BLADES_NEAR = 12;
 inline constexpr std::uint32_t BLADES_FAR = 4;
 /// SS 4.4: a blade is a tapered strip of 7 vertices, drawn as its 5
-/// triangles' 15 corners. grass.vert states the same count.
+/// triangles' 15 corners. grass.vert derives the same count from its
+/// STRIP_POINTS: change both together.
 inline constexpr std::uint32_t VERTICES_PER_BLADE = 15;
 
 /// SS 4.4 and SS 4.6: how far grass reaches at a tier, in world units.

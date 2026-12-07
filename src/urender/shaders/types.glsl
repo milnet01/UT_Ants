@@ -217,7 +217,6 @@ struct Zone {
     uint water; // UTA-0215: 1 where the zone is water, for its caustics
 };
 
-// UTA-0263 SS 4.4: one camera-facing flame.
 // UTA-0293 SS 4.4: one clump of grass -- ShaderTypes.h's GrassClump.
 struct GrassClump {
     vec3 base;
@@ -229,6 +228,7 @@ struct GrassClump {
     uint reserved[2];
 };
 
+// UTA-0263 SS 4.4: one camera-facing flame.
 struct FlameInstance {
     vec3 base;
     float width;

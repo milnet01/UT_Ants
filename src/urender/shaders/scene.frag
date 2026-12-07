@@ -564,6 +564,11 @@ void main() {
         // No light applied -- but the output stage still applies (SS 4.10).
         colour = base.rgb;
     } else {
+        // A lit surface, in order: its shading normal; its direct light, from
+        // its shadow-mask chart, its special-lit lights or its cluster, plus
+        // the sun where no chart lights it; the probes' indirect light, dimmed
+        // by the baked occlusion; then its colour, with the highlight or
+        // without, and LIGHT_TERMS' two terms.
         vec2 stored = tiled(material.normal, shadingUv, duv1, duv2, shuffled, tile, tileMix).rg;
         vec2 tilt = skyFlat ? vec2(0.0) : vec2(normalComponent(stored.x), normalComponent(stored.y)) + wet.tilt;
         vec3 n = perturbed(surface, axes, vec3(tilt, sqrt(max(0.0, 1.0 - dot(tilt, tilt)))));
@@ -586,14 +591,16 @@ void main() {
         // UTA-0438 SS 4.4: a PF_SpecialLit chart's pairs are special-lit lights
         // already; off a chart, such a fragment takes only those lights.
         bool special = (draw.polyFlags & PF_SPECIAL_LIT) != 0u;
-        // UTA-0298: the highlight, gathered beside the direct light. A liquid
-        // keeps its own look (water.glsl); the sky room has no view to catch.
-        vec3 reflectanceBase = TILE_VARIATION && !liquid ? base.rgb * variationAt(worldPosition) : base.rgb;
+        // UTA-0180: a lit surface's reflectance varies slowly across the world.
+        // A liquid has its own variation (water.glsl), so it is left alone.
+        vec3 reflectance = TILE_VARIATION && !liquid ? base.rgb * variationAt(worldPosition) : base.rgb;
+        bool metal = material.metallic != 0u;
         // Read before the lights: read after them, its texture coordinates
         // were held through their loops instead, which cost more registers.
-        bool metal = material.metallic != 0u;
         // Never NONE: a material with no map of its own has the built-in one.
         float roughness = tiled(material.rough, shadingUv, duv1, duv2, shuffled, tile, tileMix).r;
+        // UTA-0298: the highlight, gathered beside the direct light. A liquid
+        // keeps its own look (water.glsl); the sky room has no view to catch.
         specularOn = SPECULAR && !liquid && !skyFlat;
         specularDirection = vec3(0.0);
         vec3 direct = charted  ? chartedLight(n, surface, worldPosition, maskChart, maskTexel)
@@ -635,10 +642,8 @@ void main() {
         // through the power, so it is added after it. Inside it, a share and an
         // albedo well under 1 were raised to the power as well, and a dark room
         // beside a lit floor got a tenth of the bounce.
-        // UTA-0180: a lit surface's reflectance varies slowly across the world.
-        // A liquid has its own variation (water.glsl), so it is left alone.
-        vec3 reflectance = reflectanceBase;
-        vec3 shownIndirect = indirect * (open * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER));
+        vec3 shownDirect = directAsShown(direct);
+        vec3 shownIndirect = indirectAsShown(indirect, open);
         if (specularOn) {
             // UTA-0298: energy kept. The texture's colour is all the light a
             // surface returns, so a highlight moves light toward the glint and
@@ -659,21 +664,18 @@ void main() {
             // rather than at each light's half vector. The view is taken here,
             // after the lights, so it is not held through their loops.
             vec3 view = normalize(frame.eye - worldPosition);
-            vec3 f0 = metal ? reflectanceBase : vec3(DIELECTRIC_F0);
+            vec3 f0 = metal ? reflectance : vec3(DIELECTRIC_F0);
             float nv = max(dot(n, view), 0.0);
             vec3 grazing = max(vec3(1.0 - roughness), f0);
             vec3 fresnel = f0 + (grazing - f0) * pow(1.0 - nv, 5.0);
-            vec3 shownDirect = pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER));
             vec3 lobe = fresnel * specularShare(n, view, roughness, direct);
             colour = metal ? shownDirect * lobe + fresnel * shownIndirect
                            : reflectance * (shownDirect * (1.0 - fresnel + lobe) + shownIndirect);
         } else {
-            colour = reflectance * (pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER)) + shownIndirect);
+            colour = reflectance * (shownDirect + shownIndirect);
         }
         if (LIGHT_TERMS) {
-            const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-            lightTerms = vec2(dot(pow(LIGHT_GAIN * direct, vec3(DISPLAY_LIGHT_POWER)), LUMA),
-                              dot(indirect * (open * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER)), LUMA));
+            lightTerms = vec2(dot(shownDirect, LUMA), dot(shownIndirect, LUMA));
         }
         // UTA-0215: under a rippling surface, the light reaching a lit surface
         // in a water zone gathers into moving lines. The water itself is not.
@@ -688,14 +690,12 @@ void main() {
     colour += emitted;
     outEmission = LIGHT_TERMS ? vec4(lightTerms, 0.0, 1.0) : vec4(emitted, 1.0);
 
-    // UTA-0015 SS 4.3: the fog between the eye and this surface. Texel k holds
-    // the integral to slice k's far edge, which the half-slice offset lines up.
+    // UTA-0015 SS 4.3: the fog between the eye and this surface.
     // A translucent surface takes the transmittance only: what is behind it
     // already carries the in-scattering. Below the fog's tier the volume is one
     // texel of no fog.
     float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
-    vec3 fogAt = vec3(gl_FragCoord.xy / frame.viewportSize, fogCoordinate(viewDepth) - 0.5 / float(FOG_GRID.z));
-    vec4 fogged = textureLod(fogVolume, fogAt, 0.0);
+    vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, viewDepth), 0.0);
     // UTA-0215 SS 4.3: under water, far things in the water fade out, and the
     // output stage's mix then shows them as the water's colour; what is seen
     // through its surface does not fade. This comes before the fog adds its
