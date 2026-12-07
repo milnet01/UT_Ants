@@ -49,6 +49,8 @@ def check_deaths(replies):
 
 
 def check_landed(replies):
+    # A landing is a `status` replied right after `wait` right after `spawn`: the order of
+    # route.py's _SPAWN_LINES. A route that reorders those lines turns this check off.
     findings = []
     for i in range(2, len(replies)):
         r = replies[i]

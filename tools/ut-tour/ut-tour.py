@@ -131,6 +131,72 @@ def _commit(out_dir):
     return None
 
 
+class _Session:
+    """One run's game pipe and what the run collects: the lines sent, the reply records, the
+    reasons the run could not finish, and the game's stdout lines that are not replies."""
+
+    def __init__(self, timeout):
+        self.timeout = timeout
+        self.game = None
+        self.lines = None  # the game's stdout lines, queued by the reader thread
+        self.start = None  # the game's start; seconds count from it (spec § 4.6)
+        self.sent, self.records, self.reasons, self.stdout_other = [], [], [], []
+
+    def listen(self):
+        """Start reading the game's stdout into `lines`."""
+        self.lines = queue.Queue()
+        threading.Thread(target=_reader, args=(self.game.stdout, self.lines), daemon=True).start()
+
+    def exchange(self, line):
+        """Send one line; return its reply record, or None (reason noted)."""
+        self.sent.append(line)
+        try:
+            self.game.stdin.write(line + "\n")
+            self.game.stdin.flush()
+        except OSError:
+            pass  # the game is gone; the read below says so
+        while True:
+            try:
+                raw = self.lines.get(timeout=self.timeout)
+            except queue.Empty:
+                self.reasons.append(f"no reply for {self.timeout:g} seconds after `{line}`")
+                return None
+            if raw is _EOF:
+                self.reasons.append(f"the game exited before replying to `{line}`")
+                return None
+            parsed = parse_reply(raw)
+            if parsed is None:
+                self.stdout_other.append(raw if raw.endswith("\n") else raw + "\n")
+                continue
+            rec = {"step": len(self.records), "sent": line, "ok": parsed[0],
+                   "name": parsed[1], "detail": parsed[2],
+                   "seconds": round(time.monotonic() - self.start, 2)}
+            self.records.append(rec)
+            return rec
+
+
+def _play(session, route_text, marks):
+    """Send the route, then quit. Appends (check name, replies so far) to marks for each
+    `check` line. Returns whether quit was replied to."""
+    # The viewer opens flying, and only a walker has spawns.
+    starts_reply = session.exchange("walk") and session.exchange("starts")
+    if starts_reply is None:
+        return False
+    if route_text is None:
+        route = route_module.default_route(starts_reply)
+    else:
+        route = route_module.read_route(route_text)
+    for line in route:
+        if route_module.is_check(line):
+            marks.append((route_module.check_name(line), len(session.records)))
+            continue
+        if session.exchange(line) is None:
+            break
+    if session.reasons:
+        return False
+    return session.exchange("quit") is not None
+
+
 def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
              use_weston=True, timeout=120.0, parent_env=None):
     """Run the tour. Returns (summary dict, exit code); writes the four files under out_dir."""
@@ -138,13 +204,12 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
     out.mkdir(parents=True, exist_ok=True)
     socket = f"ut-tour-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     env = game_env(out, socket, os.environ if parent_env is None else parent_env)
-    records, sent, reasons = [], [], []
-    stdout_other = []
-    game = wst = None
+    session = _Session(timeout)
+    records, sent, reasons = session.records, session.sent, session.reasons
+    wst = None
     exit_code = None
     quit_seen = False
     marks = []  # (check name, replies so far) from the route's check lines
-    start = None  # the game's start; seconds count from it (spec § 4.6)
     with open(out / "stderr.txt", "w", encoding="utf-8") as err:
         try:
             if use_weston:
@@ -154,58 +219,16 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
             if not reasons:
                 (out / "state").mkdir(exist_ok=True)
                 try:
-                    game = subprocess.Popen(game_command, stdin=subprocess.PIPE,
-                                            stdout=subprocess.PIPE, stderr=err, env=env,
-                                            text=True, bufsize=1)
+                    session.game = subprocess.Popen(game_command, stdin=subprocess.PIPE,
+                                                    stdout=subprocess.PIPE, stderr=err, env=env,
+                                                    text=True, bufsize=1)
                 except OSError as exc:
                     reasons.append(f"the game did not start: {exc}")
-                start = time.monotonic()
+                session.start = time.monotonic()
+            game = session.game
             if game:
-                lines = queue.Queue()
-                threading.Thread(target=_reader, args=(game.stdout, lines), daemon=True).start()
-
-                def exchange(line):
-                    """Send one line; return its reply record, or None (reason noted)."""
-                    sent.append(line)
-                    try:
-                        game.stdin.write(line + "\n")
-                        game.stdin.flush()
-                    except OSError:
-                        pass  # the game is gone; the read below says so
-                    while True:
-                        try:
-                            raw = lines.get(timeout=timeout)
-                        except queue.Empty:
-                            reasons.append(f"no reply for {timeout:g} seconds after `{line}`")
-                            return None
-                        if raw is _EOF:
-                            reasons.append(f"the game exited before replying to `{line}`")
-                            return None
-                        parsed = parse_reply(raw)
-                        if parsed is None:
-                            stdout_other.append(raw if raw.endswith("\n") else raw + "\n")
-                            continue
-                        rec = {"step": len(records), "sent": line, "ok": parsed[0],
-                               "name": parsed[1], "detail": parsed[2],
-                               "seconds": round(time.monotonic() - start, 2)}
-                        records.append(rec)
-                        return rec
-
-                # The viewer opens flying, and only a walker has spawns.
-                first = exchange("walk") and exchange("starts")
-                if first is not None:
-                    if route_text is None:
-                        route = route_module.default_route(first)
-                    else:
-                        route = route_module.read_route(route_text)
-                    for line in route:
-                        if route_module.is_check(line):
-                            marks.append((route_module.check_name(line), len(records)))
-                            continue
-                        if exchange(line) is None:
-                            break
-                    if not reasons:
-                        quit_seen = exchange("quit") is not None
+                session.listen()
+                quit_seen = _play(session, route_text, marks)
                 try:
                     game.stdin.close()
                 except OSError:
@@ -221,14 +244,14 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
         except Exception as exc:  # the driver's own fault: the run did not finish
             reasons.append(f"the driver failed: {type(exc).__name__}: {exc}")
         finally:
-            _stop(game)
+            _stop(session.game)
             _stop(wst)
-            if game is not None and game.stdout:
-                game.stdout.close()
-    if game is not None and exit_code is None:
-        exit_code = game.returncode
+            if session.game is not None and session.game.stdout:
+                session.game.stdout.close()
+    if session.game is not None and exit_code is None:
+        exit_code = session.game.returncode
     with open(out / "stdout.txt", "w", encoding="utf-8") as fh:
-        fh.writelines(stdout_other)
+        fh.writelines(session.stdout_other)
     with open(out / "record.jsonl", "w", encoding="utf-8") as fh:
         for rec in records:
             fh.write(json.dumps(rec) + "\n")

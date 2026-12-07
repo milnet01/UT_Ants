@@ -2,7 +2,8 @@
 
 import re
 
-# One spawn's lines, in order. `{i}` is the spawn index.
+# One spawn's lines, in order. `{i}` is the spawn index. checks.py's check_landed reads the
+# first three: it tests a `status` that follows `wait` that follows `spawn`.
 _SPAWN_LINES = (
     "spawn {i}", "wait 60", "status", "where", "capture",
     "hold forward 120", "wait 120", "status", "where", "capture",
