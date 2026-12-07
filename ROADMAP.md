@@ -24782,6 +24782,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     reason); it falls through to a 'package ends early' refusal. Fix:
     explicit data.empty() branch with its reason.
   Verify: build and unit tests pass; behaviour unchanged.
+  Fixed locally in 8aa13b41 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; two red-first tests [uta-0611]. Not pushed; flips on
+  the matrix.
   **Layman:** The code that reads original game files has copied helpers and unclear notes that slow the next change.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -24812,6 +24815,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     writeResult.
   Verify: build and unit tests pass; a re-bake of a reference map gives
   the same bundle bytes.
+  Fixed locally in 9bd72dd9 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; two maps re-baked byte-identical. RR-020 filed as
+  UTA-0661. Not pushed.
   **Layman:** The central baking code repeats one test three ways and fills a large record by position, which invites mistakes.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -24854,6 +24860,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     filled'.
   Verify: build and unit tests pass; a re-bake of a reference map gives
   the same bundle bytes.
+  Fixed locally in da860a23 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; two maps re-baked byte-identical. RR-026, RR-154 filed
+  as UTA-0662, UTA-0663. Not pushed.
   **Layman:** The same small routines are written several times in the geometry code and have drifted apart.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -24906,6 +24915,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     comment pointing at the header's 'a failure is ignored'.
   Verify: build and unit tests pass; a re-bake of a reference map gives
   the same bundle bytes.
+  Fixed locally in 696caa88 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; device 188/188 on lavapipe with sync validation; two
+  maps re-baked byte-identical. RR-024 dismissed (fixed by UTA-0542).
+  Not pushed.
   **Layman:** The lighting bake has copied helpers and unclear numbers that make it harder to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03, review-code-2026-12-03.
@@ -24942,6 +24955,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     and cites UTA-0156 whose zone check has moved. Fix: name the field
     or delete.
   Verify: build and unit tests pass; bundle bytes unchanged.
+  Fixed locally in c8296ea8 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; two maps re-baked byte-identical. Not pushed.
   **Layman:** The map file code repeats a few formulas and has out-of-date notes, so a new section is easy to get wrong.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -24985,6 +25000,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: behaviour unchanged: the build, the unit tier and the device
   tier on Mesa's CPU driver stay green; each removed copy grep-checked
   to have one home.
+  Fixed locally in 978d1b4e (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; device 188/188 on lavapipe with sync validation. Not
+  pushed.
   **Layman:** Tidies the drawing code so a change made in one place cannot silently miss its copies elsewhere.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25030,6 +25048,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: picture unchanged: the device tier on Mesa's CPU driver stays
   green (its image comparisons cover the touched shaders); RADV
   shaderstats shows no register growth for scene.frag.
+  Fixed locally in 91963532 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; device 188/188 on lavapipe with sync validation;
+  shaders compared compiled before and after. Not pushed.
   **Layman:** Tidies the effect shaders so a retune or a new case cannot change other effects by accident.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25247,6 +25268,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     space (seed entries are replaced not edited per header; a note edit
     changes no behaviour).
   Verify: build and unit tests pass; behaviour unchanged.
+  Fixed locally in efc8cf50 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; one map re-baked byte-identical. RR-135 and RL-009
+  dismissed. Not pushed.
   **Layman:** A handful of small naming and comment fixes make the material and recipe code easier to follow.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25300,6 +25324,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     one-line comment saying class names stay as spelled.
   Verify: build and unit tests pass; bake names and bundle bytes
   unchanged.
+  Fixed locally in f9b58f0e (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; a map and the weapon sound set re-baked
+  byte-identical. RR-136 filed as UTA-0664. Not pushed.
   **Layman:** Small tidy-ups in the baking code: clearer names, current comments and fewer copies.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25349,6 +25376,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     literal 4. Fix: one clause at each check; use a named constant for
     4.
   Verify: build and unit tests pass; bundle bytes unchanged.
+  Fixed locally in 2dcf2bcb (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710. Not pushed.
   **Layman:** Small tidy-ups in the map file code: notes that match the code and fewer copies.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -25395,6 +25424,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: picture unchanged: the device tier on Mesa's CPU driver stays
   green (its image comparisons cover the touched shaders); RADV
   shaderstats shows no register growth for scene.frag.
+  Fixed locally in 613a3f63 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; device 188/188 on lavapipe with sync validation;
+  compiled shaders compared; RADV shaderstats unchanged. Not pushed.
   **Layman:** Tidies the shader code so shared formulas live in one place and a new case cannot slip through unnoticed.
   Kind: refactor.
   Source: review-readability-2026-12-03.
@@ -25432,6 +25464,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: behaviour unchanged: the build, the unit tier and the device
   tier on Mesa's CPU driver stay green; each removed copy grep-checked
   to have one home.
+  Fixed locally in 66a91184 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
+  unit 1710/1710; device 188/188 on lavapipe with sync validation.
+  RL-030 dismissed (UTA-0014 § 4.4 names one refusal). Not pushed.
   **Layman:** Tidies the graphics-card setup and texture-loading code so it is easier to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03.
