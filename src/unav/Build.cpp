@@ -176,6 +176,58 @@ void fillRuns(std::vector<Node>& nodes, const std::vector<Edge>& edges, KeyOf ke
     }
 }
 
+/// What one actor's own property list says about its wiring.
+struct ActorWiring {
+    std::string tag;
+    bool carriesTag = false;
+    std::vector<std::string> events;
+};
+
+/// Reads an actor's Tag and the Events it fires.
+///
+/// SS 4.3: an actor's OWN property list and nothing else. SS 2.1 tested and
+/// killed the inherited-tag hypothesis, so no ancestry walk here and no
+/// dependency on `effectiveDefaults`.
+///
+/// ut-paths' `eventsOf` (tools/ut-paths/Seeds.cpp) answers which actor fires
+/// which Tag differently, under UTA-0121 SS 3 decision 10: it folds case, reads
+/// four event fields and OutEvents, and falls back to class defaults. A change
+/// to either is not a change to the other.
+Result<ActorWiring> readActorWiring(const Package& package,
+                                    const std::vector<upkg::Property>& properties) {
+    ActorWiring wiring;
+    for (const upkg::Property& property : properties) {
+        if (property.type != upkg::PropertyType::Name ||
+            !std::holds_alternative<upkg::NameRef>(property.value)) {
+            continue;
+        }
+        UTA_TRY(const std::string_view name, package.name(property.nameIndex));
+        const bool isTag = sameName(name, TAG_PROPERTY);
+        if (!isTag && !sameName(name, EVENT_PROPERTY)) {
+            continue;
+        }
+        UTA_TRY(const std::string_view value,
+                package.name(std::get<upkg::NameRef>(property.value).index));
+        // None is UE1's empty name: a cleared Tag or Event is stored as None
+        // and carries nothing, so it neither tags nor fires (UTA-0549).
+        if (sameName(value, NONE_NAME)) {
+            continue;
+        }
+        if (isTag) {
+            // Actor.Tag is one name, not an array, so a well-formed list
+            // carries one Tag record at most. Should a damaged list carry
+            // more, the first is kept.
+            if (!wiring.carriesTag) {
+                wiring.tag = std::string{value};
+                wiring.carriesTag = true;
+            }
+        } else {
+            wiring.events.emplace_back(value);
+        }
+    }
+    return wiring;
+}
+
 } // namespace
 
 Result<NavGraph> buildNavGraph(const Package& package, const upkg::Level& level,
@@ -278,58 +330,17 @@ Result<WiringGraph> buildWiringGraph(const Package& package) {
             ++graph.propertiesUnread;
             continue;
         }
-        const std::vector<upkg::Property>& properties = *read;
-
-        // SS 4.3: an actor's OWN property list and nothing else. SS 2.1 tested
-        // and killed the inherited-tag hypothesis, so no ancestry walk here and
-        // no dependency on `effectiveDefaults`.
-        //
-        // ut-paths' `eventsOf` (tools/ut-paths/Seeds.cpp) answers which actor
-        // fires which Tag differently, under UTA-0121 SS 3 decision 10: it folds
-        // case, reads four event fields and OutEvents, and falls back to class
-        // defaults. A change to either is not a change to the other.
-        std::string tag;
-        bool carriesTag = false;
-        std::vector<std::string> events;
-        for (const upkg::Property& property : properties) {
-            if (property.type != upkg::PropertyType::Name ||
-                !std::holds_alternative<upkg::NameRef>(property.value)) {
-                continue;
-            }
-            UTA_TRY(const std::string_view name, package.name(property.nameIndex));
-            const bool isTag = sameName(name, TAG_PROPERTY);
-            if (!isTag && !sameName(name, EVENT_PROPERTY)) {
-                continue;
-            }
-            UTA_TRY(const std::string_view value,
-                    package.name(std::get<upkg::NameRef>(property.value).index));
-            // None is UE1's empty name: a cleared Tag or Event is stored as
-            // None and carries nothing, so it neither tags nor fires (UTA-0549).
-            if (sameName(value, NONE_NAME)) {
-                continue;
-            }
-            if (isTag) {
-                // Actor.Tag is one name, not an array, so a well-formed list
-                // carries one Tag record at most. Should a damaged list carry
-                // more, the first is kept.
-                if (!carriesTag) {
-                    tag = std::string{value};
-                    carriesTag = true;
-                }
-            } else {
-                events.emplace_back(value);
-            }
-        }
-        if (!carriesTag && events.empty()) {
+        UTA_TRY(ActorWiring wiring, readActorWiring(package, *read));
+        if (!wiring.carriesTag && wiring.events.empty()) {
             continue;
         }
 
         const auto position = static_cast<std::uint32_t>(graph.nodes.size());
         WiringNode node;
         node.exportIndex = static_cast<std::uint32_t>(index);
-        node.tag = std::move(tag);
+        node.tag = std::move(wiring.tag);
         graph.nodes.push_back(std::move(node));
-        for (std::string& event : events) {
+        for (std::string& event : wiring.events) {
             fired.push_back(FiredEvent{position, std::move(event)});
         }
     }
