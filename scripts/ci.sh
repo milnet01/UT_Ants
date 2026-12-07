@@ -30,6 +30,9 @@
 # plus git; a check whose tool is absent SAYS SO and is not silently dropped.
 set -Eeuo pipefail
 
+# This script's own path, read by --help; taken before the cd so a relative
+# call from another folder still finds it.
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(git rev-parse --show-toplevel)"
 
 MODE=full
@@ -38,7 +41,7 @@ case "${1:-}" in
     --help | -h)
         # The whole comment block above, up to the first line of code, so an
         # edit to the header can never cut the help off mid-sentence.
-        awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$0"
+        awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$SELF"
         exit 0
         ;;
     "") ;;
@@ -73,12 +76,19 @@ else
     GENERATOR=${UTA_CI_GENERATOR:-Ninja}
 fi
 
+# Builds and tests take four cores at a time, not one per core, so the machine
+# stays usable beside other work (UTA-0660; coding.md § 6).
+# CMAKE_BUILD_PARALLEL_LEVEL sets the build width -- ci-matrix.sh passes its
+# UTA_CI_JOBS that way -- and is exported for the ThreadSanitizer build, which
+# gives cmake no --parallel. Bare --parallel ignores it, so the build step
+# passes it as a number.
+export CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL:-4}
 # Tests run side by side (UTA-0242). Measured 2026-09-28 on 12 threads and
 # 31 GB: at -j12 the Release tier's free memory moved under 1 GB and the
-# ThreadSanitizer tier's did not drop, so the CPU count is the bound, not
-# memory. UTA_CI_TEST_JOBS overrides it. Every temp directory a test makes
+# ThreadSanitizer tier's did not drop, so memory was not the bound.
+# UTA_CI_TEST_JOBS overrides the width. Every temp directory a test makes
 # carries a random salt, and --timeout stops a hung test from hanging the gate.
-TEST_JOBS=${UTA_CI_TEST_JOBS:-$(nproc 2>/dev/null || echo 2)}
+TEST_JOBS=${UTA_CI_TEST_JOBS:-4}
 TEST_TIMEOUT=300
 
 skipped=()
@@ -338,9 +348,9 @@ if $refill_deps; then
 fi
 
 step "build"
-# --parallel: Ninja builds in parallel by default, but the Visual Studio
-# generator builds one project at a time without it (UTA-0147).
-cmake --build "$BUILD_DIR" --config "$CONFIG" --parallel
+# --parallel: the Visual Studio generator builds one project at a time without
+# it (UTA-0147). Its width is CMAKE_BUILD_PARALLEL_LEVEL, set above.
+cmake --build "$BUILD_DIR" --config "$CONFIG" --parallel "$CMAKE_BUILD_PARALLEL_LEVEL"
 
 step "quarantine guard: bundle origin"
 # UTA-0013's third check reads each tracked .utab's header through ut-origin,
