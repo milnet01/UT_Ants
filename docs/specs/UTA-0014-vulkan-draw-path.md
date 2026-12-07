@@ -165,18 +165,19 @@ add_library(uta_urender STATIC
     Geometry.cpp Lights.cpp Clusters.cpp Probes.cpp Shadows.cpp Frame.cpp
     Swapchain.cpp Present.cpp)
 target_link_libraries(uta_urender PUBLIC uta_core uta_ubundle
-                                  PRIVATE Vulkan::Vulkan glm::glm)
+                                  PRIVATE uta_ufire Vulkan::Vulkan glm::glm)
 ```
 
 `uta_core` for `Result`, logging and the job system; `uta_ubundle` for the
-content types. **Nothing else of this project's**, and the set is asserted at
+content types; `uta_ufire`, since UTA-0286, for the fire textures' replay.
+**Nothing else of this project's**, and the set is asserted at
 configure time in `src/urender/CMakeLists.txt` the way
 `src/ubundle/CMakeLists.txt` asserts `ubundle`'s (that item's INV-10) and
 `src/umat/CMakeLists.txt` asserts `umat`'s (UTA-0052's INV-12). `uta_upkg`,
 `uta_umat` and `uta_ubake` are build-time only (`docs/design.md` rule 2) and an
 edge to any of them is a configure failure, not a review finding.
 
-**The permitted list is `uta_core;uta_ubundle;Vulkan::Vulkan;glm::glm`, and the
+**The permitted list is `uta_core;uta_ubundle;uta_ufire;Vulkan::Vulkan;glm::glm`, and the
 two external targets are in it.** `ubundle`'s assertion compares the target's
 whole `LINK_LIBRARIES` property with `STREQUAL`, so a form copied across
 verbatim would fail configure on a *conforming* build here — this library links
@@ -1030,8 +1031,8 @@ guarded by exactly this. `static_assert` also survives `-DNDEBUG`, which
 
 ## 5. Invariants
 
-- **INV-1** — `uta_urender`'s link set is `uta_core` and `uta_ubundle` and
-  nothing else of this project's; an edge to `uta_upkg`, `uta_umat` or
+- **INV-1** — `uta_urender`'s link set is `uta_core`, `uta_ubundle` and
+  `uta_ufire` (UTA-0286) and nothing else of this project's; an edge to `uta_upkg`, `uta_umat` or
   `uta_ubake` fails at configure time rather than at review.
   *Test:* the configure-time assertion in `src/urender/CMakeLists.txt`, and
   **that assertion alone** — the form `src/ubundle/CMakeLists.txt` already uses

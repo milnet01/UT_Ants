@@ -221,7 +221,9 @@ and `z` is the fragment's view depth. Texel `k` holds the integral to slice
 `k`'s far edge, which the half-slice offset lines up. With the sample `(S, T)`:
 an opaque or masked surface writes `colour × T + S`; a `PF_Translucent`
 surface writes `colour × T`, since the surface behind it already carries `S`.
-Every surface is fogged, unlit and sky included. `outEmission` is not.
+Every surface is fogged, unlit and sky included, except a `PF_Modulated` one:
+it multiplies what is behind it, which is already fogged (UTA-0271).
+`outEmission` is not fogged.
 
 ### 4.4 The frame — `urender`
 

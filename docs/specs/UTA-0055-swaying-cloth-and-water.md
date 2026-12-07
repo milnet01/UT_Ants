@@ -145,7 +145,7 @@ two cells, so a coarsened surface does not alias.
 Every wave's angular rate is a whole number of cycles per
 `FLAME_CLOCK_WRAP` (4096 s), so the clock's wrap is seamless.
 
-`scene.vert` adds `swayOffset(..., frame.flameSeconds)` before the model
+`scene.vert` adds `swayAt(..., frame.flameSeconds)`'s offset before the model
 matrix, and its `previousClip` uses `frame.previousFlameSeconds`, so
 motion vectors carry the sway. The depth pass runs the same stage, so its
 `invariant gl_Position` still holds. `shadow.vert` is untouched: shadows
@@ -153,7 +153,7 @@ fall from the flat surface.
 
 The amplitudes, wavelengths and rates are chosen, not fitted: the
 original has no moving geometry to fit against. Starting values:
-`CLOTH_AMPLITUDE` 6 units, `WATER_AMPLITUDE` 2 units.
+`CLOTH_AMPLITUDE` 6 units, `WATER_AMPLITUDE` 3 units.
 
 ### 4.6 The cloth list
 
@@ -237,7 +237,7 @@ test pins the table's digest to say so.
 - **A water patch has no outline** (a closed box of water polygons). Every
   vertex reaches weight 1. Allowed: no wall meets it.
 - **Self-shadowing on moving surfaces.** A dynamic shadow map holds the
-  flat surface, so a crest may shade itself. At 2 units of water and 6 of
+  flat surface, so a crest may shade itself. At 3 units of water and 6 of
   cloth, the shadow bias may hide it; § 15 asks.
 - **A bundle at format 28** is refused by the reader's version check, as
   every older bake is.
