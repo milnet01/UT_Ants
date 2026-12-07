@@ -20052,15 +20052,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   light shafts, ambient occlusion. Measure before integrating; the
   prerequisite item is worth doing either way, this one is not.
 
-  Blocked-by: the motion-vector and jitter item, and UTA-0014.
+  Unblocked (2026-12-07): UTA-0075 (motion vectors and jitter) and UTA-0014 shipped. UTA-0075 left Renderer::WRITES_VELOCITY off; this item turns it on (UTA-0585).
   Deferred out of 0.1.0 (2026-09-08, user decision). Not required by the
   release's cut condition: versioning-overrides.md cuts 0.1.0 on S1 and
   S7 alone, and S1 says nothing about resolution or frame rate. Do not
   count this item when judging what is left for the release. It remains
   filed under 0.1.0 only because no roadmap verb moves an item between
   sections and the store reverts a hand edit to ROADMAP.md; a re-section
-  op is requested in the Ants MCP feedback file. Blocked behind UTA-0075
-  for its inputs.
+  op is requested in the Ants MCP feedback file.
   User request (2026-09-14): FSR 1 first, as its own item beside
   UTA-0051's dynamic resolution. Then the temporal upscalers, FSR 2 and
   FSR 3.1, and DLSS for players with NVIDIA cards. This item already
@@ -20093,13 +20092,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   covered by UTA-0004's actor placements, and whoever picks this up checks
   that first.
 
-  Blocked-by: UTA-0017.
+  Unblocked (2026-12-07): UTA-0017 shipped.
   Required, not optional (user, 2026-09-10): this project has to play the
   maps UT99 already plays, and water maps cannot be played without
   swimming.
 
   Filed under 0.1.0 by mistake. It belongs with the movement release,
-  0.2.0, beside UTA-0017, which it is blocked by. The batch call that
+  0.2.0, beside UTA-0017. The batch call that
   filed it took one section for both items, and no roadmap verb moves an
   item between sections. Do not count it when judging what is left for
   0.1.0.
@@ -25870,7 +25869,7 @@ Deathmatch and Team Deathmatch over a LAN with chat. Closes S3.
   so the bundle stores each placed actor's class name, ancestry and defaults,
   and this list is game data shipped with the game. Bumping the baker for it
   would invalidate every cached bake on a large rotation to fix one monster.
-  Blocked-by: UTA-0005.
+  Unblocked (2026-12-07): UTA-0005 shipped.
   **Layman:** When a Monster Hunt map asks for a monster nobody here has ever heard of, work out what it descends from and what its numbers are, and spawn our version of it configured to match.
   Kind: implement.
   Source: design-2026-09-03.
@@ -26123,7 +26122,7 @@ Deathmatch and Team Deathmatch over a LAN with chat. Closes S3.
   together (UTA-0027). The bake side is UTA-0011's, and placing a start
   clear of walls needs UTA-0017's collision.
 
-  Blocked-by: UTA-0011.
+  Unblocked (2026-12-07): UTA-0011 shipped.
   Evidence (2026-09-10): a ut-dump sweep of the reference library found
   23 Monster Hunt maps with one PlayerStart or none, one of them with
   none. A custom PlayerStart subclass is counted under its own class, so
@@ -26285,7 +26284,7 @@ Deathmatch and Team Deathmatch over a LAN with chat. Closes S3.
   A map's world as one mesh shape is expected to avoid it.
   Whether UTA-0017's movement model runs its collision queries through the
   same library is UTA-0017's spec's question.
-  Blocked-by: UTA-0111.
+  Unblocked (2026-12-07): UTA-0111 shipped.
   Progress (2026-09-11): UTA-0111 § 4.5
   (docs/specs/UTA-0111-level-collision.md) is what this item reads from
   the COLL section to build its mesh: skip a node no walk from node 0
@@ -28736,7 +28735,6 @@ docs/standards/versioning-overrides.md. Closes S8.
   Kind: perf.
   Source: in-session-2026-10-11.
   Lanes: urender.
-  Blocked-by: UTA-0351.
 
 - 📋 [UTA-0354] **Time a frame with stand-in actors on the map, not only the empty level.**
   ut-bench frame draws the baked level with no gameplay actors. Actors
@@ -28785,7 +28783,6 @@ docs/standards/versioning-overrides.md. Closes S8.
   **Layman:** Side-by-side pictures for the project's web page, showing the original game next to UT Ants, taken once UT Ants clearly looks better.
   Kind: marketing.
   Source: user-request-2026-10-16.
-  Blocked-by: UTA-0345, UTA-0346.
 
 - 📋 [UTA-0384] **Map launcher: mark a map as a duplicate of another, and type in the name it should show.**
   The user, 2026-10-17: the launcher (UTA-0170) needs a way to point out
