@@ -26002,6 +26002,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
 
 - 📋 [UTA-0660] **ci.sh: cap side-by-side tests at 4 by default, not one per core.**
   claude-config relays the user's "Share the machine" rules (2026-12-07, coding.md § 6): no one-per-core default. scripts/ci.sh sets TEST_JOBS from nproc (12 here) unless UTA_CI_TEST_JOBS is set; make the default 4. Its bare cmake --build --parallel also takes Ninja's core count when ci.sh runs alone (ci-matrix passes CMAKE_BUILD_PARALLEL_LEVEL=4); default that to 4 too. The comment's 2026-09-28 memory measurement stays as the reason memory was not the bound then. Python scripts: scanned, no pools or -n auto. Done: both defaults are 4 and the gate passes.
+  2026-12-07: built locally in e899b84a. ci.sh's test jobs and build
+  jobs default to 4; the main build now passes the number to --parallel,
+  because a bare --parallel ignored CMAKE_BUILD_PARALLEL_LEVEL. ci.sh
+  --help works from any folder. Ran: shellcheck, shfmt, check-legs.sh,
+  ci.sh --docs. The full gate has not run yet.
   **Layman:** The test run uses at most four processor cores at once, so the computer stays usable and other projects keep enough memory.
   Kind: fix.
   Source: user-request-2026-12-07.
