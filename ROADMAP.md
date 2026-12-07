@@ -24293,6 +24293,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     light (UTA-0162)'.
   Verify: re-read each comment against the code it describes; the build
   is unchanged.
+  Fixed 2026-12-07 in 6b5d31b (five ubake comments; plantGrass grows
+  nothing without GEOM or MATS). No-GEOM test crashed before the fix;
+  no-MATS has no red run in Release. Unit 1708/1708.
   **Layman:** A few notes in the baker code say the opposite of what the code does.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -24341,6 +24344,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     hand-kept order.
   Verify: re-read each comment against the code it describes; the build
   is unchanged.
+  Fixed 2026-12-07 in b4d4459 (eight comment and spec fixes in upkg,
+  umap, umat, urecipe). Comments only, no red run. Unit 1708/1708.
   **Layman:** Notes in the file readers and recipe code are out of date or count things wrongly.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -24390,6 +24395,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     ambient fields are carried for layout only and no shader reads them.
   Verify: re-read each corrected comment against the code it describes;
   no code changes, so the build alone gates it.
+  Fixed 2026-12-07 in 8c6c6f2 (ten urender comments; EXPOSURE history to
+  docs/exposure-fits-history.md). Comments only. Unit 1708/1708; no
+  device run (no code changed).
   **Layman:** Fixes notes in the drawing code that describe it wrongly, so the next person to change it is not misled.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -24411,6 +24419,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: read the five lines against the shipped roadmap items; bake
     the README recipe example with replacement = false and see it
     accepted.
+  Fixed 2026-12-07 in 7e60841 (README status, sound, next steps, four
+  third-party pieces, recipe 10). Docs only; the example recipe was
+  baked on DM-Deck16][.
   **Layman:** The front page tells newcomers things that are no longer true, such as "no weapons yet".
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
@@ -24428,6 +24439,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     same release; drop the clause
   Verify: grep CHANGELOG.md for each id; changelog_query lint
     release:true lists none of the 18 as shipped_not_cited.
+  Fixed 2026-12-07 in 951ab50 (CHANGELOG: 18 missing items added, two
+  stale lines fixed). Docs only; changelog release lint 34 missing to
+  16, all internal.
   **Layman:** The release notes leave out finished features and still say highlights are Ultra-only.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
@@ -24467,6 +24481,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     into lamp.shape. Fix: amend the spec sentence.
   Verify: re-read each amended passage against the cited code;
   check-doc-facts on the edited specs is clean.
+  Fixed 2026-12-07 in 16205ac (UTA-0011, 0156 and 0256 passages). Docs
+  only; no tests ran.
   **Layman:** Four design documents describe the baker the way it used to work.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
@@ -24523,6 +24539,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     CAUSTIC_LIGHT if the stated meaning matters.
   Verify: re-read each comment against its code; RL-039/RL-040 means
   re-derived numerically and quoted; build green.
+  Fixed 2026-12-07 in d387f73 (11 urender comments; the
+  empty-surfaceVertices guard dropped, as Buffer::upload pads to 16
+  bytes). Unit 1708/1708; device 188/188 on lavapipe.
   **Layman:** Fixes notes in the lighting, shadow and shader code that are wrong or buried under old history.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
@@ -24544,6 +24563,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     swayAt; amend the spec, keep code.
   Verify: check-doc-facts on the three specs; each amended sentence
   matches the cited code.
+  Fixed 2026-12-07 in 7734afe (UTA-0014 uta_ufire, UTA-0015 modulated
+  surfaces, UTA-0055 WATER_AMPLITUDE 3 as shipped). Docs only; no tests
+  ran.
   **Layman:** Updates three design documents so they describe the renderer as it really works.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
@@ -24558,6 +24580,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     Suspects.cpp; amend spec.
   Verify: check-doc-facts on the three specs; each named file or key
   exists in the code.
+  Fixed 2026-12-07 in 2ece475 (UTA-0012 embedded keys, UTA-0121 Suspects
+  and Maps lookup). Docs only; no tests ran.
   **Layman:** Three design documents leave out parts the code really has; add them.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
@@ -24579,6 +24603,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - RR-13 LOW README.md:78: say whether macOS is supported
   Verify: a reader with nothing but the README can build, bake one map
     and open it; verify-instructions run clean.
+  Fixed 2026-12-07 in 56b218bc (README paths, Windows shell, UT 469,
+  real-assets label, map file, macOS). Docs only; unit 1708/1708.
   **Layman:** A new reader following the README gets stuck on small unstated steps before the first bake.
   Kind: doc-fix.
   Source: review-readme-2026-12-03.
@@ -24603,6 +24629,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     problem
   Verify: search the README for each term and find a definition or path
     within one paragraph.
+  Fixed 2026-12-07 in 979c57c9 (README explains Monster Hunt, bake
+  report, map notes, ut-shot, capture folder, issues). Docs only; unit
+  1708/1708.
   **Layman:** The README names things a newcomer cannot find, such as where a capture is saved.
   Kind: doc-fix.
   Source: review-readme-2026-12-03.
@@ -24620,6 +24649,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - C-02 LOW docs/specs/UTA-0049-numeric-contract.md:338: src/usim does
     not exist; name src/uworld and src/ugame
   Verify: doc_citations over the three specs reports no missing path.
+  Fixed 2026-12-07 in ef70d93b (UTA-0112, 0256 and 0049 name files that
+  exist). Docs only; no tests ran.
   **Layman:** Some design documents point at file names that have moved or are spelled wrong.
   Kind: doc-fix.
   Source: check-doc-facts-2026-12-03, review-ledger-2026-12-03.
@@ -24646,6 +24677,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     list omits Suspects and Maps lookup
   Verify: re-read each section against the cited code; spec_lint and the
     spec-pair tests stay green.
+  Fixed 2026-12-07 in cba03783 (UTA-0008 Sounds kind, UTA-0456 recorder
+  order; five findings already fixed by 0599, 0601, 0602). Docs only;
+  ci.sh --docs green.
   **Layman:** A few design documents describe the code in ways the code no longer matches.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
@@ -24660,6 +24694,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     (date)" plus prose; use the lifecycle word, move the prose
   Verify: spec_lint reports no header_status_unknown; each Status
     matches its roadmap item.
+  Fixed 2026-12-07 in a9437254 (ten spec Status lines). Docs only;
+  spec_lint unknown-status 3 to 0.
   **Layman:** Some finished designs are still labelled drafts.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, check-doc-facts-2026-12-03.
@@ -24673,6 +24709,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     reword each at the store
   Verify: roadmap_query body_match "Blocked-by" shows none of the seven
     naming a shipped id.
+  Fixed 2026-12-07 in 687d3890 (seven items reworded Unblocked; UTA-0352
+  and 0379 blocked-by links removed). Roadmap only.
   **Layman:** Some waiting items look stuck when what they waited for is finished.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03.
@@ -24686,6 +24724,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     generally available; retest the hold and set a new date
   Verify: the file names the current Catch2 release and a retest date
     after 2026-12-03.
+  Fixed 2026-12-07 in a31530f5 (ubuntu-24.04 hold retested: both lift
+  conditions met; moving ci.yml waits for the push). Docs only. Batch-8
+  sweep in c05f271a: unit 1708/1708, device 188/188 on lavapipe with
+  sync validation.
   **Layman:** The note on held-back tools is stale and one hold should be tested again.
   Kind: doc-fix.
   Source: check-dependencies-2026-12-03.
