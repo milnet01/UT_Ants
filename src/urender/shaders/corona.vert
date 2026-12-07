@@ -30,11 +30,11 @@ layout(location = 2) in uint coronaHue;
 layout(location = 3) in uint coronaSaturation;
 layout(location = 4) in uint coronaBrightness;
 layout(location = 5) in float coronaStrength;
-layout(location = 6) in uint coronaMaterial; // UTA-0510: its Skin's MATS record, or NONE
+layout(location = 6) in uint coronaSkin; // UTA-0510: its Skin's MATS record, or NONE
 
 layout(location = 0) out vec2 coronaUv; // -1 to 1 across the glow
 layout(location = 1) flat out vec3 coronaColour;
-layout(location = 2) flat out uint coronaPicture;
+layout(location = 2) flat out uint coronaMaterial;
 
 // The glow's radius, as a share of the view's height, for each unit of
 // DrawScale: 50 of 720 pixels at 0.1.
@@ -82,14 +82,14 @@ const vec2 CORNERS[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -
 
 void main() {
     vec3 toEye = frame.eye - coronaLocation;
-    float distance = length(toEye);
-    vec3 at = coronaLocation + toEye * (min(CORONA_PULL, 0.5 * distance) / max(distance, 1e-3));
+    float eyeDistance = length(toEye);
+    vec3 at = coronaLocation + toEye * (min(CORONA_PULL, 0.5 * eyeDistance) / max(eyeDistance, 1e-3));
     vec4 centre = frame.viewProj * vec4(at, 1.0);
     if (centre.w <= 0.0) { // behind the eye: every corner on one point outside the view
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         coronaUv = vec2(0.0);
         coronaColour = vec3(0.0);
-        coronaPicture = NONE;
+        coronaMaterial = NONE;
         return;
     }
 
@@ -102,9 +102,9 @@ void main() {
     float radiusPixels = 0.5 * radius * frame.viewportSize.y; // radius spans NDC's 2
     float shown = visibleShare(pixel, max(radiusPixels * OCCLUSION_RADIUS_SHARE, OCCLUSION_LEAST_PIXELS),
                                centre.z / centre.w);
-    float fade = smoothstep(CORONA_FADE_NEAR, CORONA_FADE_FULL, distance) * shown;
+    float fade = smoothstep(CORONA_FADE_NEAR, CORONA_FADE_FULL, eyeDistance) * shown;
     coronaUv = corner;
-    coronaPicture = coronaMaterial;
+    coronaMaterial = coronaSkin;
     coronaColour = lightColour(coronaHue, coronaSaturation)
                    * (lightIntensity(coronaBrightness) * coronaStrength * fade * CORONA_GAIN);
 }

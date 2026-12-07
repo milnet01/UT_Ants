@@ -63,13 +63,14 @@ float waterShare(vec3 n, vec3 v) {
 
 // SS 4.2: whether reflected direction `r` meets the sky -- the level has one,
 // `r` points up, and the water's zone or the viewer's has a sky window.
+// Glass panes use it too (scene.frag, UTA-0272).
 bool waterSeesSky(vec3 r, uint zone) {
     return (frame.skyTexture != NONE || frame.paintedSky != 0u) && r.z > 0.0 && (zones[zone].sky != 0u || zones[frame.cameraZone].sky != 0u);
 }
 
 // SS 4.2: what the probes reflect along `r` at `x`, scaled as scene.frag
 // scales the indirect light a surface of albedo 1 would show. Black where
-// there are none (SS 6).
+// there are none (SS 6). Glass panes use it too (scene.frag, UTA-0272).
 vec3 waterProbeReflection(vec3 x, vec3 r) {
     return indirectAt(frameProbeLattice(), x, r) * pow(LIGHT_GAIN, DISPLAY_LIGHT_POWER);
 }

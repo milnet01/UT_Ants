@@ -33,8 +33,7 @@ const float HAZE_SCATTER = 5.0e-5;
 // are in docs/fog-constant-fits-history.md.
 // Refitted by UTA-0262, once the glow's colour was decoded from sRGB
 // (displayedToLinear below), scored by the fog each depth band adds against
-// the original's (RMS over the eight poses) and by pixel RMS; the values before
-// it scored 16.8/33.8 (2026-10-02).
+// the original's (RMS over the eight poses) and by pixel RMS.
 // By glow and fog: 5e-4 at 2.5e-2, 5e-2, 1e-1, 2e-1 17.3/35.6, 18.7/36.3,
 // 21.0/37.6, 24.7/39.8; 1e-3 8.9/31.9, 10.2/32.3, 12.6/33.1, 16.5/34.9; 1.5e-3
 // 11.3/31.9, 11.1/31.8, 11.6/32.1, 13.6/33.0; 2e-3 17.7/33.8, 17.0/33.5,
@@ -45,11 +44,11 @@ const float HAZE_SCATTER = 5.0e-5;
 // within 0.1 of the best. Fog moves the scores little
 // below 2.5e-2 and least at 0, which would leave a light's VolumeFog drawing
 // nothing, so SS 7 step 1's rule picks it: the largest within 1.0 of the best.
-// The fog then adds 16.1 near the eye where the original adds 10.1 (was 25.9),
-// and 97.8 past 1024 units where it adds 135.5 (was 74.9); far green over red
-// is 1.20 to the original's 1.21 (was 1.09) (ut-ants-uta0262 probe, u262/).
-const float VOLUME_GLOW_SCALE = 1.0e-3;
-const float VOLUME_FOG_SCALE = 1.25e-2;
+// The fog then adds 16.1 near the eye where the original adds 10.1, and 97.8
+// past 1024 units where it adds 135.5; far green over red is 1.20 to the
+// original's 1.21 (ut-ants-uta0262 probe, u262/).
+const float VOLUME_GLOW_SCALE = 1.0e-3; // a volumetric light's glow, into scattered light
+const float VOLUME_FOG_SCALE = 1.25e-2; // a volumetric light's VolumeFog, into extinction
 
 const float FOG_PI = 3.141592653589793;
 

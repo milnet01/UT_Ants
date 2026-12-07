@@ -73,7 +73,7 @@ struct FrameData {
     uint shadowFaceCount;
     uint skyFirstFace; // UTA-0163
     uint occlusionTexture; // UTA-0164: NONE when the bundle has no AOCC or the tier draws none
-    float flameSeconds; // UTA-0263 SS 4.4: the light clock, wrapped
+    float flameSeconds; // UTA-0263 SS 4.4: the light clock, wrapped; every animated effect reads it, not only flames
     uint cameraZone;    // UTA-0089 SS 4.1
     uint cameraUnderwater; // UTA-0215 SS 4.3: nonzero where the camera's zone is water
     float waterFogR;       // UTA-0215 SS 4.8: the water's colour as light, for its specks

@@ -57,3 +57,7 @@ DM-Fetid with volumetric lighting on; none 64.9/60.8. Pixel RMS by glow and
 fog: 1e-3 at 1e-1, 2e-1, 4e-1 38.7, 40.3, 43.1; 2e-3 36.7, 36.5, 37.2; 4e-3
 48.8, 45.6, 41.5. Glow 2e-3 at fog 2e-1 is the minimum, inside the grid on
 both axes (block 31.4), so both stay. DM-Deck16][ scored 40.8 at every point.
+Before UTA-0262's refit, with the glow's colour not yet decoded from sRGB,
+glow 2e-3 at fog 2e-1 scored 16.8 by depth band and 33.8 by pixel RMS
+(2026-10-02). The fog added 25.9 near the eye and 74.9 past 1024 units, and
+far green over red was 1.09.

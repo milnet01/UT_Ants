@@ -39,6 +39,12 @@ const float FLAME_WIDTH = 0.4;        // the teardrop's half-width at its foot, 
 const float FLAME_TAPER = 3.0;        // how fast it narrows to its tip; higher keeps it wide longer
 const float FLAME_HEAT_OFFSET = 0.0;  // heat added to the noise before erosion; 0 is SS 4.4's plain form
 
+// flameHash and flameNoise are the project's one value noise, not the
+// flames' own: water.glsl, liquid.glsl, variation.glsl, fog_scatter.comp and
+// scene.frag call them too. A change to either moves every one of those looks
+// and the constants fitted over them, not just the flames. The names stay:
+// docs/specs/UTA-0089-water-reflections.md cites flameNoise.
+
 // A repeatable hash of a lattice point and a seed to [0, 1).
 float flameHash(ivec2 cell, uint seed) {
     uint h = uint(cell.x) * 1597334677u ^ uint(cell.y) * 3812015801u ^ seed * 2654435761u;

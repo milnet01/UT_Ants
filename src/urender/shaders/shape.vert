@@ -24,8 +24,10 @@ layout(push_constant) uniform ShapeBlock {
 
 layout(location = 0) flat out vec4 colour;
 
+// ShaderTypes.h's SHAPE_* kinds.
 const uint SPHERE = 0u;
 const uint LINE = 1u;
+const uint CYLINDER = 2u;
 const float PI = 3.14159265358979;
 
 const uint SLICES = 16u; // around; the sphere's and the cylinder's
@@ -94,9 +96,11 @@ vec3 lineVertex(uint index) {
 }
 
 void main() {
-    vec3 world = inKind == SPHERE ? sphereVertex(uint(gl_VertexIndex))
-                 : inKind == LINE ? lineVertex(uint(gl_VertexIndex))
-                                  : cylinderVertex(uint(gl_VertexIndex));
+    // A kind with no mesh here puts every vertex on A, so it draws nothing.
+    vec3 world = inKind == SPHERE     ? sphereVertex(uint(gl_VertexIndex))
+                 : inKind == LINE     ? lineVertex(uint(gl_VertexIndex))
+                 : inKind == CYLINDER ? cylinderVertex(uint(gl_VertexIndex))
+                                      : inA;
     colour = inColour;
     gl_Position = shape.viewProj * vec4(world, 1.0);
 }

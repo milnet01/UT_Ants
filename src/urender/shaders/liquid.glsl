@@ -95,10 +95,10 @@ struct LiquidSample {
 
 
 // The field's height at `p` (noise cells) and `seconds`: two octaves drifting
-// across each other, so their sum ripples rather than slides.
-float liquidHeight(vec2 p, float seconds, float drift, uint seed) {
-    float a = flameNoise(p + vec2(0.71, 0.43) * (drift * seconds), seed);
-    float b = flameNoise(p * 2.13 + vec2(-0.52, 0.81) * (drift * 1.37 * seconds), seed ^ 0x9E3779B9u);
+// across each other at LIQUID_DRIFT, so their sum ripples rather than slides.
+float liquidHeight(vec2 p, float seconds, uint seed) {
+    float a = flameNoise(p + vec2(0.71, 0.43) * (LIQUID_DRIFT * seconds), seed);
+    float b = flameNoise(p * 2.13 + vec2(-0.52, 0.81) * (LIQUID_DRIFT * 1.37 * seconds), seed ^ 0x9E3779B9u);
     return 0.65 * a + 0.35 * b;
 }
 
@@ -148,12 +148,11 @@ LiquidSample liquidAt(Liquid liquid, vec2 uv, float seconds, uint seed, uint gla
     }
     vec2 size = max(liquid.size, vec2(1.0));
     vec2 p = uv * size / LIQUID_RIPPLE_TEXELS;
-    float drift = LIQUID_DRIFT;
     // The slope by forward differences, a tenth of a cell apart.
     const float STEP = 0.1;
-    float h = liquidHeight(p, seconds, drift, seed);
-    vec2 slope = vec2(liquidHeight(p + vec2(STEP, 0.0), seconds, drift, seed) - h,
-                      liquidHeight(p + vec2(0.0, STEP), seconds, drift, seed) - h) / STEP;
+    float h = liquidHeight(p, seconds, seed);
+    vec2 slope = vec2(liquidHeight(p + vec2(STEP, 0.0), seconds, seed) - h,
+                      liquidHeight(p + vec2(0.0, STEP), seconds, seed) - h) / STEP;
     float dropStep = min(liquid.frequency, 256.0 - liquid.frequency) / 128.0;
     float strength = liquid.amplitude / 128.0 * (1.0 - LIQUID_FAST_CALM * dropStep);
     result.offset = slope * (LIQUID_WARP_TEXELS * strength) / size;

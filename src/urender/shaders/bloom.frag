@@ -21,6 +21,7 @@ layout(location = 0) out vec4 outColour;
 
 // ShaderTypes.h's BLOOM_* values.
 const uint BLOOM_DOWNSAMPLE_FIRST = 0u;
+const uint BLOOM_DOWNSAMPLE = 1u;
 const uint BLOOM_UPSAMPLE = 2u;
 
 vec3 tap(vec2 uv) {
@@ -52,7 +53,7 @@ void main() {
     vec3 j = tap(uv + vec2(-x, y)), k = tap(uv + vec2(x, y));
     vec3 l = tap(uv + vec2(-x, -y)), m = tap(uv + vec2(x, -y));
 
-    vec3 down;
+    vec3 down = vec3(0.0); // a mode with no branch here adds no bloom
     if (bloom.mode == BLOOM_DOWNSAMPLE_FIRST) {
         vec3 group0 = (a + b + d + e) * (0.125 / 4.0);
         vec3 group1 = (b + c + e + f) * (0.125 / 4.0);
@@ -61,7 +62,7 @@ void main() {
         vec3 group4 = (j + k + l + m) * (0.5 / 4.0);
         down = group0 * karisWeight(group0) + group1 * karisWeight(group1) + group2 * karisWeight(group2)
              + group3 * karisWeight(group3) + group4 * karisWeight(group4);
-    } else {
+    } else if (bloom.mode == BLOOM_DOWNSAMPLE) {
         down = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
     }
     outColour = vec4(max(down, vec3(0.0)), 1.0);

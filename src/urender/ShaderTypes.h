@@ -125,7 +125,9 @@ struct FrameData {
     std::uint32_t shadowFaceCount;
     std::uint32_t skyFirstFace;    ///< UTA-0163: the sky's six faces, from here in the face table
     std::uint32_t occlusionTexture; ///< UTA-0164: an index into the texture array, or NONE
-    float flameSeconds;          ///< UTA-0263 SS 4.4: the light clock, wrapped
+    /// UTA-0263 SS 4.4: the light clock, wrapped. Every animated effect reads
+    /// it (liquids, water, grass, sway, motes, caustics), not only flames.
+    float flameSeconds;
     std::uint32_t cameraZone;    ///< UTA-0089 SS 4.1: the zone the camera is in
     std::uint32_t cameraUnderwater; ///< UTA-0215 SS 4.3: nonzero where the camera's zone is water
     /// UTA-0215 SS 4.8: the camera's zone's ViewFog as the light that displays

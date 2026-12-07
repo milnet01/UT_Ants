@@ -12,7 +12,7 @@
 
 layout(location = 0) in vec2 coronaUv;
 layout(location = 1) flat in vec3 coronaColour;
-layout(location = 2) flat in uint coronaPicture;
+layout(location = 2) flat in uint coronaMaterial; // a MATS record, or NONE
 
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec2 outVelocity; // 0, added: the target keeps what lies behind
@@ -25,8 +25,8 @@ const float CORONA_DECAY = 3.75;
 
 void main() {
     vec3 shape;
-    if (coronaPicture != NONE) {
-        uint base = materials[coronaPicture].base;
+    if (coronaMaterial != NONE) {
+        uint base = materials[coronaMaterial].base;
         shape = texture(textures[nonuniformEXT(base)], coronaUv * 0.5 + 0.5).rgb;
     } else {
         float r = length(coronaUv);
