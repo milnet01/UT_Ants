@@ -49,31 +49,18 @@ namespace {
     return std::nullopt;
 }
 
-/// Holds::actionNamed's names, in the order Holds keeps their counts.
-constexpr std::array<std::pair<std::string_view, uinput::Action>, 9> HELD{{
-    {"forward", uinput::Action::Forward},
-    {"back", uinput::Action::Back},
-    {"left", uinput::Action::Left},
-    {"right", uinput::Action::Right},
-    {"up", uinput::Action::Up},
-    {"down", uinput::Action::Down},
-    {"walk", uinput::Action::Walk},
-    {"fire", uinput::Action::Fire},
-    {"altfire", uinput::Action::AltFire},
-}};
-
 } // namespace
 
 std::optional<uinput::Action> Holds::actionNamed(std::string_view name) {
     const std::string word = lowered(name);
-    for (const auto& [held, action] : HELD)
+    for (const auto& [held, action] : HELD_ACTIONS)
         if (word == held) return action;
     return std::nullopt;
 }
 
 void Holds::hold(uinput::Action action, std::uint32_t frames) {
-    for (std::size_t i = 0; i < HELD.size(); ++i)
-        if (HELD[i].second == action) left_[i] = frames;
+    for (std::size_t i = 0; i < HELD_ACTIONS.size(); ++i)
+        if (HELD_ACTIONS[i].second == action) left_[i] = frames;
 }
 
 void Holds::turn(double yaw, double pitch) {
@@ -82,10 +69,10 @@ void Holds::turn(double yaw, double pitch) {
 }
 
 void Holds::apply(uinput::Frame& frame) {
-    for (std::size_t i = 0; i < HELD.size(); ++i) {
+    for (std::size_t i = 0; i < HELD_ACTIONS.size(); ++i) {
         if (left_[i] == 0) continue;
         --left_[i];
-        switch (HELD[i].second) {
+        switch (HELD_ACTIONS[i].second) {
         case uinput::Action::Forward: frame.forward = 1; break;
         case uinput::Action::Back: frame.forward = -1; break;
         case uinput::Action::Left: frame.right = -1; break;
@@ -95,7 +82,7 @@ void Holds::apply(uinput::Frame& frame) {
         case uinput::Action::Walk: frame.walk = true; break;
         case uinput::Action::Fire: frame.fire = true; break;
         case uinput::Action::AltFire: frame.altFire = true; break;
-        default: break; // HELD names no other
+        default: break; // HELD_ACTIONS names no other
         }
     }
     frame.lookRight += yaw_;
@@ -128,6 +115,17 @@ std::optional<Pose> parsePose(std::span<const std::string_view> words) {
 
 std::string Reply::line() const {
     return sanitised(std::format("{} {}: {}", ok ? "ok" : "error", name, text));
+}
+
+Command withUsage(Command command, std::string_view note,
+                  std::function<std::optional<Outcome>(ConsoleTarget&, CommandArgs)> run) {
+    std::string misuse = std::format("usage: {} {}", command.name, command.usage);
+    if (!note.empty()) misuse += std::format(", {}", note);
+    command.run = [misuse = std::move(misuse), run = std::move(run)](ConsoleTarget& target, CommandArgs args) {
+        std::optional<Outcome> outcome = run(target, args);
+        return outcome ? std::move(*outcome) : failure(misuse);
+    };
+    return command;
 }
 
 bool Registry::add(Command command) {
@@ -173,33 +171,37 @@ Registry playerCommands() {
                       auto at = target.where();
                       return at ? Outcome{.text = std::move(*at)} : failure(std::move(at.error()));
                   }});
-    registry.add({.name = "fov", .usage = "<degrees>", .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto degrees = args.size() == 1 ? numberOf<double>(args[0]) : std::nullopt;
-                      if (!degrees) return failure("usage: fov <degrees>");
-                      return Outcome{.text = std::format("{:.2f}", target.setFov(*degrees))};
-                  }});
-    registry.add({.name = "fps", .usage = "on|off", .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto on = switchOf(args);
-                      if (!on) return failure("usage: fps on|off");
-                      target.showFrameRate(*on);
-                      return Outcome{.text = *on ? "on" : "off"};
-                  }});
-    registry.add({.name = "flashlight", .usage = "on|off", .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto on = switchOf(args);
-                      if (!on) return failure("usage: flashlight on|off");
-                      target.setFlashlight(*on);
-                      return Outcome{.text = *on ? "on" : "off"};
-                  }});
+    registry.add(withUsage({.name = "fov", .usage = "<degrees>"}, {},
+                           [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto degrees = args.size() == 1 ? numberOf<double>(args[0]) : std::nullopt;
+                               if (!degrees) return std::nullopt;
+                               return Outcome{.text = std::format("{:.2f}", target.setFov(*degrees))};
+                           }));
+    registry.add(withUsage({.name = "fps", .usage = "on|off"}, {},
+                           [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto on = switchOf(args);
+                               if (!on) return std::nullopt;
+                               target.showFrameRate(*on);
+                               return Outcome{.text = *on ? "on" : "off"};
+                           }));
+    registry.add(withUsage({.name = "flashlight", .usage = "on|off"}, {},
+                           [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto on = switchOf(args);
+                               if (!on) return std::nullopt;
+                               target.setFlashlight(*on);
+                               return Outcome{.text = *on ? "on" : "off"};
+                           }));
     registry.add({.name = "capture", .run = [](ConsoleTarget& target, CommandArgs args) {
                       if (!args.empty()) return failure("takes no arguments");
                       auto folder = target.capture();
                       return folder ? Outcome{.text = folder->string()} : failure(std::move(folder.error()));
                   }});
-    registry.add({.name = "wait", .usage = "<frames>", .run = [](ConsoleTarget&, CommandArgs args) {
-                      const auto frames = args.size() == 1 ? numberOf<std::uint32_t>(args[0]) : std::nullopt;
-                      if (!frames || *frames == 0) return failure("usage: wait <frames>, a whole number above zero");
-                      return Outcome{.text = std::format("{} frames", *frames), .waitFrames = *frames};
-                  }});
+    registry.add(withUsage({.name = "wait", .usage = "<frames>"}, "a whole number above zero",
+                           [](ConsoleTarget&, CommandArgs args) -> std::optional<Outcome> {
+                               const auto frames = args.size() == 1 ? numberOf<std::uint32_t>(args[0]) : std::nullopt;
+                               if (!frames || *frames == 0) return std::nullopt;
+                               return Outcome{.text = std::format("{} frames", *frames), .waitFrames = *frames};
+                           }));
     registry.add({.name = "quit", .run = [](ConsoleTarget& target, CommandArgs args) {
                       if (!args.empty()) return failure("takes no arguments");
                       target.quit();

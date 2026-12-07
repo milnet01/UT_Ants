@@ -42,6 +42,38 @@ std::string besideThisProgram(const char* name) {
     return fs::utf8(path);
 }
 
+std::expected<ProgramAnswer, ProgramFailure> runToEnd(const char* const* argv) {
+    SDL_Process* const process = SDL_CreateProcess(argv, true);
+    if (process == nullptr) return std::unexpected(ProgramFailure{.reason = SDL_GetError()});
+    std::size_t size = 0;
+    int exitCode = -1;
+    void* const bytes = SDL_ReadProcess(process, &size, &exitCode);
+    std::optional<ProgramAnswer> answer;
+    if (bytes != nullptr) answer = ProgramAnswer{std::string(static_cast<const char*>(bytes), size), exitCode};
+    SDL_free(bytes);
+    SDL_DestroyProcess(process);
+    if (!answer) return std::unexpected(ProgramFailure{.started = true, .reason = SDL_GetError()});
+    return std::move(*answer);
+}
+
+std::optional<WindowShape> startVideo(const Options& options) {
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::cerr << "ut-ants: SDL did not start: " << SDL_GetError() << "\n";
+        return std::nullopt;
+    }
+    if (options.gamepads && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+        std::cerr << "ut-ants: gamepads are off: " << SDL_GetError() << "\n";
+    WindowShape shape;
+    if (!options.windowed) {
+        shape.flags |= SDL_WINDOW_FULLSCREEN;
+        if (const SDL_DisplayMode* const desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
+            shape.width = desktop->w;
+            shape.height = desktop->h;
+        }
+    }
+    return shape;
+}
+
 namespace {
 
 constexpr float GLYPH = static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
@@ -174,16 +206,9 @@ std::vector<MapFile> offeredMaps(const std::filesystem::path& install, std::stri
     const std::string installText = fs::utf8(install);
     const char* const argv[] = {baker.c_str(), "--game-types", installText.c_str(), nullptr};
     std::optional<std::vector<std::string>> prefixes;
-    if (SDL_Process* const process = SDL_CreateProcess(argv, true)) {
-        std::size_t size = 0;
-        int exitCode = -1;
-        if (void* const bytes = SDL_ReadProcess(process, &size, &exitCode)) {
-            const std::string_view output(static_cast<const char*>(bytes), size);
-            prefixes = readMapPrefixes(output, exitCode);
-            bakerVersion = readBakerVersion(output);
-            SDL_free(bytes);
-        }
-        SDL_DestroyProcess(process);
+    if (const auto answer = runToEnd(argv)) {
+        prefixes = readMapPrefixes(answer->output, answer->exitCode);
+        bakerVersion = readBakerVersion(answer->output);
     }
     if (!prefixes) {
         note = "ut-bake could not list the game types, so every file in Maps is shown. ";
@@ -205,15 +230,7 @@ std::filesystem::path weaponSounds(const std::filesystem::path& install, const s
                                 "--weapon-sounds", weapons.c_str(), nullptr};
     BakeAnswer answer;
     answer.failure = "could not run ut-bake";
-    if (SDL_Process* const process = SDL_CreateProcess(argv, true)) {
-        std::size_t size = 0;
-        int exitCode = -1;
-        if (void* const bytes = SDL_ReadProcess(process, &size, &exitCode)) {
-            answer = readBakeAnswer(std::string_view(static_cast<const char*>(bytes), size), exitCode);
-            SDL_free(bytes);
-        }
-        SDL_DestroyProcess(process);
-    }
+    if (const auto ran = runToEnd(argv)) answer = readBakeAnswer(ran->output, ran->exitCode);
     if (answer.baked) return answer.path;
     std::cerr << "ut-ants: the weapon sounds did not bake: " << uta::sanitised(answer.failure) << "\n";
     return {};
@@ -842,27 +859,11 @@ int runLauncher(const Options& options) {
         std::cerr << "ut-ants: the launcher has nowhere to keep bakes and notes: " << uta::sanitised(paths.error().message()) << "\n";
         return EXIT_FAILED;
     }
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::cerr << "ut-ants: SDL did not start: " << SDL_GetError() << "\n";
-        return EXIT_FAILED;
-    }
-    // UTA-0474: --no-gamepad leaves the subsystem off here too, so no
-    // gamepad is opened or announced to handle().
-    if (options.gamepads && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        std::cerr << "ut-ants: gamepads are off: " << SDL_GetError() << "\n";
-
-    int width = 1280, height = 720;
-    SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
-    if (!options.windowed) {
-        flags |= SDL_WINDOW_FULLSCREEN;
-        if (const SDL_DisplayMode* const desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
-            width = desktop->w;
-            height = desktop->h;
-        }
-    }
+    const std::optional<WindowShape> shape = startVideo(options);
+    if (!shape) return EXIT_FAILED;
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("UT_Ants maps", width, height, flags, &window, &renderer)) {
+    if (!SDL_CreateWindowAndRenderer("UT_Ants maps", shape->width, shape->height, shape->flags, &window, &renderer)) {
         std::cerr << "ut-ants: SDL could not open the launcher's window: " << SDL_GetError() << "\n";
         SDL_Quit();
         return EXIT_FAILED;

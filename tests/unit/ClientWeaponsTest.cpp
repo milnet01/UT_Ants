@@ -229,7 +229,7 @@ TEST_CASE("UTA-0019 SS 4.8: alt fire zooms a weapon that has no alt fire", "[cli
     alt.altFire = true;
     run(walker, world, 0.5, alt);
     const double held = walker.zoom();
-    CHECK(std::abs(held - (1 - 0.5 * Walker::ZOOM_NARROWS)) < 0.02);
+    CHECK(std::abs(held - (1 - 0.5 * Walker::ZOOM_RATE * Walker::ZOOM_NARROWS)) < 0.02);
     CHECK(walker.view(90, 1920, 1080).verticalFovDegrees < wide * 0.6f);
     run(walker, world, 0.5); // released: the view holds
     CHECK(walker.zoom() == held);
@@ -237,7 +237,7 @@ TEST_CASE("UTA-0019 SS 4.8: alt fire zooms a weapon that has no alt fire", "[cli
     CHECK(walker.zoom() == 1);
     run(walker, world, 0.1);
     run(walker, world, 3, alt); // and again: all the way in, and no further
-    CHECK(std::abs(walker.zoom() - (1 - Walker::ZOOM_SECONDS * Walker::ZOOM_NARROWS)) < 1e-9);
+    CHECK(std::abs(walker.zoom() - (1 - Walker::ZOOM_DEEPEST * Walker::ZOOM_NARROWS)) < 1e-9);
 
     // A zoomed view turns as much slower as it is narrower.
     const auto yawBefore = walker.view(90, 1920, 1080).rotation[1];

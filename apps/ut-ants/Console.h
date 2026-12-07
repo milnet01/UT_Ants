@@ -29,6 +29,7 @@
 #include <string_view>
 #include <system_error>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace uta::client {
@@ -83,13 +84,28 @@ struct BodyStatus {
     double frameMilliseconds = 0;
 };
 
+/// The actions `hold` takes, by the names it takes them by. Holds::apply
+/// sets them in this order, so where two set one field the later wins: back
+/// over forward, right over left, down over up.
+inline constexpr auto HELD_ACTIONS = std::to_array<std::pair<std::string_view, uinput::Action>>({
+    {"forward", uinput::Action::Forward},
+    {"back", uinput::Action::Back},
+    {"left", uinput::Action::Left},
+    {"right", uinput::Action::Right},
+    {"up", uinput::Action::Up},
+    {"down", uinput::Action::Down},
+    {"walk", uinput::Action::Walk},
+    {"fire", uinput::Action::Fire},
+    {"altfire", uinput::Action::AltFire},
+});
+
 /// UTA-0065 SS 4.3: actions a script holds down, as if their keys were, and
 /// a turn waiting for the next frame. The viewer applies it to every drawn
 /// frame's input.
 class Holds {
 public:
-    /// The actions `hold` takes, by their lower-case names: forward, back,
-    /// left, right, up, down, walk, fire, altfire. Nothing for another name.
+    /// The action HELD_ACTIONS gives `name`, matched in any case. Nothing
+    /// for another name.
     [[nodiscard]] static std::optional<uinput::Action> actionNamed(std::string_view name);
 
     /// Holds `action` for the next `frames` applies; 0 releases it. A second
@@ -98,12 +114,13 @@ public:
     /// Adds a turn, in UT angle units, to the next apply.
     void turn(double yaw, double pitch);
     /// Sets each held action's field on `frame` to its full value, over the
-    /// keys' (back over forward, right over left, down over up where both
-    /// are held), adds the waiting turn, then counts every hold down by one.
+    /// keys' (in HELD_ACTIONS's order, where two set one field), adds the
+    /// waiting turn, then counts every hold down by one.
     void apply(uinput::Frame& frame);
 
 private:
-    std::array<std::uint32_t, 9> left_{}; ///< frames each named action has left, in actionNamed's order
+    /// Frames each held action has left, in HELD_ACTIONS's order.
+    std::array<std::uint32_t, HELD_ACTIONS.size()> left_{};
     double yaw_ = 0, pitch_ = 0;
 };
 
@@ -164,6 +181,13 @@ struct Command {
     CommandBuild build = CommandBuild::Player;
     std::function<Outcome(ConsoleTarget&, CommandArgs)> run;
 };
+
+/// `command` running `run`, where nothing back means the arguments were
+/// wrong: the reply is then "usage: <name> <usage>", and ", <note>" where
+/// there is one, built from the command's own fields so it says what `help`
+/// lists.
+[[nodiscard]] Command withUsage(Command command, std::string_view note,
+                                std::function<std::optional<Outcome>(ConsoleTarget&, CommandArgs)> run);
 
 class Registry {
 public:

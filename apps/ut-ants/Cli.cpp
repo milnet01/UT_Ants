@@ -110,6 +110,31 @@ void usage(std::ostream& err) {
     for (const std::string& line : wrapText(DISCLAIMER, 72)) err << line << '\n';
 }
 
+namespace {
+
+/// Whether an empty value counts as given. Where it would leave the option
+/// looking unset, so that a second one went unnoticed, it does not.
+enum class Empty { Read, Refused };
+
+/// The value after the option at `i`, which moves `i` past it. Nothing,
+/// having said why on `err`, where the option is `given` already or has
+/// no value: "<option> needs <needs>".
+std::optional<std::string_view> optionValue(std::span<const std::string_view> args, std::size_t& i, bool given,
+                                            std::string_view needs, Empty empty, std::ostream& err) {
+    const std::string_view option = args[i];
+    if (given) {
+        err << "ut-ants: " << option << " is given twice\n";
+        return std::nullopt;
+    }
+    if (i + 1 >= args.size() || (empty == Empty::Refused && args[i + 1].empty())) {
+        err << "ut-ants: " << option << " needs " << needs << "\n";
+        return std::nullopt;
+    }
+    return args[++i];
+}
+
+} // namespace
+
 std::optional<Options> parseArguments(std::span<const std::string_view> args, std::ostream& err) {
     Options options;
     std::vector<std::string_view> positional;
@@ -140,30 +165,17 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
         } else if (arg == "--no-gamepad") {
             options.gamepads = false;
         } else if (arg == "--tier") {
-            if (options.tier.has_value()) {
-                err << "ut-ants: --tier is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size()) {
-                err << "ut-ants: --tier needs a value\n";
-                return std::nullopt;
-            }
-            const std::string_view value = args[++i];
-            options.tier = urender::tierNamed(value);
+            const auto value = optionValue(args, i, options.tier.has_value(), "a value", Empty::Read, err);
+            if (!value) return std::nullopt;
+            options.tier = urender::tierNamed(*value);
             if (!options.tier.has_value()) {
-                err << "ut-ants: --tier takes low, medium, high or ultra, not " << value << "\n";
+                err << "ut-ants: --tier takes low, medium, high or ultra, not " << *value << "\n";
                 return std::nullopt;
             }
         } else if (arg == "--frames") {
-            if (options.frames.has_value()) {
-                err << "ut-ants: --frames is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size()) {
-                err << "ut-ants: --frames needs a value\n";
-                return std::nullopt;
-            }
-            const std::string_view value = args[++i];
+            const auto given = optionValue(args, i, options.frames.has_value(), "a value", Empty::Read, err);
+            if (!given) return std::nullopt;
+            const std::string_view value = *given;
             std::uint32_t frames = 0;
             const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), frames);
             if (error != std::errc{} || end != value.data() + value.size() || frames == 0) {
@@ -172,15 +184,9 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
             }
             options.frames = frames;
         } else if (arg == "--fov") {
-            if (options.fov.has_value()) {
-                err << "ut-ants: --fov is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size()) {
-                err << "ut-ants: --fov needs a value\n";
-                return std::nullopt;
-            }
-            const std::string_view value = args[++i];
+            const auto given = optionValue(args, i, options.fov.has_value(), "a value", Empty::Read, err);
+            if (!given) return std::nullopt;
+            const std::string_view value = *given;
             double fov = 0;
             const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), fov);
             if (error != std::errc{} || end != value.data() + value.size() || !(fov >= FlyCamera::MIN_FOV)
@@ -192,46 +198,22 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
             options.fov = fov;
         } else if (arg == "--commands") {
             // UTA-0067 SS 4.3: one source a run; - is standard input.
-            if (!options.commands.empty()) {
-                err << "ut-ants: --commands is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size() || args[i + 1].empty()) {
-                err << "ut-ants: --commands needs a file, or - for standard input\n";
-                return std::nullopt;
-            }
-            options.commands = std::filesystem::path(std::string(args[++i]));
+            const auto value = optionValue(args, i, !options.commands.empty(), "a file, or - for standard input",
+                                           Empty::Refused, err);
+            if (!value) return std::nullopt;
+            options.commands = std::filesystem::path(std::string(*value));
         } else if (arg == "--notes") {
-            if (!options.notes.empty()) {
-                err << "ut-ants: --notes is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size() || args[i + 1].empty()) {
-                err << "ut-ants: --notes needs a file\n";
-                return std::nullopt;
-            }
-            options.notes = std::filesystem::path(std::string(args[++i]));
+            const auto value = optionValue(args, i, !options.notes.empty(), "a file", Empty::Refused, err);
+            if (!value) return std::nullopt;
+            options.notes = std::filesystem::path(std::string(*value));
         } else if (arg == "--baker-version") {
-            if (!options.bakerVersion.empty()) {
-                err << "ut-ants: --baker-version is given twice\n";
-                return std::nullopt;
-            }
-            // Empty is refused, as for --notes: it would hide a second one.
-            if (i + 1 >= args.size() || args[i + 1].empty()) {
-                err << "ut-ants: --baker-version needs a value\n";
-                return std::nullopt;
-            }
-            options.bakerVersion = std::string(args[++i]);
+            const auto value = optionValue(args, i, !options.bakerVersion.empty(), "a value", Empty::Refused, err);
+            if (!value) return std::nullopt;
+            options.bakerVersion = std::string(*value);
         } else if (arg == "--sounds") {
-            if (!options.sounds.empty()) {
-                err << "ut-ants: --sounds is given twice\n";
-                return std::nullopt;
-            }
-            if (i + 1 >= args.size() || args[i + 1].empty()) {
-                err << "ut-ants: --sounds needs a file\n";
-                return std::nullopt;
-            }
-            options.sounds = std::filesystem::path(std::string(args[++i]));
+            const auto value = optionValue(args, i, !options.sounds.empty(), "a file", Empty::Refused, err);
+            if (!value) return std::nullopt;
+            options.sounds = std::filesystem::path(std::string(*value));
         } else if (arg.starts_with("-")) {
             err << "ut-ants: unknown option " << arg << "\n";
             return std::nullopt;

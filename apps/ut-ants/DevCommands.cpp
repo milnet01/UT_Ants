@@ -19,19 +19,28 @@ namespace {
     return {.text = std::move(text)};
 }
 
+/// HELD_ACTIONS's names, between bars.
+[[nodiscard]] std::string heldNames() {
+    std::string names;
+    for (const auto& [name, action] : HELD_ACTIONS) {
+        if (!names.empty()) names += '|';
+        names += name;
+    }
+    return names;
+}
+
 } // namespace
 
 void addDevCommands(Registry& registry) {
-    registry.add({.name = "goto",
-                  .usage = "<x> <y> <z> <pitch> <yaw> [<roll> <fov>]",
-                  .kind = CommandClass::World,
-                  .build = CommandBuild::Dev,
-                  .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const std::optional<Pose> pose = parsePose(args);
-                      if (!pose)
-                          return Outcome{.ok = false, .text = "usage: goto <x> <y> <z> <pitch> <yaw> [<roll> <fov>]"};
-                      return done(target.goTo(*pose), "there");
-                  }});
+    registry.add(withUsage({.name = "goto",
+                            .usage = "<x> <y> <z> <pitch> <yaw> [<roll> <fov>]",
+                            .kind = CommandClass::World,
+                            .build = CommandBuild::Dev},
+                           {}, [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const std::optional<Pose> pose = parsePose(args);
+                               if (!pose) return std::nullopt;
+                               return done(target.goTo(*pose), "there");
+                           }));
     for (const bool walking : {true, false})
         registry.add({.name = walking ? "walk" : "fly",
                       .kind = CommandClass::World,
@@ -47,32 +56,28 @@ void addDevCommands(Registry& registry) {
                       if (!args.empty()) return Outcome{.ok = false, .text = "takes no arguments"};
                       return done(target.dropDummy(), "a dummy stands ahead");
                   }});
-    registry.add({.name = "hold",
-                  .usage = "<forward|back|left|right|up|down|walk|fire|altfire> <frames>",
-                  .kind = CommandClass::World,
-                  .build = CommandBuild::Dev,
-                  .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto action = args.size() == 2 ? Holds::actionNamed(args[0]) : std::nullopt;
-                      const auto frames = args.size() == 2 ? numberOf<std::uint32_t>(args[1]) : std::nullopt;
-                      if (!action || !frames)
-                          return Outcome{.ok = false,
-                                         .text = "usage: hold <forward|back|left|right|up|down|walk|fire|altfire> "
-                                                 "<frames>, 0 to let go"};
-                      target.hold(*action, *frames);
-                      return Outcome{.text = std::format("{} {}", args[0], *frames)};
-                  }});
-    registry.add({.name = "turn",
-                  .usage = "<yaw> <pitch>",
-                  .kind = CommandClass::World,
-                  .build = CommandBuild::Dev,
-                  .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto yaw = args.size() == 2 ? numberOf<double>(args[0]) : std::nullopt;
-                      const auto pitch = args.size() == 2 ? numberOf<double>(args[1]) : std::nullopt;
-                      if (!yaw || !pitch)
-                          return Outcome{.ok = false, .text = "usage: turn <yaw> <pitch>, in UT angle units"};
-                      target.turn(*yaw, *pitch);
-                      return Outcome{.text = std::format("{} {}", args[0], args[1])};
-                  }});
+    registry.add(withUsage({.name = "hold",
+                            .usage = std::format("<{}> <frames>", heldNames()),
+                            .kind = CommandClass::World,
+                            .build = CommandBuild::Dev},
+                           "0 to let go", [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto action = args.size() == 2 ? Holds::actionNamed(args[0]) : std::nullopt;
+                               const auto frames = args.size() == 2 ? numberOf<std::uint32_t>(args[1]) : std::nullopt;
+                               if (!action || !frames) return std::nullopt;
+                               target.hold(*action, *frames);
+                               return Outcome{.text = std::format("{} {}", args[0], *frames)};
+                           }));
+    registry.add(withUsage({.name = "turn",
+                            .usage = "<yaw> <pitch>",
+                            .kind = CommandClass::World,
+                            .build = CommandBuild::Dev},
+                           "in UT angle units", [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto yaw = args.size() == 2 ? numberOf<double>(args[0]) : std::nullopt;
+                               const auto pitch = args.size() == 2 ? numberOf<double>(args[1]) : std::nullopt;
+                               if (!yaw || !pitch) return std::nullopt;
+                               target.turn(*yaw, *pitch);
+                               return Outcome{.text = std::format("{} {}", args[0], args[1])};
+                           }));
     registry.add({.name = "starts",
                   .kind = CommandClass::World,
                   .build = CommandBuild::Dev,
@@ -85,15 +90,15 @@ void addDevCommands(Registry& registry) {
                           text += std::format("; {:.2f} {:.2f} {:.2f} {:.0f}", x, y, z, yaw);
                       return Outcome{.text = std::move(text)};
                   }});
-    registry.add({.name = "spawn",
-                  .usage = "<index>",
-                  .kind = CommandClass::World,
-                  .build = CommandBuild::Dev,
-                  .run = [](ConsoleTarget& target, CommandArgs args) {
-                      const auto index = args.size() == 1 ? numberOf<std::size_t>(args[0]) : std::nullopt;
-                      if (!index) return Outcome{.ok = false, .text = "usage: spawn <index>, from starts' list"};
-                      return done(target.spawn(*index), std::string(args[0]));
-                  }});
+    registry.add(withUsage({.name = "spawn",
+                            .usage = "<index>",
+                            .kind = CommandClass::World,
+                            .build = CommandBuild::Dev},
+                           "from starts' list", [](ConsoleTarget& target, CommandArgs args) -> std::optional<Outcome> {
+                               const auto index = args.size() == 1 ? numberOf<std::size_t>(args[0]) : std::nullopt;
+                               if (!index) return std::nullopt;
+                               return done(target.spawn(*index), std::string(args[0]));
+                           }));
     registry.add({.name = "status",
                   .kind = CommandClass::World,
                   .build = CommandBuild::Dev,

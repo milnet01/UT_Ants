@@ -111,21 +111,15 @@ bool installIsUsable(const std::filesystem::path& install) {
     const std::string installText = uta::fs::utf8(install);
     const char* const argv[] = {bakerText.c_str(), "--check", installText.c_str(), nullptr};
 
-    SDL_Process* const process = SDL_CreateProcess(argv, true);
-    if (process == nullptr) {
-        std::cerr << "ut-ants: could not run " << bakerText << ": " << SDL_GetError() << "\n";
+    const auto answer = runToEnd(argv);
+    if (!answer) {
+        if (answer.error().started)
+            std::cerr << "ut-ants: ut-bake gave no answer: " << answer.error().reason << "\n";
+        else
+            std::cerr << "ut-ants: could not run " << bakerText << ": " << answer.error().reason << "\n";
         return false;
     }
-    int exitCode = -1;
-    void* const output = SDL_ReadProcess(process, nullptr, &exitCode);
-    const bool answered = output != nullptr;
-    SDL_free(output);
-    SDL_DestroyProcess(process);
-
-    if (!answered) {
-        std::cerr << "ut-ants: ut-bake gave no answer: " << SDL_GetError() << "\n";
-        return false;
-    }
+    const int exitCode = answer->exitCode;
     if (exitCode == 0) return true;
     if (exitCode == 1) {
         std::cerr << "ut-ants: " << uta::sanitised(installText) << " is not a usable Unreal Tournament install\n";
@@ -138,6 +132,7 @@ bool installIsUsable(const std::filesystem::path& install) {
 /// UTA-0357: the degrees one press of [ or ] changes the field of view by.
 constexpr double FOV_STEP = 5;
 
+/// Where a run's camera begins, and the place it begins at.
 struct Start {
     FlyCamera camera;
     std::string from = "the origin"; ///< for a --frames run's report
@@ -296,7 +291,8 @@ struct Viewer {
     const std::string& bundleHash;
     uta::urender::Config config;
     uta::urender::Renderer renderer;
-    Start start;
+    FlyCamera camera; ///< flies the view, and holds the field of view while walking
+    std::string startedFrom; ///< where camera began, for a --frames run's report
     Gamepads gamepads;
     uta::uinput::Input input; // UTA-0018: every device to one action set
     bool flashlight = false; // UTA-0015 SS 4.5: F toggles it
@@ -433,7 +429,7 @@ void Viewer::showOverlay() {
         renderer.setOverlayLabels(uta::uui::layOut(wheel, names));
         // UTA-0021 SS 4.5: on the aim ray, which a tipped view moves up the screen.
         renderer.setCrosshair(!wheel.isOpen(),
-                              walker->crosshairUp(start.camera.fov(), config.width, config.height));
+                              walker->crosshairUp(camera.fov(), config.width, config.height));
     }
     if (text == overlayShown) return;
     renderer.setOverlayText(text);
@@ -458,10 +454,10 @@ bool Viewer::buildBodies() {
 
 void Viewer::toggleWalking() {
     if (walker) {
-        const uta::urender::Camera eye = walker->eye(start.camera.fov()).camera(config.width, config.height);
-        const double fov = start.camera.fov();
-        start.camera = FlyCamera(eye.location, eye.rotation[0], eye.rotation[1]);
-        start.camera.setFov(fov);
+        const uta::urender::Camera eye = walker->eye(camera.fov()).camera(config.width, config.height);
+        const double fov = camera.fov();
+        camera = FlyCamera(eye.location, eye.rotation[0], eye.rotation[1]);
+        camera.setFov(fov);
         walker.reset();
         standIns = {};
         renderer.setShapes({});
@@ -480,7 +476,7 @@ void Viewer::toggleWalking() {
         }
         if (!buildBodies()) return;
     }
-    const uta::urender::Camera view = start.camera.camera(config.width, config.height);
+    const uta::urender::Camera view = camera.camera(config.width, config.height);
     if (!weapons) {
         const std::filesystem::path file = uta::ugame::shippedDirectory() / "stock.weapons";
         auto loaded = uta::ugame::load(file);
@@ -577,14 +573,14 @@ void Viewer::act(const uta::uinput::Frame& frame) {
     // UTA-0357: until the settings menu's slider (UTA-0297), the brackets
     // narrow and widen the view, held down to sweep it.
     if (frame.wasPressed(Action::FovNarrower) != frame.wasPressed(Action::FovWider)) {
-        start.camera.setFov(start.camera.fov() + (frame.wasPressed(Action::FovWider) ? FOV_STEP : -FOV_STEP));
-        std::cerr << "ut-ants: field of view " << start.camera.fov() << "\n";
+        camera.setFov(camera.fov() + (frame.wasPressed(Action::FovWider) ? FOV_STEP : -FOV_STEP));
+        std::cerr << "ut-ants: field of view " << camera.fov() << "\n";
     }
     if (frame.wasPressed(Action::SaveCamera)) {
         // UTA-0190: where the camera is, so a finding can be drawn again
         // with ut-shot. Before the first frame there is no shown view, so the
         // camera as it stands.
-        const uta::urender::Camera view = shownView ? *shownView : start.camera.camera(config.width, config.height);
+        const uta::urender::Camera view = shownView ? *shownView : camera.camera(config.width, config.height);
         const std::string line = "Camera (ut-shot): " + poseLine(view, config.width, config.height);
         std::cerr << line << "\n";
         if (!options.notes.empty()) {
@@ -611,8 +607,8 @@ public:
         // The pose as it stands, not the shown frame P writes: a script's
         // goto and where can share a frame, and where must see the goto.
         const uta::urender::Camera view =
-            v_.walker ? v_.walker->view(v_.start.camera.fov(), v_.config.width, v_.config.height)
-                      : v_.start.camera.camera(v_.config.width, v_.config.height);
+            v_.walker ? v_.walker->view(v_.camera.fov(), v_.config.width, v_.config.height)
+                      : v_.camera.camera(v_.config.width, v_.config.height);
         std::string line = poseLine(view, v_.config.width, v_.config.height);
         const uta::ubundle::Zone* zone = nullptr;
         if (v_.bundle.rooms && v_.bundle.zones)
@@ -621,8 +617,8 @@ public:
         return line + (zone ? std::format(" zone {}", zone - v_.bundle.zones->data()) : std::string(" zone none"));
     }
     double setFov(double degrees) override {
-        v_.start.camera.setFov(degrees);
-        return v_.start.camera.fov();
+        v_.camera.setFov(degrees);
+        return v_.camera.fov();
     }
     void showFrameRate(bool on) override { v_.showFrameRate = on; }
     void setFlashlight(bool on) override { v_.flashlight = on; }
@@ -630,15 +626,15 @@ public:
     void quit() override { v_.quitAsked = true; }
 
     std::expected<void, std::string> goTo(const Pose& pose) override {
-        if (pose.fov) v_.start.camera.setFov(*pose.fov);
+        if (pose.fov) v_.camera.setFov(*pose.fov);
         if (v_.walker) {
             v_.walker->placeEye(pose.location, pose.pitch, pose.yaw);
         } else {
-            const double fov = v_.start.camera.fov();
-            v_.start.camera = FlyCamera({static_cast<float>(pose.location[0]), static_cast<float>(pose.location[1]),
-                                         static_cast<float>(pose.location[2])},
-                                        pose.pitch, pose.yaw);
-            v_.start.camera.setFov(fov);
+            const double fov = v_.camera.fov();
+            v_.camera = FlyCamera({static_cast<float>(pose.location[0]), static_cast<float>(pose.location[1]),
+                                   static_cast<float>(pose.location[2])},
+                                  pose.pitch, pose.yaw);
+            v_.camera.setFov(fov);
         }
         return {};
     }
@@ -726,16 +722,18 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
         return EXIT_FAILED;
     }
     SDL_SetWindowRelativeMouseMode(window, true);
+    Start start = startingCamera(bundle);
     Viewer viewer{.window = window,
                   .bundle = bundle,
                   .options = options,
                   .bundleHash = bundleHash,
                   .config = std::move(config),
                   .renderer = std::move(*created),
-                  .start = startingCamera(bundle)};
+                  .camera = std::move(start.camera),
+                  .startedFrom = std::move(start.from)};
     // Declared after the viewer, whose weapon set it reads.
     std::optional<uta::client::WeaponSounds> weaponSounds;
-    FlyCamera& camera = viewer.start.camera;
+    FlyCamera& camera = viewer.camera;
     if (options.fov.has_value()) camera.setFov(*options.fov); // UTA-0357
     // UTA-0158: the camera stops at the level's walls, as UT99's spectator
     // does; UTA-0342: and at its movers, which need the bodies' world. Where
@@ -854,7 +852,7 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
 
     if (options.frames.has_value()) {
         const uta::urender::FrameStats stats = viewer.renderer.lastFrameStats();
-        std::cout << "ut-ants: started at " << viewer.start.from << "; tier " << uta::urender::tierName(stats.tier)
+        std::cout << "ut-ants: started at " << viewer.startedFrom << "; tier " << uta::urender::tierName(stats.tier)
                   << "; drew " << drawn << " of " << *options.frames << " frames at " << viewer.config.width << "x"
                   << viewer.config.height << " pixels; the last was drawn at scale "
                   << stats.renderScale << " in " << stats.frameMilliseconds << " ms and had "
@@ -940,28 +938,10 @@ int main(int argc, char** argv) {
         commandFeed = std::move(*feed);
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::cerr << "ut-ants: SDL did not start: " << SDL_GetError() << "\n";
-        return EXIT_FAILED;
-    }
-    // UTA-0167: without gamepads the keyboard and mouse still fly the camera.
-    // UTA-0474: --no-gamepad leaves SDL's gamepad subsystem off, so the
-    // launcher and the viewer find none and are told of none.
-    if (options->gamepads && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        std::cerr << "ut-ants: gamepads are off: " << SDL_GetError() << "\n";
-    // UTA-0153. A fullscreen window with no display mode set is borderless at
-    // the desktop's resolution (SDL_SetWindowFullscreenMode's NULL case), and
-    // high pixel density keeps a scaled desktop's real pixels.
-    int width = 1280, height = 720;
-    SDL_WindowFlags flags = SDL_WINDOW_VULKAN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
-    if (!options->windowed) {
-        flags |= SDL_WINDOW_FULLSCREEN;
-        if (const SDL_DisplayMode* const desktop = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
-            width = desktop->w;
-            height = desktop->h;
-        }
-    }
-    SDL_Window* const window = SDL_CreateWindow("UT_Ants", width, height, flags);
+    const std::optional<WindowShape> shape = startVideo(*options);
+    if (!shape) return EXIT_FAILED;
+    SDL_Window* const window =
+        SDL_CreateWindow("UT_Ants", shape->width, shape->height, shape->flags | SDL_WINDOW_VULKAN);
     if (window == nullptr) {
         std::cerr << "ut-ants: SDL could not open a window: " << SDL_GetError() << "\n";
         SDL_Quit();

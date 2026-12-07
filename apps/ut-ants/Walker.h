@@ -42,10 +42,11 @@ public:
     static constexpr double DUMMY_AHEAD = 200;
     /// Dummies standing at once; a drop past it is refused.
     static constexpr std::size_t MAX_DUMMIES = 32;
-    /// Seconds of AltFire a zoom takes to reach its narrowest, and how much of
-    /// the view is left there: PlayerPawn's ZoomLevel, to 0.9, each whole one
-    /// taking 88 of the default 90 degrees.
-    static constexpr double ZOOM_SECONDS = 0.9;
+    /// How a zoom deepens: PlayerPawn's ZoomLevel, which grows ZOOM_RATE a
+    /// second while AltFire is held, to ZOOM_DEEPEST, each whole level taking
+    /// 88 of the default 90 degrees, so ZOOM_NARROWS of the view.
+    static constexpr double ZOOM_RATE = 1.0;
+    static constexpr double ZOOM_DEEPEST = 0.9;
     static constexpr double ZOOM_NARROWS = 88.0 / 90.0;
 
     /// A place the player comes back at: a body's centre and its facing.
@@ -183,7 +184,7 @@ private:
     uui::Wheel wheel_;
     int pickAsked_ = -1;      ///< a weapon picked on the wheel, waiting for a tick
     double gameSeconds_ = 0;  ///< the last update's
-    double zoomLevel_ = 0; ///< seconds of zooming in, to ZOOM_SECONDS
+    double zoomLevel_ = 0; ///< PlayerPawn's ZoomLevel: 0 to ZOOM_DEEPEST
     bool zooming_ = false, altWas_ = false;
     /// The eye above the body's centre after the last two ticks: it lags a
     /// step up or down and eases back to EYE_HEIGHT (spec SS 4.8).
@@ -203,6 +204,13 @@ private:
     void dropDummy(const uworld::BodyWorld& world);
     void secondGun();
     void zoomBy(bool altFire, double seconds) noexcept;
+    /// One game tick on `command`, the player's: runs it, keeps the last hit
+    /// on a dummy, then brings a dead player back, or moves the eye and takes
+    /// a teleporter or jump pad. Turns `command` to any aim the tick set.
+    void runTick(uworld::MoveCommand& command, const uworld::BodyWorld& world);
+    /// After a tick, the teleporter or jump pad the player touches: a pad
+    /// launches the body where it is, a teleporter moves it and its aim.
+    void touchTeleporters(uworld::MoveCommand& command, const uworld::BodyWorld& world);
 };
 
 /// `centre` where a standing body overlaps nothing there; else a place above

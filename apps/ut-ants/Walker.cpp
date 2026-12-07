@@ -205,8 +205,60 @@ void Walker::zoomBy(bool altFire, double seconds) noexcept {
     } else if (!altFire) { // StopZoom: a release holds the view where it is
         zooming_ = false;
     }
-    if (zooming_) zoomLevel_ = std::min(zoomLevel_ + seconds, ZOOM_SECONDS);
+    if (zooming_) zoomLevel_ = std::min(zoomLevel_ + seconds * ZOOM_RATE, ZOOM_DEEPEST);
     altWas_ = altFire;
+}
+
+void Walker::runTick(uworld::MoveCommand& command, const uworld::BodyWorld& world) {
+    std::vector<double> healthBefore;
+    for (const ugame::Body& body : game_.bodies) healthBefore.push_back(body.health);
+    commands_.assign(game_.bodies.size(), uworld::MoveCommand{});
+    commands_[0] = command;
+    previous_ = game_.bodies[0].move;
+    const bool steering = game_.bodies[0].guide == ugame::Body::Guide::Steering;
+    ugame::tick(world, set_, rules_, game_, commands_, clock_.dt(), zones_ ? &*zones_ : nullptr);
+    if (steering && game_.bodies[0].guide != ugame::Body::Guide::Steering) {
+        // UTA-0019 SS 4.11: the shell gone, the aim is put back as it was at its launch.
+        yaw_ = game_.bodies[0].guideYaw;
+        pitch_ = std::clamp(double(game_.bodies[0].guidePitch), -double(FlyCamera::PITCH_LIMIT),
+                            double(FlyCamera::PITCH_LIMIT));
+        command.yaw = units(yaw_);
+        command.pitch = units(pitch_);
+    }
+    events_.insert(events_.end(), game_.events.begin(), game_.events.end());
+    cues_.insert(cues_.end(), game_.cues.begin(), game_.cues.end());
+    for (std::size_t i = 1; i < game_.bodies.size(); ++i) {
+        if (game_.bodies[i].health < healthBefore[i])
+            lastHit_ = Hit{healthBefore[i] - game_.bodies[i].health, game_.bodies[i].health};
+    }
+    if (!game_.bodies[0].alive()) {
+        ++deaths_;
+        respawn();
+        command.yaw = units(yaw_);
+        command.pitch = units(pitch_);
+        return;
+    }
+    previousEyeHeight_ = eyeHeight_;
+    eyeHeight_ = eyeAfterTick(eyeHeight_, previous_, game_.bodies[0].move);
+    touchTeleporters(command, world);
+}
+
+void Walker::touchTeleporters(uworld::MoveCommand& command, const uworld::BodyWorld& world) {
+    uworld::MoveState& state = game_.bodies[0].move;
+    const auto arrival =
+        teleporters_.touch(world, game_.bodies[0].size, state.location, state.velocity, yaw_, rules_, clock_.dt());
+    if (!arrival) return;
+    if (arrival->launched) { // a jump pad: SetPhysics(PHYS_Falling), in place
+        state.velocity = arrival->velocity;
+        state.physics = uworld::Physics::Falling;
+        return;
+    }
+    state.location = arrival->location;
+    state.velocity = arrival->velocity;
+    yaw_ = arrival->yaw;
+    command.yaw = units(yaw_);
+    previous_ = state; // the view jumps, rather than sweeping across the map
+    previousEyeHeight_ = eyeHeight_;
 }
 
 void Walker::update(const uinput::Frame& input, double seconds, const uworld::BodyWorld& world) {
@@ -275,52 +327,7 @@ void Walker::update(const uinput::Frame& input, double seconds, const uworld::Bo
         slotAsked_ = -1;
         stepAsked_ = 0;
         pickAsked_ = -1;
-
-        std::vector<double> healthBefore;
-        for (const ugame::Body& body : game_.bodies) healthBefore.push_back(body.health);
-        commands_.assign(game_.bodies.size(), uworld::MoveCommand{});
-        commands_[0] = command;
-        previous_ = game_.bodies[0].move;
-        const bool steering = game_.bodies[0].guide == ugame::Body::Guide::Steering;
-        ugame::tick(world, set_, rules_, game_, commands_, clock_.dt(), zones_ ? &*zones_ : nullptr);
-        if (steering && game_.bodies[0].guide != ugame::Body::Guide::Steering) {
-            // UTA-0019 SS 4.11: the shell gone, the aim is put back as it was at its launch.
-            yaw_ = game_.bodies[0].guideYaw;
-            pitch_ = std::clamp(double(game_.bodies[0].guidePitch), -double(FlyCamera::PITCH_LIMIT),
-                                double(FlyCamera::PITCH_LIMIT));
-            command.yaw = units(yaw_);
-            command.pitch = units(pitch_);
-        }
-        events_.insert(events_.end(), game_.events.begin(), game_.events.end());
-        cues_.insert(cues_.end(), game_.cues.begin(), game_.cues.end());
-        for (std::size_t i = 1; i < game_.bodies.size(); ++i) {
-            if (game_.bodies[i].health < healthBefore[i])
-                lastHit_ = Hit{healthBefore[i] - game_.bodies[i].health, game_.bodies[i].health};
-        }
-        if (!game_.bodies[0].alive()) {
-            ++deaths_;
-            respawn();
-            command.yaw = units(yaw_);
-            command.pitch = units(pitch_);
-            continue;
-        }
-        uworld::MoveState& state = game_.bodies[0].move;
-        previousEyeHeight_ = eyeHeight_;
-        eyeHeight_ = eyeAfterTick(eyeHeight_, previous_, state);
-        if (const auto arrival = teleporters_.touch(world, game_.bodies[0].size, state.location, state.velocity,
-                                                    yaw_, rules_, clock_.dt())) {
-            if (arrival->launched) { // a jump pad: SetPhysics(PHYS_Falling), in place
-                state.velocity = arrival->velocity;
-                state.physics = uworld::Physics::Falling;
-                continue;
-            }
-            state.location = arrival->location;
-            state.velocity = arrival->velocity;
-            yaw_ = arrival->yaw;
-            command.yaw = units(yaw_);
-            previous_ = state; // the view jumps, rather than sweeping across the map
-            previousEyeHeight_ = eyeHeight_;
-        }
+        runTick(command, world);
     }
 
     // UTA-0021 SS 4.6: where the body lands, after this frame's ticks, and
