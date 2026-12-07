@@ -23,7 +23,8 @@
 // docs/specs/UTA-0350-painted-skies.md SS 4.3 for PSKY, and
 // docs/specs/UTA-0293-grass.md SS 4.3 for VEGE, and BakerSection.cpp's
 // own header for BAKR (UTA-0349), and docs/specs/UTA-0478-baked-sounds.md
-// SS 4.1 for SNDS.
+// SS 4.1 for SNDS, and GradeSection.cpp's own header for GRAD (UTA-0053), and
+// docs/specs/UTA-0341-mesh-decorations.md SS 4.5 for PROP.
 
 #pragma once
 
@@ -176,7 +177,7 @@ void putLight(Sink& sink, const Light& light);
 
 // UTA-0439 SS 4.2: whose vertices chartedVertexCount counted, for AOCC's and
 // SMSK's count messages -- "GEOM ", or "GEOM and its still movers ".
-[[nodiscard]] std::string chartedVertexOwners(const Bundle& bundle);
+[[nodiscard]] std::string chartedVertexOwnersWording(const Bundle& bundle);
 
 // FLAM -- FlameSection.cpp, UTA-0263 SS 4.3. Each record names a MATS
 // record and a LITE index, so validateFlames is a rule across sections and

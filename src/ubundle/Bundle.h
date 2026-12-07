@@ -376,6 +376,10 @@ struct Placements {
 [[nodiscard]] const PropertyRecord* resolvedProperty(std::string_view name, ValueKind kind,
                                                      const ActorPlacement& actor, const ActorClass& actorClass);
 
+inline constexpr std::uint8_t STRIP_NONE = 0;     ///< an ordinary point light
+inline constexpr std::uint8_t STRIP_LEADER = 1;   ///< carries its row's segment
+inline constexpr std::uint8_t STRIP_ABSORBED = 2; ///< lit by its row's leader
+
 /// One light, its fields resolved from the actor and its class -- UTA-0110
 /// SS 4.6. The bytes are UT99's own numbers and are not range-checked: a value
 /// past the last light type is the renderer's to handle, as an unknown surface
@@ -388,10 +392,6 @@ struct Placements {
 ///
 /// `levelBrightness` is UTA-0156 SS 4.5's: the level's LevelInfo.Brightness,
 /// which UT99 multiplies every light's colour by. Finite and not negative.
-inline constexpr std::uint8_t STRIP_NONE = 0;     ///< an ordinary point light
-inline constexpr std::uint8_t STRIP_LEADER = 1;   ///< carries its row's segment
-inline constexpr std::uint8_t STRIP_ABSORBED = 2; ///< lit by its row's leader
-
 struct Light {
     std::uint32_t exportIndex = 0;
     std::array<float, 3> location{};
@@ -732,8 +732,8 @@ struct Bundle {
     /// UTA-0349: the version of the baker that wrote this bundle, as ubake's
     /// bakerVersion() spells it -- the one place a bundle says which baker
     /// made it, so the launcher keeps a current bake it holds no record of.
-    /// Absent from a bundle no baker wrote. 1 to MAX_BAKER_LENGTH printable
-    /// ASCII characters.
+    /// Absent from a bundle no baker wrote. 1 to MAX_BAKER_LENGTH characters,
+    /// each 0x21 to 0x7E: printable ASCII, no space.
     std::optional<std::string> baker;
     std::optional<umap::RoomMap> rooms;
     std::optional<unav::NavGraph> nav;
@@ -860,9 +860,10 @@ inline constexpr std::size_t BAKER_PREFIX_SIZE = 1024;
 /// UTA-0349: the BAKR section's baker version, from a bundle's first bytes
 /// -- the whole file or its first BAKER_PREFIX_SIZE, whichever is shorter --
 /// without reading the rest. Nothing when the bundle carries no BAKR. The
-/// header and every descriptor in `prefix` are checked as `read` checks
-/// them; the sections themselves are not, so a bundle this answers for may
-/// still be one `read` refuses.
+/// header is checked as `read` checks it, and each descriptor up to BAKR has
+/// its fields checked; the table's order, duplicate and tiling rules are not,
+/// nor are the sections themselves, so a bundle this answers for may still be
+/// one `read` refuses.
 [[nodiscard]] Result<std::optional<std::string>> readBaker(std::span<const std::byte> prefix);
 
 } // namespace uta::ubundle

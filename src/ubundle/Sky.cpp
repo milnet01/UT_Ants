@@ -56,9 +56,9 @@ std::array<float, 3> paintedSkyLight(const PaintedSky& sky, const std::array<dou
     // UTA-0389: below the horizon, the sea -- the sky mirrored by Schlick's
     // share, over the top mixed toward the horizon.
     // UTA-0441: multiplied, as sky.glsl does, so every compiler bakes the same bits.
-    const double c = 1.0 + std::min(d[2], 0.0);
-    const double c5 = c * c * c * c * c;
-    const double mirrored = d[2] < 0 ? PAINTED_SEA_R0 + (1 - PAINTED_SEA_R0) * c5 : 1.0;
+    const double oneMinusCos = 1.0 + std::min(d[2], 0.0);
+    const double oneMinusCos5 = oneMinusCos * oneMinusCos * oneMinusCos * oneMinusCos * oneMinusCos;
+    const double mirrored = d[2] < 0 ? PAINTED_SEA_R0 + (1 - PAINTED_SEA_R0) * oneMinusCos5 : 1.0;
     std::array<float, 3> out{};
     for (std::size_t c = 0; c < 3; ++c) {
         const double above = sky.horizon[c] + (sky.top[c] - sky.horizon[c]) * height;

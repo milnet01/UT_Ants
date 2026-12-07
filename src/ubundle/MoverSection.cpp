@@ -67,7 +67,7 @@ Result<void> validateMovers(const std::vector<MoverShape>& movers, ErrorCode cod
     return {};
 }
 
-std::string chartedVertexOwners(const Bundle& bundle) {
+std::string chartedVertexOwnersWording(const Bundle& bundle) {
     const bool still = bundle.movers && std::ranges::any_of(*bundle.movers, [](const MoverShape& mover) {
         return mover.still != 0 && !mover.geometry.vertices.empty();
     });

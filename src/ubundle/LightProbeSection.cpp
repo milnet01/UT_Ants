@@ -89,8 +89,8 @@ Result<LightProbes> readLightProbes(Cursor& cursor) {
     UTA_TRY(probes.added, readVector<Cube>(cursor, CUBE_SIZE, "added-lamp cubes", readCube));
     UTA_TRY(probes.switched, readVector<Cube>(cursor, CUBE_SIZE, "switched-off cubes", readCube));
     // UTA-0338 SS 4.2: its count and range are SUN's rules, in validateSun.
-    UTA_TRY(probes.sunSeen, readVector<float>(cursor, 4, "sun visibilities", readF32Element));
-    UTA_TRY(probes.skySeen, readVector<float>(cursor, 4, "sky visibilities", readF32Element));
+    UTA_TRY(probes.sunSeen, readVector<float>(cursor, MIN_F32, "sun visibilities", readF32Element));
+    UTA_TRY(probes.skySeen, readVector<float>(cursor, MIN_F32, "sky visibilities", readF32Element));
     UTA_TRY(probes.reach, readVector<Reach>(cursor, REACH_SIZE, "probe reaches", readReach));
     return probes;
 }

@@ -82,7 +82,7 @@ Result<void> validateOcclusionVertices(const Bundle& bundle, ErrorCode code) {
     const std::size_t vertices = chartedVertexCount(bundle);
     if (bundle.occlusion->uv.size() != vertices)
         return fail(code, "AOCC holds " + std::to_string(bundle.occlusion->uv.size()) + " uvs, and "
-                              + chartedVertexOwners(bundle) + std::to_string(vertices) + " vertices");
+                              + chartedVertexOwnersWording(bundle) + std::to_string(vertices) + " vertices");
     return {};
 }
 

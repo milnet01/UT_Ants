@@ -150,9 +150,9 @@ template <class T, class Decode>
 /// A u32 byte length, then exactly that many bytes; no terminator.
 ///
 /// The bytes are OPAQUE and are round-tripped verbatim -- SS 4.2. They are
-/// assumed UTF-8 and are not validated: the three strings this format carries
-/// come out of a UE1 name table, and that file format guarantees no encoding,
-/// so a validating reader would refuse bundles for maps that exist.
+/// assumed UTF-8 and are not validated: most strings this format carries come
+/// out of UE1 packages, and that file format guarantees no encoding, so a
+/// validating reader would refuse bundles for maps that exist.
 [[nodiscard]] inline Result<std::string> readString(Cursor& cursor) {
     UTA_TRY(const std::uint32_t length, cursor.readU32());
     if (length == 0) return std::string{};
@@ -167,13 +167,24 @@ template <class T, class Decode>
     return out;
 }
 
+/// A byte that must be 0 or 1, as a bool. Any other byte is refused on read,
+/// named "<what> byte N is not 0 or 1"; a bool in memory holds no other value,
+/// so this rule has no write side.
+[[nodiscard]] inline Result<bool> readFlag(Cursor& cursor, std::string_view what) {
+    UTA_TRY(const std::uint8_t byte, cursor.readU8());
+    if (byte > 1)
+        return fail(ErrorCode::MalformedData,
+                    std::string(what) + " byte " + std::to_string(byte) + " is not 0 or 1");
+    return byte == 1;
+}
+
 [[nodiscard]] inline Result<std::uint8_t> readU8Element(Cursor& cursor) { return cursor.readU8(); }
 [[nodiscard]] inline Result<std::uint16_t> readU16Element(Cursor& cursor) { return cursor.readU16(); }
 [[nodiscard]] inline Result<std::uint32_t> readU32Element(Cursor& cursor) { return cursor.readU32(); }
 [[nodiscard]] inline Result<float> readF32Element(Cursor& cursor) { return cursor.readF32(); }
 
-/// `first + count <= size`, computed so it cannot overflow. Shared by the two
-/// graph validators, each of which checks a node's run against its table.
+/// `first + count <= size`, computed so it cannot overflow: whether a run of
+/// `count` entries from `first` fits a table of `size`.
 [[nodiscard]] inline bool runWithin(std::uint32_t first, std::uint32_t count,
                                     std::size_t size) noexcept {
     if (first > size) return false;

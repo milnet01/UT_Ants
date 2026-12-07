@@ -53,19 +53,13 @@ constexpr std::uint64_t MIN_MATERIAL = 43;
     // Refused, never defaulted, as TEXS's format byte is: a value other than
     // 0 or 1 is not defined in this version, and reading it as a bool would
     // publish one of two answers the file never gave.
-    UTA_TRY(const std::uint8_t metallic, cursor.readU8());
-    if (metallic > 1)
-        return fail(ErrorCode::MalformedData,
-                    "MATS: metallic byte " + std::to_string(metallic) + " is not 0 or 1");
-    record.metallic = metallic == 1;
+    UTA_TRY(record.metallic, readFlag(cursor, "MATS: metallic"));
     // UTA-0040 SS 4.1: every value is defined.
     UTA_TRY(record.parallaxDepth, cursor.readU8());
     // UTA-0263 SS 4.2: 0, or 1 and the eight ramp colours. Refused otherwise,
     // as the metallic byte is.
-    UTA_TRY(const std::uint8_t flame, cursor.readU8());
-    if (flame > 1)
-        return fail(ErrorCode::MalformedData, "MATS: flame byte " + std::to_string(flame) + " is not 0 or 1");
-    if (flame == 1) {
+    UTA_TRY(const bool flame, readFlag(cursor, "MATS: flame"));
+    if (flame) {
         FlameLook& look = record.flame.emplace();
         for (auto& colour : look.ramp)
             for (float& channel : colour) {
@@ -100,9 +94,8 @@ constexpr std::uint64_t MIN_MATERIAL = 43;
     }
     // UTA-0286 SS 4.2: 0, or 1 and the look's fields, its sparks counted by a
     // u16. The count is refused before anything is reserved for it.
-    UTA_TRY(const std::uint8_t fire, cursor.readU8());
-    if (fire > 1) return fail(ErrorCode::MalformedData, "MATS: fire byte " + std::to_string(fire) + " is not 0 or 1");
-    if (fire == 1) {
+    UTA_TRY(const bool fire, readFlag(cursor, "MATS: fire"));
+    if (fire) {
         FireLook& look = record.fire.emplace();
         for (std::uint16_t& side : look.size) {
             UTA_TRY(side, cursor.readU16());
@@ -143,9 +136,7 @@ constexpr std::uint64_t MIN_MATERIAL = 43;
         byte = static_cast<std::byte>(value);
     }
     // UTA-0272: 0 or 1, refused otherwise, as the metallic byte is.
-    UTA_TRY(const std::uint8_t pane, cursor.readU8());
-    if (pane > 1) return fail(ErrorCode::MalformedData, "MATS: pane byte " + std::to_string(pane) + " is not 0 or 1");
-    record.pane = pane == 1;
+    UTA_TRY(record.pane, readFlag(cursor, "MATS: pane"));
     return record;
 }
 

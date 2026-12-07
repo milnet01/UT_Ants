@@ -43,16 +43,6 @@ constexpr std::uint8_t LAST_RAW_TYPE = 15;
            + std::to_string(LAST_KIND);
 }
 
-/// A byte that must be 0 or 1. Refused here, on `read` alone: a bool in memory
-/// holds no other value, so `write` has nothing to refuse (SS 4.3).
-[[nodiscard]] Result<bool> readFlag(Cursor& cursor, const char* what) {
-    UTA_TRY(const std::uint8_t byte, cursor.readU8());
-    if (byte > 1)
-        return fail(ErrorCode::MalformedData,
-                    std::string(what) + " byte " + std::to_string(byte) + " is not 0 or 1");
-    return byte == 1;
-}
-
 template <class T>
 [[nodiscard]] Result<std::array<T, 3>> readThree(Cursor& cursor) {
     std::array<T, 3> out{};
@@ -188,7 +178,8 @@ template <class T>
         const std::uint8_t type = std::get<RawValue>(record.value).type;
         if (type < FIRST_RAW_TYPE || type > LAST_RAW_TYPE)
             return fail(code, "PLAC: property '" + record.name + "' has Raw type "
-                                  + std::to_string(type) + ", not 1 to 15");
+                                  + std::to_string(type) + ", not " + std::to_string(FIRST_RAW_TYPE)
+                                  + " to " + std::to_string(LAST_RAW_TYPE));
     }
     return {};
 }
@@ -267,7 +258,7 @@ Result<void> validatePlacements(const Placements& placements, ErrorCode code) {
         const auto end = static_cast<std::uint8_t>(actorClass.end);
         if (end > LAST_END)
             return fail(code, "PLAC: class " + std::to_string(i) + "'s end byte "
-                                  + std::to_string(end) + " is not 0 to 2");
+                                  + std::to_string(end) + " is not 0 to " + std::to_string(LAST_END));
         if (actorClass.missing.empty() != (actorClass.end == AncestryEnd::Root))
             return fail(code, "PLAC: class " + std::to_string(i)
                                   + "'s missing must be empty exactly when its end is Root");

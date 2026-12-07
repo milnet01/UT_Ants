@@ -28,13 +28,8 @@ Result<Light> readLight(Cursor& cursor) {
         UTA_TRY(const std::uint8_t value, cursor.readU8());
         *field = value;
     }
-    // Refused here, on `read` alone: a bool in memory holds no other value.
     for (bool* flag : {&light.specialLit, &light.actorShadows, &light.corona, &light.lensFlare}) {
-        UTA_TRY(const std::uint8_t byte, cursor.readU8());
-        if (byte > 1)
-            return fail(ErrorCode::MalformedData,
-                        "LITE: a light's bool byte " + std::to_string(byte) + " is not 0 or 1");
-        *flag = byte == 1;
+        UTA_TRY(*flag, readFlag(cursor, "LITE: a light's bool"));
     }
     UTA_TRY(light.strip, cursor.readU8());
     for (float& part : light.stripFrom) {

@@ -14,8 +14,9 @@ namespace {
 /// weight and cell; fixed.
 constexpr std::uint64_t MIN_GEOMETRY_VERTEX = 36;
 
-/// SS 4.2: a u32 length for an empty material, then three u32.
-constexpr std::uint64_t MIN_GEOMETRY_BATCH = 24; // UTA-0269 added the pan rate's 8
+/// SS 4.2: a u32 length for an empty material, three u32, then the pan rate's
+/// two f32 (UTA-0269).
+constexpr std::uint64_t MIN_GEOMETRY_BATCH = 24;
 
 [[nodiscard]] Result<GeometryVertex> readVertex(Cursor& cursor) {
     GeometryVertex vertex;

@@ -15,7 +15,8 @@ namespace uta::ubundle {
 
 namespace {
 
-/// Each cube of `layer` added to its probe's -- light adds.
+/// Each cube of `layer` added to its probe's -- light adds. An empty layer
+/// means LAMP holds no adding record (validateLamps); it adds nothing.
 void addLayer(LightProbes& probes, const std::vector<std::array<std::array<float, 3>, 6>>& layer) {
     if (layer.size() != probes.probes.size()) return;
     for (std::size_t p = 0; p < probes.probes.size(); ++p)
@@ -58,6 +59,8 @@ void applyAddedLamps(Bundle& bundle, bool on) {
     // for them, and the lamps' bounce adds.
     if (bundle.lightProbes && on) {
         LightProbes& probes = *bundle.lightProbes;
+        // Empty when LAMP holds no restoring record (validateLamps): nothing
+        // was switched off, so the probes stand as baked.
         if (probes.switched.size() == probes.probes.size())
             for (std::size_t p = 0; p < probes.probes.size(); ++p) probes.probes[p].cube = probes.switched[p];
         addLayer(probes, probes.added);

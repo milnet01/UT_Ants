@@ -29,16 +29,6 @@ constexpr std::uint64_t MIN_MOVER_COLLISION = 21;
 /// Three f32, fixed.
 constexpr std::uint64_t MIN_POINT = 12;
 
-/// A bool byte other than 0 or 1 is refused here. A bool in memory holds no
-/// other value, so this rule has no write side.
-[[nodiscard]] Result<bool> readBool(Cursor& cursor) {
-    UTA_TRY(const std::uint8_t byte, cursor.readU8());
-    if (byte > 1)
-        return fail(ErrorCode::MalformedData,
-                    "COLL: a bool byte " + std::to_string(byte) + " is not 0 or 1");
-    return byte == 1;
-}
-
 [[nodiscard]] Result<Point> readPoint(Cursor& cursor) {
     Point point{};
     for (float& part : point) {
@@ -67,7 +57,7 @@ constexpr std::uint64_t MIN_POINT = 12;
 [[nodiscard]] Result<HullPlane> readPlane(Cursor& cursor) {
     HullPlane plane;
     UTA_TRY(plane.node, cursor.readU32());
-    UTA_TRY(plane.flipped, readBool(cursor));
+    UTA_TRY(plane.flipped, readFlag(cursor, "COLL: a bool"));
     return plane;
 }
 
@@ -91,7 +81,7 @@ constexpr std::uint64_t MIN_POINT = 12;
     UTA_TRY(tree.outline,
             readVector<std::uint32_t>(cursor, MIN_U32, "outline entries", readU32Element));
     UTA_TRY(tree.hulls, readVector<CollisionHull>(cursor, MIN_COLLISION_HULL, "hulls", readHull));
-    UTA_TRY(tree.outside, readBool(cursor));
+    UTA_TRY(tree.outside, readFlag(cursor, "COLL: a bool"));
     return tree;
 }
 
