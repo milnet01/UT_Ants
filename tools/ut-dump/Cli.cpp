@@ -163,7 +163,7 @@ std::string oneLine(std::string_view json) {
 
 int usage(std::ostream& err) {
     err <<
-        "usage: ut-dump (--install <UT dir> | --system <UT System dir>)\n"
+        "usage: ut-dump [--install <UT dir> | --system <UT System dir>]\n"
         "                [--nav-graph] [--wiring-graph] [--wiring-classes <classes>]\n"
         "                [--surface-list] [--node-polygons] [--lighting] [--brushes]\n"
         "                [--zone-at <points>] [--zone-at-file <file>] [--embedded]\n"

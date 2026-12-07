@@ -22,7 +22,7 @@ struct Sections {
     /// UTA-0508: the classes `wiring.actors` is limited to, folded; absent for all.
     std::optional<std::set<std::string>> wiringClasses;
     bool surfaceList = false;
-    /// UTA-0523: `surfaces.nodes`, each drawn node's world polygon.
+    /// UTA-0523: `surfaces.nodePolygons`, each drawn node's world polygon.
     bool nodePolygons = false;
     bool lighting = false;
     bool brushes = false;

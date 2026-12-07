@@ -16,10 +16,11 @@ using uworld::Vec3;
 /// The farthest apart two neighbouring sample points are. UT99's thinnest
 /// solid brushes are 8 to 16 across, so no solid that thick hides between two.
 constexpr double SPACING = 8;
-/// Past a radius or half-height of 512, the spacing is that size over ROW,
-/// so a giant costs no more points than a body of 512: real maps place a
-/// Squid of radius 4000, which at 8 would be millions of points a push.
-constexpr double ROW = 64;
+/// The most spacings a radius or half-height spans. Past SPACING * MAX_STEPS
+/// (512), the spacing is that size over MAX_STEPS, so a giant costs no more
+/// points than a body of 512: real maps place a Squid of radius 4000, which at
+/// 8 would be millions of points a push.
+constexpr double MAX_STEPS = 64;
 
 /// The points tested, relative to the centre: the side at every height, both
 /// caps on a square lattice, and the axis. A solid wholly inside the body,
@@ -27,7 +28,7 @@ constexpr double ROW = 64;
 std::vector<Vec3> samplesOf(double radius, double halfHeight) {
     const double r = std::max(radius - 1, 0.0);
     const double h = std::max(halfHeight - 1, 0.0);
-    const double spacing = std::max(SPACING, std::max(r, h) / ROW);
+    const double spacing = std::max(SPACING, std::max(r, h) / MAX_STEPS);
     const int levels = std::max(1, static_cast<int>(std::ceil(2 * h / spacing)));
     const int around = std::max(8, static_cast<int>(std::ceil(2 * std::numbers::pi * r / spacing)));
     std::vector<Vec3> out;
@@ -51,7 +52,8 @@ std::vector<Vec3> samplesOf(double radius, double halfHeight) {
     return out;
 }
 
-bool free(const ubundle::CollisionTree& tree, const Vec3& centre, const std::vector<Vec3>& samples) {
+/// Whether every sample point around `centre` is in empty space.
+bool isClear(const ubundle::CollisionTree& tree, const Vec3& centre, const std::vector<Vec3>& samples) {
     for (const Vec3& offset : samples)
         if (!uworld::isEmpty(tree, centre + offset)) return false;
     return true;
@@ -81,7 +83,7 @@ EmbeddedReading readEmbedded(const ubundle::CollisionTree& tree, const Vec3& cen
     reading.embedded = reading.floorGap.has_value() && *reading.floorGap < halfHeight - SINK_SLACK;
 
     const std::vector<Vec3> samples = samplesOf(radius, halfHeight);
-    if (free(tree, centre, samples)) {
+    if (isClear(tree, centre, samples)) {
         reading.depth = 0.0;
         return reading;
     }
@@ -89,7 +91,7 @@ EmbeddedReading readEmbedded(const ubundle::CollisionTree& tree, const Vec3& cen
     // deep one costs a tenth as many tries.
     for (double push = 1; push <= MAX_PUSH; push += push < 32 ? 1 : 4)
         for (const Vec3& way : directions())
-            if (free(tree, centre + way * push, samples)) {
+            if (isClear(tree, centre + way * push, samples)) {
                 reading.depth = push;
                 return reading;
             }

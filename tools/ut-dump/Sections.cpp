@@ -2,11 +2,14 @@
 // docs/specs/UTA-0012-ut-dump-output-shape.md contracts, written as JSON.
 // Which sections and which packages is the command line's (Cli.cpp).
 //
-// SCOPE: this reports. It opens no second decoder of any format, resolves
-// nothing `unav` already resolves, and repairs nothing. Every number below
-// comes from `upkg` or `unav`; where one of them counts something and
-// discards the rest, the count is carried through rather than recomputed,
-// because a second tally is a second answer.
+// SCOPE: this reports. It decodes no format a library already decodes,
+// resolves nothing `unav` already resolves, and repairs nothing. Its numbers
+// come from `upkg` and `unav`, and from the baker's own `ubake`, `umap` and
+// `uworld` where a section reports what the baker builds. The one decoding
+// here is `writeScale`'s, of the Scale struct `upkg` carries as raw bytes.
+// Where a library counts something and discards the rest, the count is
+// carried through rather than recomputed, because a second tally is a second
+// answer.
 //
 // A package that fails to open is reported as a refusal on that package and
 // the run continues to the next one. That is deliberate: the library this was
@@ -121,7 +124,7 @@ void writeRefusal(std::ostream& out, std::string_view key, std::string_view why)
 /// The level's Model, or why not. `Level::model` comes out of the export's
 /// DATA, which Package::open did not validate, so its range is checked rather
 /// than trusted, as ubake's findModel checks it. Each refusal names itself, as
-/// `levelError` does above: a bare null cannot be told from a map with no
+/// `levelError` does in dumpPackage: a bare null cannot be told from a map with no
 /// BSP, and the first run of `surfaces` hit one of these two and could not
 /// say which.
 std::expected<uta::upkg::Model, std::string> modelOf(const uta::upkg::Package& map,
@@ -376,8 +379,7 @@ void writeNavGraph(std::ostream& out, const uta::upkg::Package& package,
 }
 
 // ---------------------------------------------------------------- UTA-0101
-// The 8-bit repair this section needed is inside writeJsonString from
-// UTA-0202, so there is no separate writer to reach for.
+// Map credits: the title and author a map's LevelInfo and LevelSummary set.
 
 /// The string property `want`, compared case-insensitively, at array index 0.
 std::optional<std::string> textOf(const uta::upkg::Package& package,
@@ -804,15 +806,17 @@ long long unreadProperties(const uta::upkg::Package& map, const uta::upkg::Level
 /// Timer once and StartBuilding re-arms only while capacity > 0. A factory
 /// with no limit, or with no capacity found, is counted apart rather than
 /// summed. An actor, or a factory's prototype, whose class family did not
-/// resolve cannot be sorted, and is counted too, so an incomplete total says so.
+/// resolve cannot be sorted, and is counted too, so an incomplete total says so;
+/// except a ScriptedPawn, which is sorted already: Nali and Cow sit below
+/// ScriptedPawn, so a chain that reached it has passed either.
 void writeMonsters(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
                    const uta::upkg::Level& level, ClassFamilies& classes) {
-    long long factories = 0, capacity = 0, unlimited = 0, unknown = 0, pawns = 0, unresolved = 0;
+    long long factories = 0, capacity = 0, unlimited = 0, unknown = 0, placedMonsters = 0, unresolved = 0;
     for (const std::uint32_t exportIndex : levelActorExports(map, level)) {
         const uta::upkg::ExportEntry& entry = map.exports()[exportIndex];
         if (entry.objectClass.kind() == uta::upkg::ObjectReferenceKind::Null) continue;
         const ActorKind& kind = classes.of(map, mapName, entry.objectClass).kind;
-        if (kind.monster) ++pawns;
+        if (kind.monster) ++placedMonsters;
         if (!kind.factory) {
             if (!kind.resolved && !kind.pawn) ++unresolved;
             continue;
@@ -845,7 +849,7 @@ void writeMonsters(std::ostream& out, const uta::upkg::Package& map, std::string
     }
     out << ",\n  \"monsters\": {\"factories\": " << factories << ", \"capacity\": " << capacity
         << ", \"unlimitedFactories\": " << unlimited << ", \"unknownCapacityFactories\": " << unknown
-        << ", \"placedPawns\": " << pawns << ", \"unresolvedActors\": " << unresolved << "}";
+        << ", \"placedPawns\": " << placedMonsters << ", \"unresolvedActors\": " << unresolved << "}";
 }
 
 /// One `wiring.actors` element: the actor, its class chain and its event fields.
@@ -981,9 +985,6 @@ long long writeActorWiring(std::ostream& out, const uta::upkg::Package& map,
     return unresolved;
 }
 
-/// UTA-0189: every actor of a MonsterEnd-family class, which a map is won by
-/// triggering. These are Triggers, not NavigationPoints, so `nodeList` never
-/// holds them. Matched on the actor's own class name, case-insensitively.
 /// Each actor's slot in the level's actor array, by export index. The null
 /// slots are skipped and the rest keep their number, so ascending `slot` is
 /// the order a T3D export lists the actors in, which export order is not
@@ -999,6 +1000,9 @@ std::map<std::uint32_t, std::uint32_t> levelActorSlots(const uta::upkg::Package&
     return slots;
 }
 
+/// UTA-0189: every actor of a MonsterEnd-family class, which a map is won by
+/// triggering. These are Triggers, not NavigationPoints, so `nodeList` never
+/// holds them. Matched on the actor's own class name, case-insensitively.
 /// `tag` is resolved through the class family's defaults, as `wiring.actors`
 /// resolves it: a Tag is usually the class default and stored on no actor.
 void writeExits(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
