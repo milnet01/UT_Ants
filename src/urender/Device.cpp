@@ -36,7 +36,8 @@ constexpr std::uint32_t STORAGE_BUFFERS_PER_STAGE = (gpu::GRASS - gpu::FRAME + 1
 static_assert(STORAGE_BUFFERS_PER_STAGE == 18, "the requirement's name below says 18");
 
 /// SS 4.4's table, in its order. The first a device fails is the one its
-/// refusal names.
+/// refusal names. Gpu::create's feature-enable chain is its twin: a feature
+/// required here is enabled there, so an edit to one is made to both.
 const auto REQUIREMENTS = std::to_array<Requirement>({
     {"Vulkan 1.3", [](const DeviceCandidate& c) { return c.apiVersion >= VK_API_VERSION_1_3; }},
     {"a graphics queue", [](const DeviceCandidate& c) { return c.graphicsQueue; }},
@@ -407,10 +408,10 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     gpu->family_ = familyOf(gpu->physical_, gpu->surface_).value_or(0);
     vkGetPhysicalDeviceMemoryProperties(gpu->physical_, &gpu->memory_);
 
-    // Enable exactly what SS 4.4 required, and nothing else -- but UTA-0352's
-    // statistics, where the caller asked and the device offers them,
-    // UTA-0461's anisotropy and UTA-0586's 16-bit arithmetic, where the device
-    // offers them.
+    // Enable exactly what SS 4.4 required (REQUIREMENTS, this chain's twin),
+    // and nothing else -- but UTA-0352's statistics, where the caller asked
+    // and the device offers them, UTA-0461's anisotropy and UTA-0586's 16-bit
+    // arithmetic, where the device offers them.
     gpu->shaderStatistics_ = shaderStatistics && offersShaderStatistics(gpu->physical_);
     VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR enableExecutables{};
     enableExecutables.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR;

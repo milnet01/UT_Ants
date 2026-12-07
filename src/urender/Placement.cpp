@@ -42,7 +42,7 @@ glm::dmat3 rotationOf(const std::array<std::int32_t, 3>& rotation) noexcept {
     return yaw * pitch * roll;
 }
 
-double radical(std::uint64_t index, std::uint64_t base) noexcept {
+double radicalInverse(std::uint64_t index, std::uint64_t base) noexcept {
     double result = 0;
     double fraction = 1.0 / static_cast<double>(base);
     for (; index > 0; index /= base, fraction /= static_cast<double>(base))
@@ -89,7 +89,7 @@ gpu::Mat4 projectionOf(const Camera& camera, std::uint32_t width, std::uint32_t 
 
 std::array<float, 2> haltonJitter(std::uint64_t frame) noexcept {
     const std::uint64_t index = frame % 8 + 1;
-    return {static_cast<float>(radical(index, 2) - 0.5), static_cast<float>(radical(index, 3) - 0.5)};
+    return {static_cast<float>(radicalInverse(index, 2) - 0.5), static_cast<float>(radicalInverse(index, 3) - 0.5)};
 }
 
 gpu::Mat4 jittered(const gpu::Mat4& projection, std::array<float, 2> pixels, std::uint32_t width,

@@ -216,6 +216,7 @@ static_assert(offsetof(FrameData, outdoorHazeStart) == 776);
 static_assert(offsetof(FrameData, outdoorHazeDepth) == 780);
 static_assert(offsetof(FrameData, specialFirst) == 784); // UTA-0438 SS 4.3
 static_assert(offsetof(FrameData, specialCount) == 788);
+static_assert(offsetof(FrameData, pad) == 792);
 static_assert(offsetof(FrameData, waterFog) == 356);
 static_assert(offsetof(SkyLayer, plane) == 0);
 static_assert(offsetof(SkyLayer, u) == 16);
@@ -440,11 +441,13 @@ struct GrassClump {
     std::uint32_t reserved[2];
 };
 static_assert(sizeof(GrassClump) == 48);
+static_assert(offsetof(GrassClump, base) == 0);
 static_assert(offsetof(GrassClump, seed) == 12);
 static_assert(offsetof(GrassClump, uv) == 16);
 static_assert(offsetof(GrassClump, maskTexel) == 24);
 static_assert(offsetof(GrassClump, material) == 32);
 static_assert(offsetof(GrassClump, maskChart) == 36);
+static_assert(offsetof(GrassClump, reserved) == 40);
 
 /// UTA-0293 SS 4.4: grass.vert's push constants, in DrawConstants' range.
 struct GrassConstants {
@@ -454,6 +457,10 @@ struct GrassConstants {
     std::uint32_t reserved;
 };
 static_assert(sizeof(GrassConstants) == 16);
+static_assert(offsetof(GrassConstants, blades) == 0);
+static_assert(offsetof(GrassConstants, fadeStart) == 4);
+static_assert(offsetof(GrassConstants, end) == 8);
+static_assert(offsetof(GrassConstants, reserved) == 12);
 
 /// One camera-facing flame, a FLAM record as the shader draws it -- UTA-0263
 /// SS 4.3 and SS 4.4.
@@ -604,6 +611,7 @@ static_assert(offsetof(ShapeInstance, b) == 16);
 static_assert(offsetof(ShapeInstance, radius) == 28);
 static_assert(offsetof(ShapeInstance, colour) == 32);
 static_assert(offsetof(ShapeInstance, halfHeight) == 48);
+static_assert(offsetof(ShapeInstance, reserved) == 52);
 
 /// shape.vert's `kind` values and how many vertices it makes of each.
 inline constexpr std::uint32_t SHAPE_SPHERE = 0, SHAPE_LINE = 1, SHAPE_CYLINDER = 2;
@@ -622,6 +630,7 @@ static_assert(offsetof(ShapeConstants, viewProj) == 0);
 static_assert(offsetof(ShapeConstants, eye) == 64);
 static_assert(offsetof(ShapeConstants, pixelAngle) == 76);
 static_assert(offsetof(ShapeConstants, minimumHalfPixels) == 80);
+static_assert(offsetof(ShapeConstants, reserved) == 84);
 
 /// UTA-0321: one light's corona as corona.vert reads it, an instance-rate
 /// vertex record (Pipelines::createScenePipelines names each attribute's

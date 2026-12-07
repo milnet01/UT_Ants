@@ -165,6 +165,54 @@ Source fireSource(const ubundle::FireLook& look, std::span<const std::byte> pict
     return source;
 }
 
+/// The maps one MATS record has of its own, as indices into the texture
+/// array; gpu::NONE where it has none.
+struct OwnMaps {
+    std::uint32_t base = gpu::NONE, normal = gpu::NONE, rough = gpu::NONE, height = gpu::NONE, emit = gpu::NONE,
+                  glass = gpu::NONE, detail = gpu::NONE;
+    std::array<float, 2> detailRepeats{0, 0};
+};
+
+/// UTA-0275: detail repeats per repeat of the surface's texture, from the two
+/// pictures' sizes in the original, before any upscale; {0, 0} where either
+/// is missing or has no size.
+std::array<float, 2> detailRepeatsOf(
+    const std::unordered_map<std::string_view, const ubundle::CompressedTexture*>& byName, const std::string& id) {
+    const auto picture = byName.find(std::format("{}:base", id));
+    const auto grain = byName.find(std::format("{}:detail", id));
+    if (picture == byName.end() || grain == byName.end() || grain->second->sourceWidth == 0
+        || grain->second->sourceHeight == 0)
+        return {0, 0};
+    return {float(picture->second->sourceWidth) / float(grain->second->sourceWidth),
+            float(picture->second->sourceHeight) / float(grain->second->sourceHeight)};
+}
+
+/// A MATS record's gpu::Material: the defaults, with each map of its own in
+/// place of the default's. A fire look's record keeps the defaults' parallax,
+/// tiling, pane and detiling.
+gpu::Material materialOf(const gpu::Material& defaults, const OwnMaps& maps, const ubundle::MaterialRecord& record,
+                         std::uint32_t flame, std::uint32_t liquid, bool detile) {
+    gpu::Material material = defaults;
+    if (maps.base != gpu::NONE) material.base = maps.base;
+    if (maps.normal != gpu::NONE) material.normal = maps.normal;
+    if (maps.rough != gpu::NONE) material.rough = maps.rough;
+    if (maps.height != gpu::NONE) material.height = maps.height;
+    material.emit = maps.emit;
+    material.glass = maps.glass;
+    material.detail = maps.detail;
+    material.detailRepeats = maps.detailRepeats;
+    material.metallic = record.metallic ? 1u : 0u;
+    material.flame = flame;
+    material.liquid = liquid;
+    if (!record.fire) {
+        material.parallaxDepth = record.parallaxDepth;
+        material.tileKind = static_cast<std::uint32_t>(record.tileKind);
+        material.pane = record.pane ? 1u : 0u;
+        material.detile = detile ? 1u : 0u;
+    }
+    return material;
+}
+
 } // namespace
 
 std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle) {
@@ -264,29 +312,17 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                 if (record.fire) return gpu::NONE;
                 return mapIndex(record.id, map, colour);
             };
-            UTA_TRY(const std::uint32_t base, stillMap("base", true));
-            UTA_TRY(const std::uint32_t normal, stillMap("normal", false));
-            UTA_TRY(const std::uint32_t rough, stillMap("rough", false));
-            if (rough != gpu::NONE && !roughFloors.contains(rough))
-                roughFloors.emplace(rough, bc4Floor(*byName.at(std::format("{}:rough", record.id))));
-            UTA_TRY(const std::uint32_t height, stillMap("height", false));
-            UTA_TRY(const std::uint32_t emit, stillMap("emit", true));
-            UTA_TRY(const std::uint32_t glass, mapIndex(record.id, "glass", false)); // UTA-0270
-            UTA_TRY(const std::uint32_t detail, mapIndex(record.id, "detail", false)); // UTA-0275
-            // UTA-0275: detail repeats per repeat of the surface's texture, from
-            // the two pictures' sizes in the original, before any upscale.
-            std::array<float, 2> detailRepeats{0, 0};
-            if (detail != gpu::NONE) {
-                const auto picture = byName.find(std::format("{}:base", record.id));
-                const auto grain = byName.find(std::format("{}:detail", record.id));
-                if (picture != byName.end() && grain != byName.end() && grain->second->sourceWidth != 0
-                    && grain->second->sourceHeight != 0)
-                    detailRepeats = {float(picture->second->sourceWidth) / float(grain->second->sourceWidth),
-                                     float(picture->second->sourceHeight) / float(grain->second->sourceHeight)};
-            }
-            // UTA-0286 SS 4.4: a fire look draws its replayed picture, and the
-            // maps the bake made from its still give way to the defaults.
-            std::uint32_t fireBase = gpu::NONE;
+            OwnMaps maps;
+            UTA_TRY(maps.base, stillMap("base", true));
+            UTA_TRY(maps.normal, stillMap("normal", false));
+            UTA_TRY(maps.rough, stillMap("rough", false));
+            if (maps.rough != gpu::NONE && !roughFloors.contains(maps.rough))
+                roughFloors.emplace(maps.rough, bc4Floor(*byName.at(std::format("{}:rough", record.id))));
+            UTA_TRY(maps.height, stillMap("height", false));
+            UTA_TRY(maps.emit, stillMap("emit", true));
+            UTA_TRY(maps.glass, mapIndex(record.id, "glass", false));   // UTA-0270
+            UTA_TRY(maps.detail, mapIndex(record.id, "detail", false)); // UTA-0275
+            if (maps.detail != gpu::NONE) maps.detailRepeats = detailRepeatsOf(byName, record.id);
             if (record.fire) {
                 const ubundle::FireLook& look = *record.fire;
                 // UTA-0286 SS 4.2's size refusal, as ubundle::read checks it,
@@ -299,28 +335,18 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                 const ufire::Fire fire = primedFire(look);
                 std::vector<std::byte>& picture = firePictures.emplace_back(fire.heat().size() * 4);
                 ufire::colour(fire.heat(), look.palette, look.masked == 1, picture);
-                fireBase = static_cast<std::uint32_t>(sources.size());
+                maps.base = static_cast<std::uint32_t>(sources.size());
                 sources.push_back(fireSource(look, picture));
-                set.fires_.push_back({.texture = fireBase, .primed = fire, .fire = fire, .palette = look.palette,
+                set.fires_.push_back({.texture = maps.base, .primed = fire, .fire = fire, .palette = look.palette,
                                       .masked = look.masked == 1,
                                       .stepsPerSecond = ufire::stepsPerSecond(look.maxFrameRate),
                                       .stagingOffset = fireStagingBytes});
                 fireStagingBytes += picture.size();
-            }
-            if (fireBase != gpu::NONE) {
-                set.byId_.emplace(record.id, static_cast<std::uint32_t>(records.size()));
-                records.push_back({.base = fireBase, .normal = defaults.normal, .rough = defaults.rough,
-                                   .height = defaults.height, .emit = gpu::NONE,
-                                   .metallic = record.metallic ? 1u : 0u, .parallaxDepth = 0,
-                                   .flame = set.rampByRecord_[m], .liquid = liquidByRecord[m], .glass = glass,
-                                   .detail = detail, .detailRepeats = detailRepeats, .tileKind = 0, .pane = 0,
-                                   .detile = 0});
-                continue;
-            }
-            // UTA-0545: any map of its own makes it a material, emit, glass
-            // and detail included, so none is uploaded and never drawn.
-            if (base == gpu::NONE && normal == gpu::NONE && rough == gpu::NONE && height == gpu::NONE
-                && emit == gpu::NONE && glass == gpu::NONE && detail == gpu::NONE) {
+            } else if (maps.base == gpu::NONE && maps.normal == gpu::NONE && maps.rough == gpu::NONE
+                       && maps.height == gpu::NONE && maps.emit == gpu::NONE && maps.glass == gpu::NONE
+                       && maps.detail == gpu::NONE) {
+                // UTA-0545: any map of its own makes it a material, emit, glass
+                // and detail included, so none is uploaded and never drawn.
                 // SS 6: ubundle does not check the pairing, so the renderer must.
                 UTA_LOG(logRender, LogLevel::Warning,
                         "material '{}' has no TEXS maps; the default material stands in", record.id);
@@ -329,16 +355,8 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                 continue;
             }
             set.byId_.emplace(record.id, static_cast<std::uint32_t>(records.size()));
-            records.push_back({.base = base == gpu::NONE ? defaults.base : base,
-                               .normal = normal == gpu::NONE ? defaults.normal : normal,
-                               .rough = rough == gpu::NONE ? defaults.rough : rough,
-                               .height = height == gpu::NONE ? defaults.height : height, .emit = emit,
-                               .metallic = record.metallic ? 1u : 0u, .parallaxDepth = record.parallaxDepth,
-                               .flame = set.rampByRecord_[m], .liquid = liquidByRecord[m], .glass = glass,
-                               .detail = detail, .detailRepeats = detailRepeats,
-                               .tileKind = static_cast<std::uint32_t>(record.tileKind),
-                               .pane = record.pane ? 1u : 0u,
-                               .detile = wide.contains(record.id) ? 1u : 0u});
+            records.push_back(materialOf(defaults, maps, record, set.rampByRecord_[m], liquidByRecord[m],
+                                         wide.contains(record.id)));
         }
     }
 

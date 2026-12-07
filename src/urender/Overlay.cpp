@@ -15,6 +15,16 @@ constexpr std::uint32_t GLYPH_WIDTH = 5;
 constexpr std::uint32_t GLYPH_HEIGHT = 7;
 /// Font pixels between one line's glyphs and the next's.
 constexpr std::uint32_t LINE_GAP = 2;
+/// Font pixels between one glyph and the next on a line.
+constexpr std::uint32_t GLYPH_GAP = 1;
+
+/// Screen pixels from one glyph's left edge to the next's.
+constexpr std::uint32_t advanceOf(std::uint32_t scale) noexcept { return (GLYPH_WIDTH + GLYPH_GAP) * scale; }
+
+/// Screen pixels across `columns` glyphs, without a gap after the last.
+constexpr std::uint32_t textWidthOf(std::uint32_t columns, std::uint32_t scale) noexcept {
+    return columns == 0 ? 0 : columns * advanceOf(scale) - GLYPH_GAP * scale;
+}
 
 /// One row per entry, the leftmost pixel in bit 4. Ordered as OVERLAY_CHARACTERS.
 constexpr std::array<std::array<std::uint8_t, GLYPH_HEIGHT>, OVERLAY_CHARACTERS.size()> GLYPHS{{
@@ -92,7 +102,7 @@ bool overlaps(const OverlayRect& a, const OverlayRect& b) {
 /// One line of glyphs with its top-left at (`left`, `top`), as white runs.
 void layOutLine(OverlayLayout& layout, std::string_view line, std::uint32_t left, std::uint32_t top,
                 std::uint32_t scale) {
-    const std::uint32_t advance = (GLYPH_WIDTH + 1) * scale;
+    const std::uint32_t advance = advanceOf(scale);
     for (std::uint32_t c = 0; c < line.size(); ++c) {
         const std::size_t glyph = glyphOf(line[c]);
         if (glyph == std::string_view::npos) continue; // drawn as a space
@@ -118,7 +128,6 @@ void layOutText(OverlayLayout& layout, std::string_view text, std::uint32_t widt
                 std::uint32_t scale) {
     if (text.empty()) return;
     const std::uint32_t pad = 2 * scale;
-    const std::uint32_t advance = (GLYPH_WIDTH + 1) * scale;
     const std::uint32_t lineAdvance = (GLYPH_HEIGHT + LINE_GAP) * scale;
     const std::vector<std::string_view> lines = linesOf(text);
     std::size_t longest = 0;
@@ -128,7 +137,7 @@ void layOutText(OverlayLayout& layout, std::string_view text, std::uint32_t widt
 
     const OverlayRect backing{.x = pad,
                               .y = pad,
-                              .width = (columns == 0 ? 0 : columns * advance - scale) + 2 * pad,
+                              .width = textWidthOf(columns, scale) + 2 * pad,
                               .height = rows * lineAdvance - LINE_GAP * scale + 2 * pad};
     if (backing.x + backing.width > width || backing.y + backing.height > height) return;
     layout.backing = backing;
@@ -178,12 +187,11 @@ void layOutCrosshair(OverlayLayout& layout, std::uint32_t width, std::uint32_t h
 /// would leave the image or touch a black rectangle already laid out.
 void layOutLabels(OverlayLayout& layout, std::span<const OverlayLabel> labels, std::uint32_t width,
                   std::uint32_t height, std::uint32_t scale) {
-    const std::uint32_t advance = (GLYPH_WIDTH + 1) * scale;
     for (const OverlayLabel& label : labels) {
         const bool pointer = label.text.empty();
         const auto columns = static_cast<std::uint32_t>(label.text.size());
         // The pointer is a square two font pixels across in a one-pixel edge.
-        const std::uint32_t textWidth = pointer ? 2 * scale : columns * advance - scale;
+        const std::uint32_t textWidth = pointer ? 2 * scale : textWidthOf(columns, scale);
         const std::uint32_t textHeight = pointer ? 2 * scale : GLYPH_HEIGHT * scale;
         const std::uint32_t pad = pointer ? scale : 3 * scale;
         const std::uint32_t boxWidth = textWidth + 2 * pad, boxHeight = textHeight + 2 * pad;
