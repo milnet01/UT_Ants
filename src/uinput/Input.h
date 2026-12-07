@@ -21,8 +21,8 @@
 
 namespace uta::uinput {
 
-/// What a binding can ask for. Those before Dodge are held, read every frame;
-/// the rest happen once a press.
+/// What a binding can ask for. Any action may be read as held, every frame,
+/// as Wheel is; those from Dodge on also count once a press (countsPresses).
 enum class Action : std::uint8_t {
     Forward,
     Back,
@@ -60,6 +60,12 @@ enum class Action : std::uint8_t {
     Count
 };
 inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::Count);
+
+/// Whether pressing `action`'s key or button sets it in Frame::pressed: every
+/// action from Dodge on.
+[[nodiscard]] constexpr bool countsPresses(Action action) noexcept {
+    return action >= Action::Dodge;
+}
 
 /// Whether a key's auto-repeat presses `action` again: only the field of
 /// view's, which a held key sweeps.

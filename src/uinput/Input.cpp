@@ -87,14 +87,14 @@ Input::Input(Bindings bindings, Settings settings) : bindings_(std::move(binding
 
 void Input::keyDown(Key key, bool repeat) noexcept {
     for (const auto& [bound, action] : bindings_.keys) {
-        if (bound == key && index(action) >= index(Action::Dodge) && (!repeat || repeats(action)))
+        if (bound == key && countsPresses(action) && (!repeat || repeats(action)))
             pending_.pressed.set(index(action));
     }
 }
 
 void Input::padButtonDown(PadButton button) noexcept {
     for (const auto& [bound, action] : bindings_.padButtons) {
-        if (bound == button && index(action) >= index(Action::Dodge)) pending_.pressed.set(index(action));
+        if (bound == button && countsPresses(action)) pending_.pressed.set(index(action));
     }
 }
 
@@ -110,7 +110,7 @@ void Input::mouseButton(MouseButton button, bool down) noexcept {
     mouseHeld_.set(at, down);
     if (!down) return;
     for (const auto& [bound, action] : bindings_.mouseButtons) {
-        if (bound == button && index(action) >= index(Action::Dodge)) pending_.pressed.set(index(action));
+        if (bound == button && countsPresses(action)) pending_.pressed.set(index(action));
     }
 }
 

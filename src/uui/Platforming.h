@@ -19,7 +19,8 @@ inline constexpr double IN_FRAME = 0.8;
 inline constexpr double TIP_SECONDS = 0.12;
 
 /// The landing marker: a translucent disc of `radius`, lying on the floor
-/// under `centre`, a body `halfHeight` tall's centre on landing.
+/// under `centre`, the centre on landing of a body whose half-height is
+/// `halfHeight`.
 [[nodiscard]] urender::Shape landingMarker(std::array<double, 3> centre, double radius, double halfHeight);
 
 /// The tip, in degrees down, that brings `landing` into frame from an eye at
