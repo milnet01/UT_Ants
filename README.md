@@ -76,7 +76,12 @@ of it.
 
 ## Building it
 
-You do not need Unreal Tournament to build this or to run its tests.
+You do not need Unreal Tournament to build this or to run its tests. To bake
+and play its maps you need your own copy, patched to version 469: that is
+the only version tested, and `ut-bake --check` warns on any other.
+
+It builds on Linux and Windows. macOS is neither supported nor ruled out,
+and is not built.
 
 You need CMake, Ninja, and a C++ compiler recent enough for C++23: GCC 14,
 Clang 19, or Visual Studio 2022 version 17.10 — or anything newer.
@@ -109,6 +114,11 @@ The renderer's tests draw real pictures, so they need a Vulkan driver. A machine
 with no graphics card can use Mesa's software driver — on Ubuntu,
 `mesa-vulkan-drivers`. Without a driver those tests fail rather than skip.
 
+On Windows, run these commands from Visual Studio's x64 Native Tools Command
+Prompt, which puts the compiler on the path; Visual Studio's C++ CMake tools
+provide CMake and Ninja. Run the `./scripts/` files below from Git Bash,
+which comes with Git for Windows.
+
 `./scripts/ci.sh` runs every check the online build runs, on your own
 machine.
 
@@ -118,23 +128,31 @@ that run before every push.
 **Testing against a real install is optional.** Add
 `-DUTA_REAL_ASSET_TESTS=ON -DUTA_UT_INSTALL_DIR=<your Unreal Tournament folder>`
 to the first command to add a second set of tests that reads real map
-files.
+files. `ctest --test-dir build -L real-assets` runs them. A full run is
+slow: one on 2026-11-20 was still going after 55 minutes. The cases that
+replay recordings of the original game fail unless `UTA_MOVEMENT_RECORDINGS`
+or `UTA_WEAPON_RECORDINGS` names a folder of recorded runs.
 
 ## Using it
 
 The baker, `ut-bake`, is the first program you can run. It is built with
-everything else, into `build/tools/ut-bake/`.
+everything else, into `build/tools/ut-bake/`; the build puts nothing on your
+path, so run it from the project folder as below. Your Unreal Tournament
+folder is the one holding its `System` and `Maps` folders. A map file is
+one of the `.unr` files in `Maps`.
 
 ```sh
-ut-bake --check "<your Unreal Tournament folder>"      # is this a usable install?
-ut-bake --install "<your Unreal Tournament folder>" --out bakes "<a map file>"
+build/tools/ut-bake/ut-bake --check "<your Unreal Tournament folder>"   # is this a usable install?
+build/tools/ut-bake/ut-bake --install "<your Unreal Tournament folder>" --out bakes \
+  "<your Unreal Tournament folder>/Maps/DM-Deck16][.unr"
 ```
 
 The first command says whether the folder holds Unreal Tournament, and what
-is missing if not. The second bakes one map into the `bakes` folder. The file
-is named from everything it was baked from, so baking the same map again finds
-the first bake instead of repeating it; add `--force` to bake it anyway. Each
-command prints one line of JSON saying what happened.
+is missing if not. The second bakes one map into the `bakes` folder, as one
+`.utab` file named by 64 letters and digits worked out from everything it
+was baked from. Baking the same map again finds the first bake instead of
+repeating it; add `--force` to bake it anyway. Each command prints one line
+of JSON saying what happened; a bake's `path` names its file.
 
 A map can carry a **recipe**: a small text file of our own changes to it,
 such as which surfaces are metal or glow. Put yours in your recipes folder,
@@ -172,7 +190,7 @@ is built into `build/apps/ut-ants/`, with a copy of `ut-bake` beside it, which
 it uses to check the install before it starts.
 
 ```sh
-ut-ants "<your Unreal Tournament folder>" "<a baked map>"
+build/apps/ut-ants/ut-ants "<your Unreal Tournament folder>" "bakes/<the baked .utab file>"
 ```
 
 The mouse looks around. W, A, S and D fly, Space goes up and Ctrl goes down,
@@ -223,7 +241,7 @@ instead. It lists the install's playable maps, bakes the one you pick and
 opens it, and returns to the list when you close the map.
 
 ```sh
-ut-ants "<your Unreal Tournament folder>"
+build/apps/ut-ants/ut-ants "<your Unreal Tournament folder>"
 ```
 
 The game picks a quality level for your graphics card: low, medium, high or
