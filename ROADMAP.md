@@ -27864,6 +27864,8 @@ to.
 
 - 📋 [UTA-0659] **Map tools: flag doors whose only opener is a kill Counter or an AlarmPoint.**
   UT_MonsterHunt asks (2026-12-07): flag in the map tools any door (Mover) whose only opener is a kill Counter or an AlarmPoint, so a stuck door is found offline. Their examples: MH-BOXv2 "warlorddoor" <- Counter0; MH-BR-village Mover9/10 "big-area" <- Counter0, Mover18 <- Counter1; MH-ST-NrgatothBase "prisondoor" <- AlarmPoint14/Dispatcher2. Done: the tool's output names each such mover and its opener chain, and those examples appear.
+  UT_MonsterHunt records this on GAME-0368 (hint trail); its
+  door-explanation follow-up reads this flag (2026-12-07).
   **Layman:** A map check that points out doors which only open after enough monsters die or an alarm fires, so stuck doors are found without playing the map.
   Kind: feature.
   Source: user-request-2026-12-07.
