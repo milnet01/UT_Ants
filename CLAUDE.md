@@ -92,6 +92,11 @@ contract document needs no review and no ask. The user: "Reviews are very
 token heavy and should only be used where the pay off is worthwhile" and
 "Often times I find that coding it is the best reviewer."
 
+**The on-the-fly code review follows the same practice** (user,
+2026-12-07): `~/.claude/skills/_shared/sibling-review.md` § 3a, run by
+`write-code` Phase 2 step 7, runs only where the session judges it worth
+its tokens. Nothing checks this.
+
 ## This project's own facts
 
 ### Stack
