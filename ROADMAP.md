@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=663 -->
+<!-- ants-roadmap-id-high-water: UTA=664 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -25935,6 +25935,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   recipe with a hide step and name any that now refuses.
   **Layman:** The step that hides parts of a map can pick a surface that is never drawn, which the design says it should not.
   Kind: fix.
+  Source: review-readability-2026-12-03.
+  Lanes: ubake.
+
+- 📋 [UTA-0664] **ubake: one rule for a texture with two Palette properties, the one the engine uses.**
+  Found closing RR-136 (UTA-0627, review-readability 2026-12-03).
+  makeVariant keeps the last Palette property; objectProperty and
+  Bake.cpp's other palette lookups keep the first. Check which the
+  engine applies (loading a property list in order suggests the last
+  wins), make every lookup use that, red-first on a package with two.
+  Bundles change only for such textures.
+  **Layman:** When a texture names two colour tables, two parts of the map baker pick different ones.
+  Kind: investigate.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
