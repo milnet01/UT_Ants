@@ -58,7 +58,7 @@ Result<void> validateSun(const Bundle& bundle, ErrorCode code) {
     }
     // SS 3: movers cast no sun shadow, so no sun pair waits on one.
     if (bundle.sun && bundle.shadowMask && bundle.lights) {
-        const std::size_t index = bundle.lights->size() + (bundle.lamps ? bundle.lamps->size() : 0);
+        const std::size_t index = sunLightIndex(bundle);
         const std::vector<MaskPair>& pairs = bundle.shadowMask->pairs;
         for (std::size_t k = 0; k < pairs.size(); ++k)
             if (pairs[k].light == index && pairs[k].moverReach != 0)

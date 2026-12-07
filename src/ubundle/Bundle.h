@@ -43,49 +43,9 @@ namespace uta::ubundle {
 /// reader should tolerate, so a mismatch is UnsupportedVersion before the
 /// section table is read.
 ///
-/// 8 since UTA-0112 added the LPRB section -- that item's SS 4.2. 7 came with
-/// UTA-0111's COLL section, its SS 4.2, 6 with
-/// UTA-0119's MOVR section, its SS 4.2, 5 with UTA-0110's PLAC and LITE
-/// sections, its SS 4.4, 4 with UTA-0109's GEOM section, its SS 4.2, 3 with
-/// UTA-0011's MATS section, its SS 4.10, and 2 with UTA-0052's TEXS section,
-/// its SS 4.7. Nothing else about the framing moved: the header is still
-/// sixteen bytes and the descriptor twenty-four.
-/// No .utab exists that this orphans, 0.1.0 not having been cut.
-/// 9 since UTA-0040 SS 4.1 gave each MATS record a parallax depth byte.
-/// 10 since UTA-0162 SS 4.1 gave each LITE record its strip fields.
-/// 11 since UTA-0156 SS 4.1 added ZONE, and SS 4.2 gave each vertex its zone.
-/// 12 since UTA-0015 SS 4.1 gave each ZONE entry its fog flag.
-/// 13 since UTA-0156 SS 4.5 gave each LITE record its level brightness.
-/// 14 since UTA-0164 SS 4.1 added AOCC.
-/// 15 since UTA-0263 SS 4.2 gave each MATS record its flame look, and SS 4.3
-/// added FLAM.
-/// 16 since UTA-0105 SS 4.2 gave each MATS record its liquid look.
-/// 17 since UTA-0269 gave each GEOM batch its pan rate (UTA-0109 SS 4.2).
-/// 18 since UTA-0276 gave each ZONE entry its pan speeds (UTA-0156 SS 4.1).
-/// 19 since UTA-0215 gave each ZONE entry its water flag and view tint.
-/// 20 since UTA-0270 gave each MATS liquid look its MoveIce byte.
-/// 21 since UTA-0286 gave each MATS record its fire look.
-/// 22 since UTA-0277 SS 4.1 gave each MATS record its tile kind.
-/// 23 since UTA-0326 SS 4.2 added SMSK.
-/// 24 since UTA-0256 SS 4.2 added LAMP and LPRB's added-lamps cubes.
-/// 25 since UTA-0338 SS 4.2 added SUN and LPRB's sun visibility.
-/// 26 since UTA-0256 SS 4.7 (UTA-0308) gave each LAMP record its restores
-/// flag and LPRB its switched-off cubes.
-/// 27 since UTA-0350 SS 4.3 added PSKY.
-/// 28 since UTA-0349 added BAKR.
-/// 29 since UTA-0055 SS 4.4 gave each GEOM vertex its sway kind, weight and cell.
-/// 30 since UTA-0387 gave LPRB each probe's sky visibility.
-/// 31 since UTA-0391 gave PSKY its haze start.
-/// 32 since UTA-0397 gave LPRB each probe's reach.
-/// 33 since UTA-0439 gave each MOVR shape its still byte.
-/// 34 since UTA-0272 gave each MATS material its pane byte.
-/// 35 since UTA-0293 added VEGE, the grass.
-/// 36 since UTA-0341 added PROP, the props a map places as models.
-/// 37 since UTA-0478 added SNDS and the Sounds kind.
-/// 38 since UTA-0493 SS 4.2 gave each ZONE entry its pain flag and damage.
-/// 39 since UTA-0512 stored each TEXS level with its own codec and length.
-/// 40 since UTA-0053 added GRAD, the map's colour grade.
-/// 41 since UTA-0527 gave each PLAC class the functions it defines.
+/// Any change to the framing or to a section's layout bumps it, and a bundle
+/// baked before the bump must be re-baked. Which change brought each version,
+/// and the line a new one adds: docs/bundle-format-history.md.
 inline constexpr std::uint32_t FORMAT_VERSION = 41;
 
 /// The header's own size, and the offset the section table begins at. There
@@ -837,6 +797,13 @@ void applyAddedLamps(Bundle& bundle, bool on);
 /// vertices, then each still mover's, in MOVR order.
 [[nodiscard]] std::size_t chartedVertexCount(const Bundle& bundle) noexcept;
 
+/// UTA-0338 SS 4.2: the light index the sun's SMSK pairs name in a bundle as
+/// written -- past LITE's lights and LAMP's lamps. `applyAddedLamps` renames
+/// those pairs, so after it the sun is at LITE's new size instead.
+[[nodiscard]] inline std::size_t sunLightIndex(const Bundle& bundle) noexcept {
+    return (bundle.lights ? bundle.lights->size() : 0) + (bundle.lamps ? bundle.lamps->size() : 0);
+}
+
 /// UTA-0338 SS 4.2: appends the sun to LITE as `lightOfSun` makes it, and
 /// empties SUN; nothing else changes, and a bundle with no sun is untouched.
 /// Runs after `applyAddedLamps`, so the sun's index is LITE's last, which is
@@ -860,9 +827,9 @@ inline constexpr std::uint32_t PROPS_EXPORT = 0xFFFFFFFFu;
 /// SS 4.9 lists (INV-3).
 [[nodiscard]] Result<Bundle> read(std::span<const std::byte> bytes);
 
-/// Encode a bundle. Sections are emitted in the fixed order BAKR, ROOM, NAVG,
-/// WIRG, TEXS, MATS, GEOM, PLAC, LITE, MOVR, COLL, LPRB, ZONE, AOCC, FLAM, SMSK, LAMP, SUN, PSKY, omitting absent ones
-/// (BAKR first so readBaker finds it in the file's first bytes), and the output is byte-identical for equal
+/// Encode a bundle. Sections are emitted in one fixed order, the one `write`
+/// lists in Bundle.cpp, omitting absent ones (BAKR first so readBaker finds it
+/// in the file's first bytes), and the output is byte-identical for equal
 /// inputs on every compiler (INV-7, INV-8) -- docs/design.md SS Close calls
 /// names a bundle by the hash of its own contents.
 ///

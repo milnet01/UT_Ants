@@ -463,7 +463,7 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
     std::optional<SurfaceRays> sunRays;
     if (bundle.sun) {
         Site site;
-        site.index = static_cast<std::uint32_t>(bundle.lights->size() + (bundle.lamps ? bundle.lamps->size() : 0));
+        site.index = static_cast<std::uint32_t>(ubundle::sunLightIndex(bundle));
         site.sun = towardSun(ubundle::lightOfSun(*bundle.sun));
         sites.push_back(site);
         sunRays.emplace(geometry);

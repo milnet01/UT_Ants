@@ -83,8 +83,11 @@ struct Descriptor {
     std::uint64_t size = 0;
 };
 
-/// Every section id this version defines. A new section joins this list, the
-/// dispatch in `read` and the order in `write`.
+/// Every section id this version defines. A new section needs: its ID_ and its
+/// codec in Sections.h, its field in Bundle (Bundle.h), a place in this list,
+/// an arm in `read`'s dispatch, its checks in `write`'s validation block (and,
+/// for a rule across sections, after `read`'s dispatch too), its place in
+/// `write`'s order, and a FORMAT_VERSION bump.
 constexpr std::array KNOWN_IDS = {ID_ROOM, ID_NAVG, ID_WIRG, ID_TEXS, ID_MATS, ID_GEOM, ID_PLAC,
                                   ID_LITE, ID_MOVR, ID_COLL, ID_LPRB, ID_ZONE, ID_AOCC, ID_FLAM,
                                   ID_SMSK, ID_LAMP, ID_SUN,  ID_PSKY, ID_VEGE, ID_PROP, ID_SNDS, ID_BAKR,

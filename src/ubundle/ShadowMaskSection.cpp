@@ -180,7 +180,7 @@ Result<void> validateShadowMaskAcross(const Bundle& bundle, ErrorCode code) {
     // UTA-0256 SS 4.2: past LITE's end, a pair names a LAMP lamp's light, and
     // past those the sun (UTA-0338 SS 4.2).
     const std::size_t lamps = bundle.lamps ? bundle.lamps->size() : 0;
-    const std::size_t lights = bundle.lights->size() + lamps + (bundle.sun ? 1 : 0);
+    const std::size_t lights = sunLightIndex(bundle) + (bundle.sun ? 1 : 0);
     for (std::size_t k = 0; k < mask.pairs.size(); ++k)
         if (mask.pairs[k].light >= lights)
             return fail(code, "SMSK: pair " + std::to_string(k) + " names light "

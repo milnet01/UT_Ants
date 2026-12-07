@@ -424,7 +424,7 @@ Result<Scene> buildScene(const ubundle::Bundle& bundle, std::string sceneKey, bo
             addLight(scene, (*bundle.lamps)[j].light, static_cast<std::uint32_t>(liteCount + j),
                      "lamp:" + std::to_string(j), false);
     if (bundle.sun)
-        addLight(scene, ubundle::lightOfSun(*bundle.sun), static_cast<std::uint32_t>(liteCount + lampCount), "sun", true);
+        addLight(scene, ubundle::lightOfSun(*bundle.sun), static_cast<std::uint32_t>(ubundle::sunLightIndex(bundle)), "sun", true);
 
     if (bundle.shadowMask) {
         LightPairs pairs;

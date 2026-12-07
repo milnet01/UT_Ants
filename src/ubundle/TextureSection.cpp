@@ -33,18 +33,30 @@ constexpr std::uint64_t MIN_SAVING_PERCENT = 5;
 /// bytes is refused before it is sized (UTA-0530).
 constexpr std::uint64_t LZ4_MAX_RATIO = 255;
 
-/// The bytes each stored level occupies, base first -- SS 4.3's sum, term by
-/// term. Only called on a texture INV-2 has passed.
-[[nodiscard]] std::vector<std::uint32_t> levelSizes(const CompressedTexture& texture) {
-    std::vector<std::uint32_t> sizes;
-    const std::uint32_t perBlock = bytesPerBlock(texture.format);
+/// Calls `visit` with the bytes each stored level occupies, base first, as a
+/// u64 -- SS 4.3's sum, term by term. Levels are consecutive halvings floored
+/// at one, written as a halving rather than as `width >> level` because
+/// mipCount is a u8 and a shift of 32 or more is undefined.
+template <class Visit> void forEachLevelSize(const CompressedTexture& texture, Visit&& visit) {
+    const std::uint64_t perBlock = bytesPerBlock(texture.format);
     std::uint32_t width = texture.width;
     std::uint32_t height = texture.height;
     for (std::uint32_t level = 0; level < texture.mipCount; ++level) {
-        sizes.push_back(((width + 3) / 4) * ((height + 3) / 4) * perBlock);
+        visit(static_cast<std::uint64_t>((width + 3) / 4) * ((height + 3) / 4) * perBlock);
         width = width > 1 ? width / 2 : 1;
         height = height > 1 ? height / 2 : 1;
     }
+}
+
+static_assert(std::uint64_t{MAX_TEXTURE_EDGE / 4} * (MAX_TEXTURE_EDGE / 4) * bytesPerBlock(BlockFormat::BC7)
+              <= UINT32_MAX);
+
+/// The bytes each stored level occupies, base first. Only called on a texture
+/// INV-2 has passed, whose MAX_TEXTURE_EDGE cap holds a level to 64 MiB (the
+/// assert above), so each fits a u32.
+[[nodiscard]] std::vector<std::uint32_t> levelSizes(const CompressedTexture& texture) {
+    std::vector<std::uint32_t> sizes;
+    forEachLevelSize(texture, [&sizes](std::uint64_t size) { sizes.push_back(static_cast<std::uint32_t>(size)); });
     return sizes;
 }
 
@@ -284,19 +296,10 @@ std::uint64_t expectedBlockBytes(const CompressedTexture& texture) noexcept {
     // decoded texture can be in.
     if (texture.width == 0 || texture.height == 0 || texture.mipCount == 0) return 0;
 
-    const std::uint64_t perBlock = bytesPerBlock(texture.format);
+    // Summed in u64: this function is public and a caller need not have
+    // passed INV-2 first.
     std::uint64_t total = 0;
-    // Consecutive halvings, floored at one -- SS 4.3. Written as a halving
-    // rather than as `width >> level` because mipCount is a u8 and a shift of
-    // 32 or more is undefined; this function is public and a caller need not
-    // have passed INV-2 first.
-    std::uint32_t width = texture.width;
-    std::uint32_t height = texture.height;
-    for (std::uint32_t level = 0; level < texture.mipCount; ++level) {
-        total += static_cast<std::uint64_t>((width + 3) / 4) * ((height + 3) / 4) * perBlock;
-        width = width > 1 ? width / 2 : 1;
-        height = height > 1 ? height / 2 : 1;
-    }
+    detail::forEachLevelSize(texture, [&total](std::uint64_t size) { total += size; });
     return total;
 }
 

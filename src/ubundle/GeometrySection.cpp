@@ -84,8 +84,6 @@ Result<Geometry> readGeometry(Cursor& cursor) {
 
 Result<void> validateGeometry(const Geometry& geometry, ErrorCode code) {
     const std::size_t vertexCount = geometry.vertices.size();
-    // UTA-0156 SS 4.2. A read vertex's are always zero; a caller's may not be,
-    // and the renderer uploads and hashes these bytes.
     for (std::size_t i = 0; i < vertexCount; ++i) {
         const GeometryVertex& vertex = geometry.vertices[i];
         // UTA-0055 SS 4.4: a caller's kind may be any byte; a still vertex has

@@ -1,7 +1,8 @@
 // The PROP section: the props a map places as models, in world space --
 // docs/specs/UTA-0341-mesh-decorations.md SS 4.5 and SS 4.6. It is a
 // Geometry under GEOM's rules, so GEOM's codec reads and writes it; this file
-// names its refusals and hands it to the drawing as a mover standing still.
+// names its refusals and hands it to the drawing as a mover that never moves
+// but is not charted (its still byte stays 0).
 
 #include "ubundle/Bundle.h"
 #include "ubundle/Sections.h"

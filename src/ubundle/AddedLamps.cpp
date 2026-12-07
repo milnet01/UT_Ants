@@ -30,6 +30,8 @@ void applyAddedLamps(Bundle& bundle, bool on) {
     if (!bundle.lights) bundle.lights.emplace();
     const auto liteSize = static_cast<std::uint32_t>(bundle.lights->size());
     const std::size_t records = bundle.lamps ? bundle.lamps->size() : 0;
+    // Taken before the lamps join LITE below, which moves it.
+    const auto oldSunIndex = static_cast<std::uint32_t>(sunLightIndex(bundle));
 
     // SS 4.8: every record names light `liteSize + k`; the kept kind's lights join
     // LITE in record order, so record k's new index is `rename[k]`, or none.
@@ -65,7 +67,6 @@ void applyAddedLamps(Bundle& bundle, bool on) {
     // sun's, past LAMP's, are renamed to LITE's new size, so `applySun` puts
     // the sun at the index they name (UTA-0338 SS 4.2).
     if (bundle.shadowMask && records != 0) {
-        const auto oldSunIndex = static_cast<std::uint32_t>(liteSize + records);
         ShadowMask& mask = *bundle.shadowMask;
         std::vector<MaskPair> kept;
         kept.reserve(mask.pairs.size());
