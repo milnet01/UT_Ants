@@ -49,7 +49,7 @@ Teleporter teleporter(Vec3 at, std::string tag, std::string url, std::int32_t ya
     t.yaw = yaw;
     t.sends = !t.url.empty();
     t.radius = 18;
-    t.height = 40;
+    t.halfHeight = 40;
     t.changesYaw = true;
     return t;
 }
@@ -253,7 +253,7 @@ TEST_CASE("UTA-0205: a teleporter's fields come from the actor - else its class"
     CHECK(a.sends);
     CHECK(a.changesYaw);
     CHECK(a.radius == 30);
-    CHECK(a.height == 40);
+    CHECK(a.halfHeight == 40);
     const Teleporter& b = teleporters.list()[1];
     CHECK(b.tag == "there"); // UT's ~= ignores case
     CHECK_FALSE(b.enabled);  // the subclass's default
@@ -295,7 +295,7 @@ namespace {
 Teleporter jumpPad(Vec3 at, Vec3 target, double angle = 45) {
     Teleporter t = teleporter(at, "pad", "there");
     t.radius = 64;
-    t.height = 24;
+    t.halfHeight = 24;
     uta::uworld::JumpPad pad;
     pad.angle = angle;
     pad.traceGround = false;

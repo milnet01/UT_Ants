@@ -96,8 +96,8 @@ public:
     /// once: fraction 0, startsInside, no normal.
     [[nodiscard]] BodyHit trace(const Vec3& from, const Vec3& to) const;
 
-    /// Whether a body at `at` overlaps nothing: no surface by more than a
-    /// hundredth of a unit, and its centre not in solid.
+    /// Whether a body at `at` overlaps nothing: no surface by more than
+    /// BodyCollision.cpp's OVERLAP tolerance, and its centre not in solid.
     [[nodiscard]] bool fits(const BodySize& size, const Vec3& at) const;
 
 private:

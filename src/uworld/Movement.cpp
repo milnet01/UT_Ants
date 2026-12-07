@@ -254,6 +254,7 @@ MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& ru
 
     const Vec3 push = pushOf(command);
     if (s.physics == Physics::Walking) {
+        // UTA-0017 SS 4.5: as in the original, a ducking body does not dodge.
         if (command.dodge != DodgeDir::None && !command.duck && s.dodge == DodgeState::None) {
             s.velocity = dodgeVelocity(rules, s.velocity, command.dodge, command.yaw);
             s.physics = Physics::Falling;

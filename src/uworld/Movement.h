@@ -108,8 +108,9 @@ inline constexpr double MANTLE_HEIGHT_ON = 64;
 inline constexpr double EXTRA_STEP_HEIGHT_ON = 20;
 
 /// The next state: `command` applied to `state` over `dt` game seconds. A
-/// pure function. A body that starts inside something does not move and keeps
-/// its physics.
+/// pure function. A body that starts inside something does not move. It keeps
+/// its physics, except that a dodge or a jump from walking still starts a
+/// fall, and a climb that starts inside falls.
 [[nodiscard]] MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& rules,
                              const MoveState& state, const MoveCommand& command, double dt);
 

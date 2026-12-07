@@ -62,7 +62,7 @@ struct Teleporter {
     /// class whose Touch this reads -- stock, effects-only, passing the
     /// player on, or a jump pad.
     bool sends = true;
-    double radius = 0, height = 0; ///< its collision cylinder: radius, half height
+    double radius = 0, halfHeight = 0; ///< its collision cylinder: CollisionRadius, CollisionHeight
     bool changesYaw = false, changesVelocity = false;
     /// As a destination, Accept is called with no Source (YawTeleporter), so
     /// bChangesYaw faces the body this teleporter's own yaw.

@@ -40,7 +40,7 @@ constexpr double RIM = 0.5;
 constexpr double OVERLAP = 0.01;
 
 /// The steepest a sweep may meet a surface and still back off SKIN / |d.n|:
-/// past it the back-off is capped at SKIN / GRAZE (4 units), and the body
+/// past it the back-off is capped at SKIN / GRAZE, and the body
 /// stops closer than SKIN to a surface it is gliding along.
 constexpr double GRAZE = 1.0 / 32.0;
 
@@ -74,6 +74,8 @@ Vec3 cross(const Vec3& a, const Vec3& b) {
 /// The sine and cosine are core/Angles.h's, never the platform's: a mover
 /// turning is simulation (UTA-0017 SS 4.6). The renderer's twin is urender's
 /// Placement.cpp rotationOf; uworld may not link urender (rule 4).
+/// tools/ut-export's Scene.cpp rotationOf is a third copy, on the same core
+/// sines as this one.
 /// core::rotated (core/Angles.h) applies the same rotation to a point rather
 /// than building the matrix, so its sums run in another order and its bits
 /// may differ from a point multiplied by this matrix.
@@ -432,8 +434,8 @@ BodyMove BodyWorld::slide(const BodySize& size, const Vec3& from, const Vec3& de
         // from here is stopped too. An edge's normal changes with the
         // approach, which is how a body gets closer than SKIN at all.
         if (hit.fraction <= 0 && hit.gap < SKIN / 2) {
-            const Vec3 rest = move.end + hit.normal * (SKIN - hit.gap);
-            if (fits(size, rest)) move.end = rest;
+            const Vec3 resting = move.end + hit.normal * (SKIN - hit.gap);
+            if (fits(size, resting)) move.end = resting;
         }
 
         const Vec3 rest = remaining * (1 - hit.fraction);

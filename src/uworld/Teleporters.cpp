@@ -195,7 +195,7 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         teleporter.facesOwnWay =
             mapSubclassName(actorClass) == FACES_OWN_WAY_NAME && among(actorClass.functions, "accept");
         teleporter.radius = fields.number("collisionradius");
-        teleporter.height = fields.number("collisionheight");
+        teleporter.halfHeight = fields.number("collisionheight");
         teleporter.changesYaw = fields.flag("bchangesyaw");
         teleporter.changesVelocity = fields.flag("bchangesvelocity");
         teleporter.reversesX = fields.flag("breversesx");
@@ -205,7 +205,7 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         if (touches == Touches::JumpPad) teleporter.jumpPad = jumpPadOf(fields);
         // A crafted map's NaN would teleport a body to nowhere.
         if (!finite(teleporter.location) || !finite(teleporter.targetVelocity) || !std::isfinite(teleporter.radius)
-            || !std::isfinite(teleporter.height))
+            || !std::isfinite(teleporter.halfHeight))
             continue;
         if (teleporter.jumpPad) padActors.push_back(a);
         list.push_back(std::move(teleporter));
@@ -244,7 +244,7 @@ bool overlaps(const Teleporter& teleporter, const BodySize& size, const Vec3& at
     if (!teleporter.sends) return false;
     const double dx = at.x - teleporter.location.x, dy = at.y - teleporter.location.y;
     const double reach = teleporter.radius + size.radius;
-    return std::abs(at.z - teleporter.location.z) < teleporter.height + size.halfHeight
+    return std::abs(at.z - teleporter.location.z) < teleporter.halfHeight + size.halfHeight
            && dx * dx + dy * dy < reach * reach;
 }
 
