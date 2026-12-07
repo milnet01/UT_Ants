@@ -15,3 +15,4 @@ edited.
 | amend-0508b | 2026-11-24 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0508: § 4.1's `--wiring-classes` keeps every actor whose chain is cut short. |
 | amend-0523 | 2026-11-26 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0523 adds `--node-polygons` to § 4.1 and `surfaces.nodePolygons` to § 4.5. |
 | amend-0522 | 2026-11-27 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0522 adds `--embedded` to § 4.1 and § 4.7g `embedded`. |
+| amend-0610 | 2026-12-07 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0610: § 4.1's synopsis brackets `--install` and `--system` as optional, as the code and its usage text (UTA-0621) do, and says giving neither ends in the missing-`Engine` warning. |

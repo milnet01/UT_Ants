@@ -25,8 +25,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import checks as checks_module  # noqa: E402
-import route as route_module  # noqa: E402
+import checks as checks_module
+import route as route_module
 
 EXIT_PASS, EXIT_FAIL, EXIT_USAGE, EXIT_BROKEN = 0, 1, 2, 3
 GAME_EXIT_FAILED = 1  # ut-ants' EXIT_FAILED (apps/ut-ants/Cli.h)

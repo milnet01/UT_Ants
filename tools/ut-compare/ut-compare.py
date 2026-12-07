@@ -112,7 +112,7 @@ def bake(build, install, map_name):
     result = subprocess.run([str(build / "tools/ut-bake/ut-bake"), "--install", str(install), "--out",
                              str(Path.home() / ".cache/ut-ants/content/bakes"), "--texture-cache",
                              str(Path.home() / ".cache/ut-ants/textures"), str(install / "Maps" / f"{map_name}.unr")],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, check=False)
     # Parsed, not split: the path is a JSON string, so a quote or a backslash
     # in it arrives escaped (UTA-0410).
     try:

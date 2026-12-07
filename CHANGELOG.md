@@ -125,6 +125,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   UT_MonsterHunt's map checks use it to find two surfaces drawn in the same
   place, which can flicker in the original game.
 
+- **ut-dump --embedded says how each placed monster, item and decoration sits, so props sunk into the floor or floating can be found from the map file alone.** (UTA-0666)
+  Each row gains its physics, whether it is static, pushable, hidden or
+  collides with the world, what it stands on, how it is drawn, and how far
+  below it its model reaches. UT_MonsterHunt's Map Repair uses them.
+
 - **Lamps glow** (UTA-0321, UTA-0511, UTA-0510)
   A lamp the map marks with a corona now has a glow around it, in the
   shape the map's maker picked for it, or a soft round glow where they

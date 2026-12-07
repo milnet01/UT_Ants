@@ -23,8 +23,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
@@ -106,7 +104,7 @@ private:
 };
 
 /// UTA-0497: points written `x,y,z`, separated by whitespace or `;`, each
-/// number as from_chars reads it and finite. The error names the first point
+/// number as tools::readNumber reads it. The error names the first point
 /// that does not read.
 std::expected<std::vector<uta::upkg::Vector3>, std::string> parsePoints(std::string_view text) {
     std::vector<uta::upkg::Vector3> points;
@@ -132,9 +130,7 @@ std::expected<std::vector<uta::upkg::Vector3>, std::string> parsePoints(std::str
                 break;
             }
             const std::string_view number = token.substr(from, comma - from);
-            const auto [stop, error] = std::from_chars(number.data(), number.data() + number.size(), xyz[axis]);
-            ok = !number.empty() && error == std::errc{} && stop == number.data() + number.size()
-                 && std::isfinite(xyz[axis]);
+            ok = uta::tools::readNumber(number, xyz[axis]);
             from = comma + 1;
         }
         if (!ok) return std::unexpected("not a point x,y,z: " + std::string{token});

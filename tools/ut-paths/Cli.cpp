@@ -8,6 +8,7 @@
 #include "Suspects.h"
 #include "common/Json.h"
 #include "common/Options.h"
+#include "core/Ascii.h"
 #include "core/FileSystem.h"
 #include "core/Md5.h"
 #include "ubake/Bake.h"
@@ -232,7 +233,7 @@ std::string alphanumericFolded(std::string_view name) {
         if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')) {
             out += ch;
         } else if (c >= 'A' && c <= 'Z') {
-            out += static_cast<char>(c - 'A' + 'a');
+            out += asciiLower(ch);
         }
     }
     return out;

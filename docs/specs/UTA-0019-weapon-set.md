@@ -273,8 +273,10 @@ a seeded integer generator whose state is part of the game state.
 each body switches weapon and moves (`uworld::tick`); then each body
 fires; then each projectile moves, sweeping its radius through the
 `BodyWorld` and against body cylinders, and strikes. A projectile of
-radius 0 is traced as a segment, by `BodyWorld::trace`. Damage and
-momentum land at the end of the tick. Every body moves before any
+radius 0 is traced as a segment, by `BodyWorld::trace`. Then the
+Redeemer's waves spread, and a body whose steered shell is gone starts
+its `recover` (§ 4.11). Damage and momentum land after that, and only
+the time scale below comes later. Every body moves before any
 fires, so no body's place in the order changes what a shot hits.
 
 A switch is the original's two waits, each ended on a tick (`UTA-0501`,

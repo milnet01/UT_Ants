@@ -58,17 +58,13 @@ constexpr double HAMMER_TOUCH = 25;
 constexpr double HIT_EARLY = 0.001;
 /// Seconds since its last touch, for a beam that has touched no body yet.
 constexpr double BEAM_NEVER_HIT = 1e9;
+} // namespace
 
-/// UT99's GetAxes of a rotation with no roll: forward, right and up.
-struct Axes {
-    Vec3 forward, right, up;
-};
 Axes axesOf(std::int32_t yaw, std::int32_t pitch) {
     const double sy = core::sineOf(yaw), cy = core::cosineOf(yaw);
     const double sp = core::sineOf(pitch), cp = core::cosineOf(pitch);
     return {.forward = {cp * cy, cp * sy, sp}, .right = {-sy, cy, 0}, .up = {-sp * cy, -sp * sy, cp}};
 }
-} // namespace
 
 std::uint64_t draw(Game& game) {
     std::uint64_t z = (game.random += 0x9E3779B97F4A7C15u);

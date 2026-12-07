@@ -5,7 +5,7 @@
 // stream callback, on SDL's audio thread. If the device does not open, it
 // says so in one line and the client runs silent.
 //
-// The mixer is not thread-safe: every play, stop or settings change goes
+// The mixer is not thread-safe: every call to it but settings() goes
 // through withMixer, which holds the stream's lock. SDL holds that same lock
 // around the callback, so the two never overlap. Keep each call short; a
 // long hold underruns the device.

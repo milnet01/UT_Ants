@@ -43,6 +43,12 @@ struct Tick {
 /// A decimal in [-range, range] from the game's generator; no draw for 0.
 [[nodiscard]] double rangeDraw(Game& game, double range);
 
+/// UT99's GetAxes of a rotation with no roll: forward, right and up.
+struct Axes {
+    Vec3 forward, right, up;
+};
+[[nodiscard]] Axes axesOf(std::int32_t yaw, std::int32_t pitch);
+
 /// The eye of `body`.
 [[nodiscard]] Vec3 eyeOf(const Body& body);
 

@@ -32,6 +32,9 @@
 # CI leg compiles against; left alone it picks the newest GCC installed.
 set -Eeuo pipefail
 
+# This script's own path, read below for --help and the leg compilers; taken
+# before the cd so a relative call from another folder still finds it.
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(git rev-parse --show-toplevel)"
 
 case "${1:-}" in
@@ -39,7 +42,7 @@ case "${1:-}" in
     --help | -h)
         # The whole comment block above, up to the first line of code, so an
         # edit to the header can never cut the help off mid-sentence.
-        awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$0"
+        awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$SELF"
         exit 0
         ;;
     "") ;;
@@ -84,7 +87,7 @@ banner() {
 
 # Each Linux leg's compilers, read from the run_leg lines below, so a version
 # is written once.
-leg_tools=$(sed -nE 's/^run_leg .*CC=([^ ]+) CXX=([^ ]+).*/\1 \2/p' "$0")
+leg_tools=$(sed -nE 's/^run_leg .*CC=([^ ]+) CXX=([^ ]+).*/\1 \2/p' "$SELF")
 if [[ -z $leg_tools ]]; then
     printf 'ci-matrix: read no CC= CXX= pair from the run_leg lines in %s.\n' "$0" >&2
     exit 2

@@ -182,7 +182,6 @@ def reconcile(subject, results, asan):
     unexplained = [label for label in survived if label not in expected]
     # A declared survivor this run KILLED: the declaration is stale, and "the
     # survivors are exactly the declared ones" is false (UTA-0222).
-    probed = {label for _, label in results}
     # Only KILLED: a declared survivor that did not apply or build is broken,
     # and says nothing about whether a test grades it.
     killed = {label for s, label in results if s == "KILLED"}

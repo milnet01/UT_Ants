@@ -769,8 +769,7 @@ void steerShot(Tick& tick, Shot& shot, const Projectile& kind) {
     const double length = uworld::length(sum);
     if (length > 0) shot.velocity = sum * (kind.steerSpeed / length);
     // The roll leans into the turn: the speed gained along the shell's right.
-    const std::int32_t yaw = core::angleOf(shot.velocity.x, shot.velocity.y);
-    const Vec3 right{-core::sineOf(yaw), core::cosineOf(yaw), 0};
+    const Vec3 right = detail::axesOf(core::angleOf(shot.velocity.x, shot.velocity.y), 0).right;
     const auto rollMag = static_cast<std::int32_t>(ROLL_GAIN * uworld::dot(right, shot.velocity - oldVelocity) / tick.dt);
     std::int32_t roll = rollMag > 0 ? std::min(ROLL_MAX, rollMag) : std::max(ROLL_MIN, 65536 + rollMag);
     std::int32_t from = oldRoll;

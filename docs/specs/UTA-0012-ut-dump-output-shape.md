@@ -92,7 +92,7 @@ are put to the consumer in this draft.
 ### 4.1 Invocation
 
 ```
-ut-dump (--install <root> | --system <dir>) [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--ndjson] <package|directory>...
+ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--ndjson] <package|directory>...
 ```
 
 - `--install` names the install's root. Added by `UTA-0206`. It is searched
@@ -103,7 +103,8 @@ ut-dump (--install <root> | --system <dir>) [--nav-graph] [--wiring-graph] [--wi
 - `--system` names a directory scanned, not recursively, for `.u` files, by
   extension case-folded. They resolve class ancestry across packages. With
   none found, the tool writes a warning to stderr and continues.
-- Giving both is a usage error.
+- Giving both is a usage error. Giving neither is allowed: no `Engine`
+  package is then found, so the run writes the UTA-0265 warning.
 - Either way, a class an import names under `UnrealI` that `UnrealI` lacks is
   found in `UnrealShare` (`UTA-0005` § 4.6).
 - A directory argument contributes each regular file directly inside it. It
