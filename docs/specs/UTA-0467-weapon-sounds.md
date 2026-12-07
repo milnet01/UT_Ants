@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # UTA-0467 — weapons play their sounds
 
-**Status:** built (2026-11-20). No review: contract reviews are cancelled for this project (`CLAUDE.md` § Contract reviews); building it is the reviewer.
+**Status:** shipped (2026-11-20). No review: contract reviews are cancelled for this project (`CLAUDE.md` § Contract reviews); building it was the reviewer.
 **Kind:** implement.
 **Source:** ROADMAP UTA-0467 (user-request-2026-11-11).
 **Pairs with:** UTA-0019, UTA-0478, UTA-0480, each amended in § 11.

@@ -1,6 +1,6 @@
 # UTA-0040 — parallax occlusion on baked surfaces
 
-**Status:** spec draft (2026-09-14). The user ruled it takes no review.
+**Status:** shipped 0.1.0 (2026-09-14). The user ruled it takes no review.
 **Kind:** implement.
 **Source:** ROADMAP UTA-0040 (user-request-2026-09-03, re-requested 2026-09-14).
 

@@ -1,9 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # UTA-0113 — the recipe format, read and write
 
-**Status:** built 2026-10-05; § 14 answered by the user 2026-10-03. The build
-settled four details, recorded in place: § 4.1's own fields, § 4.2's version
-refusal code, § 4.3's named file and shipped directory.
+**Status:** shipped 0.1.0 (2026-10-05).
 **Kind:** implement.
 **Source:** ROADMAP UTA-0113 (user request 2026-09-10, split from UTA-0011).
 

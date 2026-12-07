@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # UTA-0480 — play a map's ambient sounds, placed in the world
 
-**Status:** built (2026-11-19); § 3 item 1 agreed with the user 2026-11-20. No review: contract reviews are cancelled for this project (`CLAUDE.md` § Contract reviews); building it is the reviewer.
+**Status:** shipped (2026-11-19). No review: contract reviews are cancelled for this project (`CLAUDE.md` § Contract reviews); building it was the reviewer.
 **Kind:** implement.
 **Source:** ROADMAP UTA-0480 (in-session-2026-11-19, UTA-0478's spec).
 **Blocked by:** UTA-0478 (shipped).  **Blocker for:** UTA-0467.  **Pairs with:** UTA-0056.

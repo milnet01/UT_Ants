@@ -1,8 +1,8 @@
 <!-- ants-spec-format: 1 -->
 # UTA-0055 — Sway hanging cloth and undulate water
 
-**Status:** spec draft (2026-10-16), unreviewed. Contract reviews are
-cancelled for this project (`CLAUDE.md` § Contract reviews); building it is
+**Status:** shipped 0.1.0 (2026-10-17), unreviewed. Contract reviews are
+cancelled for this project (`CLAUDE.md` § Contract reviews); building it was
 the reviewer.
 **Kind:** implement.
 **Source:** ROADMAP UTA-0055 (user-request-2026-09-04; water moved into

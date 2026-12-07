@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # UTA-0181 — use replacement pictures from a local folder
 
-**Status:** spec draft (2026-12-01).
+**Status:** shipped (2026-12-01).
 **Kind:** feature.
 **Source:** ROADMAP UTA-0181 (user-request-2026-09-17), with UTA-0106
 (user-request-2026-09-10).

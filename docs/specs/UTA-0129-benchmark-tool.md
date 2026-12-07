@@ -1,7 +1,7 @@
 # UTA-0129 — a benchmark tool that says where a bake's time and a frame's go
 
-**Status:** spec draft (2026-09-30). No review: the user chose a spec with no
-cold read, 2026-09-30. Both halves are built; § 4 records them as built.
+**Status:** shipped 0.1.0 (2026-09-30). No review: the user chose a spec with no
+cold read, 2026-09-30. § 4 records both halves as built.
 **Kind:** implement.
 **Source:** ROADMAP UTA-0129 (user-request-2026-09-12).
 

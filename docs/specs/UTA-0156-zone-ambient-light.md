@@ -1,6 +1,6 @@
 # UTA-0156 — zone ambient light
 
-**Status:** spec draft (2026-09-15). No review unless the user asks, by standing instruction.
+**Status:** shipped 0.1.0 (2026-09-15). No review unless the user asks, by standing instruction.
 **Kind:** fix.
 **Source:** ROADMAP UTA-0156 (user-request-2026-09-14).
 

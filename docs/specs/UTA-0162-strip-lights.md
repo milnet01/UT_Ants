@@ -1,6 +1,6 @@
 # UTA-0162 — strip lights
 
-**Status:** spec draft (2026-09-14). The user ruled it takes no review unless they ask.
+**Status:** shipped 0.1.0 (2026-09-14). The user ruled it takes no review unless they ask.
 **Kind:** feature.
 **Source:** ROADMAP UTA-0162 (user-request-2026-09-14).
 

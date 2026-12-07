@@ -1,6 +1,6 @@
 # UTA-0164 — baked ambient occlusion
 
-**Status:** spec draft (2026-09-19). No review: the user chose a short spec
+**Status:** shipped 0.1.0 (2026-09-19). No review: the user chose a short spec
 with no cold read, 2026-09-19.
 **Kind:** feature.
 **Source:** ROADMAP UTA-0164 (user-request-2026-09-15, split from UTA-0015).
