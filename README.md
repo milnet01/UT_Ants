@@ -3,6 +3,9 @@
 A new engine for Unreal Tournament (1999) maps. It takes the maps you
 already own, rebuilds them with modern lighting and materials, and plays
 them — with bots that can finally get through Monster Hunt's door puzzles.
+Monster Hunt is a game type made by the game's players: a team fights its
+way through a level full of monsters, opening its doors with switches on
+the way.
 
 ## Why
 
@@ -152,7 +155,11 @@ is missing if not. The second bakes one map into the `bakes` folder, as one
 `.utab` file named by 64 letters and digits worked out from everything it
 was baked from. Baking the same map again finds the first bake instead of
 repeating it; add `--force` to bake it anyway. Each command prints one line
-of JSON saying what happened; a bake's `path` names its file.
+of JSON saying what happened. A bake's line is its **bake report**: its
+`path` names the file, and its `budget.byTexture` names the map's ten
+largest textures, each as its package, group and name in lower case, such
+as `uttech1.floor.bmfloor4`, then a colon and which of its pictures it is.
+`ut-bake --full-budget` lists every texture.
 
 A map can carry a **recipe**: a small text file of our own changes to it,
 such as which surfaces are metal or glow. Put yours in your recipes folder,
@@ -181,7 +188,8 @@ texture's group and name — on Linux
 `~/.local/share/ut-ants/replacements/GenFluid/Water.BlueWater.png`, on
 Windows under `%APPDATA%\UT_Ants\data\replacements\`. Case does not matter.
 Every map using that texture shows your picture the next time it is baked.
-The bake report lists any picture it could not use, and why. A recipe line
+The bake report's `skippedReplacements` lists any picture it could not use,
+and why. A recipe line
 `replacement = false` under a texture's `[material]` keeps the original on
 that map; `ut-bake --no-replacements` keeps every original.
 
@@ -223,18 +231,29 @@ the way the left stick points. Walking, the right trigger fires and the left
 one alt-fires, the shoulder buttons jump and duck, the pad's left and right
 step through the weapons, and its up stands a target dummy.
 
-P, or the controller's Share, Create or View button, writes down exactly where
-the camera is. From the launcher, that line lands in the map's notes, so a
-problem you screenshot can be found again.
+P, or the controller's Share, Create or View button, prints exactly where the
+camera is, as a line `ut-shot` reads (below). From the launcher, that line
+also lands in the map's notes — the notes box beside the map in the list,
+kept in `~/.local/state/ut-ants/map-notes/` on Linux and
+`%LOCALAPPDATA%\UT_Ants\logs\map-notes\` on Windows, one text file per map —
+so a problem you screenshot can be found again. Opening a bundle yourself,
+`--notes <file>` adds the line to that file.
 
 **F12, or the controller's left face button (Square, or X), saves a whole
-capture folder** — one per press, next to those notes. It holds a picture of
+capture folder** — one per press, named after the map and the time, in
+`~/.local/state/ut-ants/map-captures/` on Linux and
+`%LOCALAPPDATA%\UT_Ants\logs\map-captures\` on Windows. It holds a picture of
 exactly what was on screen, the same view drawn without the brightness and
-contrast pass so it can be measured, the camera on its own in the form the
-screenshot tool reads, and a text file naming the map, the exact bundle, the
-build and the settings it was drawn with. If something looks wrong, one press
-records everything needed to find it again. The screen flashes once as the
-second picture is taken.
+contrast pass so it can be measured, the camera on its own, and a text file
+naming the map, the exact bundle, the build and the settings it was drawn
+with. The screen flashes once as the second picture is taken.
+
+`ut-shot`, built into `build/tools/ut-shot/`, is the screenshot tool: it draws
+a bundle again from a camera line, or from a capture folder with
+`--from-capture`. If something looks wrong, one F12 press records everything
+needed to find it again: report it at
+<https://github.com/milnet01/UT_Ants/issues>, with the capture folder zipped
+and attached.
 
 Given only the Unreal Tournament folder, `ut-ants` opens a map launcher
 instead. It lists the install's playable maps, bakes the one you pick and
