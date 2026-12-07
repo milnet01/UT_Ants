@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=665 -->
+<!-- ants-roadmap-id-high-water: UTA=666 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28012,6 +28012,23 @@ to.
   **Layman:** A map check that points out doors which only open after enough monsters die or an alarm fires, so stuck doors are found without playing the map.
   Kind: feature.
   Source: user-request-2026-12-07.
+
+- 📋 [UTA-0666] **ut-dump --embedded rows carry each actor's physics, collision flags, base, draw type and mesh bottom, for Map Repair's sunk check.**
+  UT_MonsterHunt, 2026-12-07 (cross-session): to drop its class list
+  for Map Repair's "sunk" check (GAME-0371) and also find actors stored
+  sunk or floating, each --embedded row (UTA-0012 SS 4.7g) gains,
+  through class defaults: physics, bStatic, bPushable, bHidden,
+  bCollideWorld, base (the name of what it stands on, or null),
+  drawType, and meshBottom: the lowest stored mesh vertex z with the
+  LodMesh's Origin, Scale and RotOrigin applied, times DrawScale, plus
+  PrePivot.z. meshBottom is null with a reason where the mesh does not
+  resolve (no --install or --system, or a missing package). They read
+  null as no reading. Raw BoundingBox.Min.z is not wanted. The SS 4.10
+  consumer row gains the new fields.
+  **Layman:** Lets UT_MonsterHunt find boxes and other props stored sunk into the floor or floating, by reading the map file.
+  Kind: feature.
+  Source: ut-monsterhunt-request-2026-12-07.
+  Lanes: ut-dump, upkg.
 
 ## 0.5.0 — Map editor
 
