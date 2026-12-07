@@ -26,7 +26,8 @@ a retest, and either the hold lifts or the row moves up.
 | What breaks | It is a **preview** image. `actions/runner-images` states that a workflow running on a beta image is outside the GitHub Actions SLA. This image runs the push gate on both Linux compilers, so an unsupported runner is a gate that can stop answering with no recourse. |
 | What would release it | `ubuntu-26.04` reaching GA, **and** carrying the `g++-14`, `clang-19` and `libclang-rt-19-dev` packages the matrix installs by name. Both need checking — a GA image that has dropped the floor compilers does not release this hold. |
 | Decided | 2026-09-12 |
-| Last retested | 2026-09-12 |
+| Last retested | 2026-12-07 |
+| Retest result | Both conditions are met. `ubuntu-latest` moved to `ubuntu-26.04` in November 2026 (`actions/runner-images` README). Ubuntu 26.04's archive carries `g++-14` 14.3.0, `clang-19` and `libclang-rt-19-dev` 19.1.7 (Launchpad). The hold lifts when both Linux legs in `ci.yml` move to `ubuntu-26.04` and GitHub's matrix passes on them. |
 
 ### `windows-2022` CI runner image
 
@@ -54,10 +55,11 @@ a retest, and either the hold lifts or the row moves up.
 
 ## Checked and not held
 
-Recorded so a later sweep does not re-derive them. All checked
-2026-09-07 by UTA-0071 and unchanged at 2026-09-12.
+Recorded so a later sweep does not re-derive them. Each line gives the
+date it was last checked.
 
 - **Catch2** — pinned v3.16.1, the latest release (checked 2026-12-03).
-- **`actions/checkout`** — pinned to the commit for v7.0.1, the latest,
-  and the SHA pin is the form `security.md` wants.
-- **`cmake_minimum_required` 3.28** — a floor, not a hold.
+- **`actions/checkout`** — pinned to the commit for v7.0.1, the latest
+  (checked 2026-12-07), and the SHA pin is the form `security.md` wants.
+- **`cmake_minimum_required` 3.28** — a floor, not a hold (checked
+  2026-09-07).
