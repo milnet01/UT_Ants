@@ -13,9 +13,9 @@ namespace {
 
 /// Reports a job failure that was contained.
 ///
-/// No local try/catch: UTA_LOG contains its own throw now, so every noexcept
-/// caller is covered rather than each one rediscovering the hazard. This
-/// wrapper is kept for the shared message.
+/// No local try/catch: UTA_LOG catches any exception its own formatting or
+/// writing throws, so this noexcept function cannot terminate through it.
+/// The wrapper keeps the message in one place.
 void logContainedFailure(std::string_view detail) noexcept {
     UTA_LOG(logCore, LogLevel::Error, "a job threw and was contained: {}", detail);
 }

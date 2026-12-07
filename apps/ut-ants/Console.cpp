@@ -2,6 +2,7 @@
 // player commands. docs/specs/UTA-0067-developer-console.md.
 
 #include "Console.h"
+#include "core/Ascii.h"
 #include "core/Log.h"
 #include <algorithm>
 #include <charconv>
@@ -16,13 +17,6 @@
 namespace uta::client {
 
 namespace {
-
-[[nodiscard]] std::string lowered(std::string_view text) {
-    std::string out(text);
-    for (char& c : out)
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    return out;
-}
 
 /// The line's words, split on spaces and tabs.
 [[nodiscard]] std::vector<std::string_view> wordsOf(std::string_view line) {
@@ -43,7 +37,7 @@ namespace {
 /// "on" or "off"; nothing otherwise.
 [[nodiscard]] std::optional<bool> switchOf(CommandArgs args) {
     if (args.size() != 1) return std::nullopt;
-    const std::string word = lowered(args[0]);
+    const std::string word = asciiFolded(args[0]);
     if (word == "on") return true;
     if (word == "off") return false;
     return std::nullopt;
@@ -52,7 +46,7 @@ namespace {
 } // namespace
 
 std::optional<uinput::Action> Holds::actionNamed(std::string_view name) {
-    const std::string word = lowered(name);
+    const std::string word = asciiFolded(name);
     for (const auto& [held, action] : HELD_ACTIONS)
         if (word == held) return action;
     return std::nullopt;
@@ -143,7 +137,7 @@ const Command* Registry::find(std::string_view name) const noexcept {
 std::vector<Reply> Registry::run(std::string_view line, ConsoleTarget& target) const {
     const std::vector<std::string_view> words = wordsOf(line);
     if (words.empty() || words.front().front() == '#') return {};
-    const std::string name = lowered(words.front());
+    const std::string name = asciiFolded(words.front());
     if (line.size() > MAX_COMMAND_LINE) return {{.ok = false, .name = name, .text = "the line is too long"}};
     const Command* const command = find(name);
     if (command == nullptr) return {{.ok = false, .name = name, .text = "no such command"}};

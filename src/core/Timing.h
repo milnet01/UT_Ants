@@ -48,7 +48,7 @@ private:
 
     struct Node {
         Phase phase;
-        std::size_t parent = 0; ///< an index into nodes_, or ROOT, or ADOPTED
+        std::size_t parent; ///< an index into nodes_, or Timing.cpp's ROOT or ADOPTED
         double started = 0;
         bool closed = false;
     };

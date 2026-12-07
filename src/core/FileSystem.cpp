@@ -1,5 +1,7 @@
 #include "core/FileSystem.h"
 
+#include "core/Ascii.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -121,17 +123,6 @@ bool detail::syncErrorRefuses(int error) noexcept {
 
 namespace {
 
-/// Map errno to a code chosen for the failure. One code standing for every
-/// cause does not satisfy INV-1. Lives in Error.h because fileSink reports an
-/// fopen failure through the same rule, and two copies would disagree.
-using uta::errorCodeFromErrno;
-
-/// ASCII only, and deliberately not std::toupper: that one is locale
-/// dependent, and a name's safety must not depend on the machine's locale.
-[[nodiscard]] constexpr char upperAscii(char c) noexcept {
-    return (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
-}
-
 /// A Win32 reserved device name resolves to a device in ANY directory, and
 /// does so with an extension too -- so COM1.txt is the same device. The test
 /// is on the component's text up to its first '.', case-insensitively.
@@ -146,18 +137,9 @@ using uta::errorCodeFromErrno;
     };
 
     const std::string_view stem = component.substr(0, component.find('.'));
-    for (const std::string_view reserved : kReserved) {
-        if (stem.size() != reserved.size()) continue;
-        bool same = true;
-        for (std::size_t i = 0; i < stem.size(); ++i) {
-            if (upperAscii(stem[i]) != reserved[i]) {
-                same = false;
-                break;
-            }
-        }
-        if (same) return true;
-    }
-    return false;
+    return std::ranges::any_of(kReserved, [stem](std::string_view reserved) {
+        return equalsIgnoringAsciiCase(stem, reserved);
+    });
 }
 
 /// INV-15's lexical pass, over `relative`'s own components and BEFORE any
