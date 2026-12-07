@@ -204,6 +204,20 @@ void lookForLock(const detail::Tick& tick, int index, const FireMode* mode, bool
     body.lockCandidate = found;
 }
 
+/// UTA-0467: the cue of one shot by body `index`'s weapon in hand, of its
+/// mode `which`, however many projectiles or pellets the shot is.
+void cueFire(const detail::Tick& tick, int index, int which) {
+    const Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
+    tick.game.cues.push_back(
+        Cue{Cue::Kind::Fire, index, static_cast<std::uint32_t>(body.weapon), which, body.move.location});
+}
+
+/// SS 4.11: the mode of `weapon` that guides a shell, its primary where that
+/// guides, else its alt.
+const FireMode& guidingOf(const Weapon& weapon) {
+    return weapon.primary.archetype == Archetype::Guide ? weapon.primary : *weapon.fireMode(1);
+}
+
 /// UTA-0468, Enforcer's slave: a doubled weapon's second gun. Set off
 /// `doubleDelay` after the first gun's shot (NormalFire's timer) or its
 /// wind-up's start (AltFiring's), it fires that mode as the first gun
@@ -215,13 +229,11 @@ void fireSecond(detail::Tick& tick, int index, const Weapon& weapon, const uworl
                 bool setOff, int which) {
     Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
     Carried& carried = body.weapons[static_cast<std::size_t>(body.weapon)];
-    const auto modeOf = [&weapon](int mode) -> const FireMode& { return mode == 0 ? weapon.primary : *weapon.alt; };
     const auto shoot = [&](int mode, double overshoot) {
-        const FireMode& fire = modeOf(mode);
+        const FireMode& fire = *weapon.fireMode(mode);
         if (carried.ammo < fire.ammo) return false;
         detail::fire(tick, index, fire, 1, true);
-        tick.game.cues.push_back(Cue{Cue::Kind::Fire, index, static_cast<std::uint32_t>(body.weapon), mode,
-                                     body.move.location});
+        cueFire(tick, index, mode);
         ++body.secondBurst;
         body.secondRefire = fire.refire + overshoot;
         return true;
@@ -236,7 +248,7 @@ void fireSecond(detail::Tick& tick, int index, const Weapon& weapon, const uworl
         body.secondDue -= tick.dt;
         if (body.secondDue <= 0) {
             const int mode = body.secondDueMode;
-            const FireMode& fire = modeOf(mode);
+            const FireMode& fire = *weapon.fireMode(mode);
             const double overshoot = body.secondDue;
             body.secondDue = -1;
             if (fire.windUp > 0) {
@@ -362,10 +374,6 @@ void translocate(Tick& tick, int index, const Weapon& weapon, const uworld::Move
     body.refireLeft -= tick.dt;
     if (body.refireLeft > 0) return;
     body.refireLeft = 0;
-    const auto cue = [&tick, &body, index](int which) {
-        tick.game.cues.push_back(
-            Cue{Cue::Kind::Fire, index, static_cast<std::uint32_t>(body.weapon), which, body.move.location});
-    };
     if (waited && weapon.bothBack && command.fire && command.altFire && body.previous >= 0 &&
         body.weapons[static_cast<std::size_t>(body.previous)].has) {
         // ReturnToPreviousWeapon: down from the next tick, then the weapon before.
@@ -382,17 +390,17 @@ void translocate(Tick& tick, int index, const Weapon& weapon, const uworld::Move
             if (body.throwWait < 0) {
                 throwDisc(tick, index, mode);
                 body.throwWait = mode.rethrow + mode.throwWait;
-                cue(0);
+                cueFire(tick, index, 0);
             }
         } else if (tick.game.shots[static_cast<std::size_t>(disc)].age > mode.recallAfter) {
             tick.shotGone[static_cast<std::size_t>(disc)] = true;
             if (disrupted(tick, disc)) body.health = GIBBED_HEALTH;
             body.throwWait = mode.rethrow;
-            cue(1);
+            cueFire(tick, index, 1);
         }
         body.refireLeft = mode.refire;
     } else if (command.altFire && weapon.alt) {
-        if (discOf(tick, index) >= 0) cue(1);
+        if (discOf(tick, index) >= 0) cueFire(tick, index, 1);
         teleport(tick, index, *weapon.alt);
         body.refireLeft = weapon.alt->refire;
     }
@@ -432,14 +440,62 @@ bool guideTick(Tick& tick, int index, const FireMode& mode, bool pressed) {
     return false;
 }
 
+/// A charging mode's tick (SS 4.4's charge modifier, SS 4.9): `mode` builds
+/// while `held` and fires on release, once full, or, a melee, on touching
+/// something. Returns whether it fired.
+bool chargeTick(Tick& tick, int index, const FireMode& mode, bool held) {
+    Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
+    Carried& carried = body.weapons[static_cast<std::size_t>(body.weapon)];
+    const Charge& charge = *mode.charge;
+    const bool count = charge.scales == ChargeScales::Count;
+    bool full = false;
+    if (charge.step > 0) {
+        // UT_BioRifle and UT_Eightball: a step passes once the hold
+        // since the last one exceeds it, and spends a round.
+        body.stepHeld += tick.dt;
+        const bool room = count ? body.loaded < mode.count : body.charged < charge.time;
+        const bool last = count && charge.stepLast > 0 && body.loaded + 1 >= mode.count;
+        const double step = last ? charge.stepLast : charge.step;
+        if (room && body.stepHeld > step && carried.ammo >= mode.ammo) {
+            carried.ammo -= mode.ammo;
+            // UT_Eightball loads on its animation, which runs on past
+            // the step; UT_BioRifle's Count starts again from nothing.
+            if (count) ++body.loaded, body.stepHeld -= step;
+            else body.charged += body.stepHeld, body.stepHeld = 0;
+            keepLock(tick, index, mode);
+            // The launcher fires once its last rocket is in or its ammo is out.
+            full = count && (body.loaded >= mode.count || carried.ammo < mode.ammo);
+        }
+    } else {
+        body.charged += tick.dt;
+        full = count && body.charged >= charge.time;
+    }
+    // A melee goes off when it touches something; the hammer only once
+    // its charge passes 1 (ImpactHammer.Firing).
+    const bool ready = mode.rule != FireRule::Hammer || chargeScale(charge, body.charged) > 1;
+    const bool touches = mode.archetype == Archetype::Melee && ready && detail::meleeTouches(tick, index, mode);
+    if (!held || full || touches) {
+        // A stepped count charge fires what it loaded: Fire.cpp floors
+        // count x scale, exact for these small whole numbers.
+        const double scale = count && charge.step > 0
+                                 ? static_cast<double>(body.loaded) / mode.count
+                                 : chargeScale(charge, body.charged);
+        keepLock(tick, index, mode);
+        detail::fire(tick, index, mode, scale);
+        cueFire(tick, index, body.charging);
+        body.refireLeft = mode.refire;
+        body.charging = -1;
+        body.charged = 0;
+        body.stepHeld = 0;
+        body.loaded = 0;
+        return true;
+    }
+    return false;
+}
+
 void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
     Body& body = tick.game.bodies[static_cast<std::size_t>(index)];
     const bool pressed = (command.fire && !body.fireHeld) || (command.altFire && !body.altHeld);
-    // UTA-0467: one cue a shot, however many projectiles or pellets it is.
-    const auto cueShot = [&tick, &body, index](int which) {
-        tick.game.cues.push_back(
-            Cue{Cue::Kind::Fire, index, static_cast<std::uint32_t>(body.weapon), which, body.move.location});
-    };
     body.fireHeld = command.fire;
     body.altHeld = command.altFire;
     // Translocator.FireDelay is a time, not a weapon's state: it runs on
@@ -458,13 +514,9 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
         translocate(tick, index, weapon, command);
         return;
     }
-    const auto modeOf = [&weapon](int which) -> const FireMode* {
-        return which == 0 ? &weapon.primary : weapon.alt ? &*weapon.alt : nullptr;
-    };
     if (body.guide != Body::Guide::None) {
-        const FireMode* guiding = weapon.primary.archetype == Archetype::Guide ? &weapon.primary : modeOf(1);
         body.lockLooking = false;
-        if (guideTick(tick, index, *guiding, pressed)) return;
+        if (guideTick(tick, index, guidingOf(weapon), pressed)) return;
     }
 
     // An idle weapon's refire is at rest on 0; one still cooling is above it.
@@ -477,7 +529,7 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
     // press-ammo; the press's own tick counts toward it.
     if (idle && body.winding < 0 && body.charging < 0) {
         const int which = command.fire ? 0 : command.altFire ? 1 : -1;
-        const FireMode* mode = which >= 0 ? modeOf(which) : nullptr;
+        const FireMode* mode = which >= 0 ? weapon.fireMode(which) : nullptr;
         // INV-7: a press it cannot pay for changes nothing.
         if (mode != nullptr && mode->windUp > 0 && carried.ammo >= mode->pressAmmo + mode->ammo) {
             secondSetOff = which;
@@ -494,7 +546,7 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
     // winding up again; the time past that moment counts toward the wind-up.
     if (body.holding >= 0 && !(body.holding == 0 ? command.fire : command.altFire)) body.holding = -1;
     if (body.holding >= 0) {
-        const FireMode& mode = *modeOf(body.holding);
+        const FireMode& mode = *weapon.fireMode(body.holding);
         body.heldFor += tick.dt;
         body.repressLeft -= tick.dt;
         if (mode.repress > 0 && body.repressLeft <= 0) {
@@ -515,11 +567,11 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
     if (body.winding >= 0) {
         // The shot leaves when the wind-up ends, held or not, and the time
         // past its end counts toward the refire.
-        const FireMode& mode = *modeOf(body.winding);
+        const FireMode& mode = *weapon.fireMode(body.winding);
         body.windLeft -= tick.dt;
         if (body.windLeft <= 0) {
             detail::fire(tick, index, mode, 1);
-            cueShot(body.winding);
+            cueFire(tick, index, body.winding);
             ++body.burst;
             body.refireLeft = refireOf(mode, body.winding) + body.windLeft;
             body.winding = -1;
@@ -527,55 +579,11 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
             fired = true;
         }
     } else if (body.charging >= 0) {
-        const FireMode& mode = *modeOf(body.charging);
-        const Charge& charge = *mode.charge;
-        const bool count = charge.scales == ChargeScales::Count;
         const bool held = body.charging == 0 ? command.fire : command.altFire;
-        bool full = false;
-        if (charge.step > 0) {
-            // UT_BioRifle and UT_Eightball: a step passes once the hold
-            // since the last one exceeds it, and spends a round.
-            body.stepHeld += tick.dt;
-            const bool room = count ? body.loaded < mode.count : body.charged < charge.time;
-            const bool last = count && charge.stepLast > 0 && body.loaded + 1 >= mode.count;
-            const double step = last ? charge.stepLast : charge.step;
-            if (room && body.stepHeld > step && carried.ammo >= mode.ammo) {
-                carried.ammo -= mode.ammo;
-                // UT_Eightball loads on its animation, which runs on past
-                // the step; UT_BioRifle's Count starts again from nothing.
-                if (count) ++body.loaded, body.stepHeld -= step;
-                else body.charged += body.stepHeld, body.stepHeld = 0;
-                keepLock(tick, index, mode);
-                // The launcher fires once its last rocket is in or its ammo is out.
-                full = count && (body.loaded >= mode.count || carried.ammo < mode.ammo);
-            }
-        } else {
-            body.charged += tick.dt;
-            full = count && body.charged >= charge.time;
-        }
-        // A melee goes off when it touches something; the hammer only once
-        // its charge passes 1 (ImpactHammer.Firing).
-        const bool ready = mode.rule != FireRule::Hammer || chargeScale(charge, body.charged) > 1;
-        const bool touches = mode.archetype == Archetype::Melee && ready && detail::meleeTouches(tick, index, mode);
-        if (!held || full || touches) {
-            // A stepped count charge fires what it loaded: Fire.cpp floors
-            // count x scale, exact for these small whole numbers.
-            const double scale = count && charge.step > 0
-                                     ? static_cast<double>(body.loaded) / mode.count
-                                     : chargeScale(charge, body.charged);
-            keepLock(tick, index, mode);
-            detail::fire(tick, index, mode, scale);
-            cueShot(body.charging);
-            body.refireLeft = mode.refire;
-            body.charging = -1;
-            body.charged = 0;
-            body.stepHeld = 0;
-            body.loaded = 0;
-            fired = true;
-        }
+        fired = chargeTick(tick, index, *weapon.fireMode(body.charging), held);
     } else if (body.refireLeft <= 0) {
         const int which = command.fire ? 0 : command.altFire ? 1 : -1;
-        const FireMode* mode = which >= 0 ? modeOf(which) : nullptr;
+        const FireMode* mode = which >= 0 ? weapon.fireMode(which) : nullptr;
         if (mode == nullptr) {
         } else if (mode->archetype == Archetype::Beam) {
             fired = true;
@@ -595,7 +603,7 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
         } else {
             keepLock(tick, index, *mode);
             detail::fire(tick, index, *mode, 1);
-            cueShot(which);
+            cueFire(tick, index, which);
             ++body.burst;
             body.refireLeft += refireOf(*mode, which) + (idle ? mode->refireLead : 0);
             fired = true;
@@ -772,6 +780,125 @@ void steerShot(Tick& tick, Shot& shot, const Projectile& kind) {
     shot.roll = static_cast<std::int32_t>(roll * smooth + from * (1 - smooth));
 }
 
+/// Shot `index`'s move `delta` from `from` meets body `struck` first, at
+/// `first` of the move; the level stops the move at `levelAt` of it, which
+/// may pass 1. `onto`: the body moved onto the shot, whose last move ran from
+/// `old` to `from`. A disc stops over the body; any other shot strikes it.
+void strikeBody(Tick& tick, std::size_t index, int struck, const Vec3& from, const Vec3& delta, double first,
+                double levelAt, const Vec3& old, bool onto) {
+    Shot& shot = tick.game.shots[index];
+    const Projectile& kind = tick.set.projectiles[shot.kind];
+    const Body& body = tick.game.bodies[static_cast<std::size_t>(struck)];
+    if (kind.strike == Strike::Settle) {
+        // TranslocatorTarget.Touch: it stops over the body's axis, at its
+        // own height, and falls on through it.
+        const Vec3& axis = body.move.location;
+        const Vec3 end = from + delta * std::min(levelAt, 1.0);
+        shot.location = Vec3{axis.x, axis.y, end.z};
+        shot.velocity = {};
+        return;
+    }
+    // The script's Location is where the move ends, the level allowing;
+    // its HitLocation is where the shot met the body.
+    // The body's AdjustHitLocation moves it on into it, along the shot.
+    const double moved = std::min(levelAt, 1.0);
+    const double moving = uworld::length(shot.velocity);
+    const Vec3 inset = moving > 0 ? shot.velocity * (body.hitInset * body.size.radius / moving) : Vec3{};
+    Vec3 end = from + delta * moved;
+    // Projectile.Touch's trace, OldLocation to Location, meets the
+    // body a little early (UPrimitive::LineCheck).
+    Vec3 met = from + delta * first + inset - (end - shot.previous) * HIT_EARLY;
+    if (onto) {
+        // The body moved onto the shot. Projectile.Touch traces the
+        // shot's last move, OldLocation to Location, for where it met
+        // the body where the body now stands; a move that starts
+        // inside it finds nothing, and the hit is on its side, towards
+        // the shot, not moved in. The shot does not move on.
+        const double back = entersCylinder(old, from, body.move.location, body.size.radius + kind.radius,
+                                           body.size.halfHeight + detail::halfHeightOf(kind));
+        const Vec3 off = from - body.move.location;
+        const double away = uworld::length(off);
+        if (back > 0 && back <= 1) met = old + (from - old) * (back - HIT_EARLY) + inset;
+        else met = away > 0 ? body.move.location + off * (body.size.radius / away) : from;
+        end = from;
+    } else if (kind.radius > 0) {
+        // Projectile.Touch traces a line, not the shot's cylinder,
+        // OldLocation to Location, against the body's own cylinder;
+        // a line that misses it hits its side facing the shot
+        // (UTA-0465: a Redeemer shell's blast on the body it struck).
+        const double line = entersCylinder(from, end, body.move.location, body.size.radius,
+                                           body.size.halfHeight);
+        const Vec3 off = end - body.move.location;
+        const double away = uworld::length(off);
+        if (line <= 1) met = from + (end - from) * (line - HIT_EARLY) + inset;
+        else if (away > 0) met = body.move.location + off * (body.size.radius / away);
+    }
+    shot.location = kind.splashFromMoved ? end : met;
+    // flakslug.ProcessTouch: off the body from where the shot met it, the
+    // pieces starting from where its move ended.
+    explode(tick, index, struck, met - body.move.location, end);
+}
+
+/// Shot `index`'s move `delta` from `from`, `reach` long, meets the level
+/// `level` at `first` of the move. Returns whether the shot bounced and moves
+/// on over the `time` and `more` this sets; false where it stopped or burst.
+bool strikeSurface(Tick& tick, std::size_t index, const uworld::BodyHit& level, const Vec3& from, const Vec3& delta,
+                   double reach, double first, double& time, double& more) {
+    Shot& shot = tick.game.shots[index];
+    const Projectile& kind = tick.set.projectiles[shot.kind];
+    // The level: a shot starting in solid strikes where it is (SS 6).
+    // It stops short of the surface, and the time it would have taken
+    // to close that gap is left to it.
+    if (kind.strike == Strike::Settle)
+        first = std::max(0.0, first - DISC_BACK_SHARE - (reach > 0 ? DISC_BACK_OFF / reach : 0));
+    else if (reach > 0) first = std::max(0.0, first - BACK_OFF / reach);
+    shot.location = from + delta * first;
+    const Vec3 normal = level.normal;
+    if (kind.strike == Strike::Settle) {
+        // TranslocatorTarget.HitWall: it bounces until it has struck a
+        // floor; the strike after that stops it on a floor, and off a
+        // wall it slides on, bouncing no more.
+        const Vec3 into = normal * uworld::dot(shot.velocity, normal);
+        if (level.startsInside || (shot.floored && normal.z > FLOOR_NORMAL)) {
+            shot.stuck = true;
+            shot.velocity = {};
+            return false;
+        }
+        if (shot.floored) {
+            shot.velocity = shot.velocity - into;
+        } else {
+            shot.velocity = (shot.velocity - into) * kind.bounceKeep - into * kind.bounceOff;
+            shot.floored = normal.z > FLOOR_NORMAL;
+        }
+        time = (time + more) * (1 - first);
+        more = 0;
+        ++shot.bounces;
+        return true;
+    }
+    if (kind.strike == Strike::Stick && !level.startsInside) {
+        shot.stuck = true;
+        shot.velocity = {};
+        shot.age = 0;
+        return false;
+    }
+    if (kind.strike != Strike::Bounce || shot.bounces >= kind.bounces || level.startsInside) {
+        explode(tick, index, -1, normal, shot.location);
+        return false;
+    }
+    // UTChunk.HitWall and UT_Grenade.HitWall: its speed along the surface
+    // and its speed off it are each kept in part, the second by a draw.
+    const Vec3 into = normal * uworld::dot(shot.velocity, normal);
+    const double off = kind.bounceOff + detail::rangeDraw(tick.game, kind.bounceOffRandom);
+    shot.velocity = (shot.velocity - into) * kind.bounceKeep - into * off;
+    // The move goes on over the time left. A kind that starts to fall at
+    // its first bounce falls for the time left and moves for a whole tick
+    // more: recorded, the original's change of physics inside HitWall.
+    time = (time + more) * (1 - first);
+    more = shot.bounces == 0 && kind.bounceGravity ? tick.dt : 0;
+    ++shot.bounces;
+    return true;
+}
+
 void fly(Tick& tick, std::size_t index) {
     Shot& shot = tick.game.shots[index];
     const Projectile& kind = tick.set.projectiles[shot.kind];
@@ -889,56 +1016,9 @@ void fly(Tick& tick, std::size_t index) {
                     struck = static_cast<int>(i);
                 }
             }
-            if (struck >= 0 && kind.strike == Strike::Settle) {
-                // TranslocatorTarget.Touch: it stops over the body's axis, at its
-                // own height, and falls on through it.
-                const Vec3& axis = bodies[static_cast<std::size_t>(struck)].move.location;
-                const Vec3 end = from + delta * std::min(met, 1.0);
-                shot.location = Vec3{axis.x, axis.y, end.z};
-                shot.velocity = {};
-                return;
-            }
             if (struck >= 0) {
-                // The script's Location is where the move ends, the level allowing;
-                // its HitLocation is where the shot met the body.
-                // The body's AdjustHitLocation moves it on into it, along the shot.
-                const double moved = std::min(met, 1.0);
-                const Body& body = bodies[static_cast<std::size_t>(struck)];
-                const double moving = uworld::length(shot.velocity);
-                const Vec3 inset = moving > 0 ? shot.velocity * (body.hitInset * body.size.radius / moving) : Vec3{};
-                Vec3 end = from + delta * moved;
-                // Projectile.Touch's trace, OldLocation to Location, meets the
-                // body a little early (UPrimitive::LineCheck).
-                Vec3 met = from + delta * first + inset - (end - shot.previous) * HIT_EARLY;
-                if (opening && move == 0 && first == 0 && !launched) {
-                    // The body moved onto the shot. Projectile.Touch traces the
-                    // shot's last move, OldLocation to Location, for where it met
-                    // the body where the body now stands; a move that starts
-                    // inside it finds nothing, and the hit is on its side, towards
-                    // the shot, not moved in. The shot does not move on.
-                    const double back = entersCylinder(old, from, body.move.location, body.size.radius + kind.radius,
-                                                       body.size.halfHeight + detail::halfHeightOf(kind));
-                    const Vec3 off = from - body.move.location;
-                    const double away = uworld::length(off);
-                    if (back > 0 && back <= 1) met = old + (from - old) * (back - HIT_EARLY) + inset;
-                    else met = away > 0 ? body.move.location + off * (body.size.radius / away) : from;
-                    end = from;
-                } else if (kind.radius > 0) {
-                    // Projectile.Touch traces a line, not the shot's cylinder,
-                    // OldLocation to Location, against the body's own cylinder;
-                    // a line that misses it hits its side facing the shot
-                    // (UTA-0465: a Redeemer shell's blast on the body it struck).
-                    const double line = entersCylinder(from, end, body.move.location, body.size.radius,
-                                                       body.size.halfHeight);
-                    const Vec3 off = end - body.move.location;
-                    const double away = uworld::length(off);
-                    if (line <= 1) met = from + (end - from) * (line - HIT_EARLY) + inset;
-                    else if (away > 0) met = body.move.location + off * (body.size.radius / away);
-                }
-                shot.location = kind.splashFromMoved ? end : met;
-                // flakslug.ProcessTouch: off the body from where the shot met it, the
-                // pieces starting from where its move ended.
-                explode(tick, index, struck, met - body.move.location, end);
+                strikeBody(tick, index, struck, from, delta, first, met, old,
+                           opening && move == 0 && first == 0 && !launched);
                 return;
             }
             if (!surface) {
@@ -948,56 +1028,7 @@ void fly(Tick& tick, std::size_t index) {
                 shot.velocity.z += tick.rules.gravityZ * kind.gravityAfter * time;
                 break;
             }
-            // The level: a shot starting in solid strikes where it is (SS 6).
-            // It stops short of the surface, and the time it would have taken
-            // to close that gap is left to it.
-            if (kind.strike == Strike::Settle)
-                first = std::max(0.0, first - DISC_BACK_SHARE - (reach > 0 ? DISC_BACK_OFF / reach : 0));
-            else if (reach > 0) first = std::max(0.0, first - BACK_OFF / reach);
-            shot.location = from + delta * first;
-            const Vec3 normal = level.normal;
-            if (kind.strike == Strike::Settle) {
-                // TranslocatorTarget.HitWall: it bounces until it has struck a
-                // floor; the strike after that stops it on a floor, and off a
-                // wall it slides on, bouncing no more.
-                const Vec3 into = normal * uworld::dot(shot.velocity, normal);
-                if (level.startsInside || (shot.floored && normal.z > FLOOR_NORMAL)) {
-                    shot.stuck = true;
-                    shot.velocity = {};
-                    return;
-                }
-                if (shot.floored) {
-                    shot.velocity = shot.velocity - into;
-                } else {
-                    shot.velocity = (shot.velocity - into) * kind.bounceKeep - into * kind.bounceOff;
-                    shot.floored = normal.z > FLOOR_NORMAL;
-                }
-                time = (time + more) * (1 - first);
-                more = 0;
-                ++shot.bounces;
-                continue;
-            }
-            if (kind.strike == Strike::Stick && !level.startsInside) {
-                shot.stuck = true;
-                shot.velocity = {};
-                shot.age = 0;
-                return;
-            }
-            if (kind.strike != Strike::Bounce || shot.bounces >= kind.bounces || level.startsInside) {
-                explode(tick, index, -1, normal, shot.location);
-                return;
-            }
-            // UTChunk.HitWall and UT_Grenade.HitWall: its speed along the surface
-            // and its speed off it are each kept in part, the second by a draw.
-            const Vec3 into = normal * uworld::dot(shot.velocity, normal);
-            const double off = kind.bounceOff + detail::rangeDraw(tick.game, kind.bounceOffRandom);
-            shot.velocity = (shot.velocity - into) * kind.bounceKeep - into * off;
-            // The move goes on over the time left. A kind that starts to fall at
-            // its first bounce falls for the time left and moves for a whole tick
-            // more: recorded, the original's change of physics inside HitWall.
-            time = (time + more) * (1 - first);
-            more = shot.bounces == 0 && kind.bounceGravity ? tick.dt : 0;
-            ++shot.bounces;
+            if (!strikeSurface(tick, index, level, from, delta, reach, first, time, more)) return;
         }
     }
 }
@@ -1198,9 +1229,8 @@ void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::Mo
         Body& body = game.bodies[i];
         if (body.guide != Body::Guide::Steering || guidedOf(tick, static_cast<int>(i)) >= 0) continue;
         const Weapon& weapon = set.weapons[static_cast<std::size_t>(body.weapon)];
-        const FireMode& mode = weapon.primary.archetype == Archetype::Guide ? weapon.primary : *weapon.alt;
         body.guide = Body::Guide::Recovering;
-        body.guideClock = mode.recover;
+        body.guideClock = guidingOf(weapon).recover;
     }
     land(tick);
 
@@ -1235,8 +1265,8 @@ std::string_view soundOf(const WeaponSet& set, const Cue& cue) {
         if (cue.index >= set.weapons.size()) return {};
         const Weapon& weapon = set.weapons[cue.index];
         if (cue.kind == Cue::Kind::Select) return weapon.selectSound;
-        if (cue.mode == 0) return weapon.primary.sound;
-        return cue.mode == 1 && weapon.alt ? std::string_view{weapon.alt->sound} : std::string_view{};
+        const FireMode* mode = weapon.fireMode(cue.mode);
+        return mode != nullptr ? std::string_view{mode->sound} : std::string_view{};
     }
     case Cue::Kind::Explode: return cue.index < set.projectiles.size() ? set.projectiles[cue.index].sound : std::string_view{};
     case Cue::Kind::Combo: return cue.index < set.combos.size() ? set.combos[cue.index].sound : std::string_view{};
@@ -1254,7 +1284,7 @@ int loopingMode(const WeaponSet& set, const Body& body) {
     const int beaming = body.beamFor > 0 ? held : -1;
     const std::uint32_t ammo = body.weapons[static_cast<std::size_t>(body.weapon)].ammo;
     for (int which = 0; which < 2; ++which) {
-        const FireMode* mode = which == 0 ? &weapon.primary : weapon.alt ? &*weapon.alt : nullptr;
+        const FireMode* mode = weapon.fireMode(which);
         if (mode == nullptr || mode->loopSound.empty()) continue;
         // A mode fired shot after shot sounds from its first shot of the
         // hold until the trigger is up or it can no longer pay for one.

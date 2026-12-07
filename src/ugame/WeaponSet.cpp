@@ -192,6 +192,14 @@ constexpr std::string_view RULE_NAMES[] = {"none", "rocket-fan", "grenade-cluste
 constexpr Archetype RULE_ARCHETYPES[] = {Archetype::InstantHit, Archetype::Projectile, Archetype::Projectile,
                                          Archetype::Melee, Archetype::Projectile};
 
+// Each table is indexed by its enum: one name for each value, the last the
+// enum's last. The count is all a compiler can check; the order is by eye.
+static_assert(std::size(ARCHETYPE_NAMES) == static_cast<std::size_t>(Archetype::Guide) + 1);
+static_assert(std::size(STRIKE_NAMES) == static_cast<std::size_t>(Strike::Settle) + 1);
+static_assert(std::size(SCALES_NAMES) == static_cast<std::size_t>(ChargeScales::Count) + 1);
+static_assert(std::size(RULE_NAMES) == static_cast<std::size_t>(FireRule::FlakSpread) + 1);
+static_assert(std::size(RULE_ARCHETYPES) == std::size(RULE_NAMES));
+
 /// The index of `value` in `names`, or a refusal listing them.
 template <std::size_t N>
 Result<std::size_t> choiceOf(const std::string_view (&names)[N], const Entry& entry) {
@@ -368,6 +376,7 @@ Result<void> readFire(FireMode& mode, Keys& keys) {
         UTA_TRY(const std::optional<double> recover, keys.decimal("recover", true, 0, TIME_MAX));
         mode.recover = *recover;
     } else {
+        // The archetypes left, instant-hit, beam and melee, each have these three.
         UTA_TRY(const std::optional<double> damage, keys.decimal("damage", true, 0, AMOUNT_MAX));
         mode.damage = *damage;
         const double pull = mode.archetype == Archetype::Melee ? -AMOUNT_MAX : 0;
@@ -745,7 +754,7 @@ Result<WeaponSet> parse(std::string_view text) {
     if (!setLine) return refuse(1, "the weapon set has no [set] section");
     // A second gun copies a shot or a wind-up; a charge or a beam it cannot.
     for (const Weapon& weapon : set.weapons)
-        for (const FireMode* mode : {&weapon.primary, weapon.alt ? &*weapon.alt : nullptr})
+        for (const FireMode* mode : {weapon.fireMode(0), weapon.fireMode(1)})
             if (weapon.doubleDelay > 0 && mode != nullptr && (mode->charge || mode->archetype == Archetype::Beam))
                 return refuse(*weaponLines.find(weapon.name),
                               std::format("[weapon {}] doubles, but a fire of it charges or is a beam", weapon.name));
@@ -770,7 +779,7 @@ Result<WeaponSet> parse(std::string_view text) {
     // SS 4.10: a throw's disc settles, and a teleport goes to a throw's disc.
     for (const Weapon& weapon : set.weapons) {
         const std::size_t line = *weaponLines.find(weapon.name);
-        for (const FireMode* mode : {&weapon.primary, weapon.alt ? &*weapon.alt : nullptr}) {
+        for (const FireMode* mode : {weapon.fireMode(0), weapon.fireMode(1)}) {
             if (mode == nullptr) continue;
             if (mode->archetype == Archetype::Throw && set.projectile(mode->projectile)->strike != Strike::Settle)
                 return refuse(line, std::format("[weapon {}] throws [projectile {}], which does not settle",
@@ -847,6 +856,7 @@ std::string fireText(std::string_view weapon, std::string_view which, const Fire
                                decimal(mode.lockRange));
         return out;
     }
+    // The archetypes left, instant-hit, beam and melee, each have these three.
     out += std::format("damage = {}\nmomentum = {}\nrange = {}\n", decimal(mode.damage), decimal(mode.momentum),
                        decimal(mode.range));
     if (mode.archetype == Archetype::InstantHit) {

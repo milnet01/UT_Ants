@@ -15,10 +15,6 @@ std::array<float, 3> placeOf(const ugame::Vec3& at) {
     return {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
 }
 
-const ugame::FireMode& modeOf(const ugame::Weapon& weapon, int which) {
-    return which == 0 ? weapon.primary : *weapon.alt;
-}
-
 } // namespace
 
 WeaponSounds::WeaponSounds(const ugame::WeaponSet& set, const uaudio::SoundBank& bank) : set_(set), bank_(bank) {
@@ -56,14 +52,14 @@ void WeaponSounds::update(const uaudio::Listener& listener, std::span<const ugam
             // The barrel spins down in the hand that held it: not for a
             // weapon being put away, and not for the dead.
             if (body.alive() && body.pending < 0 && body.weapon == loop.weapon)
-                playAt(modeOf(set_.weapons[static_cast<std::size_t>(loop.weapon)], loop.mode).endSound,
+                playAt(set_.weapons[static_cast<std::size_t>(loop.weapon)].fireMode(loop.mode)->endSound,
                        body.move.location, listener, mixer);
             loop = {};
         }
         if (now < 0) continue;
         loop.weapon = body.weapon;
         loop.mode = now;
-        const ugame::FireMode& mode = modeOf(set_.weapons[static_cast<std::size_t>(body.weapon)], now);
+        const ugame::FireMode& mode = *set_.weapons[static_cast<std::size_t>(body.weapon)].fireMode(now);
         const uaudio::Clip* const clip = bank_.find(mode.loopSound);
         if (clip == nullptr) continue;
         const uaudio::Placed placed = uaudio::place(listener, placeOf(body.move.location), WEAPON_SOUND_RADIUS);

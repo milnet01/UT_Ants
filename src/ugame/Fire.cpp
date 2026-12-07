@@ -57,6 +57,16 @@ constexpr double HAMMER_TOUCH = 25;
 constexpr double HIT_EARLY = 0.001;
 /// Seconds since its last touch, for a beam that has touched no body yet.
 constexpr double BEAM_NEVER_HIT = 1e9;
+
+/// UT99's GetAxes of a rotation with no roll: forward, right and up.
+struct Axes {
+    Vec3 forward, right, up;
+};
+Axes axesOf(std::int32_t yaw, std::int32_t pitch) {
+    const double sy = core::sineOf(yaw), cy = core::cosineOf(yaw);
+    const double sp = core::sineOf(pitch), cp = core::cosineOf(pitch);
+    return {.forward = {cp * cy, cp * sy, sp}, .right = {-sy, cy, 0}, .up = {-sp * cy, -sp * sy, cp}};
+}
 } // namespace
 
 std::uint64_t draw(Game& game) {
@@ -88,12 +98,7 @@ double rangeDraw(Game& game, double range) {
 Vec3 eyeOf(const Body& body) { return body.move.location + Vec3{0, 0, body.eyeHeight}; }
 
 Vec3 startOf(const Body& body, const FireMode& mode, bool second) {
-    // UT99's GetAxes of the view rotation: forward, right and up.
-    const double sy = core::sineOf(body.yaw), cy = core::cosineOf(body.yaw);
-    const double sp = core::sineOf(body.pitch), cp = core::cosineOf(body.pitch);
-    const Vec3 forward{cp * cy, cp * sy, sp};
-    const Vec3 right{-sy, cy, 0};
-    const Vec3 up{-sp * cy, -sp * sy, cp};
+    const auto [forward, right, up] = axesOf(body.yaw, body.pitch);
     // PulseGun.ProjectileFire: each shot of a hold starts a turn further
     // round a circle about the offset, the first straight above it.
     const auto turned = static_cast<std::int32_t>(mode.spiralTurn * body.burst);
@@ -289,11 +294,7 @@ void launchAll(Tick& tick, int index, const FireMode& mode, std::uint32_t kind, 
     }
     // UT_Eightball: one alone leaves from the start along the aim; several
     // leave around a circle, shifted 7.5 right and 7 down.
-    const double sy = core::sineOf(body.yaw), cy = core::cosineOf(body.yaw);
-    const double sp = core::sineOf(body.pitch), cp = core::cosineOf(body.pitch);
-    const Vec3 forward{cp * cy, cp * sy, sp};
-    const Vec3 right{-sy, cy, 0};
-    const Vec3 up{-sp * cy, -sp * sy, cp};
+    const auto [forward, right, up] = axesOf(body.yaw, body.pitch);
     if (mode.rule == FireRule::FlakSpread) {
         for (std::uint32_t i = 0; i < count; ++i) {
             const auto& place = FLAK_PLACES[i % FLAK_PLACES.size()];
@@ -373,7 +374,7 @@ Vec3 meleeEnd(const Body& body, const FireMode& mode, const Vec3& start) {
 /// the side it already heads, harder the nearer it is; its speed is kept.
 void deflect(Tick& tick, const Body& body, const FireMode& mode) {
     const Vec3 aim = aimOf(body.yaw, body.pitch);
-    const Vec3 right{-core::sineOf(body.yaw), core::cosineOf(body.yaw), 0};
+    const Vec3 right = axesOf(body.yaw, body.pitch).right;
     for (std::size_t i = 0; i < tick.game.shots.size(); ++i) {
         Shot& shot = tick.game.shots[i];
         if (shot.stuck || tick.shotGone[i]) continue; // a stuck glob has left PHYS_Projectile and PHYS_Falling
@@ -482,8 +483,8 @@ void fire(Tick& tick, int index, const FireMode& mode, double scale, bool second
             const bool inReach = mode.reach == 0 || uworld::length(stop - body.move.location) <= mode.reach;
             // ChainSaw: its cut pulls along the aim (a momentum below 0), its
             // slash pushes along the firer's right-hand axis.
-            const double sy = core::sineOf(body.yaw), cy = core::cosineOf(body.yaw);
-            const Vec3 push = aim * mode.momentum + Vec3{-sy, cy, 0} * mode.momentumSide;
+            const Vec3 right = axesOf(body.yaw, body.pitch).right;
+            const Vec3 push = aim * mode.momentum + right * mode.momentumSide;
             if (inReach) tick.owed.push_back(Owed{hit.body, mode.damage * effect, push * effect, index});
         } else if (hit.surface && (mode.selfMomentum > 0 || mode.selfDamage > 0)) {
             // The hammer against a wall or floor hurts its firer by distance

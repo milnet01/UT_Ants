@@ -25,10 +25,12 @@ inline constexpr std::uint32_t WEAPON_SET_VERSION = 2;
 
 /// SS 4.4: the behaviours that genuinely differ. Throw and Teleport are the
 /// Translocator's two modes (SS 4.10); Guide is the Redeemer's alt (SS 4.11).
+/// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class Archetype : std::uint8_t { InstantHit, Projectile, Beam, Melee, Throw, Teleport, Guide };
 
 /// What charging scales: an instant hit's or a melee's damage and momentum,
 /// or how many projectiles a projectile mode spawns.
+/// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class ChargeScales : std::uint8_t { Damage, Count };
 
 /// SS 4.4's charge modifier: held to build up, fired on release. A count
@@ -55,6 +57,7 @@ struct Charge {
 
 /// SS 3 item 6: behaviour of the original's no key can say, by name. Each
 /// belongs to one archetype; Fire.cpp holds what each does.
+/// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class FireRule : std::uint8_t {
     None,
     RocketFan,      ///< projectile: UT_Eightball's rockets, around a circle and fanned in yaw
@@ -183,10 +186,17 @@ struct Weapon {
     FireMode primary;
     std::optional<FireMode> alt;
     bool operator==(const Weapon&) const = default;
+
+    /// Fire mode `which`, as a Cue numbers it: 0 the primary, 1 the alt;
+    /// null for an alt it lacks or any other number.
+    [[nodiscard]] const FireMode* fireMode(int which) const {
+        return which == 0 ? &primary : which == 1 && alt ? &*alt : nullptr;
+    }
 };
 
 /// What a projectile does on striking a surface or a body. Settle is the
 /// Translocator's disc (SS 4.10).
+/// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class Strike : std::uint8_t { Explode, Bounce, Stick, Split, Settle };
 
 struct Projectile {
