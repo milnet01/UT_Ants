@@ -257,9 +257,12 @@ struct Config {
     std::function<std::uint64_t(std::uint64_t instance)> createSurface;
     std::uint32_t width = 0, height = 0;  ///< the target's size in pixels; `resize` changes it
     bool validation = false;              ///< request the layer if installed
-    /// Skip exposure and tone mapping, writing linear light to the target
-    /// instead. It exists so INV-10 can compare a pixel against a literal --
-    /// SS 4.10 says why nothing else can -- and it changes no other stage.
+    /// Skip exposure, the tone map and UTA-0053's grade and FXAA, writing
+    /// linear light to the target instead. It exists so INV-10 can compare a
+    /// pixel against a literal -- SS 4.10 says why nothing else can. The water's
+    /// view fog and UTA-0019's shapes then leave out their division by
+    /// EXPOSURE; UTA-0215's underwater tint and wobble still apply. Set here,
+    /// FXAA's images are never made, so no later frame draws FXAA.
     bool linearOutput = false;
 };
 
@@ -306,9 +309,10 @@ public:
     /// consumes it: with no temporal resolve, a jittered frame shimmers.
     void setJitter(bool enabled) noexcept;
 
-    /// Skip exposure and the tone map from the next frame, as
+    /// Skip exposure, the tone map, the grade and FXAA from the next frame, as
     /// `Config::linearOutput` does from `create` -- a push constant, so it
-    /// costs no pipeline rebuild.
+    /// costs no pipeline rebuild. Clearing it brings FXAA back only to a
+    /// renderer created without `Config::linearOutput`.
     void setLinearOutput(bool enabled) noexcept;
 
     /// SS 4.9's clock. `lightSeconds` is the time the last frame was drawn at;
@@ -900,7 +904,8 @@ original's client parked at each of DM-Deck16]['s PlayerStarts, and ut-shot
 drawing the same cameras -- and it is refitted by every item that changes what
 a unit of light is worth, which so far is UTA-0156 and its cylinder fade,
 UTA-0162, UTA-0165, UTA-0168, UTA-0187 and UTA-0192. That constant's own
-comment carries each refit and its numbers. It was 1.0 before UTA-0156, chosen
+comment carries the current fit and how to refit it; the earlier fits and their
+numbers are in [`docs/exposure-fits-history.md`](../exposure-fits-history.md). It was 1.0 before UTA-0156, chosen
 without that comparison, and drew the map about eight times too dark together
 with the light model UTA-0156 also replaced. (This paragraph named a figure
 until UTA-0192, and by then it had been wrong through four refits.)

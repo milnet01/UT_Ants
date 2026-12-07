@@ -104,7 +104,7 @@ std::uint32_t textureCapacityOf(VkPhysicalDevice physical) {
     // reads beside the textures.
     constexpr std::uint32_t RESERVED = 4;
     // maxPerStageResources counts every resource the fragment stage sees
-    // together: the scene set's storage buffers, the two kept back, the
+    // together: the scene set's storage buffers, the four kept back, the
     // textures and the colour outputs, here bounded by maxColorAttachments
     // (review-code 2026-10-15).
     const std::uint32_t besideTextures = (gpu::GRASS - gpu::FRAME + 1) + limits.maxColorAttachments;
@@ -644,9 +644,10 @@ Result<void> Pipelines::createPostSet() {
                         "vkCreatePipelineLayout (post)");
 }
 
-/// The forward pass's six scene pipelines, UTA-0273's two refracting ones at
-/// Ultra, two depth pipelines (UTA-0260), UTA-0263's flames and UTA-0215's
-/// water specks.
+/// The forward pass's six scene pipelines and, where highlights are on,
+/// UTA-0451's six glossy ones; UTA-0273's two refracting ones at Ultra; two
+/// depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
+/// UTA-0321's coronas; and UTA-0293's grass from High.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
                                              bool specular) {
     const Making making{device_, createFlags()};

@@ -6,11 +6,13 @@
 // material is a bindless index pushed as a constant, so two batches differing
 // only in material share a pipeline; two sharing a material and differing in
 // flags may not, because the flags select cull mode, blending and depth write.
-// UTA-0273's refracting water is the one exception: its pipeline is chosen by
-// its material too, through refractFor.
+// There are two exceptions, each chosen by its material too: UTA-0273's
+// refracting water, through refractFor, and UTA-0451's glossy surfaces, through
+// sceneFor's `glossy`, which picks one of six glossy pipelines -- the six scene
+// pipelines with highlights compiled in, made where highlights are on.
 // Masking, unlit and sky are tested bit by bit in the shaders instead, so six
-// scene pipelines -- three blends, each one- or two-sided -- and two depth
-// pipelines (UTA-0260) cover every flag word.
+// scene pipelines -- three blends, each one- or two-sided -- their six glossy
+// twins and two depth pipelines (UTA-0260) cover every flag word.
 
 #pragma once
 
@@ -44,7 +46,9 @@ struct TargetFormats {
 
 class Pipelines {
 public:
-    /// `tier` sets the scene shader's parallax step counts (UTA-0040 SS 4.4).
+    /// `tier` selects features: the scene shader's parallax step counts
+    /// (UTA-0040 SS 4.4), water look, tile variation, tile shuffle and caustics,
+    /// and whether the refracting, grass and glossy pipelines are made.
     /// `lightTerms` is Config::lightTerms (UTA-0292); `specular`,
     /// Config::specular (UTA-0298).
     [[nodiscard]] static Result<std::unique_ptr<Pipelines>> create(const Gpu& gpu, const TargetFormats& formats,

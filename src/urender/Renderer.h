@@ -67,9 +67,12 @@ struct Config {
     /// has reported any error, naming the first. The device tests set it; the
     /// viewer's --validation only logs.
     bool failOnValidationError = false;
-    /// Skip exposure and tone mapping, writing linear light to the target
-    /// instead. It exists so INV-10 can compare a pixel against a literal --
-    /// SS 4.10 says why nothing else can -- and it changes no other stage.
+    /// Skip exposure, the tone map and UTA-0053's grade and FXAA, writing
+    /// linear light to the target instead. It exists so INV-10 can compare a
+    /// pixel against a literal -- SS 4.10 says why nothing else can. The water's
+    /// view fog and UTA-0019's shapes then leave out their division by
+    /// EXPOSURE; UTA-0215's underwater tint and wobble still apply. Set here,
+    /// FXAA's images are never made, so no later frame draws FXAA.
     bool linearOutput = false;
     /// UTA-0051 SS 4.3: the tier to draw at. Unset: chosen from the device.
     std::optional<Tier> tier;
@@ -130,8 +133,8 @@ struct Camera {
 /// Fires is UTA-0286's upload of the replayed fire pictures; Shadows holds
 /// UTA-0333's copy of the tiles into the haze's atlas; Depth is UTA-0260's
 /// pre-pass; Grass UTA-0293's blades; Flames UTA-0263's flames, UTA-0215's
-/// water specks and UTA-0019's stand-in shapes; Post the output stage, upscaling included. Only the blit out
-/// is in none. UTA-0352 split the old "scene" step into Depth, Opaque,
+/// water specks, UTA-0321's coronas and UTA-0019's stand-in shapes; Post the
+/// output stage, upscaling included. Only the blit out is in none. UTA-0352 split the old "scene" step into Depth, Opaque,
 /// Translucent and Flames.
 enum class GpuPass : std::uint8_t {
     Fires, Shadows, Clusters, Fog, Depth, Opaque, Grass, Translucent, Flames, Bloom, Post
@@ -219,8 +222,12 @@ public:
     /// frame does. Call it where the camera jumps to an unrelated view.
     void cut() noexcept;
 
-    /// Skip exposure and the tone map from the next frame, as
-    /// `Config::linearOutput` does from `create` (SS 4.10). Settable per frame
+    /// Skip exposure, the tone map, the grade and FXAA from the next frame, as
+    /// `Config::linearOutput` does from `create` (SS 4.10), with one
+    /// difference: clearing it brings FXAA back only to a renderer created
+    /// without `Config::linearOutput`, since only that one made FXAA's images.
+    /// The water's view fog and the shapes follow it as they do the Config
+    /// flag. Settable per frame
     /// because the flag is a push constant rather than a pipeline choice, so
     /// one renderer can draw a presented frame and then the same view
     /// unmapped -- which is how UTA-0191's capture folder holds both without

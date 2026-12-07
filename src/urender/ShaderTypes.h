@@ -384,8 +384,9 @@ static_assert(offsetof(MaskPair, x) == 4);
 static_assert(offsetof(MaskPair, y) == 8);
 static_assert(offsetof(MaskPair, moverReach) == 12);
 
-/// One zone's ambient light, as UT99's bytes -- UTA-0156 SS 4.4. The shader
-/// turns them into light, as it does a Light's.
+/// One zone's flags the shaders read: `sky` and `water`. The first three
+/// fields are UTA-0156 SS 4.4's ambient light, as UT99's bytes, carried for
+/// the layout only: no shader reads them since UTA-0292 withdrew zone ambient.
 struct Zone {
     std::uint32_t brightness;
     std::uint32_t hue;
@@ -621,7 +622,7 @@ static_assert(offsetof(ShapeConstants, pixelAngle) == 76);
 static_assert(offsetof(ShapeConstants, minimumHalfPixels) == 80);
 
 /// UTA-0321: one light's corona as corona.vert reads it, an instance-rate
-/// vertex record (Pipelines.cpp's coronaPipeline names each attribute's
+/// vertex record (Pipelines::createScenePipelines names each attribute's
 /// offset). The light's own numbers: light.glsl turns them into colour.
 struct CoronaInstance {
     std::array<float, 3> location;
