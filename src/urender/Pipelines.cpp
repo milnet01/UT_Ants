@@ -39,6 +39,7 @@
 #include <cstddef>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -215,6 +216,40 @@ Result<VkPipeline> graphicsPipeline(const Making& making, VkPipelineLayout layou
     return pipeline;
 }
 
+/// The formats of the forward targets, in attachment order: colour, velocity
+/// and UTA-0053's emission. The opaque, flame and grass passes bind all three.
+std::array<VkFormat, 3> forwardFormats(const TargetFormats& formats) noexcept {
+    return {formats.hdr, formats.velocity, formats.emission};
+}
+
+/// A blend writing all four channels that keeps the target's alpha; the
+/// caller sets how colour blends. Nothing reads the alpha: post.frag and
+/// bloom.frag take .rgb alone.
+VkPipelineColorBlendAttachmentState keepingTargetAlpha() noexcept {
+    VkPipelineColorBlendAttachmentState blend{};
+    blend.colorWriteMask =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    blend.blendEnable = VK_TRUE;
+    blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+    blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    blend.alphaBlendOp = VK_BLEND_OP_ADD;
+    return blend;
+}
+
+/// One pipeline statistic as text, or nothing for a value JSON cannot hold
+/// or a format this does not know; either is left out.
+std::optional<std::string> formatted(const VkPipelineExecutableStatisticKHR& value) {
+    switch (value.format) {
+    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_BOOL32_KHR: return value.value.b32 != VK_FALSE ? "1" : "0";
+    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_INT64_KHR: return std::format("{}", value.value.i64);
+    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_UINT64_KHR: return std::format("{}", value.value.u64);
+    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_FLOAT64_KHR:
+        if (!std::isfinite(value.value.f64)) return std::nullopt;
+        return std::format("{}", value.value.f64);
+    default: return std::nullopt;
+    }
+}
+
 /// How a scene pipeline blends, and scene_'s first index (Pipelines.h).
 /// UTA-0273 SS 4.4: Refract is refract_'s, past scene_'s three.
 enum class Blending : std::uint8_t { Opaque, Translucent, Modulated, Refract };
@@ -312,19 +347,13 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
                                       | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     VkPipelineColorBlendAttachmentState opaque{};
     opaque.colorWriteMask = all;
-    VkPipelineColorBlendAttachmentState blended = opaque;
     // UT99's translucency: the surface adds, and hides what is behind it in
     // proportion to its own colour. Order-independent, which matters because
     // a batch is a whole level's run and cannot be sorted.
-    blended.blendEnable = VK_TRUE;
+    VkPipelineColorBlendAttachmentState blended = keepingTargetAlpha();
     blended.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     blended.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
     blended.colorBlendOp = VK_BLEND_OP_ADD;
-    // The target's alpha is kept. Nothing reads it: post.frag takes the
-    // colour target's .rgb alone.
-    blended.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-    blended.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    blended.alphaBlendOp = VK_BLEND_OP_ADD;
     // UTA-0271: UT99's modulation multiplies what is behind by the surface.
     // scene.frag outputs the whole factor, so the colour behind takes it once.
     VkPipelineColorBlendAttachmentState modulating = blended;
@@ -344,7 +373,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
                                     : variant.blending == Blending::Refract ? &opaque
                                                                             : &blended;
     } else {
-        states.blend.attachmentCount = 3;
+        states.blend.attachmentCount = static_cast<std::uint32_t>(opaqueAttachments.size());
         states.blend.pAttachments = opaqueAttachments.data();
     }
 
@@ -355,8 +384,10 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     states.dynamics = dynamics;
 
     // UTA-0053: the opaque pass also writes emission, for the bloom chain.
-    const std::array colourFormats = {formats.hdr, formats.velocity, formats.emission};
-    states.rendering.colorAttachmentCount = variant.depthOnly ? 0 : translucent ? 1 : 3;
+    const std::array colourFormats = forwardFormats(formats);
+    states.rendering.colorAttachmentCount = variant.depthOnly ? 0
+                                            : translucent     ? 1
+                                                              : static_cast<std::uint32_t>(colourFormats.size());
     states.rendering.pColorAttachmentFormats = colourFormats.data();
     states.rendering.depthAttachmentFormat = formats.depth;
 
@@ -385,25 +416,17 @@ Result<VkPipeline> flamePipeline(const Making& making, VkPipelineLayout layout, 
     states.depth.depthWriteEnable = VK_FALSE;
     if (!depthTested) states.depth.depthTestEnable = VK_FALSE;
 
-    VkPipelineColorBlendAttachmentState additive{};
-    additive.colorWriteMask =
-        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-    additive.blendEnable = VK_TRUE;
+    VkPipelineColorBlendAttachmentState additive = keepingTargetAlpha();
     additive.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
     additive.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
     additive.colorBlendOp = VK_BLEND_OP_ADD;
-    // The target's alpha is kept, as the translucent scene pass keeps it.
-    // Nothing reads it: post.frag and bloom.frag take .rgb alone.
-    additive.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-    additive.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    additive.alphaBlendOp = VK_BLEND_OP_ADD;
     // One state for all three: independentBlend is not enabled. Velocity is
     // added too, and flame.frag writes 0 there, so it stays exactly as it was.
     const std::array attachments = {additive, additive, additive};
     states.blend.attachmentCount = static_cast<std::uint32_t>(attachments.size());
     states.blend.pAttachments = attachments.data();
 
-    const std::array colourFormats = {formats.hdr, formats.velocity, formats.emission};
+    const std::array colourFormats = forwardFormats(formats);
     states.rendering.colorAttachmentCount = static_cast<std::uint32_t>(colourFormats.size());
     states.rendering.pColorAttachmentFormats = colourFormats.data();
     states.rendering.depthAttachmentFormat = formats.depth;
@@ -434,7 +457,7 @@ Result<VkPipeline> grassPipeline(const Making& making, VkPipelineLayout layout, 
     states.blend.attachmentCount = static_cast<std::uint32_t>(attachments.size());
     states.blend.pAttachments = attachments.data();
 
-    const std::array colourFormats = {formats.hdr, formats.velocity, formats.emission};
+    const std::array colourFormats = forwardFormats(formats);
     states.rendering.colorAttachmentCount = static_cast<std::uint32_t>(colourFormats.size());
     states.rendering.pColorAttachmentFormats = colourFormats.data();
     states.rendering.depthAttachmentFormat = formats.depth;
@@ -471,16 +494,10 @@ Result<VkPipeline> shapePipeline(const Making& making, VkPipelineLayout layout, 
     states.raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
     states.depth.depthWriteEnable = blended ? VK_FALSE : VK_TRUE;
 
-    VkPipelineColorBlendAttachmentState over{};
-    over.colorWriteMask =
-        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-    over.blendEnable = VK_TRUE;
+    VkPipelineColorBlendAttachmentState over = keepingTargetAlpha();
     over.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
     over.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     over.colorBlendOp = VK_BLEND_OP_ADD;
-    over.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
-    over.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    over.alphaBlendOp = VK_BLEND_OP_ADD;
     states.blend.attachmentCount = 1;
     states.blend.pAttachments = &over;
 
@@ -847,23 +864,12 @@ Result<void> Pipelines::createShapes(const TargetFormats& formats) {
 }
 
 Pipelines::~Pipelines() {
-    for (const auto& rows : {scene_, glossy_})
-        for (const auto& row : rows)
-            for (VkPipeline pipeline : row)
-                if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
-    for (VkPipeline pipeline : {refract_[0], refract_[1], depth_[0], depth_[1], flame_, mote_, corona_, grass_, post_, upscaleInput_, easu_, rcas_, fxaa_, fxaaToDisplay_, bloomDownsample_, bloomUpsample_})
+    for (const auto& [name, pipeline] : named())
         if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     if (bloomLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, bloomLayout_, nullptr);
     if (bloomSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, bloomSetLayout_, nullptr);
-    if (clusters_ != VK_NULL_HANDLE) vkDestroyPipeline(device_, clusters_, nullptr);
-    for (VkPipeline pipeline : {fogScatter_, fogIntegrate_, hazeShadow_})
-        if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     if (fogLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, fogLayout_, nullptr);
     if (fogSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, fogSetLayout_, nullptr);
-    for (VkPipeline pipeline : {shadow_, shadowSolid_})
-        if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
-    for (VkPipeline pipeline : {shapeOpaque_, shapeBlended_})
-        if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
     if (shapeLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, shapeLayout_, nullptr);
     if (shadowLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, shadowLayout_, nullptr);
     if (sceneLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, sceneLayout_, nullptr);
@@ -963,28 +969,9 @@ std::vector<ShaderStatistics> Pipelines::statistics() const {
                 for (VkPipelineExecutableStatisticKHR& value : values)
                     value.sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_STATISTIC_KHR;
                 if (statisticsOf(device_, &executable, &valueCount, values.data()) == VK_SUCCESS) {
-                    for (const VkPipelineExecutableStatisticKHR& value : values) {
-                        std::string number;
-                        switch (value.format) {
-                        case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_BOOL32_KHR:
-                            number = value.value.b32 != VK_FALSE ? "1" : "0";
-                            break;
-                        case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_INT64_KHR:
-                            number = std::format("{}", value.value.i64);
-                            break;
-                        case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_UINT64_KHR:
-                            number = std::format("{}", value.value.u64);
-                            break;
-                        case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_FLOAT64_KHR:
-                            // A value JSON cannot hold is left out with the
-                            // formats this does not know.
-                            if (!std::isfinite(value.value.f64)) continue;
-                            number = std::format("{}", value.value.f64);
-                            break;
-                        default: continue; // a format this does not know is left out
-                        }
-                        stats.values.emplace_back(value.name, std::move(number));
-                    }
+                    for (const VkPipelineExecutableStatisticKHR& value : values)
+                        if (std::optional<std::string> number = formatted(value))
+                            stats.values.emplace_back(value.name, std::move(*number));
                 }
             }
             out.push_back(std::move(stats));

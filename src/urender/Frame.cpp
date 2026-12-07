@@ -169,6 +169,10 @@ constexpr std::uint32_t MOTE_COUNT = 800;
 
 /// What identifies an uploaded bundle: the object, the size of every section
 /// this renderer uploads, and a hash of a bounded sample of their bytes.
+/// shapeOf mirrors by hand what the uploaders read: Renderer::Impl::upload,
+/// uploadShadowMask, MaterialSet::upload and SceneGeometry::upload, which
+/// each point back here. A field read there and not sampled here keeps the
+/// old upload when only it changes.
 ///
 /// THE SAMPLE IS WHAT CATCHES A RELOAD. A caller that loads another map of the
 /// same sizes into the same storage -- a std::optional re-emplaced, say --
@@ -867,8 +871,10 @@ struct Renderer::Impl {
                           const Image& source, std::uint32_t mode, std::array<float, 2> drawnShare);
     void recordOutput(VkCommandBuffer commands, VkExtent2D region);
     /// `area` is the top-left part of `target` drawn; empty draws all of it.
+    /// `writesFsrInput`: the pass writes FSR 1's gamma 2.0 input, whichever
+    /// image that is (PostConstants::upscaleInput).
     void recordFullTargetPass(VkCommandBuffer commands, Image& target, VkPipeline pipeline, VkDescriptorSet set,
-                              bool upscaleInputPass, VkExtent2D region, VkExtent2D area = {});
+                              bool writesFsrInput, VkExtent2D region, VkExtent2D area = {});
 };
 
 /// Every target the window's size decides. SS 4.3's resize rebuilds them.
@@ -1082,6 +1088,7 @@ Result<void> Renderer::Impl::uploadAtlas(Image& image, std::uint32_t width, std:
 /// UTA-0326 SS 4.5: SMSK's charts and pairs, each pair's light as its index in
 /// the frame's light buffer and a pair whose light the frame does not draw left
 /// out; then its atlas. With no SMSK, one zero record each and no atlas.
+/// What this reads from the bundle, shapeOf samples too.
 Result<void> Renderer::Impl::uploadShadowMask(const ubundle::Bundle& bundle) {
     shadowMask = Image{};
     nearLights.clear();
@@ -1116,6 +1123,7 @@ Result<void> Renderer::Impl::uploadShadowMask(const ubundle::Bundle& bundle) {
     return {};
 }
 
+/// What this reads from the bundle, shapeOf samples too.
 Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     geometry.reset();
     materials.reset();
@@ -1909,8 +1917,9 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
                   VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
                       | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
                       | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
-    targets.colours[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-    targets.colours[2].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    // Every attachment keeps what the passes before drew.
+    for (VkRenderingAttachmentInfo& colour : targets.colours) colour.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     if (coronaCount != 0) {
         // UTA-0511: the coronas sample the depth, so it is attached read-only,
         // as the refracting water's pass attaches it. Nothing here writes it.
@@ -2161,7 +2170,7 @@ void Renderer::Impl::recordOutput(VkCommandBuffer commands, VkExtent2D region) {
 /// One of the output stage's passes, drawn over `area` of `target`, or the
 /// whole of it.
 void Renderer::Impl::recordFullTargetPass(VkCommandBuffer commands, Image& target, VkPipeline pipeline,
-                                          VkDescriptorSet set, bool upscaleInputPass, VkExtent2D region,
+                                          VkDescriptorSet set, bool writesFsrInput, VkExtent2D region,
                                           VkExtent2D area) {
     const VkExtent2D extent{config.width, config.height};
     const VkExtent2D drawn = area.width == 0 || area.height == 0 ? extent : area;
@@ -2186,7 +2195,7 @@ void Renderer::Impl::recordFullTargetPass(VkCommandBuffer commands, Image& targe
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->postLayout(), 0, 1, &set, 0, nullptr);
     const bool bloomOn = enabled(Feature::Bloom, tier);
     const gpu::PostConstants constants{EXPOSURE, config.linearOutput ? 1u : 0u, {region.width, region.height},
-                                       upscaleInputPass ? 1u : 0u,
+                                       writesFsrInput ? 1u : 0u,
                                        // UTA-0292: the emission target holds light terms, not glow.
                                        bloomOn && !config.lightTerms ? BLOOM_STRENGTH : 0.0f,
                                        0.0f, // reserved; UTA-0215 SS 4.4's clock follows

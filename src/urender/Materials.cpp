@@ -208,6 +208,7 @@ std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle) {
     return wide;
 }
 
+/// What this reads from the bundle, Frame.cpp's shapeOf samples too.
 Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle, bool showMissing) {
     MaterialSet set;
 

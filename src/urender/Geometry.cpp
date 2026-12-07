@@ -31,6 +31,7 @@ static_assert(offsetof(SurfaceVertex, occlusionUv) == 0);
 static_assert(offsetof(SurfaceVertex, maskChart) == 8); // UTA-0326 SS 4.5
 static_assert(offsetof(SurfaceVertex, maskTexel) == 12);
 
+/// What this reads from the bundle, Frame.cpp's shapeOf samples too.
 Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bundle, MaterialSet& materials) {
     SceneGeometry scene;
     std::vector<ubundle::GeometryVertex> vertices;

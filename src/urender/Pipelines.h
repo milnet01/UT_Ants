@@ -148,7 +148,8 @@ private:
     [[nodiscard]] Result<void> createShadow(const TargetFormats& formats);
     [[nodiscard]] Result<void> createShapes(const TargetFormats& formats);
 
-    /// Every pipeline, under a name a reader can find it by.
+    /// Every pipeline, under a name a reader can find it by. The destructor
+    /// destroys what this lists, so a pipeline left out of it leaks.
     [[nodiscard]] std::vector<std::pair<std::string, VkPipeline>> named() const;
 
     VkDevice device_ = VK_NULL_HANDLE;

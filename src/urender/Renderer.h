@@ -143,6 +143,8 @@ inline constexpr std::size_t GPU_PASS_COUNT = 11;
 /// Each step's name, lower case, indexed by GpuPass.
 inline constexpr std::array<std::string_view, GPU_PASS_COUNT> GPU_PASS_NAMES{
     "fires", "shadows", "clusters", "fog", "depth", "opaque", "grass", "translucent", "flames", "bloom", "post"};
+// A name left off compiles as an empty last name.
+static_assert(!GPU_PASS_NAMES.back().empty(), "every GpuPass has a name");
 
 /// What the last frame had to give up -- SS 6. Lighting and shadows degrade
 /// rather than fail, and these say by how much, so the caps can be judged
