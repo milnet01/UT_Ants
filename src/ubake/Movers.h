@@ -54,7 +54,8 @@ struct PivotSpace {
 };
 
 /// `mover`'s pivot space, by SS 4.4. MalformedData, naming the actor, for a
-/// MainScale with a zero component.
+/// MainScale with a zero component, or a MainScale or PrePivot that is not
+/// finite.
 [[nodiscard]] Result<PivotSpace> pivotSpaceOf(const MoverSite& mover,
                                               const ubundle::Placements& actors);
 
@@ -72,7 +73,8 @@ void wearBrushPolygonTextures(const upkg::Package& map, upkg::Model& model);
 /// are ignored.
 ///
 /// buildGeometry's refusal comes back with its own code, naming the actor
-/// (INV-9); a MainScale with a zero component is MalformedData, naming it.
+/// (INV-9); a MainScale with a zero component, or a MainScale or PrePivot
+/// that is not finite, is MalformedData, naming it.
 [[nodiscard]] Result<ubundle::MoverShape> buildMover(const MoverSite& mover,
                                                      const upkg::Model& model,
                                                      const ubundle::Placements& actors,

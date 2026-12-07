@@ -42,8 +42,8 @@ struct Outline {
 [[nodiscard]] Vec3 positionOf(const ubundle::Geometry& geometry, std::uint32_t index);
 
 /// The charts of `geometry`, in first-index order. A chart is lit when its
-/// batch lacks PF_Invisible, PF_FakeBackdrop, PF_Unlit and PF_Portal and its
-/// stored normal has a length.
+/// batch lacks PF_Invisible, PF_FakeBackdrop and PF_Unlit and its stored
+/// normal has a length; a portal is lit (UTA-0352).
 [[nodiscard]] std::vector<Chart> chartsOf(const ubundle::Geometry& geometry);
 
 /// Each lit chart's rectangle at `texelSize`, grown by a texel a side.

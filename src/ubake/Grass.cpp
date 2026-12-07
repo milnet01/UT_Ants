@@ -313,6 +313,7 @@ struct Pass {
 
 Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green) {
     Planted out;
+    if (!bundle.geometry || !bundle.materials) return out;
     Pass pass = plantAt(bundle, green, out.spacing);
     // SS 4.3: a map past the limit is planted again on a wider grid. The
     // count falls with the square of the spacing; the margin and the loop

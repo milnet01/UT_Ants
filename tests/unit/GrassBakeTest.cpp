@@ -317,6 +317,18 @@ TEST_CASE("UTA-0293 INV-14: a map past the clump limit keeps sparser grass", "[u
     CHECK(plant(floorBundle()).spacing == uta::ubake::CLUMP_SPACING);
 }
 
+TEST_CASE("UTA-0593: a bundle with no MATS grows no grass", "[ubake][grass]") {
+    Bundle bundle = floorBundle();
+    bundle.materials.reset();
+    CHECK_FALSE(plant(bundle).grass.has_value());
+}
+
+TEST_CASE("UTA-0593: a bundle with no GEOM grows no grass", "[ubake][grass]") {
+    Bundle bundle = floorBundle();
+    bundle.geometry.reset();
+    CHECK_FALSE(plant(bundle).grass.has_value());
+}
+
 TEST_CASE("UTA-0542: a pickup Location part that is not finite reads as 0", "[ubake][grass]") {
     using uta::ubundle::ValueKind;
     Bundle bundle = floorBundle();

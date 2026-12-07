@@ -84,7 +84,8 @@ struct Planted {
 /// material, sampled on a jittered grid in the world's plan, each sample kept
 /// by the picture's density and dropped near a pickup. The grid is
 /// CLUMP_SPACING, widened until the clumps fit GRASS_CLUMP_LIMIT. Reads MATS,
-/// GEOM, ZONE, PLAC and SMSK; any may be absent.
+/// GEOM, ZONE, PLAC and SMSK; any may be absent, and with no MATS or no GEOM
+/// nothing grows.
 [[nodiscard]] Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green);
 
 } // namespace uta::ubake

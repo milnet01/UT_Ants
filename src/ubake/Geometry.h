@@ -60,7 +60,7 @@ inline constexpr std::uint32_t PF_AUTO_U_PAN = 0x00000200u;  ///< pans along u -
 inline constexpr std::uint32_t PF_AUTO_V_PAN = 0x00000400u;  ///< pans along v -- UTA-0269
 inline constexpr std::uint32_t PF_SPECIAL_LIT = 0x00100000u; ///< lit by special-lit lights only -- UTA-0438
 inline constexpr std::uint32_t PF_UNLIT = 0x00400000u;       ///< takes no light -- UTA-0161
-inline constexpr std::uint32_t PF_PORTAL = 0x04000000u;      ///< a zone portal, never drawn
+inline constexpr std::uint32_t PF_PORTAL = 0x04000000u;      ///< a zone portal; drawn unless also invisible
 
 /// UTA-0276: how far a flagged surface pans a game second at a zone speed of
 /// 1, in texels. Measured in the original 469 client on DM-Conveyor's belt by
