@@ -37,9 +37,10 @@ it stays on your machine.
 
 ## Status
 
-**You can look, but not play.** Take one of your own maps, and you can fly a
-camera through it, or walk it by UT99's movement rules, and see it lit the way
-a modern game would light it. There are no weapons and no monsters yet.
+**You can look and shoot, but not yet play.** Take one of your own maps, and
+you can fly a camera through it, or walk it by UT99's movement rules with every
+stock weapon, and see it lit the way a modern game would light it. There are
+no monsters or bots yet.
 
 What works today:
 
@@ -54,6 +55,8 @@ What works today:
 - **The viewer and its map launcher** — pick a map from a list and it
   bakes it and opens it. Walls stop the camera. F12 saves everything
   needed to report what you are looking at.
+- **Walking, weapons and sound** — UT99's movement rules, every stock weapon
+  firing at a target dummy, and the weapons' and the map's own sounds.
 - **Reading Unreal Tournament's files** — maps, textures, sounds, the
   game's class definitions, and the paths bots follow.
 - **Understanding a level** — which room a spot belongs to (for an
@@ -66,8 +69,8 @@ What works today:
 `ut-dump`, a developer tool for looking inside a map file, is partly
 built.
 
-Next comes what turns it into a game: moving and shooting, then monsters
-and bots, then Monster Hunt itself.
+Next comes what turns it into a game: weapon models, monsters and bots,
+then Monster Hunt itself.
 [ROADMAP.md](ROADMAP.md) is the up-to-date list; this section is a summary
 of it.
 
@@ -141,7 +144,7 @@ named after the map file in lower case — on Linux
 The bake uses it, and is named apart from a bake without it.
 
 ```ini
-ut-ants recipe 1
+ut-ants recipe 10
 
 [map]
 file = DM-Deck16][
@@ -187,8 +190,9 @@ number keys pick a weapon and the mouse wheel steps through them. T stands a
 target dummy a few metres ahead: it turns from green to red as it is hurt,
 and goes when it is killed. A crosshair marks your aim, and the weapon, its
 ammo, your health and the last hit's damage show under the frame counter.
-Shots and explosions are plain coloured shapes for now, with no weapon models
-and no sound.
+Shots and explosions are plain coloured shapes for now, with no weapon models.
+Each weapon makes its sounds, and the map's machinery, lava and wind are heard
+from where they sit; doors, lifts and pickups are still silent.
 
 A gamepad, such as a PlayStation or Xbox controller, flies the camera too. The
 left stick moves and the right stick looks. The right trigger or shoulder
@@ -240,11 +244,12 @@ when they recover; ultra never lowers it.
 
 ## License
 
-[GPL-3.0](LICENSE). Three pieces are someone else's work, each with its own
+[GPL-3.0](LICENSE). Four pieces are someone else's work, each with its own
 README saying which copy it is and where it came from. The texture compressor
 in [third_party/bc7enc/](third_party/bc7enc/) and the PNG writer in
 [third_party/stb/](third_party/stb/) are under the MIT licence or the
-Unlicense. The baker's still picture of a fire texture is adapted from
+Unlicense. The upscaler in [third_party/fsr1/](third_party/fsr1/) is AMD's
+FidelityFX Super Resolution 1, under the MIT licence. The baker's still picture of a fire texture is adapted from
 SurrealEngine under the zlib licence, whose notice is in
 [third_party/surrealengine/](third_party/surrealengine/).
 
