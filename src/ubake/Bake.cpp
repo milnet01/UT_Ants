@@ -948,16 +948,30 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
         tileScores = ubake::tileScores(*resolved);
         tileHash = pictureHash(*resolved);
     }
-    return MadeVariant{std::move(*material), base.width * scale, base.height * scale,
-                       meanAlbedo(drawn), flame, liquid, std::move(liquidSkipped), std::move(fire),
-                       std::move(fireSkipped), emission, std::move(glass), std::move(detail), tileScores,
-                       tileHash, masked ? std::optional<Cutout>(cutoutOf(*resolved)) : std::nullopt, cloth,
-                       // UTA-0293 SS 4.2: read on the picture as resolved, a
-                       // texel of which spans `scale` world units.
-                       isGroundCover(id) && !masked && !flame.has_value() && !liquid.has_value() && !fireClass
-                           ? greenMapOf(*resolved, scale)
-                           : std::nullopt,
-                       std::move(replacementSkipped)};
+    return MadeVariant{
+        .material = std::move(*material),
+        .uSize = base.width * scale,
+        .vSize = base.height * scale,
+        .albedo = meanAlbedo(drawn),
+        .flame = flame,
+        .liquid = liquid,
+        .liquidSkipped = std::move(liquidSkipped),
+        .fire = std::move(fire),
+        .fireSkipped = std::move(fireSkipped),
+        .emission = emission,
+        .glass = std::move(glass),
+        .detail = std::move(detail),
+        .tileScores = tileScores,
+        .tileHash = tileHash,
+        .cutout = masked ? std::optional<Cutout>(cutoutOf(*resolved)) : std::nullopt,
+        .cloth = cloth,
+        // UTA-0293 SS 4.2: read on the picture as resolved, a texel of which
+        // spans `scale` world units.
+        .green = isGroundCover(id) && !masked && !flame.has_value() && !liquid.has_value() && !fireClass
+                     ? greenMapOf(*resolved, scale)
+                     : std::nullopt,
+        .replacementSkipped = std::move(replacementSkipped),
+    };
 }
 
 struct Materials {
@@ -1280,6 +1294,84 @@ std::vector<TileQuestion> judgeTileKinds(Materials& materials,
 
 // ------------------------------------------------------------------ SS 4.7
 
+/// What every light-probe gather of one map shares -- UTA-0112 SS 4.8.
+struct ProbeScene {
+    const ubundle::Geometry& geometry;
+    const ubundle::CollisionTree& level;
+    const AlbedoLookup& albedo;
+    const OwnLightLookup& own;
+    const std::optional<ProbeReach>& reach;
+    const std::optional<Vec3>& sky;
+    const std::optional<ubundle::PaintedSky>& painted;
+};
+
+/// LPRB: the map's light probes, and the two layers the recipe's lamps may
+/// add, each gathered from its own set of lights at the probes' lattice:
+/// - the probes: the map's own lights whole, the switched-off ones back in
+///   their export order, so off draws a bake with no switch-off; and the sun
+///   (UTA-0256 SS 4.7);
+/// - `switched`, when a lamp restores a light: sky, glow and sun included,
+///   the switched-off lights out (SS 4.7);
+/// - `added`, when a lamp adds: the adding lamps' bounce alone, with no sky,
+///   glow or sun, which the probes already hold (SS 4.3 step 5).
+Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actors& actors,
+                                            const std::optional<std::vector<ubundle::AddedLamp>>& lamps,
+                                            const std::optional<ubundle::Sun>& sun, JobSystem& jobs,
+                                            std::string_view mapName) {
+    std::vector<ubundle::Light> mapLights = actors.lights;
+    if (lamps)
+        for (const ubundle::AddedLamp& lamp : *lamps)
+            if (lamp.restores) mapLights.push_back(lamp.light);
+    std::ranges::sort(mapLights, {}, &ubundle::Light::exportIndex);
+    std::vector<ubundle::Light> probeLights = bakedLights(mapLights, actors.placements);
+    if (sun) probeLights.push_back(ubundle::lightOfSun(*sun)); // SS 4.4: the base layer, never `added`
+    UTA_TRY(ubundle::LightProbes probes,
+            naming(bakeLightProbes(scene.geometry, scene.level, probeLights, scene.albedo, jobs, scene.reach,
+                                   scene.own, scene.sky, scene.painted),
+                   mapName));
+    // Each further layer stands at the probes' own lattice, or the baker is at
+    // fault.
+    // `which` names the layer in the refusal.
+    const auto cubesOf = [&probes](const ubundle::LightProbes& layer, std::string_view which)
+        -> Result<std::vector<std::array<std::array<float, 3>, 6>>> {
+        const auto misplaced = [which] {
+            return fail(ErrorCode::MalformedData,
+                        std::format("lamps: the {} probes do not stand where the level's do -- a baker fault", which));
+        };
+        if (layer.probes.size() != probes.probes.size()) return misplaced();
+        std::vector<std::array<std::array<float, 3>, 6>> cubes;
+        cubes.reserve(layer.probes.size());
+        for (std::size_t p = 0; p < layer.probes.size(); ++p) {
+            if (layer.probes[p].cell != probes.probes[p].cell) return misplaced();
+            cubes.push_back(layer.probes[p].cube);
+        }
+        return cubes;
+    };
+    // Bounce does not add across lights, so `switched` is a whole second
+    // gather and not a difference.
+    if (lamps && std::ranges::any_of(*lamps, &ubundle::AddedLamp::restores)) {
+        std::vector<ubundle::Light> onLights = bakedLights(actors.lights, actors.placements);
+        if (sun) onLights.push_back(ubundle::lightOfSun(*sun));
+        UTA_TRY(const ubundle::LightProbes layer,
+                naming(bakeLightProbes(scene.geometry, scene.level, onLights, scene.albedo, jobs, scene.reach,
+                                       scene.own, scene.sky, scene.painted),
+                       mapName));
+        UTA_TRY(probes.switched, cubesOf(layer, "switched-off"));
+    }
+    std::vector<ubundle::Light> lampLights;
+    if (lamps)
+        for (const ubundle::AddedLamp& lamp : *lamps)
+            if (!lamp.restores) lampLights.push_back(lamp.light);
+    if (!lampLights.empty()) {
+        UTA_TRY(const ubundle::LightProbes layer,
+                naming(bakeLightProbes(scene.geometry, scene.level, bakedLights(lampLights, actors.placements),
+                                       scene.albedo, jobs, scene.reach),
+                       mapName));
+        UTA_TRY(probes.added, cubesOf(layer, "added-lamp"));
+    }
+    return probes;
+}
+
 } // namespace
 
 namespace detail {
@@ -1540,9 +1632,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // Timed as geometry.
     const PropMaterialLookup propMaterial = [&](const SkinSource& skin, bool masked) -> std::optional<std::string> {
         if (skin.empty()) return std::nullopt;
-        const auto site = skinSites.find(skin.path.empty()
-                                             ? skin.holderName + "#" + std::to_string(skin.reference.raw())
-                                             : skin.path);
+        const auto site = skinSites.find(skinKey(skin));
         if (site == skinSites.end()) return std::nullopt;
         std::string id = umat::materialId(site->second.package, site->second.path, masked);
         if (!materials.recordIndex.contains(id)) return std::nullopt;
@@ -1630,16 +1720,6 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                            .saturation = recipe->sun->saturation,
                            .brightness = recipe->sun->brightness,
                            .levelBrightness = levelBrightness};
-    // UTA-0256 SS 4.7: the probes hold the map's own light whole, the
-    // switched-off lights back in their export order, so off draws a bake
-    // with no switch-off.
-    std::vector<ubundle::Light> mapLights = actors.lights;
-    if (lamps)
-        for (const ubundle::AddedLamp& lamp : *lamps)
-            if (lamp.restores) mapLights.push_back(lamp.light);
-    std::ranges::sort(mapLights, {}, &ubundle::Light::exportIndex);
-    std::vector<ubundle::Light> probeLights = bakedLights(mapLights, actors.placements);
-    if (sun) probeLights.push_back(ubundle::lightOfSun(*sun)); // SS 4.4: the base layer, never `added`
     // SS 4.12 item 2 (UTA-0292): a ray meeting the sky carries on from where
     // the renderer draws the sky from.
     std::optional<Vec3> sky;
@@ -1667,52 +1747,14 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     std::optional<ProbeReach> reach = probeReachOf(actors.placements);
     if (!reach) reach = levelReachOf(model);
     UTA_TRY(ubundle::LightProbes probes,
-            naming(bakeLightProbes(geometry, collision.level, probeLights, albedo, jobs,
-                                   reach, own, sky, painted),
-                   mapName));
-    // Each further layer stands at the probes' own lattice, or the baker is at
-    // fault.
-    // `which` names the layer in the refusal.
-    const auto cubesOf = [&probes](const ubundle::LightProbes& layer, std::string_view which)
-        -> Result<std::vector<std::array<std::array<float, 3>, 6>>> {
-        const auto misplaced = [which] {
-            return fail(ErrorCode::MalformedData,
-                        std::format("lamps: the {} probes do not stand where the level's do -- a baker fault", which));
-        };
-        if (layer.probes.size() != probes.probes.size()) return misplaced();
-        std::vector<std::array<std::array<float, 3>, 6>> cubes;
-        cubes.reserve(layer.probes.size());
-        for (std::size_t p = 0; p < layer.probes.size(); ++p) {
-            if (layer.probes[p].cell != probes.probes[p].cell) return misplaced();
-            cubes.push_back(layer.probes[p].cube);
-        }
-        return cubes;
-    };
-    // SS 4.7: gathered as the probes are, sky, glow and sun included, with the
-    // switched-off lights out. Bounce does not add across lights, so this is
-    // a whole second gather and not a difference.
-    if (lamps && std::ranges::any_of(*lamps, &ubundle::AddedLamp::restores)) {
-        std::vector<ubundle::Light> onLights = bakedLights(actors.lights, actors.placements);
-        if (sun) onLights.push_back(ubundle::lightOfSun(*sun));
-        UTA_TRY(const ubundle::LightProbes layer,
-                naming(bakeLightProbes(geometry, collision.level, onLights, albedo, jobs,
-                                       reach, own, sky, painted),
-                       mapName));
-        UTA_TRY(probes.switched, cubesOf(layer, "switched-off"));
-    }
-    // UTA-0256 SS 4.3 step 5: the adding lamps' bounce alone, at the same
-    // lattice -- no sky and no glow, which the probes above already hold.
-    std::vector<ubundle::Light> lampLights;
-    if (lamps)
-        for (const ubundle::AddedLamp& lamp : *lamps)
-            if (!lamp.restores) lampLights.push_back(lamp.light);
-    if (!lampLights.empty()) {
-        UTA_TRY(const ubundle::LightProbes layer,
-                naming(bakeLightProbes(geometry, collision.level, bakedLights(lampLights, actors.placements), albedo,
-                                       jobs, reach),
-                       mapName));
-        UTA_TRY(probes.added, cubesOf(layer, "added-lamp"));
-    }
+            mapLightProbes(ProbeScene{.geometry = geometry,
+                                      .level = collision.level,
+                                      .albedo = albedo,
+                                      .own = own,
+                                      .reach = reach,
+                                      .sky = sky,
+                                      .painted = painted},
+                           actors, lamps, sun, jobs, mapName));
 
     // 11b. AOCC -- UTA-0164 SS 4.4: how enclosed each texel of each lit
     // surface is. A level with no GEOM has no AOCC.

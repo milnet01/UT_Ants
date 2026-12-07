@@ -264,8 +264,6 @@ std::string_view verdictName(Verdict verdict) {
     return "refused"; // unreachable: every enumerator is named above
 }
 
-/// `listed` caps how many of byTexture's entries are printed; the rest are
-/// counted in byTextureOmitted (UTA-0264).
 std::uint64_t storedBytes(const std::vector<ubundle::BakedSound>& sounds) {
     std::uint64_t bytes = 0;
     for (const ubundle::BakedSound& sound : sounds) bytes += sound.data.size();
@@ -286,6 +284,8 @@ void writeSounds(std::ostream& out, std::size_t count, std::uint64_t bytes, cons
     out << '}';
 }
 
+/// `listed` caps how many of byTexture's entries are printed; the rest are
+/// counted in byTextureOmitted (UTA-0264).
 void writeResult(std::ostream& out, const BakeResult& result, std::size_t listed) {
     const auto writeNumber = [&out](std::uint32_t value) { out << value; };
     out << ", \"rooms\": {\"withoutFootprint\": ";
