@@ -55,6 +55,16 @@ def game_env(out_dir, socket, parent_env):
     return env
 
 
+def split_command(text, windows=os.name == "nt"):
+    """--game-command as a list. subprocess.list2cmdline writes it, and on Windows
+    a backslash is a path separator, not an escape, so Windows reads it by
+    Windows rules. An unclosed quote raises ValueError either way."""
+    if not windows:
+        return shlex.split(text)
+    return [t[1:-1] if len(t) > 1 and t[0] == t[-1] == '"' else t
+            for t in shlex.split(text, posix=False)]
+
+
 def game_command_line(ut_ants, install, bundle):
     return [str(ut_ants), "--no-gamepad", "--windowed", "--commands", "-", str(install), str(bundle)]
 
@@ -306,7 +316,7 @@ def main(argv):
             print(f"ut-tour: cannot read the route: {exc}", file=sys.stderr)
             return EXIT_USAGE
     try:
-        command = shlex.split(args.game_command) if args.game_command else \
+        command = split_command(args.game_command) if args.game_command else \
             game_command_line(args.ut_ants, args.install, args.bundle)
     except ValueError as exc:
         print(f"ut-tour: cannot read --game-command: {exc}", file=sys.stderr)

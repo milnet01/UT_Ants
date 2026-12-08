@@ -140,6 +140,16 @@ class UtTourTest(unittest.TestCase):
         self.assertEqual(summary["verdict"], "broken")
         self.assertIn("bang", " ".join(summary["reasons"]))
 
+    def test_a_windows_game_command_keeps_its_backslashes(self):
+        # subprocess.list2cmdline writes the command; on Windows a backslash is a
+        # path separator, not an escape, and an unclosed quote is still refused.
+        line = 'C:\\tool\\python.exe -I "D:\\a b\\fake.py" ok'
+        self.assertEqual(ut_tour.split_command(line, windows=True),
+                         ["C:\\tool\\python.exe", "-I", "D:\\a b\\fake.py", "ok"])
+        with self.assertRaises(ValueError):
+            ut_tour.split_command('"unclosed', windows=True)
+        self.assertEqual(ut_tour.split_command("a 'b c'", windows=False), ["a", "b c"])
+
     def test_an_unwritable_out_is_broken_and_a_bad_command_is_usage(self):
         command = subprocess.list2cmdline([sys.executable, "-I", "-B", str(FAKE), "ok"])
         with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stderr"):
