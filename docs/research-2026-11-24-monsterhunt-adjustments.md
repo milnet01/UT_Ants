@@ -63,7 +63,7 @@ which holds each default. Source: `/mnt/Games/Scripts/Linux/UT_MonsterHunt/unrea
 | Bot kills on scoreboard | Bot kills and time instead of n/a | Always on (in-progress mark) | MHBotKills.uc; GAME-0147 |
 | Map-vote window | Opens at map end; maps coloured finished/started/never; ratings; clean names | MHVoteGUI.ini `bOpenAtMapEnd=True`, `OpenDelay=3.0`, `MaxResults=60`, `StartedAfterSeconds=60` | unrealscript/MHVoteGUI; GAME-0055, 0067, 0081, 0198 |
 | Console vote/admin | `mutate vote`, `votemap`, `skipmap`, `map`, `thismap`; playlists | MHAdmin.ini `bVoteAtMapEnd=True`, `VoteEndOfMapSeconds=35`, `VoteDurationSeconds=30`, `VoteMapChoices=16`, `bOfferNextInRotation=True`, `bRequireAdmin=False` | MHAdmin.uc, MHPlaylist.uc; GAME-0190 |
-| Hints | `mutate hint` names the next step; glowing trail; nudge after 45 s still | MHHint.ini `bAutoHint=True`, `StuckSeconds=45`, `AutoHintCooldown=120`, `bTrail`, `TrailSeconds`, ... (trail defaults unverified) | MHHint.uc; GAME-0013, 0017, 0145, 0151, 0249, 0282 |
+| Hints | `mutate hint` names the next step; glowing trail, which follows upstream-only links, never a fly-only one, and leads to a shut door's switch; nudge after 45 s still | MHHint.ini `bAutoHint=True`, `StuckSeconds=45`, `AutoHintCooldown=120`, `bTrail`, `TrailSeconds`, ... (trail defaults unverified) | MHHint.uc; GAME-0013, 0017, 0145, 0151, 0249, 0282, 0283 |
 | Last monsters | With 5 or fewer monsters left, `mutate hint` lists them and the trail leads to the nearest | MHHint.ini `LastMonsters=5` (0 off; live 2026-11-25) | GAME-0296 |
 | Weapon wheel | Hold a pad button, pick a gun with the right stick | Always on; client User.ini binds "Button bExtra0" | unrealscript/MHWeaponWheel; GAME-0261 |
 | Controller camera/dodge | Stick speed; double-tap dodge | Client User.ini `JoyR`, `JoyU`, `DodgeClickTime` | settings_catalog.py; GAME-0182, 0184 |
@@ -73,7 +73,7 @@ which holds each default. Source: `/mnt/Games/Scripts/Linux/UT_MonsterHunt/unrea
 | Adjustment | What it does | Switch and default | Where |
 |---|---|---|---|
 | Waypoint renumbering | Broken MonsterWaypoint order fixed at level start | MHWaypointFix.ini `bEnabled=True`, `bLogOnly=False`, `DelaySeconds=6` | MHWaypointFix.uc |
-| Extra player starts | Maps with 0-1 starts get up to 8 | MHWaypointFix.ini `bAddStarts=True`, `StartsWanted=8`, `StartSearchRadius=1024`, `StartSeparation=96` | GAME-0075 |
+| Extra player starts | Maps with 0-1 starts get up to 8; players spawned in the same tick get different free starts, and the last enabled start is never turned off | MHWaypointFix.ini `bAddStarts=True`, `StartsWanted=8`, `StartSearchRadius=1024`, `StartSeparation=96` | GAME-0075 |
 | Path back-links | Half-written bot paths finished at load | Always on | MHBackLink.uc; GAME-0096 |
 | Wall blockers | Walk-through walls closed, bot links through them cut | MHWallFix.ini `bEnabled=True`, `Blockers[]` | MHWallFix.uc; GAME-0006, 0007 |
 | Offline map repair | Fixed map copies (mapfix, autofix, wallfix); promotion is by hand | On demand: `python3 analysis/mapcheck fix`, `analysis/autofix.py` | GAME-0124, 0268, 0284 |
