@@ -330,7 +330,7 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
-- **Faster baking, loading and drawing** (UTA-0579, UTA-0580, UTA-0581, UTA-0582, UTA-0585, UTA-0586, UTA-0589, UTA-0590)
+- **Faster baking, loading and drawing** (UTA-0579, UTA-0580, UTA-0581, UTA-0582, UTA-0583, UTA-0585, UTA-0586, UTA-0589, UTA-0590)
   Maps bake faster, and the baked files come out the same:
   DM-FoT-SimpleX now takes about 3 minutes instead of over 4. A baked map
   opens faster. While a door or lift moves, its shadows cost much less to
@@ -365,7 +365,7 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   The blast went off slightly away from where UT99's does, so its push
   was off by about 2 units a second.
 
-- **Tool fixes from the 2026-12-03 review** (UTA-0539, UTA-0553, UTA-0554, UTA-0555, UTA-0556, UTA-0557, UTA-0524)
+- **Tool fixes from the 2026-12-03 review** (UTA-0539, UTA-0553, UTA-0554, UTA-0555, UTA-0556, UTA-0557, UTA-0524, UTA-0537)
   `ut-paths --suspect-spots` now checks maps that have no exit. `ut-dump`
   exits 1 when its output cannot be written, and `--embedded` sizes each
   monster as the game does in play, so fewer free monsters are called

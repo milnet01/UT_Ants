@@ -10,6 +10,9 @@
 #   scripts/ci.sh          everything
 #   scripts/ci.sh --docs   the documentation checks only
 #
+#   CMAKE_BUILD_PARALLEL_LEVEL   build jobs (default 4)
+#   UTA_CI_TEST_JOBS             test jobs (default 4)
+#
 # WHY --docs EXISTS. Skipping outright is how a prose typo reaches a repository
 # whose own suite forbids it; rebuilding and re-testing for a typo is how a
 # person learns to reach for --no-verify. So --docs omits the compiler legs,

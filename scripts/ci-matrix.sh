@@ -27,7 +27,7 @@
 #
 # THE LINUX LEGS run one after the other, with UTA_CI_JOBS parallel BUILD jobs
 # (default 4), because RAM on this machine is tight. Tests take their width
-# from UTA_CI_TEST_JOBS instead (scripts/ci.sh). Each has its own build
+# from UTA_CI_TEST_JOBS instead (default 4, scripts/ci.sh). Each has its own build
 # directory. Clang is pinned to GCC 14's standard library, which is what the
 # CI leg compiles against; left alone it picks the newest GCC installed.
 set -Eeuo pipefail
