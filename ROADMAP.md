@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=671 -->
+<!-- ants-roadmap-id-high-water: UTA=672 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26084,6 +26084,21 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: review-fix.
   Source: review-readability-2026-12-03 (batch-10 sweep).
   Lanes: tools.
+
+- 📋 [UTA-0672] **A bake under ThreadSanitizer crashed once on GitHub's Clang 19 leg (SIGSEGV on a job thread, UTA-0105 INV-3); find the cause.**
+  GitHub run 48120363369 (1162c6ce), Linux (Clang 19), race detector tier:
+  BakeLiquidsTest.cpp:109, detail::bake, SIGSEGV on a JobSystem worker
+  thread; the report's address is Catch2 re-raising, so the first fault
+  is unseen. Never failed in the 20 runs before. Local repro failed: the
+  same test 300 times and [liquids] 6 lanes x 60 in
+  build-ci-clang19-tsan, 0 failures. Suspect: UTA-0581 (d734d068) moved
+  malloc_trim(0) from the main thread between batches onto the worker
+  lanes, concurrent with allocation; other suspect: runner ASLR entropy
+  under TSan. Next: symbolize from a CI artifact, or rerun the leg.
+  **Layman:** A rare crash showed up once in GitHub's thread-safety test of map baking; track down why.
+  Kind: fix.
+  Source: in-session-2026-12-08 GitHub CI run 48120363369.
+  Lanes: ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
