@@ -12,6 +12,9 @@ set -Eeuo pipefail
 # shellcheck disable=SC2046 # one word per variable name is the point
 unset $(git rev-parse --local-env-vars)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# The push gate exports ANTS_PUSH_REFS for the real guard; inherited, the case
+# that runs the guard without it would read the pushed history instead.
+unset ANTS_PUSH_REFS
 
 SRC=$1
 TOOL=$2
