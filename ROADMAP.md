@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=668 -->
+<!-- ants-roadmap-id-high-water: UTA=671 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28141,6 +28141,42 @@ to.
   Kind: investigate.
   Source: in-session-2026-12-07 UTA-0666 Maps run.
   Lanes: upkg, ubake.
+
+- 📋 [UTA-0669] **ut-dump --lights: a row per light actor, the level's brightness, and a zone index on nav, start and embedded rows, for Map Repair's dark-areas check.**
+  UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372). A read-only option.
+  1. lights[]: one row per actor whose LightType, resolved through class
+  defaults as ubake::lightOf reads it, is not None: export, name, class,
+  location, rotation, lightType, lightEffect, lightBrightness, lightHue,
+  lightSaturation, lightRadius, lightCone, bSpecialLit, zone; for a
+  TriggerLight also whether it starts on.
+  2. lighting.levelBrightness (LevelInfo Brightness; it scales lights,
+  not zone ambient: UTA-0156 SS 4.5).
+  3. A zone index on every nav node, player start and embedded row.
+  Their reader is analysis/mapcheck/checks/dark.py, using LightModel.cpp's falloff.
+  **Layman:** Lets UT_MonsterHunt find dark corners of a map by listing every light in it.
+  Kind: feature.
+  Source: ut-monsterhunt-request-2026-12-08.
+  Lanes: ut-dump, ubake.
+
+- 📋 [UTA-0670] **ut-dump --light-at-file: the baked light sum, with the shadow test, at each point in a file, so walls count in Map Repair's dark check.**
+  UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372), the optional
+  better route beside the --lights rows: they pass points, we return
+  ubake::lightAt's sum with shadows at each. Builds after the --lights item.
+  **Layman:** Tells UT_MonsterHunt how bright any spot in a map is, with walls blocking light.
+  Kind: feature.
+  Source: ut-monsterhunt-request-2026-12-08.
+  Lanes: ut-dump, ubake.
+
+- 📋 [UTA-0671] **ut-dump --embedded rows gain the floor height under each footprint's edge, ceiling gap, nearest-wall distance, rotation and class ancestry, for a floating check.**
+  UT_MonsterHunt, 2026-12-08 (cross-session), for a later floating
+  check, if cheap: floor height at the edge of each object's footprint
+  (not only its centre), ceilingGap, distance to the nearest wall,
+  rotation on each embedded row (or applied to meshBottom), and class
+  ancestry (to tell carcasses apart without the name). Extends UTA-0666.
+  **Layman:** Lets UT_MonsterHunt spot props left floating in the air.
+  Kind: feature.
+  Source: ut-monsterhunt-request-2026-12-08.
+  Lanes: ut-dump, upkg.
 
 ## 0.5.0 — Map editor
 
