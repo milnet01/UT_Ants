@@ -38,6 +38,10 @@ for tool in "${@:1:5}"; do
     done
 done
 
+# UTA-0668: a number that is not finite is refused as any bad number is.
+expect 2 "ut-mix refuses a --duck-db of nan" "$2" --duck-db nan --install "$work" --out "$work/mix.wav"
+grep -q -- "--duck-db takes a number" "$work/out" || fail "ut-mix --duck-db nan is not refused as a number"
+
 ref=$6
 expect 2 "ut-ref trace refuses a depth of 65" \
     "$ref" trace "$work/none.utab" "$work/none.txt" 1 1 1 65 "$work/ref"

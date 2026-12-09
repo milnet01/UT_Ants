@@ -16,13 +16,11 @@
 #include "upkg/Package.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace uta::boundscan {
@@ -175,8 +173,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             err << USAGE;
             return 2;
         }
-        const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), tolerance);
-        if (error != std::errc{} || end != text->data() + text->size() || !(tolerance >= 0)) {
+        if (!tools::readNumber(*text, tolerance) || tolerance < 0) {
             err << "ut-bound-scan: --tolerance wants a number of world units, 0 or more\n";
             return 2;
         }

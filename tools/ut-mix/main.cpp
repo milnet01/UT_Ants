@@ -13,7 +13,6 @@
 #include "core/FileSystem.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -21,7 +20,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 namespace {
@@ -86,8 +84,7 @@ int main(int argc, char** argv) {
             settings.duck = *value == "on";
         } else if (arg == "--duck-db" && (value = values.take(at))) {
             float db = 0;
-            const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), db);
-            if (error != std::errc{} || end != value->data() + value->size() || db > 0 || db < -24) {
+            if (!uta::tools::readNumber(*value, db) || db > 0 || db < -24) {
                 std::cerr << "ut-mix: --duck-db takes a number from -24 to 0\n";
                 return 2;
             }

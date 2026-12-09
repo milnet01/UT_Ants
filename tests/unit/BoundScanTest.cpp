@@ -190,6 +190,8 @@ TEST_CASE("ut-bound-scan refuses arguments it cannot use", "[ut-bound-scan]") {
     CHECK(run({"--tolerance", "2"}).code == 2);
     CHECK(run({"--tolerance", "two", "map.unr"}).code == 2);
     CHECK(run({"--tolerance", "-1", "map.unr"}).code == 2);
+    CHECK(run({"--tolerance", "inf", "map.unr"}).code == 2); // UTA-0668
+    CHECK(run({"--tolerance", "nan", "map.unr"}).code == 2);
 }
 
 TEST_CASE("UTA-0555: ut-bound-scan answers --help with its usage", "[ut-bound-scan]") {

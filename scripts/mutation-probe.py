@@ -129,7 +129,8 @@ def per_invariant(subject, results):
 
 def run(cmd, timeout=900, env=None):
     # An argv list, never a shell string (python.md SS Idioms).
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True,
+    # check=False: every caller reads the exit code itself.
+    return subprocess.run(cmd, check=False, cwd=ROOT, capture_output=True,
                           text=True, errors="replace", timeout=timeout, env=env)
 
 
