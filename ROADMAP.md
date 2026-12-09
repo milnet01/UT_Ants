@@ -28420,10 +28420,12 @@ to.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, ubake.
 
-- 📋 [UTA-0670] **ut-dump --light-at-file: the baked light sum, with the shadow test, at each point in a file, so walls count in Map Repair's dark check.**
+- 🚧 [UTA-0670] **ut-dump --light-at-file: the baked light sum, with the shadow test, at each point in a file, so walls count in Map Repair's dark check.**
   UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372), the optional
   better route beside the --lights rows: they pass points, we return
   ubake::lightAt's sum with shadows at each. Builds after the --lights item.
+  BSP-only shadow test, incidence 1, solid flag per point:
+  UT_MonsterHunt's choice, 2026-12-09.
   **Layman:** Tells UT_MonsterHunt how bright any spot in a map is, with walls blocking light.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-08.

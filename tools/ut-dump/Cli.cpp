@@ -139,6 +139,25 @@ std::expected<std::vector<uta::upkg::Vector3>, std::string> parsePoints(std::str
     return points;
 }
 
+/// UTA-0497: the points in `file`, written as parsePoints reads them; on
+/// failure, says why on `err` under `option`'s name.
+std::optional<std::vector<uta::upkg::Vector3>> readPointsFile(const fs::path& file, std::string_view option,
+                                                             std::ostream& err) {
+    const auto mapped = uta::fs::MappedFile::open(file);
+    if (!mapped.has_value()) {
+        err << "ut-dump: " << option << " " << uta::fs::utf8(file) << ": " << uta::sanitised(mapped.error().message())
+            << "\n";
+        return std::nullopt;
+    }
+    const std::span<const std::byte> bytes = mapped->bytes();
+    auto parsed = parsePoints(std::string_view{reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+    if (!parsed.has_value()) {
+        err << "ut-dump: " << option << " " << uta::fs::utf8(file) << ": " << parsed.error() << "\n";
+        return std::nullopt;
+    }
+    return std::move(*parsed);
+}
+
 /// UTA-0145: one package's object on one line, for --ndjson. Every raw newline
 /// dumpPackage writes is layout -- writeJsonString escapes the whole C0 range --
 /// so a newline and the indentation after it are dropped, and no string is
@@ -164,7 +183,7 @@ int usage(std::ostream& err) {
         "                [--nav-graph] [--wiring-graph] [--wiring-classes <classes>]\n"
         "                [--surface-list] [--node-polygons] [--lighting] [--brushes]\n"
         "                [--zone-at <points>] [--zone-at-file <file>] [--embedded]\n"
-        "                [--lights] [--ndjson]\n"
+        "                [--lights] [--light-at-file <file>] [--ndjson]\n"
         "                <package|directory>...\n"
         "\n"
         "Writes one JSON object per package to stdout. Class ancestry crosses\n"
@@ -227,6 +246,11 @@ int usage(std::ostream& err) {
         "light, with its place, aim, light bytes and zone, and whether a\n"
         "TriggerLight starts on.\n"
         "\n"
+        "--light-at-file adds `lightAt` to each map: for each point in the\n"
+        "file, written as for --zone-at, whether it is in solid and the light\n"
+        "the map's lights put on it, each blocked by the level's solid only:\n"
+        "translucent surfaces, movers and props do not block it.\n"
+        "\n"
         "Packages are listed in path order, not argument order: key on each\n"
         "one's `file`. docs/specs/UTA-0012-ut-dump-output-shape.md is the\n"
         "output's contract.\n"
@@ -270,6 +294,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     std::vector<fs::path> targets;
     std::optional<std::string_view> zoneAtText;
     std::optional<fs::path> zoneAtFile;
+    std::optional<fs::path> lightAtFile;
 
     tools::OptionValues values("ut-dump", args, err);
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -324,6 +349,10 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             sections.embedded = true;
         } else if (arg == "--lights") {
             sections.lights = true;
+        } else if (arg == "--light-at-file") {
+            const std::optional<std::string_view> file = values.take(i);
+            if (!file) return usage(err);
+            lightAtFile = uta::fs::pathFromUtf8(*file);
         } else if (arg == "--ndjson") {
             ndjson = true;
         } else if (arg == "-h" || arg == "--help") {
@@ -358,17 +387,16 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         };
         if (zoneAtText.has_value() && !add(*zoneAtText, "--zone-at")) return usage(err);
         if (zoneAtFile.has_value()) {
-            const auto mapped = uta::fs::MappedFile::open(*zoneAtFile);
-            if (!mapped.has_value()) {
-                err << "ut-dump: --zone-at-file " << uta::fs::utf8(*zoneAtFile) << ": "
-                    << uta::sanitised(mapped.error().message()) << "\n";
-                return usage(err);
-            }
-            const std::span<const std::byte> bytes = mapped->bytes();
-            const std::string_view text{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
-            if (!add(text, "--zone-at-file " + uta::fs::utf8(*zoneAtFile))) return usage(err);
+            auto read = readPointsFile(*zoneAtFile, "--zone-at-file", err);
+            if (!read.has_value()) return usage(err);
+            points.insert(points.end(), read->begin(), read->end());
         }
         sections.zoneAt = std::move(points);
+    }
+    if (lightAtFile.has_value()) {
+        auto read = readPointsFile(*lightAtFile, "--light-at-file", err);
+        if (!read.has_value()) return usage(err);
+        sections.lightAt = std::move(*read);
     }
 
     std::vector<fs::path> files;

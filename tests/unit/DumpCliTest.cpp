@@ -19,6 +19,7 @@
 #include "support/FCoordsPort.h"
 #include "support/UnrealPackageBuilder.h"
 #include "upkg/Package.h"
+#include "ubake/LightModel.h"
 #include "ut-dump/Cli.h"
 #include "ut-paths/Seeds.h"
 #include "ut-paths/Walkable.h"
@@ -26,6 +27,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1043,6 +1045,16 @@ TEST_CASE("UTA-0012 INV-4: the key sets are exactly the contract's", "[dump]") {
     lightKeys.push_back("lights");
     CHECK(keysOf(packagesOf(lights.out).at(0)) == lightKeys);
 
+    const fs::path pointFile = dir.path() / "points.txt";
+    writeFile(pointFile, std::vector<std::uint8_t>{'0', ',', '0', ',', '0'});
+    const Run lit2 = run({"--system", system, "--light-at-file", pointFile.string(), mapPath.string()});
+    REQUIRE(lit2.code == 0);
+    Keys lightAtKeys = mapKeys;
+    lightAtKeys.push_back("lightAt");
+    const std::string lightAtMap = packagesOf(lit2.out).at(0);
+    CHECK(keysOf(lightAtMap) == lightAtKeys);
+    CHECK(keysOf(member(lightAtMap, "lightAt")) == Keys{"shadowTest", "points"});
+
     const Run brushed = run({"--system", system, "--brushes", mapPath.string()});
     REQUIRE(brushed.code == 0);
     Keys brushKeys = mapKeys;
@@ -1611,6 +1623,52 @@ TEST_CASE("UTA-0669: --lights lists each actor the baker reads as a light - thro
     // Its own LightType 0 overrides the class's light: no row.
     CHECK(result.out.find("\"Unlit\"", section) == std::string::npos);
     CHECK(result.out.find("PathNode", section) == std::string::npos);
+}
+
+TEST_CASE("UTA-0670: --light-at-file gives each point the light reaching it - and says the test is BSP-only",
+          "[dump]") {
+    // The readings are DumpLightAtTest's; the fixture's level has no solid.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t lamp = map.addClass("FixtureLamp", 0,
+                                           {byteProperty("LightType", 1), byteProperty("LightBrightness", 200),
+                                            byteProperty("LightSaturation", 255), byteProperty("LightRadius", 12)});
+    map.addActor("Lamp", lamp, {vectorProperty("Location", 8, 8, 16)})
+        .addActor("Special", lamp, {vectorProperty("Location", 8, 8, 16), boolProperty("bSpecialLit", true)});
+    const fs::path mapPath = writeMap(dir, map);
+    const fs::path points = dir.path() / "points.txt";
+    const std::string text = "8,8,40\n2000,0,0";
+    writeFile(points, std::vector<std::uint8_t>(text.begin(), text.end()));
+    const Run result = run({"--system", (dir.path() / "System").string(), "--light-at-file", points.string(),
+                            mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    const std::size_t section = result.out.find(R"("lightAt": {"shadowTest": "bsp", "points": [)");
+    REQUIRE(section != std::string::npos);
+    // Only the lamp counts: a bSpecialLit light lights special surfaces only.
+    uta::ubundle::Light only;
+    only.location = {8, 8, 16};
+    only.type = 1;
+    only.brightness = 200;
+    only.saturation = 255;
+    only.radius = 12;
+    const uta::ubake::Rgb expected = uta::ubake::lightAt(only, uta::uworld::Vec3{8, 8, 40}, uta::uworld::Vec3{0, 0, -1});
+    const std::size_t near = result.out.find(R"({"point": [8, 8, 40], "solid": false, "rgb": [)", section);
+    REQUIRE(near != std::string::npos);
+    const std::size_t sumAt = result.out.find("\"sum\": ", near);
+    REQUIRE(sumAt != std::string::npos);
+    double sum = -1;
+    const char* first = result.out.data() + sumAt + 7;
+    std::from_chars(first, result.out.data() + result.out.size(), sum);
+    CHECK(std::abs(sum - (expected.r + expected.g + expected.b)) < 1e-4);
+    CHECK(result.out.find(R"({"point": [2000, 0, 0], "solid": false, "rgb": [0, 0, 0], "sum": 0}]})", section)
+          != std::string::npos);
+
+    // A file that does not read is a usage error with nothing on stdout.
+    const Run missing = run({"--system", (dir.path() / "System").string(), "--light-at-file",
+                             (dir.path() / "nope.txt").string(), mapPath.string()});
+    CHECK(missing.code == 2);
+    CHECK(missing.out.empty());
 }
 
 TEST_CASE("UTA-0669: nav nodes and embedded rows name the zone each lands in", "[dump]") {

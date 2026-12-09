@@ -92,7 +92,7 @@ are put to the consumer in this draft.
 ### 4.1 Invocation
 
 ```
-ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--lights] [--ndjson] <package|directory>...
+ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--lights] [--light-at-file <file>] [--ndjson] <package|directory>...
 ```
 
 - `--install` names the install's root. Added by `UTA-0206`. It is searched
@@ -124,6 +124,9 @@ ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wi
   point that does not read, or a file that does not open, is a usage error.
 - `--embedded` adds `embedded` (§ 4.7g, UTA-0522).
 - `--lights` adds `lights` (§ 4.7h, UTA-0669).
+- `--light-at-file` adds `lightAt` (§ 4.7i, UTA-0670). Its points are
+  written as `--zone-at-file`'s. A point that does not read, or a file that
+  does not open, is a usage error.
 - The exit code is 0 when every package was attempted, including packages
   that did not open. 1 is output that could not be written, said on stderr
   (UTA-0553). 2 is a usage error, with no output on stdout.
@@ -189,8 +192,9 @@ under `--lighting` only `lighting` (and `lightingError` when it is null),
 under `--brushes` only `brushes`, and under `--zone-at` or `--zone-at-file`
 only `zoneAt` (and `zoneAtError` when it is null), and under `--embedded`
 only `embedded` (and `embeddedError` when it is null), and under
-`--lights` only `lights` (and `lightsError` when it is null), as § 4.5 to
-§ 4.7h give them.
+`--lights` only `lights` (and `lightsError` when it is null), and under
+`--light-at-file` only `lightAt` (and `lightAtError` when it is null), as
+§ 4.5 to § 4.7i give them.
 
 ### 4.5 Level, surfaces, credits and monsters
 
@@ -553,6 +557,30 @@ defaults, is not 0 (`ubake::lightOf`).
 `lights` is `null`, with `lightsError` a string, when the level's Model does
 not read, its zones do not build, or its actors do not build.
 
+### 4.7i `lightAt`
+
+Added by `UTA-0670`, under `--light-at-file` only, after `lights`. It gives
+UT_MonsterHunt's dark-areas check the light at each point, with walls
+counted. It is `{shadowTest, points}`.
+
+- `shadowTest` is `"bsp"`: a light is blocked only by the level's
+  collision (`ubake::buildCollision`). Translucent surfaces, movers and
+  props block nothing, so behind them a point reads brighter than the bake.
+- `points` is `[{point, solid, rgb, sum}]`, one per point, in file order.
+  `point` is `[x, y, z]` as read.
+- `solid` is `true` where the point is in solid, and `null` where it is
+  not finite; `rgb` and `sum` are then `null`.
+- Otherwise `rgb` is `[r, g, b]`, the sum of `ubake::lightAt` over the
+  lights, and `sum` is r + g + b. A light counts where the baker pairs it with
+  a surface (`ubundle::litDirectly`) and it is not `bSpecialLit`. It carries
+  the level's brightness, as in the bake. It is taken at incidence 1, since a
+  point in the air has no surface, and left out where the collision lies
+  between the point and where it is lit from (`ubake::litFrom`).
+- A light inside solid is blocked from every point.
+
+`lightAt` is `null`, with `lightAtError` a string, when the level's Model
+does not read, its collision does not build, or its actors do not build.
+
 ### 4.8 Counting what was dropped
 
 Scope decision 5's rule, applied:
@@ -609,6 +637,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0284, the swim chains | `zoneAt`'s `point`, `where`, `zone`, `waterZone` and `painZone` | It lays swimming paths where ut-paths' walk stops at water (UTA-0497) |
 | GAME-0063, the route check | `exits`' `collisionRadius` and `collisionHeight` | A reached node inside the exit's cylinder counts as a route (UTA-0483) |
 | GAME-0372, the dark-areas check (`analysis/mapcheck/checks/dark.py`) | `lights`' `location`, `rotation`, `lightType`, `lightEffect`, `lightBrightness`, `lightRadius`, `lightCone` and `bSpecialLit`; `lighting.levelBrightness` and `lighting.zones`; `zone` on `nodeList` and `embedded` rows | It sums each light at each spot over the zone's ambient (UTA-0669) |
+| GAME-0372, the dark-areas check | `lightAt`'s `shadowTest`, `solid`, `rgb` and `sum` | The light at a spot with walls counted (UTA-0670) |
 | UT_MonsterHunt's floating check | `embedded`'s `edgeFloorGaps`, `ceilingGap`, `wallDistance`, `rotation` and `classChain` | It finds props left floating over a ledge (UTA-0671) |
 | GAME-0210 | `wiring.actors`' `liftTag`, and `mover`'s `numKeys`, `basePos` and `keyPos` | It needs each lift's tag and its mover's keyframes (UTA-0336) |
 | Map Repair's warp zone check; GAME-0120 | `wiring.actors`' `warpZone` and `teleporter` | It finds warp zones with nothing on the other side, and teleporters switched off (UTA-0509) |
@@ -652,7 +681,8 @@ A consumer is added to this table when it tells us what it reads.
 - **INV-4** — An opened package's top-level key set is exactly § 4.4's, in
   each of its four cases: a non-map, a map, a map with `--nav-graph`,
   `--wiring-graph` and `--surface-list`, a map with `--lighting`, which
-  adds `lighting`, and a map with `--lights`, which adds `lights`. `level`, `surfaces`, `nav`, `wiring` and `lighting` carry
+  adds `lighting`, and a map with `--lights`, which adds `lights`, and a map with
+  `--light-at-file`, which adds `lightAt`. `level`, `surfaces`, `nav`, `wiring` and `lighting` carry
   exactly § 4.5 to § 4.7d's keys.
   *Test:* `tests/unit/DumpCliTest.cpp`, with a small key reader local to the
   test that lists an object's keys at one depth. It runs over a fixture System

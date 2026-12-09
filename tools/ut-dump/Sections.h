@@ -37,6 +37,9 @@ struct Sections {
     bool embedded = false;
     /// UTA-0669: `lights`, each actor the baker reads as a light.
     bool lights = false;
+    /// UTA-0670: the points `lightAt` reads the light at; absent without
+    /// --light-at-file.
+    std::optional<std::vector<uta::upkg::Vector3>> lightAt;
 };
 
 /// One package's JSON object, read from `path` with class ancestry resolved

@@ -19,12 +19,14 @@
 
 #include "Cli.h"
 #include "Embedded.h"
+#include "LightAt.h"
 
 #include "common/Json.h"
 #include "core/Ascii.h"
 #include "core/FileSystem.h"
 #include "ubake/Actors.h"
 #include "ubake/Collision.h"
+#include "ubake/LightModel.h"
 #include "ubake/Props.h"
 #include "ubake/Zones.h"
 #include "umap/Build.h"
@@ -1735,6 +1737,46 @@ void writeLights(std::ostream& out, const uta::upkg::Package& map, std::string_v
     out << "]";
 }
 
+/// UTA-0670: `--light-at-file` adds `lightAt`, LightAt.h's reading at each
+/// point, for UT_MonsterHunt's dark-areas check. The tree is the BSP's solid
+/// alone, so translucent surfaces, movers and props block nothing, and
+/// `shadowTest` says so. A point in solid, or not finite, has no reading.
+void writeLightAt(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
+                  const uta::upkg::Level& level, const uta::upkg::PackageResolver& resolver,
+                  std::span<const uta::upkg::Vector3> points) {
+    const auto built = buildLevel(map, mapName, level, resolver, {.collision = true});
+    if (!built.has_value()) return writeRefusal(out, "lightAt", built.error());
+    const uta::ubundle::CollisionTree& tree = *built->collision;
+
+    const std::vector<uta::ubundle::Light> lights =
+        darkCheckLights(built->actors.lights, uta::ubake::levelBrightnessOf(built->actors.placements));
+
+    out << ",\n  \"lightAt\": {\"shadowTest\": \"bsp\", \"points\": [";
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const uta::upkg::Vector3& point = points[i];
+        const uta::uworld::Vec3 x{point.x, point.y, point.z};
+        out << (i == 0 ? "" : ", ") << "{\"point\": ";
+        writeLocation(out, point);
+        const bool finite = std::isfinite(x.x) && std::isfinite(x.y) && std::isfinite(x.z);
+        const LightReading reading = finite ? readLightAt(tree, lights, x) : LightReading{};
+        if (!finite || reading.solid) {
+            out << ", \"solid\": " << (finite ? "true" : "null") << ", \"rgb\": null, \"sum\": null}";
+            continue;
+        }
+        const uta::ubake::Rgb& sum = reading.rgb;
+        out << ", \"solid\": false, \"rgb\": [";
+        writeOptional(out, std::optional<double>{sum.r});
+        out << ", ";
+        writeOptional(out, std::optional<double>{sum.g});
+        out << ", ";
+        writeOptional(out, std::optional<double>{sum.b});
+        out << "], \"sum\": ";
+        writeOptional(out, std::optional<double>{sum.r + sum.g + sum.b});
+        out << "}";
+    }
+    out << "]}";
+}
+
 } // namespace
 
 void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::PackageResolver& resolver,
@@ -1927,6 +1969,8 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
         writeZoneAt(out, *package, uta::fs::utf8(path.stem()), *level, resolver, *sections.zoneAt);
     if (sections.embedded) writeEmbedded(out, *package, uta::fs::utf8(path.stem()), *level, resolver, meshBottoms);
     if (sections.lights) writeLights(out, *package, uta::fs::utf8(path.stem()), *level, resolver);
+    if (sections.lightAt.has_value())
+        writeLightAt(out, *package, uta::fs::utf8(path.stem()), *level, resolver, *sections.lightAt);
 
     out << "\n }";
 }
