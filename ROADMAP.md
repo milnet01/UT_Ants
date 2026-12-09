@@ -22576,7 +22576,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0530] **ubundle: bound the memory a compressed texture level may claim when a bundle is read.**
+- ✅ [UTA-0530] **ubundle: bound the memory a compressed texture level may claim when a bundle is read.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B08-01 MEDIUM src/ubundle/TextureSection.cpp:162: decoded size of
@@ -22592,12 +22592,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 90f2558; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A damaged or hostile map file could make the game reserve far more memory than the file is worth.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: ubundle.
 
-- 📋 [UTA-0531] **ubake: guard the baker against malformed map files that hang it or read out of range.**
+- ✅ [UTA-0531] **ubake: guard the baker against malformed map files that hang it or read out of range.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B05-01 MEDIUM src/ubake/Bake.cpp:130: work grows faster than
@@ -22623,12 +22625,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 6ecb1e4, 4e48255; unit and device tiers
   green. Flips to shipped once the batch's push is green on GitHub's
   matrix (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A damaged or hostile map file could make the baker hang, crash or misbehave instead of refusing the map.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0532] **upkg and umap: check indexes and node links read from a package before use.**
+- ✅ [UTA-0532] **upkg and umap: check indexes and node links read from a package before use.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B09-05 LOW src/upkg/Mesh.cpp:96: indexes from a package are
@@ -22642,12 +22646,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in d24ae5a; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A damaged map file could pass bad numbers on, or make building its rooms take practically forever.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: upkg, umap.
 
-- 📋 [UTA-0533] **umat and urecipe: bound recipe parsing cost and keep image-decoder checks on.**
+- ✅ [UTA-0533] **umat and urecipe: bound recipe parsing cost and keep image-decoder checks on.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B10-03 MEDIUM src/urecipe/Recipe.cpp:369: duplicate checks cost
@@ -22661,12 +22667,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 3853d49; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A hostile recipe or picture file could make the baker very slow or skip a safety check.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: umat, urecipe.
 
-- 📋 [UTA-0534] **ut-export and ut-dump: harden two readers against out-of-range values taken from a map file.**
+- ✅ [UTA-0534] **ut-export and ut-dump: harden two readers against out-of-range values taken from a map file.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B17-01, RL-065 MEDIUM tools/ut-export/Path.cpp:264: out-of-bounds
@@ -22678,12 +22686,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in d147e31; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Two developer tools could misbehave on a damaged or unusual map file; make them refuse it cleanly.
   Kind: security.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-export, ut-dump.
 
-- 📋 [UTA-0535] **ubundle and ut-bake: filter text read from map files before it is printed.**
+- ✅ [UTA-0535] **ubundle and ut-bake: filter text read from map files before it is printed.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B08-03 LOW src/ubundle/TextureSection.cpp:143: text from a bundle
@@ -22697,12 +22707,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 982208f; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Names inside a map file are printed as they are, so odd characters in them could garble the terminal.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: ubundle, ut-bake.
 
-- 📋 [UTA-0536] **core: the log text cleaner lets some control bytes through (src/core/Log.cpp).**
+- ✅ [UTA-0536] **core: the log text cleaner lets some control bytes through (src/core/Log.cpp).**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B10-02 LOW src/core/Log.cpp:58: the log text sanitiser lets some
@@ -22713,12 +22725,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 4e4e31e; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Text from map files printed to the terminal is not fully cleaned, so a crafted file could garble some terminals.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: core.
 
-- 📋 [UTA-0537] **ut-record and tile-questions: validate names and bound decoded sizes taken from input files.**
+- ✅ [UTA-0537] **ut-record and tile-questions: validate names and bound decoded sizes taken from input files.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B19-11 LOW tools/ut-record/ut-record.py:126: names from runs.txt
@@ -22730,12 +22744,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in c5f596c; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Two helper scripts trust their input files too much; make them check what they read.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: ut-record, scripts.
 
-- 📋 [UTA-0538] **Pre-commit hook: use a private temporary file instead of a predictable name.**
+- ✅ [UTA-0538] **Pre-commit hook: use a private temporary file instead of a predictable name.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B18-03 LOW .githooks/pre-commit:69: predictable temporary file
@@ -22746,12 +22762,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in cd99e56; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The commit check writes a scratch file with a guessable name; give it a private one.
   Kind: security.
   Source: review-code-2026-12-03.
   Lanes: hooks.
 
-- 📋 [UTA-0539] **ut-paths: find why MH-Miam lost its 16 suspect spots, and fix four smaller reporting faults.**
+- ✅ [UTA-0539] **ut-paths: find why MH-Miam lost its 16 suspect spots, and fix four smaller reporting faults.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - VD-01 HIGH tools/ut-paths/Suspects.cpp: --suspect-spots gives
@@ -22775,12 +22793,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (GAME-0298); 267c523 also gives 0 spots on it. The original
   (work/relight/backup/MH-Miam.unr there, md5 0d86e07d) still gives 16 of
   16 at HEAD. VD-04 and RC-B17-06 fixed; RC-B17-05 and RC-B17-07 dismissed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The tool that lists suspected holes in maps stopped finding the known holes on one map; find out why and fix it.
   Kind: fix.
   Source: verify-delivery-2026-12-03, review-code-2026-12-03.
   Lanes: ut-paths.
 
-- 📋 [UTA-0540] **Push gate: check every pushed commit for derived files, and stop a moved code file passing as docs-only.**
+- ✅ [UTA-0540] **Push gate: check every pushed commit for derived files, and stop a moved code file passing as docs-only.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B18-01 HIGH scripts/quarantine-guard.sh:72: checks only the push
@@ -22795,12 +22815,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 7180ee8; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The checks that guard each upload can miss a forbidden file or skip the compilers; close both gaps.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: ci, hooks.
 
-- 📋 [UTA-0541] **upkg: fix five package-reader edge cases in properties, meshes, imports and texture flags.**
+- ✅ [UTA-0541] **upkg: fix five package-reader edge cases in properties, meshes, imports and texture flags.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B09-01 MEDIUM src/upkg/Properties.cpp:284: Property reader's
@@ -22836,12 +22858,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 52913e7; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The reader for original game files mishandles a few unusual but valid or slightly odd files.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: upkg.
 
-- 📋 [UTA-0542] **ubake: fix geometry and actor baking slips in movers, props, grass and sway.**
+- ✅ [UTA-0542] **ubake: fix geometry and actor baking slips in movers, props, grass and sway.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B07-01 MEDIUM src/ubake/Movers.cpp:230: Movers are built with the
@@ -22889,12 +22913,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 61fb553; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few map objects are baked slightly wrong, such as swaying doors or bad numbers in props.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0543] **ubake: fix lighting-bake slips in mover shadows, the texture cache and chart packing.**
+- ✅ [UTA-0543] **ubake: fix lighting-bake slips in mover shadows, the texture cache and chart packing.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B06-01 MEDIUM src/ubake/ShadowMask.cpp:137: Mover rotation plus
@@ -22939,12 +22965,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 102f727; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some rare cases in the lighting bake can go wrong, such as a stale cached texture or a lost mover position.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0544] **urender: fix the flames-pass depth barrier, the empty zone list read and anti-aliasing under linear output.**
+- ✅ [UTA-0544] **urender: fix the flames-pass depth barrier, the empty zone list read and anti-aliasing under linear output.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B01-01, RR-035 LOW src/urender/Frame.cpp:1903: recordFlames'
@@ -22980,12 +23008,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   stage off" comment follows that choice.
   2026-12-03: the user chose to document the clamped linear capture rather
   than redraw it at scale 1; comments now say so (e072e24). Nothing waits.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fixes three small mistakes in how the game draws each frame, one of which can spoil the raw-light screenshots used for tuning.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0545] **urender: check device limits and Vulkan call results the renderer now assumes, and refuse a bad fire picture size.**
+- ✅ [UTA-0545] **urender: check device limits and Vulkan call results the renderer now assumes, and refuse a bad fire picture size.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B02-05 LOW src/urender/Materials.cpp:159: MaterialSet::upload
@@ -23030,12 +23060,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 5ce867e; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Makes the game refuse clearly, instead of misbehaving, on graphics cards or drivers that cannot do what it needs.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0546] **urender shaders: specular highlights on special-lit surfaces, and the under-water checks glass and flames lack.**
+- ✅ [UTA-0546] **urender shaders: specular highlights on special-lit surfaces, and the under-water checks glass and flames lack.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B04-01, RL-036, RR-052 MEDIUM src/urender/shaders/scene.frag:595:
@@ -23061,12 +23093,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in a365cd7; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Shiny metal under special lighting gets its shine back, and glass and flames stop looking wrong when the camera is under water.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0547] **core: log lines are never written, and four file and job edge cases misbehave.**
+- ✅ [UTA-0547] **core: log lines are never written, and four file and job edge cases misbehave.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B10-01 MEDIUM src/core/Log.h:141: no program installs a log sink,
@@ -23091,12 +23125,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   The Windows-only text conversion and its test were not built here; the
   MSVC leg of the push gate is their first run. Every tool now prints
   info-level log lines on standard error.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The game throws away its own warning messages, and a few rare file and threading cases go wrong.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: core.
 
-- 📋 [UTA-0548] **ugame: five firing-rule bugs, led by a beam that keeps humming with no ammo.**
+- ✅ [UTA-0548] **ugame: five firing-rule bugs, led by a beam that keeps humming with no ammo.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B12-01 MEDIUM src/ugame/Game.cpp:583: a beam out of ammo still
@@ -23120,12 +23156,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   [combo] gains an optional ammo key (the shock combo's 2 is extra).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few weapon rules are slightly wrong, such as an empty beam gun still making its firing sound.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ugame.
 
-- 📋 [UTA-0549] **unav: the navigation graph drops or miswires some map points.**
+- ✅ [UTA-0549] **unav: the navigation graph drops or miswires some map points.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B11-03 MEDIUM src/unav/Build.cpp:119: own import-to-class lookup
@@ -23142,12 +23180,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   Baker revision 88: every map re-bakes.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some map points that bots will use to find their way are lost or linked wrongly.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: unav.
 
-- 📋 [UTA-0550] **uworld: teleporters break the same-result-everywhere rule, and two collision edge cases.**
+- ✅ [UTA-0550] **uworld: teleporters break the same-result-everywhere rule, and two collision edge cases.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B13-01, RL-047, RL-048 MEDIUM src/uworld/Teleporters.cpp:268: std
@@ -23167,12 +23207,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (CLAUDE.md: never on a local run).
   The new teleport hash constant was measured with GCC; the matrix shows
   whether Clang and MSVC agree.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Teleporters may behave slightly differently on Windows and Linux, and two rare collision cases go wrong.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: uworld.
 
-- 📋 [UTA-0551] **ut-ants launcher: ignores --no-gamepad, mishandles non-English file names on Windows, hides one error.**
+- ✅ [UTA-0551] **ut-ants launcher: ignores --no-gamepad, mishandles non-English file names on Windows, hides one error.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B14-01, RL-052, RR-007 MEDIUM apps/ut-ants/Launcher.cpp:835: the
@@ -23190,12 +23232,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (CLAUDE.md: never on a local run).
   RC-B14-03 dismissed: cmake/utf8.manifest (UTA-0221) makes the Windows
   narrow encoding UTF-8.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The map list ignores the no-gamepad switch, may fail on Windows names with accents, and can hide an error.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0552] **ut-ants viewer: seven small bugs in scripts, console, positions, map sounds and key checks.**
+- ✅ [UTA-0552] **ut-ants viewer: seven small bugs in scripts, console, positions, map sounds and key checks.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B14-02 MEDIUM apps/ut-ants/main.cpp:762: while minimised, script
@@ -23222,12 +23266,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in b1ba154; unit 1658/1658, sweep dc6e012.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A handful of small game-window bugs, such as scripted runs stalling while the window is minimised.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0553] **ut-dump and ut-bound-scan: report write failures, fold class-name case, and stop passing bad bounds as clean.**
+- ✅ [UTA-0553] **ut-dump and ut-bound-scan: report write failures, fold class-name case, and stop passing bad bounds as clean.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B15-02 MEDIUM tools/ut-dump/Cli.cpp:2231: exit 0 after failed
@@ -23248,12 +23294,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   ut-dump: a class-default Brush from another package now gives
   "polygons": null with an error, not [] (helper's choice; tell
   UT_MonsterHunt).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The map-inspection tools can report success after an error or miss a bad value; make them report it.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-dump, ut-bound-scan.
 
-- 📋 [UTA-0554] **ut-export: write valid glTF and JSON in edge cases, and never leave half an output pair.**
+- ✅ [UTA-0554] **ut-export: write valid glTF and JSON in edge cases, and never leave half an output pair.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B17-02 MEDIUM tools/ut-export/Scene.cpp:652: empty light pairs
@@ -23274,12 +23322,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (CLAUDE.md: never on a local run).
   Not run: the item's glTF-validator check (no validator here). Non-finite
   numbers in ut-export JSON are now null, not nan (tell ExperiRays).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The tool that exports maps for other programs can write broken files in rare cases; fix those cases.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: ut-export.
 
-- 📋 [UTA-0555] **ut-ref, ut-mix and the small tools: refuse bad sizes and depths, and answer --help.**
+- ✅ [UTA-0555] **ut-ref, ut-mix and the small tools: refuse bad sizes and depths, and answer --help.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B16-03 MEDIUM tools/ut-ref/main.cpp:67: over-long reference file
@@ -23297,12 +23347,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (CLAUDE.md: never on a local run).
   The new tests/guard/tool-arguments-test.sh runs six built tools under
   bash; its first Windows run is the MSVC leg.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Several measuring tools accept bad input silently or do not explain themselves; make them check and answer --help.
   Kind: fix.
   Source: review-code-2026-12-03, verify-delivery-2026-12-03.
   Lanes: ut-ref, ut-mix, ut-shot, tools.
 
-- 📋 [UTA-0556] **ut-record and ut_original.py: never touch the live install, and fail with a message on bad input.**
+- ✅ [UTA-0556] **ut-record and ut_original.py: never touch the live install, and fail with a message on bad input.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B15-01 MEDIUM tools/common/ut_original.py:131: rmtree can follow
@@ -23325,12 +23377,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 6b62764; unit 1682/1682. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The recorder that drives the original game could change the real game folder or crash unhelpfully; stop both.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-record.
 
-- 📋 [UTA-0557] **ut-tour: classify crashes and harness faults as broken, time from the game start, clean up on SIGTERM.**
+- ✅ [UTA-0557] **ut-tour: classify crashes and harness faults as broken, time from the game start, clean up on SIGTERM.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B19-05 MEDIUM tools/ut-tour/ut-tour.py:268: unexpected exception
@@ -23346,12 +23400,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 3c03027; unit 1682/1682. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The automated walk-through tool can mislabel a crash as a normal failure; make its verdict honest.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-tour.
 
-- 📋 [UTA-0558] **Developer scripts: fix map-analyser zone size, two stale mutation anchors, and mutation-probe reporting.**
+- ✅ [UTA-0558] **Developer scripts: fix map-analyser zone size, two stale mutation anchors, and mutation-probe reporting.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B19-01, RR-011, RL-071 MEDIUM scripts/map-analyser.py:98: zone
@@ -23376,12 +23432,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Also fixed three more stale ubundle anchors (compression, reserved
   field, unknown id). mutation-probe uaudio 22/22, ubundle 55/57 (two
   declared survivors).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some testing scripts no longer match the code and quietly do nothing; bring them back in line.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: scripts.
 
-- 📋 [UTA-0559] **Dependency records: retest the ubuntu-24.04 hold, reword date-only pin comments, review audit path rows.**
+- ✅ [UTA-0559] **Dependency records: retest the ubuntu-24.04 hold, reword date-only pin comments, review audit path rows.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
     retest; ubuntu-26.04 looks GA.
@@ -23400,12 +23458,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   CD-11 fixed; CD-12 and the suppressions rows dismissed. CD-09 stays
   open: retesting the ubuntu-24.04 hold needs a CI run on ubuntu-26.04,
   so it waits for the push.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some notes about library versions go stale on their own; retest and reword them.
   Kind: fix.
   Source: check-dependencies-2026-12-03.
   Lanes: dependencies, ci.
 
-- 📋 [UTA-0560] **ut-bake and the bake pipeline: fix option clashes, a thrown folder error and unclear refusals.**
+- ✅ [UTA-0560] **ut-bake and the bake pipeline: fix option clashes, a thrown folder error and unclear refusals.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B05-02 RL-022 LOW src/ubake/Replacements.cpp:27: range-for over
@@ -23436,12 +23496,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 8026105; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The baking tool accepts some contradictory options silently and can stop or report failures unclearly.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubake, ut-bake.
 
-- 📋 [UTA-0561] **ubundle: report the real reason when writing a bundle fails for two reasons at once.**
+- ✅ [UTA-0561] **ubundle: report the real reason when writing a bundle fails for two reasons at once.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RL-026 LOW src/ubundle/Bundle.cpp:470: write() runs
@@ -23453,12 +23515,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 97a51e4; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** When a map file cannot be written, the message can name the wrong reason.
   Kind: fix.
   Source: review-readability-2026-12-03.
   Lanes: ubundle.
 
-- 📋 [UTA-0562] **urender: one rule for which lights draw directly, a flame corona that flickers with its light, and a safe shadow atlas clear.**
+- ✅ [UTA-0562] **urender: one rule for which lights draw directly, a flame corona that flickers with its light, and a safe shadow atlas clear.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B03-01, RR-045 LOW src/urender/Lights.cpp:89: drawsDirectly keeps
@@ -23485,12 +23549,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 49fd464; unit 1644/1644, device 186/186 on lavapipe with sync validation, sweep fb7b2bd.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small lighting fixes: a lamp glow that matches its flickering flame, and no hidden copy of the rule for which lights are drawn.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0563] **ugame: the weapons file reader accepts bad settings and a saved file does not read back the same.**
+- ✅ [UTA-0563] **ugame: the weapons file reader accepts bad settings and a saved file does not read back the same.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B12-03, RL-043, RR-066 LOW src/ugame/WeaponSet.cpp:796: write
@@ -23513,12 +23579,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
   The INV-5 pinned hash moved; measured with GCC, confirmed on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A hand-edited weapons file can hold settings the game misreads, and the replay check misses some state.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ugame.
 
-- 📋 [UTA-0564] **uinput: a stick dead zone of 1 divides by zero.**
+- ✅ [UTA-0564] **uinput: a stick dead zone of 1 divides by zero.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B12-07 LOW src/uinput/Input.cpp:18: a dead zone of 1 divides by
@@ -23530,12 +23598,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (CLAUDE.md: never on a local run).
   A dead zone that is itself NaN still passes the clamp; UTA-0120's menu
   should offer at most 0.99.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Setting the controller dead zone to its maximum breaks the stick input.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: uinput.
 
-- 📋 [UTA-0565] **uaudio: the mixer passes broken numbers through and ducks other sounds a little too long.**
+- ✅ [UTA-0565] **uaudio: the mixer passes broken numbers through and ducks other sounds a little too long.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B13-03 LOW src/uaudio/Mixer.cpp:295: NaN or inf passes the
@@ -23547,12 +23617,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in a643152; unit 1665/1665, sweep dc6e012.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** In rare cases the sound mixer could output noise, or keep other sounds quieter for a moment too long.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: uaudio.
 
-- 📋 [UTA-0566] **CI scripts and hooks: handle spaces, missing ssh, partial unzips and multi-config builds.**
+- ✅ [UTA-0566] **CI scripts and hooks: handle spaces, missing ssh, partial unzips and multi-config builds.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B18-04 LOW .githooks/pre-commit:44: staged paths with spaces
@@ -23572,12 +23644,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 6714324; unit 1684/1684. Batch-5 sweep done in f1a3021.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small faults in the build scripts hide the cause of a failure or skip files; fix them.
   Kind: fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ci, hooks.
 
-- 📋 [UTA-0567] **Dependencies: bump SDL3, Catch2, CI actions, ccache and stb; Jolt and the Vulkan SDK with care.**
+- ✅ [UTA-0567] **Dependencies: bump SDL3, Catch2, CI actions, ccache and stb; Jolt and the Vulkan SDK with care.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - CD-01 LOW CMakeLists.txt:369: SDL3 release-3.4.16, upstream 3.4.22;
@@ -23607,12 +23681,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   CD-02 Jolt waits on the user: v5.7.0 builds and passes unit (INV-8 hash
   unchanged on GCC), but its notes say collision results change; INV-9
   needs UTA_MOVEMENT_RECORDINGS. Hold recorded in docs/dependency-holds.md.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Several libraries the game uses have newer versions; update them, testing the risky ones.
   Kind: fix.
   Source: check-dependencies-2026-12-03.
   Lanes: dependencies.
 
-- 📋 [UTA-0568] **Test support helpers accept or silently mangle bad input; make them refuse it.**
+- ✅ [UTA-0568] **Test support helpers accept or silently mangle bad input; make them refuse it.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RC-B18-09 LOW tests/support/MovementRecording.cpp:132: out-of-range
@@ -23633,12 +23709,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     throw.
   Fixed locally 2026-12-04 in e86487e; unit 1692/1692. Batch-5 sweep
   done in f1a3021.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The helper code that builds and reads test files lets bad values through, which could make a test check the wrong thing.
   Kind: fix.
   Source: review-code-2026-12-03.
   Lanes: review-code.
 
-- 📋 [UTA-0569] **Core timing, jobs, numeric, file-system and audio tests: close gaps where a regression would stay green.**
+- ✅ [UTA-0569] **Core timing, jobs, numeric, file-system and audio tests: close gaps where a regression would stay green.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-01 HIGH tests/unit/FixedTickTest.cpp:87: stall check grades only
@@ -23661,12 +23739,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     RT-03 under ASan.
   Fixed locally 2026-12-04 in 1f0d837; unit 1692/1692. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some basic tests of timing, background jobs, maths settings, folders and sound would not notice if the code they check broke.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0570] **Bundle reader tests: make each refusal case prove which rule refused, and compare every decoded field.**
+- ✅ [UTA-0570] **Bundle reader tests: make each refusal case prove which rule refused, and compare every decoded field.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-06 MEDIUM tests/unit/BundleMalformedTest.cpp:307: payload under
@@ -23686,12 +23766,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     removed rule is killed by its own case.
   Fixed locally 2026-12-04 in 077eef4; unit 1692/1692; ubundle probe 57/57. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The tests for reading saved map files accept the wrong reason for a refusal, so a broken check can hide behind another one.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0571] **Bake and material tests: compare content, not counts, and keep the developer's own data folder out of them.**
+- ✅ [UTA-0571] **Bake and material tests: compare content, not counts, and keep the developer's own data folder out of them.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-08 MEDIUM tests/unit/MaterialGenerateTest.cpp:705: end rows
@@ -23712,12 +23794,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     green.
   Fixed locally 2026-12-04 in 044db9c; unit 1692/1692; RT-11 dismissed. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Several map-baking tests compare only sizes or one colour, and some read the developer's own settings folder.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0572] **Device tier harness: run every GPU case under the validation layer, widen header isolation, check a timing flake.**
+- ✅ [UTA-0572] **Device tier harness: run every GPU case under the validation layer, widen header isolation, check a timing flake.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-04 MEDIUM tests/device/ComputeFixture.cpp:27 (+2):
@@ -23733,12 +23817,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     under ctest -j.
   Fixed locally 2026-12-04 in 88fb6a6; unit 1692/1692, device 186/186 on lavapipe with sync validation; RT-34 dismissed. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few graphics tests run without the safety checker, one build check misses a file, and one timing check may fail at random.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0573] **Device tests that check "nothing changed" need a control proving the feature was drawn at all.**
+- ✅ [UTA-0573] **Device tests that check "nothing changed" need a control proving the feature was drawn at all.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-22 MEDIUM tests/device/RenderGrassTest.cpp:196: no-change check
@@ -23757,12 +23843,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     VK_VALIDATION_VALIDATE_SYNC=true; each case goes red.
   Fixed locally 2026-12-04 in 269d048; device 186/186 on lavapipe with sync validation; RT-22 dismissed. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some graphics tests only check that nothing changed, which also passes if the feature never drew.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0574] **Real-asset tests: count what was compared, so a builder that silently drops maps or rows cannot pass.**
+- ✅ [UTA-0574] **Real-asset tests: count what was compared, so a builder that silently drops maps or rows cannot pass.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-26 LOW tests/real/RealMaterialsTest.cpp:243: a census named as a
@@ -23786,12 +23874,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     real-asset tier filtered by tag; each case goes red.
   Fixed locally 2026-12-04 in e7cad27; changed real-asset cases by tag; unit 1692/1692. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The tests run on the real game files could pass while quietly checking nothing, because they never count what they compared.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0575] **Client and tool CLI tests: add positive controls and exact matches where a refusal or substring passes too easily.**
+- ✅ [UTA-0575] **Client and tool CLI tests: add positive controls and exact matches where a refusal or substring passes too easily.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-15 MEDIUM tests/unit/PathSeedsTest.cpp:675: add
@@ -23813,12 +23903,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     also under --asan.
   Fixed locally 2026-12-04 in 7dda69e; unit 1694/1694. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tests for the viewer and command-line tools accept too much, so some broken behaviour would still pass.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0576] **Game rule tests: grade the seeded rates and positions exactly and bound the one unbounded loop.**
+- ✅ [UTA-0576] **Game rule tests: grade the seeded rates and positions exactly and bound the one unbounded loop.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-14 MEDIUM tests/unit/GameTest.cpp:1303: assert the seeded
@@ -23833,12 +23925,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     spending; each case goes red quickly.
   Fixed locally 2026-12-04 in 8612f7e; unit 1694/1694. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few game-rule tests check loosely, so a changed rule or a stuck loop would not be caught cleanly.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0577] **Test harness: use SKIP where cases now pass silently, isolate the guard test from git, bump Catch2.**
+- ✅ [UTA-0577] **Test harness: use SKIP where cases now pass silently, isolate the guard test from git, bump Catch2.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-31 MEDIUM tests/unit/ShotCliTest.cpp:264 (MixerTest.cpp:326,
@@ -23858,12 +23952,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     unit tier green on Catch2 v3.16.1.
   Fixed locally 2026-12-04 in 2a7325e and c81247a (RT-36: names renamed); unit 1694/1694. Batch-6 sweep done
   in 225fb82.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some tests report a pass when they really checked nothing; this makes them report a skip instead, and tidies the test setup.
   Kind: test.
   Source: review-tests-2026-12-03.
   Lanes: review-tests, check-dependencies.
 
-- 📋 [UTA-0578] **Tests read optional results without checking them first; add the checks so a failure fails instead of crashing.**
+- ✅ [UTA-0578] **Tests read optional results without checking them first; add the checks so a failure fails instead of crashing.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RT-37 LOW tests/unit/BundleFormatTest.cpp:590 and 23 more sites: ->
@@ -23876,12 +23972,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify as done: clang-tidy's unchecked-optional-access cannot read
   Catch2's REQUIRE (132 hits before and after), so a forced refusal
   failing its case and a read of each site stood in for it.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** In about two dozen places a test reads a result without first checking there is one, so a fault could crash or pass by luck.
   Kind: test.
   Source: review-tests-2026-12-03, check-code-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0579] **ubake: measure, then cut, the lighting bake cost of testing every light at every ray hit.**
+- ✅ [UTA-0579] **ubake: measure, then cut, the lighting bake cost of testing every light at every ray hit.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X06-01 HIGH src/ubake/LightProbes.cpp:199: Every probe ray hit
@@ -23914,12 +24012,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   median, bundle md5 identical); X06-05, X06-08 dismissed; unit and
   device on lavapipe green at each commit. Batch-7 sweep done in
   70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A map's first bake may take longer than it needs, because the lighting step checks every light everywhere.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0580] **urender: measure, then cut, the per-frame CPU costs the review found in shadows, coronas and command recording.**
+- ✅ [UTA-0580] **urender: measure, then cut, the per-frame CPU costs the review found in shadows, coronas and command recording.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X01-01 HIGH src/urender/Frame.cpp:1625: every redrawn shadow tile
@@ -23963,12 +24063,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   ArchNemesis one mover 27.9 -> 22.4 ms); RC-X01-02 filed as UTA-0653;
   unit and device on lavapipe green at each commit. Batch-7 sweep done
   in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Find out whether the processor work done for every frame can be trimmed so the game runs more smoothly.
   Kind: perf.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0581] **ubake: measure, then cut, waits and repeated scans in material making, imports and sway.**
+- ✅ [UTA-0581] **ubake: measure, then cut, waits and repeated scans in material making, imports and sway.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X06-03 MEDIUM src/ubake/Bake.cpp:1146: materials are made in
@@ -23988,12 +24090,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-05 in d734d06 (materials made four at a time;
   bundles identical); unit and device on lavapipe green at each commit.
   Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Parts of the bake may wait or repeat work for no reason, making the first load slower.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0582] **ubundle: measure, then speed up, reading a baked map on one thread.**
+- ✅ [UTA-0582] **ubundle: measure, then speed up, reading a baked map on one thread.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X04-02 MEDIUM src/ubundle/Bundle.cpp:220: Whole-map section
@@ -24012,12 +24116,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-05 in d242eb0 (texture read sized once: SimpleX
   142 -> 124 ms); unit and device on lavapipe green at each commit.
   Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Loading a baked map may take longer than needed because it is read on one thread.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: ubundle.
 
-- 📋 [UTA-0583] **ufire: measure, then trim, the per-texel divisions in the fire simulation.**
+- ✅ [UTA-0583] **ufire: measure, then trim, the per-texel divisions in the fire simulation.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X05-04 MEDIUM src/ufire/Fire.cpp:79: Fire::spread does two
@@ -24028,12 +24134,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-05 in 5e06d82 (fire blur no per-texel division,
   about 4x faster; fields identical); unit and device on lavapipe green
   at each commit. Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Animated fire textures may cost a little more each frame than needed.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: ufire.
 
-- 📋 [UTA-0584] **urender: measure map-open costs: pipeline building with no cache, one wait per buffer upload, and the sky capture.**
+- 🚫 [UTA-0584] **urender: measure map-open costs: pipeline building with no cache, one wait per buffer upload, and the sky capture.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X01-07 LOW src/urender/Frame.cpp:2298: sky capture draws
@@ -24053,12 +24161,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Dismissed 2026-12-06 after measuring all three leads; the ledger rows
   hold the numbers. A smaller sky capture would change pixels, so it
   stays dismissed (main session, 2026-12-06).
+  2026-12-09: dropped; measured 2026-12-06, nothing worth changing
+  (figures above).
   **Layman:** Find out whether maps could open faster by reusing prepared graphics work and batching uploads.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0585] **urender shaders: measure the scene-pass leads: chart loop, haze ring, tile blend, cluster transform, shadow discard, grass velocity.**
+- ✅ [UTA-0585] **urender shaders: measure the scene-pass leads: chart loop, haze ring, tile blend, cluster transform, shadow discard, grass velocity.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X02-01 MEDIUM src/urender/shaders/surface_light.glsl:80: chart
@@ -24099,12 +24209,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   9.242 ms, image byte-identical; user decided 2026-12-06); RC-X02-03
   dismissed (user 2026-12-06); unit and device on lavapipe green at each
   commit. Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Find out whether parts of the main drawing work for every pixel can be skipped or done once, to save frame time.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0586] **urender shaders: measure the fog, liquid, FSR and FXAA leads before changing them.**
+- ✅ [UTA-0586] **urender shaders: measure the fog, liquid, FSR and FXAA leads before changing them.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X03-02 MEDIUM src/urender/shaders/fsr_easu.frag:25: FSR1
@@ -24141,12 +24253,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   and 29b30b3 (FSR EASU in 16 bits; pixels change slightly, INV-7
   passes); device also green on the RX 6600; unit and device on lavapipe
   green at each commit. Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Find out whether the fog, liquids and image-sharpening steps can be made cheaper without changing how they look.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0587] **core: the thread that hands out jobs sits idle while it waits; measure, then let it help.**
+- 🚫 [UTA-0587] **core: the thread that hands out jobs sits idle while it waits; measure, then let it help.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X06-02 MEDIUM src/core/Jobs.cpp:203: the submitting thread idles
@@ -24158,12 +24272,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   DM-Deck16][ is within noise; at most about 0.5 s a bake on an idle
   machine, and a helping submitter would break UTA-0129 INV-2's step
   timer.
+  2026-12-09: dropped; measured 2026-12-06, nothing worth changing
+  (figures above).
   **Layman:** The baker may leave one processor core idle; measure first, then put it to work.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: core.
 
-- 📋 [UTA-0588] **unav: the trigger wiring list can grow very large on a crafted map; measure, then cap it.**
+- ✅ [UTA-0588] **unav: the trigger wiring list can grow very large on a crafted map; measure, then cap it.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B11-01 MEDIUM src/unav/Build.cpp:380: wiring edges are events x
@@ -24175,12 +24291,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   largest real map has 3,788; ut-dump identical over 1380 maps); unit
   green; no renderer change, so no device run. Batch-7 sweep done in
   70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A specially made map could make route building use a lot of memory; measure first.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: unav.
 
-- 📋 [UTA-0589] **uworld: four collision costs to measure, led by sweeps that test every mover.**
+- ✅ [UTA-0589] **uworld: four collision costs to measure, led by sweeps that test every mover.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X05-02 MEDIUM src/uworld/BodyCollision.cpp:240: every sweep
@@ -24200,12 +24318,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   blockers: CTF-Darji16 body move 9352 -> 5549 ns); RC-X05-03, X05-05,
   X05-06 dismissed, measured; unit
   green; no renderer change, so no device run. Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Collision checks may do more work than needed each tick; measure before changing anything.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: uworld.
 
-- 📋 [UTA-0590] **ut-ants: five start-up and per-frame costs to measure, led by three bakes before the launcher draws.**
+- ✅ [UTA-0590] **ut-ants: five start-up and per-frame costs to measure, led by three bakes before the launcher draws.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X04-01, RC-B14-06 MEDIUM apps/ut-ants/main.cpp:872: three ut-bake
@@ -24227,12 +24347,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   launcher first frame 518 -> 185 ms median); RC-X04-05 filed as
   UTA-0654; X05-01, X04-08, X04-09 dismissed, measured; unit
   green; no renderer change, so no device run. Batch-7 sweep done in 70385ba.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The game may start slowly and keep memory it no longer needs; measure first, then fix what is real.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0591] **upkg: measure, then stop holding unused lightmap bytes for the whole bake.**
+- 🚫 [UTA-0591] **upkg: measure, then stop holding unused lightmap bytes for the whole bake.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X06-11 LOW src/upkg/Geometry.cpp:393: Lightmap bytes are copied
@@ -24243,12 +24365,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   small; ut-dump output unchanged.
   Dismissed 2026-12-06 after measuring: the largest lightmap run over
   1380 maps is 8.4 MiB, 0.46% of that map's 1.86 GB bake peak.
+  2026-12-09: dropped; measured 2026-12-06, nothing worth changing
+  (figures above).
   **Layman:** The baker keeps some data in memory that it never uses.
   Kind: perf.
   Source: review-code-2026-12-03.
   Lanes: upkg.
 
-- 📋 [UTA-0592] **ut-bench: measure the game tick and check view settling before trusting frame timings.**
+- 🚫 [UTA-0592] **ut-bench: measure the game tick and check view settling before trusting frame timings.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-X05-07 LOW tools/ut-bench: nothing times the game tick or walker;
@@ -24260,12 +24384,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Dismissed 2026-12-06 after measuring: a game tick costs 0.024-0.046 ms
   median on three maps (under 0.5% of a frame); 4 settling frames time
   within 0.23 ms of 60. Batch-7 sweep in 70385ba.
+  2026-12-09: dropped; measured 2026-12-06, nothing worth changing
+  (figures above).
   **Layman:** The benchmark tool may time frames before they settle and never times the game logic; measure both.
   Kind: perf.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-bench.
 
-- 📋 [UTA-0593] **ubake: correct five code comments that describe portals, grass inputs and refusals wrongly.**
+- ✅ [UTA-0593] **ubake: correct five code comments that describe portals, grass inputs and refusals wrongly.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B06-07 RR-001 HIGH src/ubake/Charts.h:45: Charts.h's chartsOf
@@ -24296,12 +24422,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 6b5d31b (five ubake comments; plantGrass grows
   nothing without GEOM or MATS). No-GEOM test crashed before the fix;
   no-MATS has no red run in Release. Unit 1708/1708.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few notes in the baker code say the opposite of what the code does.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0594] **upkg, umap, umat and urecipe: correct eight comments that miscount or misdescribe what the code does.**
+- ✅ [UTA-0594] **upkg, umap, umat and urecipe: correct eight comments that miscount or misdescribe what the code does.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B09-02 LOW src/upkg/Package.h:58: Package.h says every reference
@@ -24346,12 +24474,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   is unchanged.
   Fixed 2026-12-07 in b4d4459 (eight comment and spec fixes in upkg,
   umap, umat, urecipe). Comments only, no red run. Unit 1708/1708.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Notes in the file readers and recipe code are out of date or count things wrongly.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: upkg, umap, umat, urecipe.
 
-- 📋 [UTA-0595] **urender: correct the comments in Frame, Renderer, Pipelines and ShaderTypes that no longer match the code.**
+- ✅ [UTA-0595] **urender: correct the comments in Frame, Renderer, Pipelines and ShaderTypes that no longer match the code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B01-04, RR-038 LOW src/urender/Renderer.h:133: Frame.cpp header
@@ -24398,12 +24528,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 8c6c6f2 (ten urender comments; EXPOSURE history to
   docs/exposure-fits-history.md). Comments only. Unit 1708/1708; no
   device run (no code changed).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fixes notes in the drawing code that describe it wrongly, so the next person to change it is not misled.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0596] **README.md still describes the game as before weapons, sound and the recipe versions that shipped.**
+- ✅ [UTA-0596] **README.md still describes the game as before weapons, sound and the recipe versions that shipped.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - L-01 MEDIUM README.md:42: "no weapons and no monsters yet"
@@ -24422,12 +24554,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 7e60841 (README status, sound, next steps, four
   third-party pieces, recipe 10). Docs only; the example recipe was
   baked on DM-Deck16][.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The front page tells newcomers things that are no longer true, such as "no weapons yet".
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0597] **CHANGELOG.md [Unreleased] misses 18 shipped user-visible items and holds two stale or contradictory lines.**
+- ✅ [UTA-0597] **CHANGELOG.md [Unreleased] misses 18 shipped user-visible items and holds two stale or contradictory lines.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - L-20 MEDIUM CHANGELOG.md: 18 shipped ids have no entry (UTA-0273,
@@ -24442,12 +24576,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 951ab50 (CHANGELOG: 18 missing items added, two
   stale lines fixed). Docs only; changelog release lint 34 missing to
   16, all internal.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The release notes leave out finished features and still say highlights are Ultra-only.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, verify-delivery-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0598] **SECURITY.md is still the empty template in a public repository that reads untrusted map and package files.**
+- ✅ [UTA-0598] **SECURITY.md is still the empty template in a public repository that reads untrusted map and package files.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - F-07,RC-B10-07 MEDIUM SECURITY.md:15-30: trust boundaries, supported
@@ -24458,12 +24594,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally 2026-12-03 in 8d5d457; unit and device tiers green.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The security policy page says nothing, so a finder has no way to report a problem privately.
   Kind: doc-fix.
   Source: check-doc-facts-2026-12-03, review-code-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0599] **docs/specs: bring four baker spec passages up to date with the shipped code.**
+- ✅ [UTA-0599] **docs/specs: bring four baker spec passages up to date with the shipped code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
     omits uta_ufire; CMakeLists links and asserts it. Fix: doc wrong,
@@ -24483,12 +24621,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   check-doc-facts on the edited specs is clean.
   Fixed 2026-12-07 in 16205ac (UTA-0011, 0156 and 0256 passages). Docs
   only; no tests ran.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Four design documents describe the baker the way it used to work.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
   Lanes: ubake, docs.
 
-- 📋 [UTA-0600] **urender: correct the light, shadow, geometry, overlay and shader comments that misstate their code.**
+- ✅ [UTA-0600] **urender: correct the light, shadow, geometry, overlay and shader comments that misstate their code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B03-03, RR-044, RL-032 LOW src/urender/Lights.cpp:18:
@@ -24542,12 +24682,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in d387f73 (11 urender comments; the
   empty-surfaceVertices guard dropped, as Buffer::upload pads to 16
   bytes). Unit 1708/1708; device 188/188 on lavapipe.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fixes notes in the lighting, shadow and shader code that are wrong or buried under old history.
   Kind: doc-fix.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0601] **Specs UTA-0014, UTA-0015 and UTA-0055: bring three statements in line with the renderer as built.**
+- ✅ [UTA-0601] **Specs UTA-0014, UTA-0015 and UTA-0055: bring three statements in line with the renderer as built.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
     INV-1 omit uta_ufire from the permitted link set that CMake
@@ -24566,12 +24708,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 7734afe (UTA-0014 uta_ufire, UTA-0015 modulated
   surfaces, UTA-0055 WATER_AMPLITUDE 3 as shipped). Docs only; no tests
   ran.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Updates three design documents so they describe the renderer as it really works.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0602] **Specs UTA-0011, UTA-0012, UTA-0014 and UTA-0121: add what the code builds and writes.**
+- ✅ [UTA-0602] **Specs UTA-0011, UTA-0012, UTA-0014 and UTA-0121: add what the code builds and writes.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
     and UTA-0011 link lists omit uta_ufire; amend specs.
@@ -24582,12 +24726,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   exists in the code.
   Fixed 2026-12-07 in 2ece475 (UTA-0012 embedded keys, UTA-0121 Suspects
   and Maps lookup). Docs only; no tests ran.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Three design documents leave out parts the code really has; add them.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0603] **README.md leaves gaps in the build and first-run steps: PATH, Windows shell, UT edition, test label, map file, macOS.**
+- ✅ [UTA-0603] **README.md leaves gaps in the build and first-run steps: PATH, Windows shell, UT edition, test label, map file, macOS.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RR-1 LOW README.md:122-128: bare ut-bake and ut-ants used, never put
@@ -24605,12 +24751,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     and open it; verify-instructions run clean.
   Fixed 2026-12-07 in 56b218bc (README paths, Windows shell, UT 469,
   real-assets label, map file, macOS). Docs only; unit 1708/1708.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A new reader following the README gets stuck on small unstated steps before the first bake.
   Kind: doc-fix.
   Source: review-readme-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0604] **README.md uses terms it never explains: Monster Hunt, bake report, map notes, screenshot tool, capture folder, bug reporting.**
+- ✅ [UTA-0604] **README.md uses terms it never explains: Monster Hunt, bake report, map notes, screenshot tool, capture folder, bug reporting.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RR-5 LOW README.md:5,14,70: Monster Hunt never defined; add one
@@ -24632,12 +24780,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in 979c57c9 (README explains Monster Hunt, bake
   report, map notes, ut-shot, capture folder, issues). Docs only; unit
   1708/1708.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The README names things a newcomer cannot find, such as where a capture is saved.
   Kind: doc-fix.
   Source: review-readme-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0605] **Three specs name files or folders that do not exist: UTA-0112, UTA-0256 and UTA-0049.**
+- ✅ [UTA-0605] **Three specs name files or folders that do not exist: UTA-0112, UTA-0256 and UTA-0049.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - F-01,F-02,F-03 LOW
@@ -24651,12 +24801,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: doc_citations over the three specs reports no missing path.
   Fixed 2026-12-07 in ef70d93b (UTA-0112, 0256 and 0049 name files that
   exist). Docs only; no tests ran.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some design documents point at file names that have moved or are spelled wrong.
   Kind: doc-fix.
   Source: check-doc-facts-2026-12-03, review-ledger-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0606] **Seven specs disagree with the code they describe: link lists, a bundle kind, a recorder order, a number and a flag list.**
+- ✅ [UTA-0606] **Seven specs disagree with the code they describe: link lists, a bundle kind, a recorder order, a number and a flag list.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - RC-B08-06 LOW
@@ -24680,12 +24832,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed 2026-12-07 in cba03783 (UTA-0008 Sounds kind, UTA-0456 recorder
   order; five findings already fixed by 0599, 0601, 0602). Docs only;
   ci.sh --docs green.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few design documents describe the code in ways the code no longer matches.
   Kind: doc-fix.
   Source: review-code-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0607] **Ten specs carry a wrong or unreadable Status line: seven say "spec draft" though built, three use free prose.**
+- ✅ [UTA-0607] **Ten specs carry a wrong or unreadable Status line: seven say "spec draft" though built, three use free prose.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - L-06..L-12 LOW docs/specs/UTA-0040:3, 0055:4, 0129:3, 0156:3,
@@ -24696,12 +24850,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     matches its roadmap item.
   Fixed 2026-12-07 in a9437254 (ten spec Status lines). Docs only;
   spec_lint unknown-status 3 to 0.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some finished designs are still labelled drafts.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03, check-doc-facts-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0608] **Seven planned roadmap items still say they are blocked by work that has shipped.**
+- ✅ [UTA-0608] **Seven planned roadmap items still say they are blocked by work that has shipped.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - L-13..L-19 LOW UTA-0076, 0090, 0023, 0092, 0114, 0352, 0379 (store,
@@ -24711,12 +24867,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
     naming a shipped id.
   Fixed 2026-12-07 in 687d3890 (seven items reworded Unblocked; UTA-0352
   and 0379 blocked-by links removed). Roadmap only.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some waiting items look stuck when what they waited for is finished.
   Kind: doc-fix.
   Source: review-ledger-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0609] **docs/dependency-holds.md is out of date: Catch2 is no longer the latest and the ubuntu-24.04 hold is due for a retest.**
+- ✅ [UTA-0609] **docs/dependency-holds.md is out of date: Catch2 is no longer the latest and the ubuntu-24.04 hold is due for a retest.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
     latest; v3.16.1 exists
@@ -24728,12 +24886,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   conditions met; moving ci.yml waits for the push). Docs only. Batch-8
   sweep in c05f271a: unit 1708/1708, device 188/188 on lavapipe with
   sync validation.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The note on held-back tools is stale and one hold should be tested again.
   Kind: doc-fix.
   Source: check-dependencies-2026-12-03.
   Lanes: docs.
 
-- 📋 [UTA-0610] **ut-record: fix the recording header, share the game launcher, and split the long input routine.**
+- ✅ [UTA-0610] **ut-record: fix the recording header, share the game launcher, and split the long input routine.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-010 HIGH tools/ut-record/UTARec/Classes/UTARec.uc:26: W row
@@ -24751,12 +24911,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 67b7dc9a (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Batch-10
   sweep 42dc706c. Not pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The recorder describes its own file format wrongly and repeats code; fix the description and tidy it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-record.
 
-- 📋 [UTA-0611] **upkg: tidy the package reader: shared helpers, clearer names and current comments.**
+- ✅ [UTA-0611] **upkg: tidy the package reader: shared helpers, clearer names and current comments.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-016 RR-163 MEDIUM src/upkg/Texture.h:37: Three hand-kept copies
@@ -24788,12 +24950,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 8aa13b41 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; two red-first tests [uta-0611]. Not pushed; flips on
   the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The code that reads original game files has copied helpers and unclear notes that slow the next change.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: upkg.
 
-- 📋 [UTA-0612] **ubake: make the main bake function easier to follow: one test for a look, one light-set builder.**
+- ✅ [UTA-0612] **ubake: make the main bake function easier to follow: one test for a look, one light-set builder.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-020 RL-010 MEDIUM src/ubake/Bake.cpp:921: "carries its own look"
@@ -24821,12 +24985,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 9bd72dd9 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; two maps re-baked byte-identical. RR-020 filed as
   UTA-0661. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The central baking code repeats one test three ways and fills a large record by position, which invites mistakes.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ubake, ut-bake.
 
-- 📋 [UTA-0613] **ubake: share the copied corner reader, path walk and rotation in the geometry and prop code.**
+- ✅ [UTA-0613] **ubake: share the copied corner reader, path walk and rotation in the geometry and prop code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-025 MEDIUM src/ubake/Hide.cpp:36: The node-corner reading loop
@@ -24866,12 +25032,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in da860a23 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; two maps re-baked byte-identical. RR-026, RR-154 filed
   as UTA-0662, UTA-0663. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The same small routines are written several times in the geometry code and have drifted apart.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0614] **ubake: share copied helpers and clarify comments in the lighting bake.**
+- ✅ [UTA-0614] **ubake: share copied helpers and clarify comments in the lighting bake.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-024 RL-014 RL-024 MEDIUM src/ubake/LightProbes.cpp:317: An
@@ -24922,12 +25090,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   unit 1710/1710; device 188/188 on lavapipe with sync validation; two
   maps re-baked byte-identical. RR-024 dismissed (fixed by UTA-0542).
   Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The lighting bake has copied helpers and unclear numbers that make it harder to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03, review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0615] **ubundle: one place for repeated formulas and current comments in the bundle format code.**
+- ✅ [UTA-0615] **ubundle: one place for repeated formulas and current comments in the bundle format code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B08-04 RR-029 MEDIUM src/ubundle/Bundle.h:858: write()'s doc
@@ -24960,12 +25130,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: build and unit tests pass; bundle bytes unchanged.
   Fixed locally in c8296ea8 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; two maps re-baked byte-identical. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The map file code repeats a few formulas and has out-of-date notes, so a new section is easy to get wrong.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubundle.
 
-- 📋 [UTA-0616] **urender: replace hand-kept lists and duplicated rules in Frame and Pipelines with one source each.**
+- ✅ [UTA-0616] **urender: replace hand-kept lists and duplicated rules in Frame and Pipelines with one source each.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-006 MEDIUM src/urender/Frame.cpp:267-422: shapeOf is a hand-kept
@@ -25006,12 +25178,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 978d1b4e (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; device 188/188 on lavapipe with sync validation. Not
   pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tidies the drawing code so a change made in one place cannot silently miss its copies elsewhere.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0617] **urender shaders: name the shared noise and clock, and make the bloom, shape and corona fall-through cases explicit.**
+- ✅ [UTA-0617] **urender shaders: name the shared noise and clock, and make the bloom, shape and corona fall-through cases explicit.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-055, RR-194 MEDIUM src/urender/shaders/flame.glsl:54:
@@ -25054,12 +25228,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 91963532 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; device 188/188 on lavapipe with sync validation;
   shaders compared compiled before and after. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tidies the effect shaders so a retune or a new case cannot change other effects by accident.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0618] **ugame: split the two longest functions and share code written out several times.**
+- ✅ [UTA-0618] **ugame: split the two longest functions and share code written out several times.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-061 MEDIUM src/ugame/Game.cpp:840: fly is a 229-line function
@@ -25084,12 +25260,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 1dbef803 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Break up the longest game-rule functions and remove copied code so it is easier to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ugame.
 
-- 📋 [UTA-0619] **ut-ants: remove eight hand-kept copies and long blocks, led by a holds table sized by hand.**
+- ✅ [UTA-0619] **ut-ants: remove eight hand-kept copies and long blocks, led by a holds table sized by hand.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-008, RR-243 MEDIUM apps/ut-ants/Console.h:106: Holds::left_ is
@@ -25116,12 +25294,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 5bc29d91 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Remove copied code in the game program so a later change cannot get one copy wrong.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0620] **ut-dump: share the repeated section setup, property merge, ancestry walk and number writer.**
+- ✅ [UTA-0620] **ut-dump: share the repeated section setup, property merge, ancestry walk and number writer.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-084 MEDIUM tools/ut-dump/Cli.cpp:1247: four section writers
@@ -25144,12 +25324,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew). ut-dump
   output byte-identical over the whole Maps folder. Not pushed; flips on
   the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The map-inspection tool repeats the same logic in many places; share it so fixes land once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-dump.
 
-- 📋 [UTA-0621] **ut-dump: correct misplaced or wrong comments and misleading names.**
+- ✅ [UTA-0621] **ut-dump: correct misplaced or wrong comments and misleading names.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-087 MEDIUM tools/ut-dump/Cli.cpp:1023: writeExits comment sits on
@@ -25176,12 +25358,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 57665322 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some notes and names in the map-inspection tool are wrong or in the wrong place; fix them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-dump.
 
-- 📋 [UTA-0622] **ut-bench and ut-shot: share size and number checks, and fix names and comments that mislead.**
+- ✅ [UTA-0622] **ut-bench and ut-shot: share size and number checks, and fix names and comments that mislead.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-092 MEDIUM tools/ut-bench/Cli.h:45: SCHEMA claims both workloads;
@@ -25205,12 +25389,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew). ut-bench
   frame device test passed on lavapipe with sync validation. Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The benchmark and screenshot tools copy checks and carry wrong notes; share and correct them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-bench, ut-shot.
 
-- 📋 [UTA-0623] **ut-export: one mover id function, an explained option list, and a light-type table tied to its enum.**
+- ✅ [UTA-0623] **ut-export: one mover id function, an explained option list, and a light-type table tied to its enum.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-098 MEDIUM tools/ut-export/Path.cpp:208: mover node id hand-built
@@ -25225,12 +25411,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew). ut-export
   .glb and .xrpath.json byte-identical on DM-Deck16][. Not pushed; flips
   on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The export tool builds the same name in three places; build it once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-export.
 
-- 📋 [UTA-0624] **ut-tour: a session object instead of a closure over four lists, and stated ordering.**
+- ✅ [UTA-0624] **ut-tour: a session object instead of a closure over four lists, and stated ordering.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-104 MEDIUM tools/ut-tour/ut-tour.py:155: run_tour long, closure
@@ -25243,12 +25431,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in aafb6d14 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The walk-through tool is hard to follow in one long function; split it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-tour.
 
-- 📋 [UTA-0625] **Developer scripts: name magic numbers and fix docstrings that misstate exits.**
+- ✅ [UTA-0625] **Developer scripts: name magic numbers and fix docstrings that misstate exits.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-109 MEDIUM scripts/class-census.py:295: skip_properties magic
@@ -25265,12 +25455,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew).
   map-analyser and class-census output byte-identical before and after.
   Not pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Some helper scripts use unexplained numbers and wrong notes; explain them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: scripts.
 
-- 📋 [UTA-0626] **umap, umat and urecipe: small readability fixes to names, constants and comments.**
+- ✅ [UTA-0626] **umap, umat and urecipe: small readability fixes to names, constants and comments.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-128 LOW src/umap/Build.cpp:439: umap lattice check 'axis == 1 &&
@@ -25302,12 +25494,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in efc8cf50 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; one map re-baked byte-identical. RR-135 and RL-009
   dismissed. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A handful of small naming and comment fixes make the material and recipe code easier to follow.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: umap, umat, urecipe.
 
-- 📋 [UTA-0627] **ubake and ut-bake: small readability fixes to names, comments and copied code in the bake pipeline.**
+- ✅ [UTA-0627] **ubake and ut-bake: small readability fixes to names, comments and copied code in the bake pipeline.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-136 RL-011 LOW src/ubake/Bake.cpp:752: makeVariant finds the
@@ -25358,12 +25552,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in f9b58f0e (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; a map and the weapon sound set re-baked
   byte-identical. RR-136 filed as UTA-0664. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small tidy-ups in the baking code: clearer names, current comments and fewer copies.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ubake, ut-bake.
 
-- 📋 [UTA-0628] **ubundle: small comment, name and shared-helper fixes across the section readers.**
+- ✅ [UTA-0628] **ubundle: small comment, name and shared-helper fixes across the section readers.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B08-05 LOW src/ubundle/Bundle.h:891: readBaker's doc says every
@@ -25409,12 +25605,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Verify: build and unit tests pass; bundle bytes unchanged.
   Fixed locally in 2dcf2bcb (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small tidy-ups in the map file code: notes that match the code and fewer copies.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ubundle.
 
-- 📋 [UTA-0629] **urender shaders: share the repeated scene formulas and fix misplaced or missing comments in scene and grass shaders.**
+- ✅ [UTA-0629] **urender shaders: share the repeated scene formulas and fix misplaced or missing comments in scene and grass shaders.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-049 LOW src/urender/shaders/scene.frag:561-677: scene.frag main's
@@ -25458,12 +25656,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 613a3f63 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; device 188/188 on lavapipe with sync validation;
   compiled shaders compared; RADV shaderstats unchanged. Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tidies the shader code so shared formulas live in one place and a new case cannot slip through unnoticed.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0630] **urender: split MaterialSet::upload, link the device feature lists, and name the overlay and placement magic.**
+- ✅ [UTA-0630] **urender: split MaterialSet::upload, link the device feature lists, and name the overlay and placement magic.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-042 LOW src/urender/Device.cpp:385: REQUIREMENTS table
@@ -25498,12 +25698,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Fixed locally in 66a91184 (2026-12-07); batch-9 sweep 4d2e69f7. Ran:
   unit 1710/1710; device 188/188 on lavapipe with sync validation.
   RL-030 dismissed (UTA-0014 § 4.4 names one refusal). Not pushed.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tidies the graphics-card setup and texture-loading code so it is easier to change safely.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0631] **core: four places where the code is harder to follow than it needs to be.**
+- ✅ [UTA-0631] **core: four places where the code is harder to follow than it needs to be.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-012, RR-110, RR-237 LOW src/core/Ascii.h:1: Ascii.h claims to be
@@ -25521,12 +25723,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in d889d6d4 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Tidy a few confusing spots in the shared core code so later changes are safer.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: core.
 
-- 📋 [UTA-0632] **ugame: correct eleven misleading comments and names.**
+- ✅ [UTA-0632] **ugame: correct eleven misleading comments and names.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-059, cppcheck:shadowVariable:src/ugame/Game.cpp:912 LOW
@@ -25558,12 +25762,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 6e234db6 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fix comments and names in the game rules that would mislead the next person to change them.
   Kind: refactor.
   Source: review-readability-2026-12-03, check-code-2026-12-03.
   Lanes: ugame.
 
-- 📋 [UTA-0633] **uinput and uui: correct two comments and share one repeated test.**
+- ✅ [UTA-0633] **uinput and uui: correct two comments and share one repeated test.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B12-08, RR-065 LOW src/uinput/Input.h:24: Action comment says
@@ -25577,12 +25783,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 542f6e17 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fix two misleading comments in the controls code and remove one repeated check.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: uinput, uui.
 
-- 📋 [UTA-0634] **uworld: correct six misleading comments and names in movement and collision.**
+- ✅ [UTA-0634] **uworld: correct six misleading comments and names in movement and collision.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-070 LOW src/uworld/Movement.h:111: tick doc says a stuck body
@@ -25603,12 +25811,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in b28fb0e3 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fix comments and names in the movement code that would mislead the next person to change it.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: uworld.
 
-- 📋 [UTA-0635] **uaudio: state six unstated rules and copied numbers in the mixer and sound reader.**
+- ✅ [UTA-0635] **uaudio: state six unstated rules and copied numbers in the mixer and sound reader.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B13-05 LOW src/uaudio/Mixer.h:17: thread-safety note leaves out
@@ -25629,12 +25839,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in d67ad0d3 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Explain a few hidden rules in the sound code and stop copying numbers by hand.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: uaudio.
 
-- 📋 [UTA-0636] **unav: pull the deeply nested Tag and Event parsing into its own function.**
+- ✅ [UTA-0636] **unav: pull the deeply nested Tag and Event parsing into its own function.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-127 LOW src/unav/Build.cpp:316: buildWiringGraph parses Tag/Event
@@ -25644,12 +25856,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in c2e057c3 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Make one hard-to-read part of the route builder easier to follow.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: unav.
 
-- 📋 [UTA-0637] **ut-ants: correct eight stale or misplaced comments and names.**
+- ✅ [UTA-0637] **ut-ants: correct eight stale or misplaced comments and names.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RC-B14-09, RR-226, RR-076 LOW apps/ut-ants/Audio.h:14: Audio.h says
@@ -25675,12 +25889,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 5b0bd15e (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Fix comments in the game program that are out of date or in the wrong place.
   Kind: refactor.
   Source: review-code-2026-12-03, review-readability-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0638] **ut-paths: one schema per output, accurate comments, and a shared command-line preamble.**
+- ✅ [UTA-0638] **ut-paths: one schema per output, accurate comments, and a shared command-line preamble.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-258 LOW tools/ut-paths/Cli.cpp:32: one SCHEMA for two files, a
@@ -25702,12 +25918,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew).
   MH-Sin_Hallway bundle byte-identical; ut-paths outputs identical. Not
   pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small naming and comment problems in the route tool would mislead the next person; fix them.
   Kind: refactor.
   Source: review-readability-2026-12-03, review-code-2026-12-03.
   Lanes: ut-paths.
 
-- 📋 [UTA-0639] **ut-ref and ut-mix: name the mix targets once and fix comments that misdescribe the code.**
+- ✅ [UTA-0639] **ut-ref and ut-mix: name the mix targets once and fix comments that misdescribe the code.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-096 LOW tools/ut-ref/Reference.h:82: Score::indirect comment
@@ -25725,12 +25943,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 49ba46ec (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). RealMixTest
   passed. Not pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Two measuring tools have notes and numbers kept in several places; keep each once.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-ref, ut-mix.
 
-- 📋 [UTA-0640] **ut-record: small comment, docstring and helper fixes.**
+- ✅ [UTA-0640] **ut-record: small comment, docstring and helper fixes.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-274 LOW tools/ut-record/UTARec/Classes/UTARec.uc:591: T row
@@ -25748,12 +25968,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   run). Unit tier passed (1710-1712 cases as the tier grew). UTARec
   recordings compared tick by tick (hammer-primary, sniper-body). Not
   pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A few notes in the recorder are incomplete; complete them.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ut-record.
 
-- 📋 [UTA-0641] **CI scripts and CMake files: comments that match the code, and compiler versions written once.**
+- ✅ [UTA-0641] **CI scripts and CMake files: comments that match the code, and compiler versions written once.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
   kept on this machine only):
   - RR-106 LOW scripts/ci-matrix.sh:190: comment says CMake asks for
@@ -25771,12 +25993,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 2225ced5 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew). Not pushed;
   flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Notes in the build scripts disagree with what they do; make them agree.
   Kind: refactor.
   Source: review-readability-2026-12-03.
   Lanes: ci, cmake.
 
-- 📋 [UTA-0642] **Test tidy-ups from static analysis: shadowed names, a dead value and a typo.**
+- ✅ [UTA-0642] **Test tidy-ups from static analysis: shadowed names, a dead value and a typo.**
   Verified findings of the 2026-12-03 full review (docs/reviews/local/,
     kept on this machine only):
   - check-code LOW tests/real/RealWeaponTest.cpp:676 (+6): locals shadow
@@ -25790,6 +26014,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-07: fixed locally in 4b6da004 (batch 10, refactor: no red
   run). Unit tier passed (1710-1712 cases as the tier grew).
   RealWeaponTest passed, 48239 checks. Not pushed; flips on the matrix.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Small clean-ups in test code so it is easier to read.
   Kind: refactor.
   Source: check-code-2026-12-03.
@@ -26000,13 +26226,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0660] **ci.sh: cap side-by-side tests at 4 by default, not one per core.**
+- ✅ [UTA-0660] **ci.sh: cap side-by-side tests at 4 by default, not one per core.**
   claude-config relays the user's "Share the machine" rules (2026-12-07, coding.md § 6): no one-per-core default. scripts/ci.sh sets TEST_JOBS from nproc (12 here) unless UTA_CI_TEST_JOBS is set; make the default 4. Its bare cmake --build --parallel also takes Ninja's core count when ci.sh runs alone (ci-matrix passes CMAKE_BUILD_PARALLEL_LEVEL=4); default that to 4 too. The comment's 2026-09-28 memory measurement stays as the reason memory was not the bound then. Python scripts: scanned, no pools or -n auto. Done: both defaults are 4 and the gate passes.
   2026-12-07: built locally in e899b84a. ci.sh's test jobs and build
   jobs default to 4; the main build now passes the number to --parallel,
   because a bare --parallel ignored CMAKE_BUILD_PARALLEL_LEVEL. ci.sh
   --help works from any folder. Ran: shellcheck, shfmt, check-legs.sh,
   ci.sh --docs. The full gate has not run yet.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** The test run uses at most four processor cores at once, so the computer stays usable and other projects keep enough memory.
   Kind: fix.
   Source: user-request-2026-12-07.
@@ -26085,7 +26313,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-readability-2026-12-03 (batch-10 sweep).
   Lanes: tools.
 
-- 🚧 [UTA-0672] **A bake under ThreadSanitizer crashed once on GitHub's Clang 19 leg (SIGSEGV on a job thread, UTA-0105 INV-3); find the cause.**
+- ✅ [UTA-0672] **A bake under ThreadSanitizer crashed once on GitHub's Clang 19 leg (SIGSEGV on a job thread, UTA-0105 INV-3); find the cause.**
   GitHub run 48120363369 (1162c6ce), Linux (Clang 19), race detector tier:
   BakeLiquidsTest.cpp:109, detail::bake, SIGSEGV on a JobSystem worker
   thread; the report's address is Catch2 re-raising, so the first fault
@@ -26108,6 +26336,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   crash when workers trim first, 0/200 with no trim or a main-thread
   trim first; glibc 2.44 here never crashes. Fix: no malloc_trim in
   sanitizer builds. Flip when GitHub's Clang leg is green.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** A rare crash showed up once in GitHub's thread-safety test of map baking; track down why.
   Kind: fix.
   Source: in-session-2026-12-08 GitHub CI run 48120363369.
@@ -28128,7 +28358,7 @@ to.
   Kind: feature.
   Source: user-request-2026-12-07.
 
-- 📋 [UTA-0666] **ut-dump --embedded rows carry each actor's physics, collision flags, base, draw type and mesh bottom, for Map Repair's sunk check.**
+- ✅ [UTA-0666] **ut-dump --embedded rows carry each actor's physics, collision flags, base, draw type and mesh bottom, for Map Repair's sunk check.**
   UT_MonsterHunt, 2026-12-07 (cross-session): to drop its class list
   for Map Repair's "sunk" check (GAME-0371) and also find actors stored
   sunk or floating, each --embedded row (UTA-0012 SS 4.7g) gains,
@@ -28151,6 +28381,8 @@ to.
   -> 297.6 s, one A/B cc-job under load 7-11, output byte-identical;
   peak memory 403 -> 442 MB. Unit tier 1712/1712; the new read-count
   test was seen failing with the cache broken.
+  2026-12-09: on GitHub; run 48259861554 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Lets UT_MonsterHunt find boxes and other props stored sunk into the floor or floating, by reading the map file.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-07.
