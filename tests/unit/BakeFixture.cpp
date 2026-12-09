@@ -230,6 +230,13 @@ std::int32_t Packer::addTexture(const TextureSpec& texture) {
     if (texture.sparksLimit != 0) properties.addInt(name("SparksLimit"), texture.sparksLimit);
     if (texture.maxFrameRate != 0) properties.addFloat(name("MaxFrameRate"), texture.maxFrameRate); // UTA-0286
     for (const auto& [property, value] : texture.bytes) properties.addByte(name(property), value);
+    if (!texture.lastPalette.empty()) { // UTA-0664
+        std::vector<std::uint8_t> second = emptyProperties();
+        appendIndex(second, static_cast<std::int32_t>(texture.lastPalette.size()));
+        for (const auto& colour : texture.lastPalette) second.insert(second.end(), colour.begin(), colour.end());
+        properties.addObject(name("Palette"), addExport(importClass("Engine", "Palette"), outer,
+                                                        texture.name + "Pal2", std::move(second)));
+    }
 
     std::vector<std::uint8_t> data = properties.build(0);
     appendU8(data, 1); // one mip

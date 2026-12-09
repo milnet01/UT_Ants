@@ -85,6 +85,9 @@ struct TextureSpec {
     /// UTA-0105: Byte properties the texture stores, by name -- a liquid's
     /// settings. Written after the rest, in order.
     std::vector<std::pair<std::string, std::uint8_t>> bytes;
+    /// UTA-0664: when not empty, a second palette export `<name>Pal2` of these
+    /// colours, named by a second Palette property written last of all.
+    std::vector<std::array<std::uint8_t, 4>> lastPalette;
 };
 
 /// One tagged property an actor or a class default carries -- UTA-0110 SS 7.

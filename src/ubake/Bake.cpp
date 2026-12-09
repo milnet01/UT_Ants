@@ -289,15 +289,18 @@ std::expected<ObjectSite, std::string> objectAt(const upkg::Package& from, upkg:
     return ObjectSite{*found, entry};
 }
 
-/// The object reference a property list carries under `wanted` (folded), if any.
+/// The object reference a property list carries under `wanted` (folded), if
+/// any. The last one, as UT99 loads a list in order, each tag over the one
+/// before (UTA-0664); makeVariant's own Palette loop keeps the last too.
 std::optional<upkg::ObjectReference> objectProperty(const upkg::Package& holder,
                                                     std::span<const upkg::Property> properties,
                                                     std::string_view wanted) {
+    std::optional<upkg::ObjectReference> found;
     for (const upkg::Property& property : properties) {
         if (detail::fold(nameOf(holder, property.nameIndex)) != wanted) continue;
-        if (const auto* const reference = std::get_if<upkg::ObjectReference>(&property.value)) return *reference;
+        if (const auto* const reference = std::get_if<upkg::ObjectReference>(&property.value)) found = *reference;
     }
-    return std::nullopt;
+    return found;
 }
 
 /// SS 4.6 "Which textures": an export reference is that export of the map; an

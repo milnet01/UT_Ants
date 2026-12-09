@@ -1016,6 +1016,30 @@ TEST_CASE("UTA-0275: a texture's DetailTexture bakes as a BC4 grey picture at it
           == textures.end());
 }
 
+TEST_CASE("UTA-0664: of a texture's two Palette properties the last one decides", "[ubake][bake]") {
+    // UT99 loads a property list in order, each tag over the one before, so
+    // the last Palette is the texture's. A one-colour detail: grey 40 under
+    // its first palette, 200 under its last.
+    MapBuilder map;
+    TextureSpec grain{"Grain", "", Picture{4, 4, std::vector<std::uint8_t>(16, 0), {{40, 40, 40, 255}}}, false};
+    grain.lastPalette = {{200, 200, 200, 255}};
+    TextureSpec wall{"Wall", "", picture(6), false};
+    wall.detailTexture = map.addTexture(grain);
+    map.addSurface(map.addTexture(wall));
+
+    JobSystem jobs(2);
+    const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+    REQUIRE(result.bundle.textures.has_value());
+    const auto& textures = *result.bundle.textures;
+    const auto found = std::ranges::find(textures, std::string("dm-fixture.wall:detail"),
+                                         &uta::ubundle::CompressedTexture::name);
+    REQUIRE(found != textures.end());
+    REQUIRE(found->blocks.size() >= 8);
+    // A flat BC4 block: both end points are its one grey.
+    CHECK(std::abs(int(found->blocks[0]) - 200) <= 1);
+    CHECK(std::abs(int(found->blocks[1]) - 200) <= 1);
+}
+
 TEST_CASE("every GEOM material is a MATS id and a skipped texture's surface wears none",
           "[ubake][geom]") {
     // UTA-0109 INV-10. The standard fixture's four surfaces each make a

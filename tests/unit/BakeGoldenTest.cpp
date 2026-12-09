@@ -209,9 +209,10 @@ namespace {
 // The fixture has neither, so only BAKR moved the digest.
 // 90: UTA-0662 finds a prop's mesh only by a whole outer chain; only BAKR moved.
 // 91: UTA-0663 takes no invisible surface as a cover; only BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 91;
+// 92: UTA-0664 reads the last of repeated object properties; only BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 92;
 constexpr std::string_view GOLDEN =
-    "81323faec4f06b314cfa058f3f59dd0aab8ad0df4793f0aea2a985924d6a2bf1";
+    "bd1b59038a25abbf8bdf4da49eb01eaaa4ae1b0458d545d526fc4f26413fa7d8";
 
 } // namespace
 
