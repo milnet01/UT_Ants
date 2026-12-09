@@ -26239,7 +26239,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: user-request-2026-12-07.
 
-- 📋 [UTA-0661] **ubake: settle whether a surface's class or its look decides that it carries its own look.**
+- ✅ [UTA-0661] **ubake: settle whether a surface's class or its look decides that it carries its own look.**
   Found closing RR-020 (UTA-0612, review-readability 2026-12-03): four
   copies of the "carries its own look" test disagree. Tile scores
   exclude a liquid or fire class; the green map excludes a liquid look
@@ -26253,7 +26253,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0662] **ubake Props: walk an export's path with detail::pathOfExport, so a broken outer chain cannot pick the wrong export.**
+- ✅ [UTA-0662] **ubake Props: walk an export's path with detail::pathOfExport, so a broken outer chain cannot pick the wrong export.**
   Found closing RR-026 (UTA-0613, review-readability 2026-12-03).
   Props walks an export's outer chain with its own loop; on a broken or
   looping chain it matches a shortened path and can pick the wrong
@@ -26264,7 +26264,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0663] **ubake Hide: the cover search skips invisible surfaces, as UTA-0109 § 4.6 step 2 says.**
+- ✅ [UTA-0663] **ubake Hide: the cover search skips invisible surfaces, as UTA-0109 § 4.6 step 2 says.**
   Found closing RR-154 (UTA-0613, review-readability 2026-12-03).
   UTA-0109 § 4.6 step 2 says "the first node drawing a surface"; the
   code also takes a node whose surface is invisible. Fix the code to the
@@ -26275,7 +26275,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0664] **ubake: one rule for a texture with two Palette properties, the one the engine uses.**
+- ✅ [UTA-0664] **ubake: one rule for a texture with two Palette properties, the one the engine uses.**
   Found closing RR-136 (UTA-0627, review-readability 2026-12-03).
   makeVariant keeps the last Palette property; objectProperty and
   Bake.cpp's other palette lookups keep the first. Check which the
@@ -26287,7 +26287,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-readability-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0665] **ugame mutation probe: four stale entries make the full run exit 1.**
+- ✅ [UTA-0665] **ugame mutation probe: four stale entries make the full run exit 1.**
   Found closing UTA-0618 (same at its parent): in
   scripts/mutations/ugame.py, "a hold's shots not counted" matches
   `++body.burst;` twice in Game.cpp; "a body hit is not moved in" names a
@@ -26300,7 +26300,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-07.
   Lanes: ugame.
 
-- 📋 [UTA-0668] **Tools refuse non-finite numbers: ut-bound-scan --tolerance inf and ut-mix --duck-db nan read through tools::readNumber.**
+- ✅ [UTA-0668] **Tools refuse non-finite numbers: ut-bound-scan --tolerance inf and ut-mix --duck-db nan read through tools::readNumber.**
   Found by the batch-10 sweep (42dc706c) of review-readability-2026-12-03
   fixes: ut-bound-scan's --tolerance accepts inf (its only test is 0 or
   more) and ut-mix's --duck-db accepts nan (it passes both range tests).
