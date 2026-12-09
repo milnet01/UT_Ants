@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=676 -->
+<!-- ants-roadmap-id-high-water: UTA=677 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28421,7 +28421,7 @@ to.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, ubake.
 
-- 🚧 [UTA-0670] **ut-dump --light-at-file: the baked light sum, with the shadow test, at each point in a file, so walls count in Map Repair's dark check.**
+- ✅ [UTA-0670] **ut-dump --light-at-file: the baked light sum, with the shadow test, at each point in a file, so walls count in Map Repair's dark check.**
   UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372), the optional
   better route beside the --lights rows: they pass points, we return
   ubake::lightAt's sum with shadows at each. Builds after the --lights item.
@@ -28432,7 +28432,7 @@ to.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, ubake.
 
-- 🚧 [UTA-0671] **ut-dump --embedded rows gain the floor height under each footprint's edge, ceiling gap, nearest-wall distance, rotation and class ancestry, for a floating check.**
+- ✅ [UTA-0671] **ut-dump --embedded rows gain the floor height under each footprint's edge, ceiling gap, nearest-wall distance, rotation and class ancestry, for a floating check.**
   UT_MonsterHunt, 2026-12-08 (cross-session), for a later floating
   check, if cheap: floor height at the edge of each object's footprint
   (not only its centre), ceilingGap, distance to the nearest wall,
@@ -28471,6 +28471,19 @@ to.
   **Layman:** Find places a player can stand that can see a chosen wall.
   Kind: feature.
   Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
+
+- 📋 [UTA-0677] **ut-dump --embedded: waterZone, and what the floor hit was (mover, non-solid brush), so floating checks skip false alarms.**
+  UTA-0671 in UT_MonsterHunt's Map Repair flags 565 objects on 135 maps;
+  about 37% are false alarms the dump cannot see: in water (121), on a
+  non-solid brush (92), on a mover (18). Asks: (a) waterZone, whether the
+  row's zone is water; (b) a floorGap that also stops at mover and
+  non-solid brush surfaces, or a flag naming what the floor hit was.
+  Examples: MH-TheCallingSB boxes in a water zone near z -590; Vale_Evelyn
+  SteelBox2 on Mover20; TheFifthVortexV33 Plant98 on non-solid Brush5588.
+  After UTA-0673 and UTA-0674, they said.
+  **Layman:** Tell the sister project when a decoration sits in water or on a moving or see-through object, so it stops calling those floating.
+  Kind: feature.
+  Source: in-session-2026-12-09 UT_MonsterHunt request (Map Repair floating check).
 
 ## 0.5.0 — Map editor
 
