@@ -28402,7 +28402,7 @@ to.
   Source: in-session-2026-12-07 UTA-0666 Maps run.
   Lanes: upkg, ubake.
 
-- 🚧 [UTA-0669] **ut-dump --lights: a row per light actor, the level's brightness, and a zone index on nav, start and embedded rows, for Map Repair's dark-areas check.**
+- ✅ [UTA-0669] **ut-dump --lights: a row per light actor, the level's brightness, and a zone index on nav, start and embedded rows, for Map Repair's dark-areas check.**
   UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372). A read-only option.
   1. lights[]: one row per actor whose LightType, resolved through class
   defaults as ubake::lightOf reads it, is not None: export, name, class,
@@ -28415,6 +28415,7 @@ to.
   Their reader is analysis/mapcheck/checks/dark.py, using LightModel.cpp's falloff.
   Pushed 322658d9 (2026-12-09); local gate green on all three legs. Flip
   to shipped on GitHub's matrix.
+  GitHub run 48269819240 green at 322658d9.
   **Layman:** Lets UT_MonsterHunt find dark corners of a map by listing every light in it.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-08.
