@@ -243,6 +243,28 @@ TEST_CASE("UTA-0341 INV-8: a prop that does not read never refuses the map", "[u
     CHECK(result.skippedProps[0].actor.find("prop1") != std::string::npos);
 }
 
+TEST_CASE("UTA-0662: a mesh export whose outer chain is broken never stands in for the mesh named",
+          "[ubake][props]") {
+    // A frameless "Cube" whose outer chain crosses into the import table --
+    // which Package::open lets through -- comes first; walked short, its path
+    // would read "cube" and win.
+    Scene built;
+    MapBuilder& map = built.fixture.map;
+    map.addSurface(map.addTexture(TextureSpec{"Floor", "", picture(2), false}));
+    built.skin = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    MeshSpec frameless = cubeMesh(built.skin);
+    frameless.noFrames = true;
+    map.addLodMesh("Cube", frameless, map.importClass("Engine", "Decoration"));
+    built.mesh = map.addLodMesh("Cube", cubeMesh(built.skin));
+    built.propClass = map.addClass("Prop", map.importClass("Engine", "Decoration"),
+                                   {byteProperty("DrawType", 2), objectProperty("Mesh", built.mesh)});
+    map.addActor("Prop1", built.propClass, {});
+    const BakeResult result = bake(built);
+    for (const auto& skipped : result.skippedProps) UNSCOPED_INFO(skipped.actor << ": " << skipped.reason);
+    CHECK(result.skippedProps.empty());
+    CHECK(trianglesOf(result) == 12);
+}
+
 TEST_CASE("UTA-0531: a mesh with no frame to draw is skipped and never read", "[ubake][props]") {
     // FrameVerts 8 and AnimFrames 0 pass the reader's own check (8 x 0 is its
     // zero vertices); drawing frame 0 would read past the empty vertex list.

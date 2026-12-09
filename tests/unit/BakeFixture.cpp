@@ -611,9 +611,9 @@ std::vector<std::uint8_t> MapBuilder::lodMeshBytes(const MeshSpec& mesh, bool lo
     return out;
 }
 
-std::int32_t MapBuilder::addLodMesh(std::string_view name, const MeshSpec& mesh) {
+std::int32_t MapBuilder::addLodMesh(std::string_view name, const MeshSpec& mesh, std::int32_t outer) {
     std::vector<std::uint8_t> bytes = lodMeshBytes(mesh);
-    return packer_.addExport(packer_.importClass("Engine", "LodMesh"), 0, name, std::move(bytes));
+    return packer_.addExport(packer_.importClass("Engine", "LodMesh"), outer, name, std::move(bytes));
 }
 
 std::int32_t MapBuilder::addMesh(std::string_view name, const MeshSpec& mesh) {

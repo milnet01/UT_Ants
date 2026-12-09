@@ -39,7 +39,7 @@ namespace uta::ubake {
 /// `ubake` itself, or any library src/ubake/CMakeLists.txt links it to.
 /// tests/unit/BakeGoldenTest.cpp fails a change without a bump, and a bump
 /// without re-recording its golden hash (INV-5).
-inline constexpr std::uint32_t BAKER_REVISION = 89; // 89 since UTA-0661 lets a liquid or fire with no look of its own tile, green and pane
+inline constexpr std::uint32_t BAKER_REVISION = 90; // 90 since UTA-0662 finds a prop's mesh only by a whole outer chain
 
 /// "r<BAKER_REVISION>-f<ubundle::FORMAT_VERSION>-l<umat::libraryDigest()>",
 /// the revision and format in decimal, the digest as sixteen lower-case hex

@@ -59,25 +59,6 @@ std::string objectPath(const ubundle::PropertyRecord* record) {
     return path == nullptr ? std::string{} : *path;
 }
 
-/// The names of `entry`'s outers, outermost first, then its own, joined by
-/// '.' and folded -- the path PLAC writes an object as (UTA-0110 SS 4.3).
-std::string foldedExportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
-    const auto nameOf = [&package](std::uint32_t index) {
-        const auto name = package.name(index);
-        return name.has_value() ? asciiFolded(*name) : std::string{};
-    };
-    std::string path = nameOf(entry.objectName);
-    upkg::ObjectReference outer = entry.outer;
-    for (std::size_t depth = 0; outer.kind() == upkg::ObjectReferenceKind::Export
-                                && outer.index() < package.exports().size() && depth < package.exports().size();
-         ++depth) {
-        const upkg::ExportEntry& group = package.exports()[outer.index()];
-        path = nameOf(group.objectName) + "." + path;
-        outer = group.outer;
-    }
-    return path;
-}
-
 struct MeshFound {
     const upkg::Package* holder = nullptr;
     std::string holderName;
@@ -99,7 +80,10 @@ std::expected<MeshFound, std::string> meshAt(const std::string& path, const upkg
         holder = *found;
     }
     for (const upkg::ExportEntry& entry : holder->exports()) {
-        if (foldedExportPath(*holder, entry) != rest) continue;
+        // UTA-0662: an export whose outer chain loops or crosses into the
+        // import table has no path, so it cannot be the one named.
+        const auto exportPath = detail::pathOfExport(*holder, package, entry);
+        if (!exportPath.has_value() || *exportPath != path) continue;
         // A class export of the same name -- SpVale's SPWheel is both -- has
         // no class of its own; the mesh is another export.
         if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue;

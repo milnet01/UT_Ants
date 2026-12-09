@@ -352,9 +352,10 @@ public:
     /// `lod` false writes a Mesh instead (UTA-0450): the faces as Tris, and
     /// none of a LodMesh's own tables.
     [[nodiscard]] std::vector<std::uint8_t> lodMeshBytes(const MeshSpec& mesh, bool lod = true);
-    /// UTA-0341: an `Engine.LodMesh` export named `name` holding `mesh`; its
+    /// UTA-0341: an `Engine.LodMesh` export named `name` holding `mesh`, inside
+    /// `outer` (UTA-0662: any reference, an import included); its
     /// reference.
-    std::int32_t addLodMesh(std::string_view name, const MeshSpec& mesh);
+    std::int32_t addLodMesh(std::string_view name, const MeshSpec& mesh, std::int32_t outer = 0);
     /// UTA-0450: an `Engine.Mesh` export named `name` holding `mesh`.
     std::int32_t addMesh(std::string_view name, const MeshSpec& mesh);
     /// An export of class `<package>.<className>` that is not an actor,
