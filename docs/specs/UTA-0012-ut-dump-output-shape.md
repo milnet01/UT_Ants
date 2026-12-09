@@ -92,7 +92,7 @@ are put to the consumer in this draft.
 ### 4.1 Invocation
 
 ```
-ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--ndjson] <package|directory>...
+ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wiring-classes <classes>] [--surface-list] [--node-polygons] [--lighting] [--brushes] [--zone-at <points>] [--zone-at-file <file>] [--embedded] [--lights] [--ndjson] <package|directory>...
 ```
 
 - `--install` names the install's root. Added by `UTA-0206`. It is searched
@@ -123,6 +123,7 @@ ut-dump [--install <root> | --system <dir>] [--nav-graph] [--wiring-graph] [--wi
 - `--zone-at` and `--zone-at-file` add `zoneAt` (§ 4.7f, UTA-0497). A
   point that does not read, or a file that does not open, is a usage error.
 - `--embedded` adds `embedded` (§ 4.7g, UTA-0522).
+- `--lights` adds `lights` (§ 4.7h, UTA-0669).
 - The exit code is 0 when every package was attempted, including packages
   that did not open. 1 is output that could not be written, said on stderr
   (UTA-0553). 2 is a usage error, with no output on stdout.
@@ -187,8 +188,9 @@ Otherwise, after `level`: `surfaces` (and `surfacesError` when it is null),
 under `--lighting` only `lighting` (and `lightingError` when it is null),
 under `--brushes` only `brushes`, and under `--zone-at` or `--zone-at-file`
 only `zoneAt` (and `zoneAtError` when it is null), and under `--embedded`
-only `embedded` (and `embeddedError` when it is null), as § 4.5 to § 4.7g
-give them.
+only `embedded` (and `embeddedError` when it is null), and under
+`--lights` only `lights` (and `lightsError` when it is null), as § 4.5 to
+§ 4.7h give them.
 
 ### 4.5 Level, surfaces, credits and monsters
 
@@ -247,7 +249,7 @@ discardedEndpoints, nodesWithNoExit}`, all integers:
 With `--nav-graph`, also:
 
 - **`nodeList`**: `[{export, name, class, location, paths, upstreamPaths,
-  prunedPaths}]`, in ascending `export` order. `name` is the actor's object
+  prunedPaths, zone}]`, in ascending `export` order. `name` is the actor's object
   name. `class` is its class name, as stored. `location` is the stored
   `Location` as `[x, y, z]`, or `null` when none is stored (UTA-0189).
   `paths`, `upstreamPaths` and `prunedPaths` are the node's own stored slots
@@ -257,6 +259,9 @@ With `--nav-graph`, also:
   JumpSpot with no stored `paths` or `upstreamPaths` sits beside wired
   nodes. A consumer building a route graph filters on those slots.
   UT_MonsterHunt measured the cost of not doing so (their GAME-0160).
+  `zone` is as in `playerStarts` (UTA-0669). It is `null` where the node
+  stores no `location`, lands in no zone, or the level's Model, zones or
+  actors do not build.
 - **`edgeList`**: `[{from, to, distance, collisionRadius, collisionHeight,
   reachFlags, pruned, spec}]`, all integers. `from` and `to` are positions in
   this object's `nodeList`. `spec` is the reach spec's index in the file's
@@ -371,6 +376,10 @@ withLightActors, lightMaps, lightBitsBytes, lightActorRefs, zones}`.
   -1: some light reaches them.
 - `lightMaps`, `lightBitsBytes` and `lightActorRefs` are the sizes of the
   Model's lightmap table, lightmap bytes and light-actor list.
+- `levelBrightness` is the LevelInfo's `Brightness` as the baker reads it
+  (`ubake::levelBrightnessOf`): through its class defaults, else 1; not
+  finite is 1, negative is 0. UT99 scales every light actor by it, and not
+  zone ambient (UTA-0156 § 4.5). Added by `UTA-0669`.
 - `zones` is `[{zone, zoneActor, ambientBrightness, ambientHue,
   ambientSaturation}]`, one per zone of the Model, in index order.
   `zoneActor` is as in `playerStarts`. The three ambient bytes are the
@@ -450,7 +459,7 @@ in the level, from the file alone.
 
 `embedded` is `[{export, name, class, family, location, drawScale,
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
-embedded, depth, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
+embedded, depth, zone, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
 drawType, meshBottom}]`, one per placed actor of the three families, in
 export order. `UTA-0666` added the keys from `physics` on.
 
@@ -478,6 +487,8 @@ export order. `UTA-0666` added the keys from `physics` on.
   where the cylinder is free, and `null` where no push up to 512 frees it.
 - The tree is the level's collision (`ubake::buildCollision`); movers and
   blocking actors are not in it.
+- `zone` is as in `playerStarts`, `null` where the actor stores no
+  `Location` or lands in no zone. `UTA-0669` added it.
 - An actor with no stored `Location`, or no finite positive size, has
   `centreSolid`, `floorGap`, `embedded` and `depth` all `null`.
 - `physics` and `drawType` are the actor's `Physics` and `DrawType` bytes,
@@ -501,7 +512,31 @@ export order. `UTA-0666` added the keys from `physics` on.
   or has no frame. `meshBottomError` is present only then.
 
 `embedded` is `null`, with `embeddedError` a string, when the level's Model
-does not read, its collision does not build, or its actors do not build.
+does not read, its zones or collision do not build, or its actors do not
+build.
+
+### 4.7h `lights`
+
+Added by `UTA-0669`, under `--lights` only, after `embedded`. It lists the
+lights UT_MonsterHunt's dark-areas check sums at each spot.
+
+`lights` is `[{export, name, class, location, rotation, lightType,
+lightEffect, lightBrightness, lightHue, lightSaturation, lightRadius,
+lightCone, bSpecialLit, bInitiallyOn, zone}]`, one per level actor the baker
+reads as a light, in export order: one whose `LightType`, through its class
+defaults, is not 0 (`ubake::lightOf`).
+
+- Every value but `bInitiallyOn` and `zone` is `lightOf`'s. A byte or flag
+  nothing sets is 0 or `false`, Actor.uc's default. `location` is `[x, y,
+  z]`, a part that is not finite written as 0. `rotation` is `[pitch, yaw,
+  roll]`, integers, `[0, 0, 0]` where nothing sets it.
+- `bInitiallyOn` is a boolean for an actor of `Engine.TriggerLight` or a
+  class descending from it: its `bInitiallyOn` through its class defaults,
+  `false` where nothing sets it. It is `null` for any other light.
+- `zone` is as in `playerStarts`, at `location`.
+
+`lights` is `null`, with `lightsError` a string, when the level's Model does
+not read, its zones do not build, or its actors do not build.
 
 ### 4.8 Counting what was dropped
 
@@ -558,6 +593,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0032, the vote list's map size | `slot` in `playerStarts`, `exits` and `brushes`' three arrays | "First" PlayerStart and exit are taken in slot order, as its T3D exports gave them (UTA-0481) |
 | GAME-0284, the swim chains | `zoneAt`'s `point`, `where`, `zone`, `waterZone` and `painZone` | It lays swimming paths where ut-paths' walk stops at water (UTA-0497) |
 | GAME-0063, the route check | `exits`' `collisionRadius` and `collisionHeight` | A reached node inside the exit's cylinder counts as a route (UTA-0483) |
+| GAME-0372, the dark-areas check (`analysis/mapcheck/checks/dark.py`) | `lights`' `location`, `rotation`, `lightType`, `lightEffect`, `lightBrightness`, `lightRadius`, `lightCone` and `bSpecialLit`; `lighting.levelBrightness` and `lighting.zones`; `zone` on `nodeList` and `embedded` rows | It sums each light at each spot over the zone's ambient (UTA-0669) |
 | GAME-0210 | `wiring.actors`' `liftTag`, and `mover`'s `numKeys`, `basePos` and `keyPos` | It needs each lift's tag and its mover's keyframes (UTA-0336) |
 | Map Repair's warp zone check; GAME-0120 | `wiring.actors`' `warpZone` and `teleporter` | It finds warp zones with nothing on the other side, and teleporters switched off (UTA-0509) |
 | GAME-0301, Map Repair's `flicker` check | `surfaces.nodePolygons`' `node`, `surface` and `vertices` (a `null` vertex skips the node), joined to `surfaces.list`' `index`, `texture`, `polyFlags`, `brush` and `normal` | It finds coplanar, overlapping faces that may fight to be drawn (UTA-0523) |
@@ -599,8 +635,8 @@ A consumer is added to this table when it tells us what it reads.
 
 - **INV-4** — An opened package's top-level key set is exactly § 4.4's, in
   each of its four cases: a non-map, a map, a map with `--nav-graph`,
-  `--wiring-graph` and `--surface-list`, and a map with `--lighting`, which
-  adds `lighting`. `level`, `surfaces`, `nav`, `wiring` and `lighting` carry
+  `--wiring-graph` and `--surface-list`, a map with `--lighting`, which
+  adds `lighting`, and a map with `--lights`, which adds `lights`. `level`, `surfaces`, `nav`, `wiring` and `lighting` carry
   exactly § 4.5 to § 4.7d's keys.
   *Test:* `tests/unit/DumpCliTest.cpp`, with a small key reader local to the
   test that lists an object's keys at one depth. It runs over a fixture System

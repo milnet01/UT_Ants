@@ -164,7 +164,7 @@ int usage(std::ostream& err) {
         "                [--nav-graph] [--wiring-graph] [--wiring-classes <classes>]\n"
         "                [--surface-list] [--node-polygons] [--lighting] [--brushes]\n"
         "                [--zone-at <points>] [--zone-at-file <file>] [--embedded]\n"
-        "                [--ndjson]\n"
+        "                [--lights] [--ndjson]\n"
         "                <package|directory>...\n"
         "\n"
         "Writes one JSON object per package to stdout. Class ancestry crosses\n"
@@ -222,6 +222,10 @@ int usage(std::ostream& err) {
         "inventory item and decoration, with its collision cylinder, whether\n"
         "its centre is in solid, how far its floor is below it, and the\n"
         "shortest push that frees it from the level's solid.\n"
+        "\n"
+        "--lights adds `lights` to each map: every actor the baker reads as a\n"
+        "light, with its place, aim, light bytes and zone, and whether a\n"
+        "TriggerLight starts on.\n"
         "\n"
         "Packages are listed in path order, not argument order: key on each\n"
         "one's `file`. docs/specs/UTA-0012-ut-dump-output-shape.md is the\n"
@@ -318,6 +322,8 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             zoneAtFile = uta::fs::pathFromUtf8(*file);
         } else if (arg == "--embedded") {
             sections.embedded = true;
+        } else if (arg == "--lights") {
+            sections.lights = true;
         } else if (arg == "--ndjson") {
             ndjson = true;
         } else if (arg == "-h" || arg == "--help") {

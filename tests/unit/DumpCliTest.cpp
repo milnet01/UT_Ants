@@ -1035,7 +1035,13 @@ TEST_CASE("UTA-0012 INV-4: the key sets are exactly the contract's", "[dump]") {
     CHECK(keysOf(litMap) == litKeys);
     CHECK(keysOf(member(litMap, "lighting"))
           == Keys{"surfaces", "withLightMap", "withLightActors", "lightMaps", "lightBitsBytes", "lightActorRefs",
-                  "zones"});
+                  "levelBrightness", "zones"});
+
+    const Run lights = run({"--system", system, "--lights", mapPath.string()});
+    REQUIRE(lights.code == 0);
+    Keys lightKeys = mapKeys;
+    lightKeys.push_back("lights");
+    CHECK(keysOf(packagesOf(lights.out).at(0)) == lightKeys);
 
     const Run brushed = run({"--system", system, "--brushes", mapPath.string()});
     REQUIRE(brushed.code == 0);
@@ -1107,7 +1113,7 @@ TEST_CASE("UTA-0012 INV-7: nodeList and edgeList rows carry exactly the contract
     REQUIRE(node != std::string::npos);
     REQUIRE(edge != std::string::npos);
     CHECK(keysOf(objectAt(nav, node))
-          == Keys{"export", "name", "class", "location", "paths", "upstreamPaths", "prunedPaths"});
+          == Keys{"export", "name", "class", "location", "paths", "upstreamPaths", "prunedPaths", "zone"});
     CHECK(keysOf(objectAt(nav, edge))
           == Keys{"from", "to", "distance", "collisionRadius", "collisionHeight", "reachFlags", "pruned", "spec"});
 }
@@ -1243,10 +1249,10 @@ TEST_CASE("UTA-0198: a node lists its own Paths - upstreamPaths and PrunedPaths"
     INFO(result.out);
     REQUIRE(result.code == 0);
     CHECK(result.out.find("\"name\": \"PathNode0\", \"class\": \"PathNode\", \"location\": [100, 0, 50], "
-                          "\"paths\": [0, 4], \"upstreamPaths\": [3], \"prunedPaths\": [6]}")
+                          "\"paths\": [0, 4], \"upstreamPaths\": [3], \"prunedPaths\": [6], \"zone\": 1}")
           != std::string::npos);
     CHECK(result.out.find("\"name\": \"PathNode1\", \"class\": \"PathNode\", \"location\": null, "
-                          "\"paths\": [], \"upstreamPaths\": [], \"prunedPaths\": []}")
+                          "\"paths\": [], \"upstreamPaths\": [], \"prunedPaths\": [], \"zone\": null}")
           != std::string::npos);
 }
 
@@ -1550,6 +1556,89 @@ TEST_CASE("UTA-0360: --lighting gives each zone's ambient light through its acto
                           "\"ambientSaturation\": 0}",
                           lighting)
           != std::string::npos);
+}
+
+TEST_CASE("UTA-0669: --lights lists each actor the baker reads as a light - through its class defaults", "[dump]") {
+    // GAME-0372: UT_MonsterHunt's dark-areas check sums every light at each
+    // spot, scaled by the level's brightness.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t lamp = map.addClass(
+        "FixtureLamp", 0, {byteProperty("LightType", 1), byteProperty("LightBrightness", 64), byteProperty("LightRadius", 12)});
+    map.addActor("ZoneInfo0", map.addClass("ZoneInfo"))
+        .addActorOfClass("Engine", "LevelInfo", {floatProperty("Brightness", 1.5F)})
+        .addActor("Spot", lamp,
+                  {vectorProperty("Location", 8, 8, 16), rotatorProperty("Rotation", -16384, 8192, 0),
+                   byteProperty("LightBrightness", 200), byteProperty("LightEffect", 12), byteProperty("LightCone", 40),
+                   byteProperty("LightHue", 30), byteProperty("LightSaturation", 90), boolProperty("bSpecialLit", true)})
+        .addActor("Unlit", lamp, {vectorProperty("Location", 8, 8, 16), byteProperty("LightType", 0)})
+        .addActorOfClass("Engine", "TriggerLight",
+                         {vectorProperty("Location", 8, 8, -16), byteProperty("LightType", 1),
+                          boolProperty("bInitiallyOn", true)})
+        .addActorOfClass("Engine", "TriggerLight", {byteProperty("LightType", 1)})
+        .addActorOfClass("Engine", "PathNode", {vectorProperty("Location", 8, 8, 16)})
+        .setZoneActor(1, 0)
+        .setZoneActor(2, 0);
+    const fs::path mapPath = writeMap(dir, map);
+    const std::string system = (dir.path() / "System").string();
+
+    const Run plain = run({"--system", system, mapPath.string()});
+    REQUIRE(plain.code == 0);
+    CHECK(plain.out.find("\"lights\"") == std::string::npos);
+
+    const Run result = run({"--system", system, "--lights", "--lighting", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    CHECK(result.out.find("\"lightActorRefs\": 0, \"levelBrightness\": 1.5, \"zones\": [") != std::string::npos);
+    const std::size_t section = result.out.find("\"lights\": [");
+    REQUIRE(section != std::string::npos);
+    // The actor's own bytes, and its class's default where it stores none.
+    CHECK(result.out.find(R"("name": "Spot", "class": "FixtureLamp", "location": [8, 8, 16], )"
+                          R"("rotation": [-16384, 8192, 0], "lightType": 1, "lightEffect": 12, )"
+                          R"("lightBrightness": 200, "lightHue": 30, "lightSaturation": 90, "lightRadius": 12, )"
+                          R"("lightCone": 40, "bSpecialLit": true, "bInitiallyOn": null, "zone": 1})",
+                          section)
+          != std::string::npos);
+    // A TriggerLight says whether it starts on; unset is Actor.uc's false.
+    CHECK(result.out.find(R"("name": "TriggerLight4", "class": "TriggerLight", "location": [8, 8, -16], )"
+                          R"("rotation": [0, 0, 0], "lightType": 1, "lightEffect": 0, "lightBrightness": 0, )"
+                          R"("lightHue": 0, "lightSaturation": 0, "lightRadius": 0, "lightCone": 0, )"
+                          R"("bSpecialLit": false, "bInitiallyOn": true, "zone": 2})",
+                          section)
+          != std::string::npos);
+    CHECK(result.out.find(R"("name": "TriggerLight5", )", section) != std::string::npos);
+    CHECK(result.out.find(R"("bInitiallyOn": false, )", section) != std::string::npos);
+    // Its own LightType 0 overrides the class's light: no row.
+    CHECK(result.out.find("\"Unlit\"", section) == std::string::npos);
+    CHECK(result.out.find("PathNode", section) == std::string::npos);
+}
+
+TEST_CASE("UTA-0669: nav nodes and embedded rows name the zone each lands in", "[dump]") {
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t pawn = map.addClass(
+        "FixturePawn", map.importClass("UnrealShare", "ScriptedPawn"),
+        {floatProperty("CollisionRadius", 10), floatProperty("CollisionHeight", 20)});
+    map.addActor("ZoneInfo0", map.addClass("ZoneInfo"))
+        .addActorOfClass("Engine", "PathNode", {vectorProperty("Location", 8, 8, 16)})
+        .addActorOfClass("Engine", "PathNode", {vectorProperty("Location", 8, 8, -16)})
+        .addActorOfClass("Engine", "PathNode")
+        .addActor("Below", pawn, {vectorProperty("Location", 8, 8, -16)})
+        .setZoneActor(1, 0)
+        .setZoneActor(2, 0);
+    const fs::path mapPath = writeMap(dir, map);
+    writeFile(dir.path() / "System" / "UnrealShare.u", classPackage("ScriptedPawn"));
+    const Run result =
+        run({"--system", (dir.path() / "System").string(), "--nav-graph", "--embedded", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    CHECK(result.out.find(R"("name": "PathNode1", "class": "PathNode", "location": [8, 8, 16], )") != std::string::npos);
+    CHECK(result.out.find(R"("prunedPaths": [], "zone": 1})") != std::string::npos);
+    CHECK(result.out.find(R"("prunedPaths": [], "zone": 2})") != std::string::npos);
+    // No stored Location: no zone, never a guessed one.
+    CHECK(result.out.find(R"("location": null, "paths": [], "upstreamPaths": [], "prunedPaths": [], "zone": null})")
+          != std::string::npos);
+    CHECK(result.out.find(R"("embedded": false, "depth": 0, "zone": 2, "physics": )") != std::string::npos);
 }
 
 TEST_CASE("UTA-0336: wiring.actors carries each lift's LiftTag and each mover's keyframes", "[dump]") {

@@ -125,6 +125,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   UT_MonsterHunt's map checks use it to find two surfaces drawn in the same
   place, which can flicker in the original game.
 
+- **ut-dump --lights lists every light in a map, so dark corners can be found from the map file alone.** (UTA-0669)
+  Each row gives the light's place, aim, brightness, colour, radius and
+  zone, and whether a TriggerLight starts on. `--lighting` gains the
+  level's brightness, which scales every light, and nav nodes and
+  `--embedded` rows gain the zone they stand in.
+
 - **ut-dump --embedded says how each placed monster, item and decoration sits, so props sunk into the floor or floating can be found from the map file alone.** (UTA-0666)
   Each row gains its physics, whether it is static, pushable, hidden or
   collides with the world, what it stands on, how it is drawn, and how far

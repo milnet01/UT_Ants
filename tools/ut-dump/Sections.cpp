@@ -92,6 +92,9 @@ void writeLocation(std::ostream& out, const std::optional<uta::upkg::Vector3>& l
 void writeZoneActor(std::ostream& out, const uta::upkg::Package& map, const uta::upkg::Model& model,
                     std::optional<std::uint32_t> zone);
 
+std::optional<std::uint32_t> zoneAtLocation(const uta::umap::RoomMap* rooms,
+                                            const std::optional<uta::upkg::Vector3>& location);
+
 /// A float in the shortest form that reads back exactly, or `null` where it
 /// is not finite, since JSON has no nan or inf.
 void writeNumber(std::ostream& out, float value) {
@@ -336,8 +339,8 @@ void writeIntArray(std::ostream& out, const std::vector<std::int32_t>& values) {
 /// walking bot may use applies its own rule to them, as ut-paths' sceneOf does.
 /// A node is named by its actor's object name, which is how a T3D export names
 /// the same actor; an edge's `from` and `to` are positions in `nodeList`.
-void writeNavGraph(std::ostream& out, const uta::upkg::Package& package,
-                   const uta::unav::NavGraph& nav) {
+void writeNavGraph(std::ostream& out, const uta::upkg::Package& package, const uta::unav::NavGraph& nav,
+                   const uta::umap::RoomMap* rooms) {
     out << ", \"nodeList\": [";
     for (std::size_t i = 0; i < nav.nodes.size(); ++i) {
         const uta::unav::NavNode& node = nav.nodes[i];
@@ -361,6 +364,8 @@ void writeNavGraph(std::ostream& out, const uta::upkg::Package& package,
         writeIntArray(out, facts.upstreamPaths);
         out << ", \"prunedPaths\": ";
         writeIntArray(out, facts.prunedPaths);
+        out << ", \"zone\": ";
+        writeOptional(out, zoneAtLocation(rooms, facts.location));
         out << "}";
     }
     out << "], \"edgeList\": [";
@@ -1123,6 +1128,17 @@ void writeZoneActor(std::ostream& out, const uta::upkg::Package& map, const uta:
     out << "}";
 }
 
+/// The zone `location` lands in by the BSP walk the baker and the renderer
+/// share (umap::roomAt), or none where there is no location, no room map or
+/// no zone there.
+std::optional<std::uint32_t> zoneAtLocation(const uta::umap::RoomMap* rooms,
+                                            const std::optional<uta::upkg::Vector3>& location) {
+    if (rooms == nullptr || !location.has_value()) return std::nullopt;
+    const std::uint32_t room = uta::umap::roomAt(*rooms, uta::umap::Point3{location->x, location->y, location->z});
+    if (room == uta::umap::NO_ROOM || room >= rooms->rooms.size()) return std::nullopt;
+    return rooms->rooms[room].zoneIndex;
+}
+
 /// The room build's sample spacing for a zone lookup. The lookup reads only the
 /// descent tables and the zone-to-room table, which the build fills before it
 /// samples anything, so a coarse spacing gives the same answer as the bake's
@@ -1191,7 +1207,10 @@ void writeLighting(std::ostream& out, const uta::upkg::Package& map, std::string
     out << ",\n  \"lighting\": {\"surfaces\": " << counts.surfaces << ", \"withLightMap\": " << counts.withLightMap
         << ", \"withLightActors\": " << counts.withLightActors << ", \"lightMaps\": " << counts.lightMaps
         << ", \"lightBitsBytes\": " << counts.lightBitsBytes << ", \"lightActorRefs\": " << counts.lightActorRefs
-        << ", \"zones\": [";
+        << ", \"levelBrightness\": ";
+    // UTA-0669: what UT99 scales every light actor by, and not zone ambient.
+    writeNumber(out, uta::ubake::levelBrightnessOf(built->actors.placements));
+    out << ", \"zones\": [";
     for (std::uint32_t zone = 0; zone < zones.size(); ++zone) {
         out << (zone == 0 ? "" : ", ") << "{\"zone\": " << zone << ", \"zoneActor\": ";
         writeZoneActor(out, map, built->model, zone);
@@ -1225,13 +1244,7 @@ void writePlayerStarts(std::ostream& out, const uta::upkg::Package& map, std::st
         if (!uta::ubundle::isOrDescendsFrom(actorClass, "engine.playerstart")) continue;
         const uta::upkg::ExportEntry& entry = map.exports()[actor.exportIndex];
         const auto location = storedFacts(map, actor.exportIndex).location;
-
-        std::optional<std::uint32_t> zone;
-        if (location.has_value()) {
-            const std::uint32_t room =
-                uta::umap::roomAt(rooms, uta::umap::Point3{location->x, location->y, location->z});
-            if (room != uta::umap::NO_ROOM && room < rooms.rooms.size()) zone = rooms.rooms[room].zoneIndex;
-        }
+        const std::optional<std::uint32_t> zone = zoneAtLocation(&rooms, location);
 
         out << (first ? "" : ", ") << "{\"export\": " << actor.exportIndex << ", \"slot\": ";
         // buildActors lists the level's own actors, so each has a slot.
@@ -1546,7 +1559,7 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
 void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
                    const uta::upkg::Level& level, const uta::upkg::PackageResolver& resolver,
                    uta::ubake::MeshBottoms& meshBottoms) {
-    const auto built = buildLevel(map, mapName, level, resolver, {.collision = true});
+    const auto built = buildLevel(map, mapName, level, resolver, {.rooms = true, .collision = true});
     if (!built.has_value()) return writeRefusal(out, "embedded", built.error());
 
     constexpr std::array<std::pair<std::string_view, std::string_view>, 3> FAMILIES{{
@@ -1635,7 +1648,62 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
             out << ", \"embedded\": " << (reading.embedded ? "true" : "false") << ", \"depth\": ";
             writeOptional(out, reading.depth);
         }
+        out << ", \"zone\": ";
+        writeOptional(out, zoneAtLocation(&built->rooms->map, location));
         writeStanding(out, map, mapName, resolver, meshBottoms, actor, actorClass);
+        out << "}";
+    }
+    out << "]";
+}
+
+/// UTA-0669: `--lights` adds `lights`, one row per actor the baker reads as a
+/// light (ubake::lightOf: its LightType, through its class defaults, is not
+/// LT_None), in export order -- UT_MonsterHunt's dark-areas check sums them
+/// at each spot. The values are the baker's: a byte or flag nothing sets is
+/// Actor.uc's default, 0 or false, and a location part that is not finite is
+/// 0. `bInitiallyOn` is a TriggerLight's, else null: one that starts off
+/// gives no light until it is triggered.
+void writeLights(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
+                 const uta::upkg::Level& level, const uta::upkg::PackageResolver& resolver) {
+    const auto built = buildLevel(map, mapName, level, resolver, {.rooms = true});
+    if (!built.has_value()) return writeRefusal(out, "lights", built.error());
+    const uta::ubundle::Placements& placements = built->actors.placements;
+
+    out << ",\n  \"lights\": [";
+    bool first = true;
+    for (const uta::ubundle::Light& light : built->actors.lights) {
+        // Both lists ascend by export, and every light is a placement.
+        const auto actor = std::lower_bound(
+            placements.actors.begin(), placements.actors.end(), light.exportIndex,
+            [](const uta::ubundle::ActorPlacement& placed, std::uint32_t index) { return placed.exportIndex < index; });
+        std::optional<bool> initiallyOn;
+        if (actor != placements.actors.end() && actor->exportIndex == light.exportIndex) {
+            const uta::ubundle::ActorClass& actorClass = placements.classes[actor->classIndex];
+            if (uta::ubundle::isOrDescendsFrom(actorClass, "engine.triggerlight")) {
+                const auto* record = uta::ubundle::resolvedProperty("binitiallyon", uta::ubundle::ValueKind::Bool,
+                                                                    *actor, actorClass);
+                initiallyOn = record != nullptr && std::get<bool>(record->value);
+            }
+        }
+        const uta::upkg::Vector3 location{light.location[0], light.location[1], light.location[2]};
+        const uta::upkg::ExportEntry& entry = map.exports()[light.exportIndex];
+
+        out << (first ? "" : ", ") << "{\"export\": " << light.exportIndex << ", \"name\": ";
+        first = false;
+        writeJsonString(out, exportName(map, entry));
+        out << ", \"class\": ";
+        writeJsonString(out, nameOr(map, entry.objectClass));
+        out << ", \"location\": ";
+        writeLocation(out, location);
+        out << ", \"rotation\": [" << light.rotation[0] << ", " << light.rotation[1] << ", " << light.rotation[2]
+            << "], \"lightType\": " << int{light.type} << ", \"lightEffect\": " << int{light.effect}
+            << ", \"lightBrightness\": " << int{light.brightness} << ", \"lightHue\": " << int{light.hue}
+            << ", \"lightSaturation\": " << int{light.saturation} << ", \"lightRadius\": " << int{light.radius}
+            << ", \"lightCone\": " << int{light.cone} << ", \"bSpecialLit\": " << (light.specialLit ? "true" : "false")
+            << ", \"bInitiallyOn\": ";
+        writeOptional(out, initiallyOn);
+        out << ", \"zone\": ";
+        writeOptional(out, zoneAtLocation(&built->rooms->map, location));
         out << "}";
     }
     out << "]";
@@ -1772,7 +1840,10 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
             << ", \"discardedEndpoints\": " << nav->discardedEndpoints
             << ", \"nodesWithNoExit\": " << isolated;
         if (sections.navGraph) {
-            writeNavGraph(out, *package, *nav);
+            // UTA-0669: each node's zone. A level whose zones do not build
+            // gives every node a null zone rather than losing the graph.
+            const auto built = buildLevel(*package, uta::fs::utf8(path.stem()), *level, resolver, {.rooms = true});
+            writeNavGraph(out, *package, *nav, built.has_value() ? &built->rooms->map : nullptr);
         }
         out << "}";
     } else {
@@ -1829,6 +1900,7 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
     if (sections.zoneAt.has_value())
         writeZoneAt(out, *package, uta::fs::utf8(path.stem()), *level, resolver, *sections.zoneAt);
     if (sections.embedded) writeEmbedded(out, *package, uta::fs::utf8(path.stem()), *level, resolver, meshBottoms);
+    if (sections.lights) writeLights(out, *package, uta::fs::utf8(path.stem()), *level, resolver);
 
     out << "\n }";
 }

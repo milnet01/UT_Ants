@@ -35,6 +35,8 @@ struct Sections {
     /// UTA-0522: `embedded`, each placed monster's, item's and decoration's
     /// reading against the level's solid.
     bool embedded = false;
+    /// UTA-0669: `lights`, each actor the baker reads as a light.
+    bool lights = false;
 };
 
 /// One package's JSON object, read from `path` with class ancestry resolved
