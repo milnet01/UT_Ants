@@ -28402,7 +28402,7 @@ to.
   Source: in-session-2026-12-07 UTA-0666 Maps run.
   Lanes: upkg, ubake.
 
-- 📋 [UTA-0669] **ut-dump --lights: a row per light actor, the level's brightness, and a zone index on nav, start and embedded rows, for Map Repair's dark-areas check.**
+- 🚧 [UTA-0669] **ut-dump --lights: a row per light actor, the level's brightness, and a zone index on nav, start and embedded rows, for Map Repair's dark-areas check.**
   UT_MonsterHunt, 2026-12-08 (cross-session, GAME-0372). A read-only option.
   1. lights[]: one row per actor whose LightType, resolved through class
   defaults as ubake::lightOf reads it, is not None: export, name, class,
@@ -28413,6 +28413,8 @@ to.
   not zone ambient: UTA-0156 SS 4.5).
   3. A zone index on every nav node, player start and embedded row.
   Their reader is analysis/mapcheck/checks/dark.py, using LightModel.cpp's falloff.
+  Pushed 322658d9 (2026-12-09); local gate green on all three legs. Flip
+  to shipped on GitHub's matrix.
   **Layman:** Lets UT_MonsterHunt find dark corners of a map by listing every light in it.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-08.
@@ -28427,7 +28429,7 @@ to.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, ubake.
 
-- 📋 [UTA-0671] **ut-dump --embedded rows gain the floor height under each footprint's edge, ceiling gap, nearest-wall distance, rotation and class ancestry, for a floating check.**
+- 🚧 [UTA-0671] **ut-dump --embedded rows gain the floor height under each footprint's edge, ceiling gap, nearest-wall distance, rotation and class ancestry, for a floating check.**
   UT_MonsterHunt, 2026-12-08 (cross-session), for a later floating
   check, if cheap: floor height at the edge of each object's footprint
   (not only its centre), ceilingGap, distance to the nearest wall,

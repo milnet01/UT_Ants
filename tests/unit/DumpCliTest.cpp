@@ -1638,7 +1638,34 @@ TEST_CASE("UTA-0669: nav nodes and embedded rows name the zone each lands in", "
     // No stored Location: no zone, never a guessed one.
     CHECK(result.out.find(R"("location": null, "paths": [], "upstreamPaths": [], "prunedPaths": [], "zone": null})")
           != std::string::npos);
-    CHECK(result.out.find(R"("embedded": false, "depth": 0, "zone": 2, "physics": )") != std::string::npos);
+    CHECK(result.out.find(R"("wallDistance": null, "zone": 2, "rotation": )") != std::string::npos);
+}
+
+TEST_CASE("UTA-0671: --embedded rows carry the edge - ceiling and wall readings - rotation and class chain",
+          "[dump]") {
+    // UT_MonsterHunt's floating check. The readings themselves are
+    // DumpEmbeddedTest's; the fixture's level has no solid.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t pawn = map.addClass(
+        "FixturePawn", map.importClass("UnrealShare", "ScriptedPawn"),
+        {floatProperty("CollisionRadius", 10), floatProperty("CollisionHeight", 20)});
+    map.addActor("Turned", pawn, {vectorProperty("Location", 8, 8, 30), rotatorProperty("Rotation", 0, 16384, 0)})
+        .addActor("Unplaced", pawn);
+    const fs::path mapPath = writeMap(dir, map);
+    writeFile(dir.path() / "System" / "UnrealShare.u", classPackage("ScriptedPawn"));
+    const Run result = run({"--system", (dir.path() / "System").string(), "--embedded", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    CHECK(result.out.find(R"("depth": 0, "ceilingGap": null, "edgeFloorGaps": [null, null, null, null, null, )"
+                          R"(null, null, null], "wallDistance": null, "zone": 1, "rotation": [0, 16384, 0], )"
+                          R"("classChain": ["mh-fixture.fixturepawn", "unrealshare.scriptedpawn", )"
+                          R"("unrealshare.scriptedpawnbase"], "physics": )")
+          != std::string::npos);
+    // No place: no reading; nothing sets its Rotation.
+    CHECK(result.out.find(R"("depth": null, "ceilingGap": null, "edgeFloorGaps": null, "wallDistance": null, )"
+                          R"("zone": null, "rotation": null, "classChain": ["mh-fixture.fixturepawn", )")
+          != std::string::npos);
 }
 
 TEST_CASE("UTA-0336: wiring.actors carries each lift's LiftTag and each mover's keyframes", "[dump]") {

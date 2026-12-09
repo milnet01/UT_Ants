@@ -8,6 +8,7 @@
 #include "ubundle/Bundle.h"
 #include "uworld/CollisionQuery.h"
 
+#include <array>
 #include <optional>
 
 namespace uta::dump {
@@ -23,6 +24,8 @@ inline constexpr double FLOOR_REACH = 10000;
 inline constexpr double SINK_SLACK = 3.5;
 /// The farthest `depth` pushes a cylinder before giving up.
 inline constexpr double MAX_PUSH = 512;
+/// How far `wallDistance` looks along each level direction.
+inline constexpr double WALL_REACH = 1024;
 
 struct EmbeddedReading {
     /// The centre is in solid.
@@ -37,6 +40,17 @@ struct EmbeddedReading {
     /// that leaves the cylinder in empty space: 0 where it already is, and
     /// absent where no push up to MAX_PUSH does.
     std::optional<double> depth;
+    /// UTA-0671: from the centre straight up to the first solid, within
+    /// FLOOR_REACH; 0 where the centre is solid, absent where nothing is above.
+    std::optional<double> ceilingGap;
+    /// UTA-0671: `floorGap` from each of eight points on the cylinder's edge,
+    /// at the centre's height, 45 degrees apart from +X towards +Y; 0 where
+    /// that point is solid, absent where nothing is below it.
+    std::array<std::optional<double>, 8> edgeFloorGaps;
+    /// UTA-0671: the shortest distance from the centre to solid along the
+    /// eight level directions, within WALL_REACH; 0 where the centre is solid,
+    /// absent where none is in reach.
+    std::optional<double> wallDistance;
 };
 
 /// The reading of an upright cylinder of `radius`, reaching `halfHeight`

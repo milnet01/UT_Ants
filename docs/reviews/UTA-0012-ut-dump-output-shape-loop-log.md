@@ -17,3 +17,4 @@ edited.
 | amend-0522 | 2026-11-27 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0522 adds `--embedded` to § 4.1 and § 4.7g `embedded`. |
 | amend-0610 | 2026-12-07 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0610: § 4.1's synopsis brackets `--install` and `--system` as optional, as the code and its usage text (UTA-0621) do, and says giving neither ends in the missing-`Engine` warning. |
 | amend-0669 | 2026-12-09 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0669 adds `--lights` to § 4.1, § 4.7h `lights`, `lighting.levelBrightness`, `zone` on `nodeList` and `embedded` rows, and a § 4.10 consumer row. |
+| amend-0671 | 2026-12-09 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0671 adds `ceilingGap`, `edgeFloorGaps`, `wallDistance`, `rotation` and `classChain` to § 4.7g, and a § 4.10 consumer row. |

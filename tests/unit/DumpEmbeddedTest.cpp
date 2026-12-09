@@ -80,3 +80,40 @@ TEST_CASE("UTA-0522: a body with nothing under it has no gap and is not embedded
     CHECK_FALSE(overVoid.embedded);
     CHECK(overVoid.depth == 0.0);
 }
+
+TEST_CASE("UTA-0671: a body's edges - ceiling and nearest wall are read from the same solid", "[dump]") {
+    // UT_MonsterHunt's floating check: a prop over a ledge stands on its
+    // centre and floats on its edge.
+    const EmbeddedReading standing = at(0, 0, 20);
+    CHECK_FALSE(standing.ceilingGap.has_value());
+    for (const auto& gap : standing.edgeFloorGaps) {
+        REQUIRE(gap.has_value());
+        CHECK(std::abs(*gap - 20) < 1e-9);
+    }
+    // The wall's face is x = 30; along +X first.
+    REQUIRE(standing.wallDistance.has_value());
+    CHECK(std::abs(*standing.wallDistance - 30) < 1e-9);
+
+    // Centre 5 inside the floor's edge at x = 512: the +X edge point is over
+    // the void, the -X one is on the floor, and the wall's far face, x = 64,
+    // is the nearest solid.
+    const EmbeddedReading ledge = at(507, 0, 20);
+    CHECK_FALSE(ledge.edgeFloorGaps[0].has_value());
+    REQUIRE(ledge.edgeFloorGaps[4].has_value());
+    CHECK(std::abs(*ledge.edgeFloorGaps[4] - 20) < 1e-9);
+    REQUIRE(ledge.wallDistance.has_value());
+    CHECK(std::abs(*ledge.wallDistance - 443) < 1e-9);
+
+    // A centre in solid is 0 from its ceiling and its nearest wall.
+    const EmbeddedReading buried = at(0, 0, -50);
+    CHECK(buried.ceilingGap == 0.0);
+    CHECK(buried.wallDistance == 0.0);
+
+    // Under a ceiling whose underside is z = 100.
+    static const uta::ubundle::CollisionTree roofed =
+        solidBlocks({box({-512, -512, -2048}, {512, 512, 0}), box({-512, -512, 100}, {512, 512, 200})});
+    const EmbeddedReading under = readEmbedded(roofed, Vec3{0, 0, 20}, 10, 20);
+    REQUIRE(under.ceilingGap.has_value());
+    CHECK(std::abs(*under.ceilingGap - 80) < 1e-9);
+    CHECK_FALSE(under.wallDistance.has_value());
+}

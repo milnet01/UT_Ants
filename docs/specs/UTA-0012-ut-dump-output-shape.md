@@ -459,7 +459,8 @@ in the level, from the file alone.
 
 `embedded` is `[{export, name, class, family, location, drawScale,
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
-embedded, depth, zone, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
+embedded, depth, ceilingGap, edgeFloorGaps, wallDistance, zone, rotation,
+classChain, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
 drawType, meshBottom}]`, one per placed actor of the three families, in
 export order. `UTA-0666` added the keys from `physics` on.
 
@@ -485,12 +486,26 @@ export order. `UTA-0666` added the keys from `physics` on.
   directions, that leaves the cylinder in empty space. The cylinder tested is
   1 smaller on every side. The push steps by 1 to 32, then by 4; it is 0
   where the cylinder is free, and `null` where no push up to 512 frees it.
+- `ceilingGap` is from the centre straight up to the first solid, within
+  10000: 0 where the centre is solid, `null` where nothing is above.
+- `edgeFloorGaps` is eight `floorGap`s, each read from a point on the
+  cylinder's edge at the centre's height, 45 degrees apart from +X towards
+  +Y. One is 0 where its point is solid, `null` where nothing is below it.
+- `wallDistance` is the shortest distance from the centre to solid along
+  those eight directions, within 1024: 0 where the centre is solid, `null`
+  where none is in reach.
 - The tree is the level's collision (`ubake::buildCollision`); movers and
   blocking actors are not in it.
 - `zone` is as in `playerStarts`, `null` where the actor stores no
   `Location` or lands in no zone. `UTA-0669` added it.
 - An actor with no stored `Location`, or no finite positive size, has
-  `centreSolid`, `floorGap`, `embedded` and `depth` all `null`.
+  `centreSolid`, `floorGap`, `embedded`, `depth`, `ceilingGap`,
+  `edgeFloorGaps` and `wallDistance` all `null`.
+- `rotation` is the actor's `Rotation` through its class defaults, `[pitch,
+  yaw, roll]` as stored, unnormalised; `null` where nothing sets it.
+- `classChain` is the actor's class path and then each ancestor's, nearest
+  first, folded, as the baker records them (`ubundle::ActorClass`). A class
+  that did not resolve has itself alone.
 - `physics` and `drawType` are the actor's `Physics` and `DrawType` bytes,
   as numbers. `bStatic`, `bPushable`, `bHidden` and `bCollideWorld` are
   booleans. Each comes through the class defaults, and is `null` where
@@ -594,6 +609,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0284, the swim chains | `zoneAt`'s `point`, `where`, `zone`, `waterZone` and `painZone` | It lays swimming paths where ut-paths' walk stops at water (UTA-0497) |
 | GAME-0063, the route check | `exits`' `collisionRadius` and `collisionHeight` | A reached node inside the exit's cylinder counts as a route (UTA-0483) |
 | GAME-0372, the dark-areas check (`analysis/mapcheck/checks/dark.py`) | `lights`' `location`, `rotation`, `lightType`, `lightEffect`, `lightBrightness`, `lightRadius`, `lightCone` and `bSpecialLit`; `lighting.levelBrightness` and `lighting.zones`; `zone` on `nodeList` and `embedded` rows | It sums each light at each spot over the zone's ambient (UTA-0669) |
+| UT_MonsterHunt's floating check | `embedded`'s `edgeFloorGaps`, `ceilingGap`, `wallDistance`, `rotation` and `classChain` | It finds props left floating over a ledge (UTA-0671) |
 | GAME-0210 | `wiring.actors`' `liftTag`, and `mover`'s `numKeys`, `basePos` and `keyPos` | It needs each lift's tag and its mover's keyframes (UTA-0336) |
 | Map Repair's warp zone check; GAME-0120 | `wiring.actors`' `warpZone` and `teleporter` | It finds warp zones with nothing on the other side, and teleporters switched off (UTA-0509) |
 | GAME-0301, Map Repair's `flicker` check | `surfaces.nodePolygons`' `node`, `surface` and `vertices` (a `null` vertex skips the node), joined to `surfaces.list`' `index`, `texture`, `polyFlags`, `brush` and `normal` | It finds coplanar, overlapping faces that may fight to be drawn (UTA-0523) |

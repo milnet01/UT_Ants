@@ -76,11 +76,28 @@ const std::array<Vec3, 10>& directions() {
 
 EmbeddedReading readEmbedded(const ubundle::CollisionTree& tree, const Vec3& centre, double radius,
                              double halfHeight) {
+    // How far from `from` along `way` solid starts, within `reach`: 0 where
+    // `from` is solid, absent where nothing is hit.
+    const auto solidAlong = [&tree](const Vec3& from, const Vec3& way, double reach) -> std::optional<double> {
+        const uworld::Hit hit = uworld::trace(tree, from, from + way * reach);
+        if (hit.fraction < 1) return hit.fraction * reach;
+        return std::nullopt;
+    };
+    const Vec3 up = directions()[0];
+    const Vec3 down = directions()[1];
+
     EmbeddedReading reading;
     reading.centreSolid = !uworld::isEmpty(tree, centre);
-    const uworld::Hit down = uworld::trace(tree, centre, centre - Vec3{0, 0, FLOOR_REACH});
-    if (down.fraction < 1) reading.floorGap = down.fraction * FLOOR_REACH;
+    reading.floorGap = solidAlong(centre, down, FLOOR_REACH);
     reading.embedded = reading.floorGap.has_value() && *reading.floorGap < halfHeight - SINK_SLACK;
+    reading.ceilingGap = solidAlong(centre, up, FLOOR_REACH);
+    for (std::size_t k = 0; k < reading.edgeFloorGaps.size(); ++k) {
+        const Vec3& level = directions()[2 + k];
+        reading.edgeFloorGaps[k] = solidAlong(centre + level * radius, down, FLOOR_REACH);
+        const std::optional<double> wall = solidAlong(centre, level, WALL_REACH);
+        if (wall.has_value() && (!reading.wallDistance.has_value() || *wall < *reading.wallDistance))
+            reading.wallDistance = wall;
+    }
 
     const std::vector<Vec3> samples = samplesOf(radius, halfHeight);
     if (isClear(tree, centre, samples)) {

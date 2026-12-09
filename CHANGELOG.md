@@ -125,6 +125,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   UT_MonsterHunt's map checks use it to find two surfaces drawn in the same
   place, which can flicker in the original game.
 
+- **ut-dump --embedded rows say how far each body's edges stand above the floor, how close the ceiling and the nearest wall are, how it is turned and what its class descends from, so props left floating over a ledge can be found.** (UTA-0671)
+
 - **ut-dump --lights lists every light in a map, so dark corners can be found from the map file alone.** (UTA-0669)
   Each row gives the light's place, aim, brightness, colour, radius and
   zone, and whether a TriggerLight starts on. `--lighting` gains the

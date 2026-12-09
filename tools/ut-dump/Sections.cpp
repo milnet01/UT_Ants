@@ -1639,7 +1639,8 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
                               && std::isfinite(location->z) && std::isfinite(*radius)
                               && std::isfinite(*height) && *radius > 0 && *height > 0;
         if (!readable) {
-            out << ", \"centreSolid\": null, \"floorGap\": null, \"embedded\": null, \"depth\": null";
+            out << ", \"centreSolid\": null, \"floorGap\": null, \"embedded\": null, \"depth\": null"
+                << ", \"ceilingGap\": null, \"edgeFloorGaps\": null, \"wallDistance\": null";
         } else {
             const uta::dump::EmbeddedReading reading = uta::dump::readEmbedded(
                 *built->collision, uta::uworld::Vec3{location->x, location->y, location->z}, *radius, *height);
@@ -1647,9 +1648,34 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
             writeOptional(out, reading.floorGap);
             out << ", \"embedded\": " << (reading.embedded ? "true" : "false") << ", \"depth\": ";
             writeOptional(out, reading.depth);
+            out << ", \"ceilingGap\": ";
+            writeOptional(out, reading.ceilingGap);
+            out << ", \"edgeFloorGaps\": [";
+            for (std::size_t k = 0; k < reading.edgeFloorGaps.size(); ++k) {
+                out << (k == 0 ? "" : ", ");
+                writeOptional(out, reading.edgeFloorGaps[k]);
+            }
+            out << "], \"wallDistance\": ";
+            writeOptional(out, reading.wallDistance);
         }
         out << ", \"zone\": ";
         writeOptional(out, zoneAtLocation(&built->rooms->map, location));
+        // UTA-0671: how the actor is turned, and its class's chain, so a
+        // reader can tell a carcass from a prop without its name.
+        out << ", \"rotation\": ";
+        if (const auto* rotation = uta::ubundle::resolvedProperty("rotation", ValueKind::Rotator, actor, actorClass)) {
+            const auto& turn = std::get<std::array<std::int32_t, 3>>(rotation->value);
+            out << "[" << turn[0] << ", " << turn[1] << ", " << turn[2] << "]";
+        } else {
+            out << "null";
+        }
+        out << ", \"classChain\": [";
+        writeJsonString(out, actorClass.path);
+        for (const std::string& parent : actorClass.ancestry) {
+            out << ", ";
+            writeJsonString(out, parent);
+        }
+        out << "]";
         writeStanding(out, map, mapName, resolver, meshBottoms, actor, actorClass);
         out << "}";
     }
