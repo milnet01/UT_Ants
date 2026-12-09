@@ -56,6 +56,16 @@
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
+// UTA-0672: a sanitizer brings its own allocator, so glibc's heap sits unused
+// and malloc_trim frees nothing. Its first call also sets that heap up, and
+// on glibc 2.39 two job threads doing so at once corrupt its bookkeeping.
+#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
+#define UTA_SANITIZED_ALLOCATOR 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer) || __has_feature(address_sanitizer)
+#define UTA_SANITIZED_ALLOCATOR 1
+#endif
+#endif
 #include <optional>
 #include <fstream>
 #include <cstdint>
@@ -1200,7 +1210,7 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
             } catch (const std::exception& e) {
                 causes[i] = e.what(); // its slot stays empty
             }
-#ifdef __GLIBC__
+#if defined(__GLIBC__) && !defined(UTA_SANITIZED_ALLOCATOR)
             // Measured: the working images are allocated on worker threads,
             // and glibc keeps each thread's arena at its high water, so
             // without this a bake's peak rose by over 100 MB. Handing freed

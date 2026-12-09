@@ -26100,6 +26100,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   JobSystem(2)) SEGFAULT; INV-3 of UTA-0105 passed this time. GCC 14 and
   MSVC green; Clang's plain tier 1902/1902. Two of two runs since the push:
   not a one-off. Blocks flipping the batch items to shipped.
+  2026-12-09: cause found. Under a sanitizer, glibc's heap is unused, so
+  the first malloc_trim sets it up on whatever thread calls it; since
+  UTA-0581 that is a job thread, and two doing it at once leave glibc's
+  arena count wrong (run 48126360339's log: arena.c:907 attached_threads
+  > 0). A 4-thread program under Ubuntu 24.04's glibc 2.39: 200/200
+  crash when workers trim first, 0/200 with no trim or a main-thread
+  trim first; glibc 2.44 here never crashes. Fix: no malloc_trim in
+  sanitizer builds. Flip when GitHub's Clang leg is green.
   **Layman:** A rare crash showed up once in GitHub's thread-safety test of map baking; track down why.
   Kind: fix.
   Source: in-session-2026-12-08 GitHub CI run 48120363369.
