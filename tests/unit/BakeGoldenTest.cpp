@@ -208,9 +208,10 @@ namespace {
 // 89: UTA-0661 judges a liquid or fire whose look was not made as any texture.
 // The fixture has neither, so only BAKR moved the digest.
 // 90: UTA-0662 finds a prop's mesh only by a whole outer chain; only BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 90;
+// 91: UTA-0663 takes no invisible surface as a cover; only BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 91;
 constexpr std::string_view GOLDEN =
-    "60d3551f58f627cb4826518d189f65eb96fb5cea10fd897ace406ef7bcac6a68";
+    "81323faec4f06b314cfa058f3f59dd0aab8ad0df4793f0aea2a985924d6a2bf1";
 
 } // namespace
 

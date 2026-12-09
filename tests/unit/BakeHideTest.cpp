@@ -9,6 +9,7 @@
 
 #include "core/Jobs.h"
 #include "ubake/Bake.h"
+#include "ubake/Geometry.h"
 #include "ubundle/Bundle.h"
 #include "upkg/Package.h"
 #include "urecipe/Recipe.h"
@@ -17,6 +18,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>
@@ -36,14 +38,15 @@ using Square = std::array<std::array<float, 3>, 4>;
 /// upright squares through it: one across x at y = 32, from z = -32 to 32,
 /// whose edges cross the plane, and one across y at x = 32, from z = -32 to
 /// 0, whose top corners lie on it. "Wall2" owns a square wholly above it.
-std::vector<std::byte> pitMap(Fixture& fixture) {
+/// `floorFlags` are the floor's polyFlags.
+std::vector<std::byte> pitMap(Fixture& fixture, std::uint32_t floorFlags) {
     MapBuilder& map = fixture.map;
     const std::int32_t stone = map.addTexture(TextureSpec{"Stone", "", picture(3), false});
     const std::int32_t brushClass = map.importClass("Engine", "Brush");
     map.addActor("Sea0", brushClass);
     map.addActor("Pit1", brushClass);
     map.addActor("Wall2", brushClass);
-    map.addSurface(stone).ownSurface(0, 3);
+    map.addSurface(stone, floorFlags).ownSurface(0, 3);
     map.addSurface(stone)
         .shapeSurface(Square{{{16, 32, -32}, {48, 32, -32}, {48, 32, 32}, {16, 32, 32}}}, {0, -1, 0})
         .ownSurface(1, 0);
@@ -56,9 +59,9 @@ std::vector<std::byte> pitMap(Fixture& fixture) {
     return asByteVector(map.build());
 }
 
-uta::Result<BakeResult> baked(std::vector<HiddenBrush> hidden) {
+uta::Result<BakeResult> baked(std::vector<HiddenBrush> hidden, std::uint32_t floorFlags = 0) {
     Fixture fixture;
-    const std::vector<std::byte> bytes = pitMap(fixture);
+    const std::vector<std::byte> bytes = pitMap(fixture, floorFlags);
     MemoryPackages packages = memoryPackagesFor(fixture);
     JobSystem jobs(2);
     const detail::CuratedLookup nothingCurated = [](std::uint64_t) -> const uta::umat::CuratedOverride* {
@@ -131,4 +134,14 @@ TEST_CASE("UTA-0396: every [hide] the map cannot honour is refused by name", "[u
             CHECK(message.find(refusal.says) != std::string::npos);
         }
     }
+}
+
+TEST_CASE("UTA-0663: a cover whose surface is never drawn is refused", "[ubake][hide]") {
+    // UTA-0109 SS 4.6 step 2: the first node DRAWING the cover's surface; an
+    // invisible floor draws nothing, so there is no cover.
+    const auto result =
+        baked({HiddenBrush{.name = "pit", .brush = "Pit1", .coverBrush = "Sea0", .coverPolygon = 3}},
+              uta::ubake::PF_INVISIBLE);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(std::string(result.error().message()).find("Sea0 has no drawn polygon 3") != std::string::npos);
 }

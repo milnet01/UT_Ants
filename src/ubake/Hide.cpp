@@ -104,6 +104,7 @@ Result<Hiding> hideBrushes(const upkg::Package& map, const upkg::Model& model,
         if (own.empty()) return refuse(std::format("{} gives no surface", wanted.brush));
 
         // Step 2: the cover -- its brush's polygon, a surface drawn by some node.
+        // An invisible surface is never drawn, so it is no cover (UTA-0663).
         const auto coverBrush = exportIndexNamed(map, wanted.coverBrush);
         if (!coverBrush.has_value()) return refuse(std::format("{} is not in the map", wanted.coverBrush));
         std::optional<std::size_t> node;
@@ -111,6 +112,7 @@ Result<Hiding> hideBrushes(const upkg::Package& map, const upkg::Model& model,
             const std::int32_t s = model.nodes[n].iSurf;
             if (model.nodes[n].numVertices >= 3 && within(s, model.surfs.size())
                 && ownedBy(*coverBrush, static_cast<std::uint32_t>(s))
+                && (model.surfs[static_cast<std::size_t>(s)].polyFlags & PF_INVISIBLE) == 0
                 && model.surfs[static_cast<std::size_t>(s)].iBrushPoly == static_cast<std::int64_t>(wanted.coverPolygon))
                 node = n;
         }
