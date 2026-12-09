@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=672 -->
+<!-- ants-roadmap-id-high-water: UTA=676 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28442,6 +28442,35 @@ to.
   Kind: feature.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, upkg.
+
+- 📋 [UTA-0673] **ut-bound-scan: name the nodes behind each miss and inverted row.**
+  UT_MonsterHunt's culled-wall photo check (GAME-0374, analysis/cullcheck.py)
+  parses the BSP node table itself today. On each miss row, list the nodes
+  whose polygons poke out of the box, with their excess and world-space
+  corners; on each inverted row, the holding node. Their priority 1 and 2.
+  **Layman:** The map-bounds checker says which parts of the map stick out of their box, so the sister project stops reading the map file itself.
+  Kind: feature.
+  Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
+
+- 📋 [UTA-0674] **ut-bound-scan: report the bound and node tables' file offsets, or write a copy with a given world box.**
+  UT_MonsterHunt finds the tables by heuristic to make a patched copy whose
+  bounds are the world box. Either the offsets or a writer such as
+  --world-box <bounds> that makes the copy. Their priority 3 (high).
+  **Layman:** Help the sister project make a test copy of a map with its bounds widened, without guessing where they sit in the file.
+  Kind: feature.
+  Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
+
+- 📋 [UTA-0675] **ut-dump --sight A B: a segment trace that also counts sheets and non-solid brushes.**
+  UT_MonsterHunt samples the BSP every 8 units today. Their priority 4.
+  **Layman:** Say exactly what lies on a straight line between two points in a map.
+  Kind: feature.
+  Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
+
+- 📋 [UTA-0676] **ut-dump: standing spots that see a given polygon, filtered by reach as UTA-0516 does.**
+  To place cameras better than at nav points. Their priority 5.
+  **Layman:** Find places a player can stand that can see a chosen wall.
+  Kind: feature.
+  Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
 
 ## 0.5.0 — Map editor
 
