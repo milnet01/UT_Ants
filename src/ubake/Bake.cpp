@@ -16,6 +16,7 @@
 #include "ubake/LightProbes.h"
 #include "ubake/Lamps.h"
 #include "ubake/Occlusion.h"
+#include "ubake/OwnLook.h"
 #include "ubake/ShadowMask.h"
 #include "ubake/StillMovers.h"
 #include "ubake/Movers.h"
@@ -951,10 +952,10 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     std::optional<ubundle::CompressedTexture> detail = detailOf(holder, *properties, resolver, id, jobs);
     // UTA-0277 SS 4.2 step 1: a liquid, flame or fire carries its own look, and
     // a masked variant's holes would move. Judged on the picture as resolved,
-    // before any stretch or upscale.
+    // before any stretch or upscale. The look made decides, not the class.
     std::optional<TileScores> tileScores;
     std::array<std::byte, 32> tileHash{};
-    if (!masked && !flame.has_value() && !liquidKindOf(foldedClass).has_value() && !fireClass) {
+    if (!masked && !carriesOwnLook(liquid, flame, fire)) {
         tileScores = ubake::tileScores(*resolved);
         tileHash = pictureHash(*resolved);
     }
@@ -977,7 +978,7 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
         .cloth = cloth,
         // UTA-0293 SS 4.2: read on the picture as resolved, a texel of which
         // spans `scale` world units.
-        .green = isGroundCover(id) && !masked && !flame.has_value() && !liquid.has_value() && !fireClass
+        .green = isGroundCover(id) && !masked && !carriesOwnLook(liquid, flame, fire)
                      ? greenMapOf(*resolved, scale)
                      : std::nullopt,
         .replacementSkipped = std::move(replacementSkipped),
@@ -1242,7 +1243,7 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
                                                       made->flame, made->liquid, std::move(made->fire),
                                                       ubundle::TileKind::Fixed, made->tileHash});
         // UTA-0272: a liquid, flame or fire keeps its own look, never a pane's.
-        out.records.back().pane = isGlassPane(id) && !made->liquid && !made->flame && !out.records.back().fire;
+        out.records.back().pane = isGlassPane(id) && !carriesOwnLook(out.records.back());
         if (made->tileScores.has_value()) out.tileScores.emplace(id, *made->tileScores);
         if (!made->liquidSkipped.empty())
             out.skippedLiquids.push_back(SkippedTexture{id, std::move(made->liquidSkipped)});

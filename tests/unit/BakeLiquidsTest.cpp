@@ -183,6 +183,14 @@ TEST_CASE("UTA-0105 SS 6: a liquid whose class is not in the install keeps its s
     CHECK_FALSE(result.skippedLiquids[0].reason.empty());
 }
 
+TEST_CASE("UTA-0661: a liquid class that carries no look is judged for tiling as any texture is",
+          "[ubake][bake][liquids]") {
+    // The look decides, not the class: a liquid with no look draws its still.
+    const std::array<std::byte, 32> excluded{};
+    CHECK(recordNamed(bakeLiquids(false), "dm-fixture.pool").tileHash != excluded);
+    CHECK(recordNamed(bakeLiquids(true), "dm-fixture.pool").tileHash == excluded);
+}
+
 TEST_CASE("UTA-0270: an Ice texture's glass bakes as a one-level BC4 picture of its grey", "[ubake][bake][liquids]") {
     const BakeResult result = bakeLiquids(true);
     REQUIRE(result.bundle.textures.has_value());

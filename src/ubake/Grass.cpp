@@ -5,6 +5,7 @@
 #include "ubake/Actors.h"
 #include "ubake/Geometry.h"
 #include "ubake/LightModel.h"
+#include "ubake/OwnLook.h"
 
 #include <algorithm>
 #include <array>
@@ -86,7 +87,7 @@ constexpr std::array<std::string_view, 5> GRASS_WORDS = {"gras", "grss", "lawn",
 
 /// SS 4.1 item 2: a material whose own look is not ground's.
 [[nodiscard]] bool hasOwnLook(const ubundle::MaterialRecord& record) noexcept {
-    return record.liquid.has_value() || record.flame.has_value() || record.fire.has_value() || record.pane;
+    return carriesOwnLook(record) || record.pane;
 }
 
 /// One clump before it is sorted into cells, with the cell it falls in.
