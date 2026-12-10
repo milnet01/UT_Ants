@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=679 -->
+<!-- ants-roadmap-id-high-water: UTA=680 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26361,6 +26361,22 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: in-session-2026-12-10 CI run 48545582372.
   Lanes: ci.
+
+- 📋 [UTA-0680] **urender: a lamp just behind a wall shows its corona through it.**
+  Reported by the user from capture AS-Frigate-20261209-161330Z: three
+  coronas glow through the boat's cabin walls. Light29, Light39 and Light20
+  sit 8.5, 9.4 and 6.1 units behind the nearest BSP face toward that eye
+  (ray test over ut-dump --node-polygons, 2026-12-10). corona.vert pulls the
+  glow, and its depth test, CORONA_PULL (16) units toward the eye, so the
+  test point lands in front of the wall and the lamp reads as visible.
+  The pull exists to clear the lamp's own fitting; UT99 instead traces the
+  eye-to-light line against the BSP only.
+  Verify: that capture re-drawn with ut-shot shows no glow on the cabin
+  walls, and Light40's fitted glow from inside the cabin is unchanged.
+  **Layman:** Light glows near a wall can show through it from the other side.
+  Kind: fix.
+  Source: user-request-2026-12-10.
+  Lanes: urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
