@@ -19,3 +19,4 @@ edited.
 | amend-0669 | 2026-12-09 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0669 adds `--lights` to § 4.1, § 4.7h `lights`, `lighting.levelBrightness`, `zone` on `nodeList` and `embedded` rows, and a § 4.10 consumer row. |
 | amend-0671 | 2026-12-09 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0671 adds `ceilingGap`, `edgeFloorGaps`, `wallDistance`, `rotation` and `classChain` to § 4.7g, and a § 4.10 consumer row. |
 | amend-0670 | 2026-12-09 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0670 adds `--light-at-file` to § 4.1, § 4.7i `lightAt`, and a § 4.10 consumer row. |
+| amend-0678 | 2026-12-10 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0678 adds `bCollideActors` to § 4.7e's `blockers`, and a § 4.10 consumer row. |

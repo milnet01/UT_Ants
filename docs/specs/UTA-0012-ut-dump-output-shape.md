@@ -424,8 +424,8 @@ applies; where neither stores a scale, it is unit with no shear.
   `polygonsError` is `null`.
 - `blockers` holds every actor whose chain reaches `BlockAll`,
   `BlockPlayer` or `BlockMonsters`, with `collisionRadius`,
-  `collisionHeight`, `bBlockActors` and `bBlockPlayers`, each `null` where
-  neither the actor nor its class stores it.
+  `collisionHeight`, `bBlockActors`, `bBlockPlayers` and `bCollideActors`
+  (UTA-0678), each `null` where neither the actor nor its class stores it.
 - `actors` holds every actor not in `list`, blockers included, with the
   opening keys alone.
 
@@ -644,6 +644,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0301, Map Repair's `flicker` check | `surfaces.nodePolygons`' `node`, `surface` and `vertices` (a `null` vertex skips the node), joined to `surfaces.list`' `index`, `texture`, `polyFlags`, `brush` and `normal` | It finds coplanar, overlapping faces that may fight to be drawn (UTA-0523) |
 | GAME-0303, Map Repair's monsters check | `embedded`' `name`, `class`, `family`, `location`, `drawScale`, `classDrawScale`, `embedded` and `depth`; `embedded` itself is checked for `null` | It finds placed monsters stuck in the level from the file alone (UTA-0522) |
 | GAME-0371, Map Repair's sunk check | `embedded`' `physics`, `bStatic`, `bPushable`, `bHidden`, `bCollideWorld`, `base`, `drawType` and `meshBottom`, with `null` read as no reading | It finds props stored sunk into the floor or floating, from the file alone (UTA-0666) |
+| GAME-0375, Map Repair's blockers check | `brushes.blockers`' `bCollideActors` | It skips blockers that collide with no actor, which block nothing (UTA-0678) |
 | `analysis/mapcheck` checks | `nodeList`'s `name`, `class`; `edgeList`'s `from`, `to`, `reachFlags`, `collisionRadius`, `collisionHeight` (the route check); `classCounts` (paths, starts); `importedPackages` (load) | Per-map checks |
 | `analysis/pathtriage.py` | `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit`; `classCounts`; `wiring.dangling` | Path triage |
 | `analysis/pathverify.py` | `classCounts`; `level.actors`; `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit` | Path verification |

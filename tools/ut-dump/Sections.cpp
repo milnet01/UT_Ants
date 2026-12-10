@@ -1451,6 +1451,10 @@ void writeBrushes(std::ostream& out, const uta::upkg::Package& map, std::string_
             writeOptional(blockers, heldAs<bool>(props, "bblockactors"));
             blockers << ", \"bBlockPlayers\": ";
             writeOptional(blockers, heldAs<bool>(props, "bblockplayers"));
+            // UTA-0678: a blocker that does not collide with actors blocks
+            // nothing, as a stock BlockPlayer left at its class default.
+            blockers << ", \"bCollideActors\": ";
+            writeOptional(blockers, heldAs<bool>(props, "bcollideactors"));
             blockers << "}";
             firstBlocker = false;
         }

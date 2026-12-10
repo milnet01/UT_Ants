@@ -1895,7 +1895,8 @@ TEST_CASE("UTA-0361: --brushes gives each brush its own polygons and transform -
     const std::int32_t brush = map.addClass("Brush", 0, {scaleProperty("MainScale", 1, 1, 1)});
     const std::int32_t mover = map.addClass("Mover", brush);
     const std::int32_t blockPlayer =
-        map.addClass("BlockPlayer", 0, {floatProperty("CollisionRadius", 40), boolProperty("bBlockPlayers", true)});
+        map.addClass("BlockPlayer", 0, {floatProperty("CollisionRadius", 40), boolProperty("bBlockPlayers", true),
+                                        boolProperty("bCollideActors", false)});
     map.addActor("Brush1", brush,
                  {objectProperty("Brush", wallModel), byteProperty("CsgOper", 2), intProperty("PolyFlags", 32),
                   vectorProperty("Location", 10, 20, 30), rotatorProperty("Rotation", 0, 16384, 0),
@@ -1944,7 +1945,7 @@ TEST_CASE("UTA-0361: --brushes gives each brush its own polygons and transform -
     CHECK(result.out.find(R"("blockers": [{"index": )") != std::string::npos);
     CHECK(result.out.find(R"("name": "BlockPlayer0", "class": "BlockPlayer", "location": [0, 0, 0], )"
                           R"("collisionRadius": 40, "collisionHeight": 80, "bBlockActors": null, )"
-                          R"("bBlockPlayers": true})")
+                          R"("bBlockPlayers": true, "bCollideActors": false})")
           != std::string::npos);
     // Every actor that is not a brush, blockers included, with its Location.
     const std::size_t others = result.out.find(R"("actors": [)", result.out.find("\"brushes\""));
