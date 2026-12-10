@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=677 -->
+<!-- ants-roadmap-id-high-water: UTA=678 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -28484,6 +28484,13 @@ to.
   **Layman:** Tell the sister project when a decoration sits in water or on a moving or see-through object, so it stops calling those floating.
   Kind: feature.
   Source: in-session-2026-12-09 UT_MonsterHunt request (Map Repair floating check).
+
+- 📋 [UTA-0678] **ut-dump: --brushes gives each blocker its bCollideActors.**
+  UT_MonsterHunt's Map Repair blockers check (GAME-0375) counts inert blockers: a stock BlockPlayer defaults bCollideActors False, so one placed with no override blocks nothing. Add bCollideActors, through the class defaults, beside bBlockActors and bBlockPlayers.
+  Lanes: dump.
+  **Layman:** Tell the sister project which invisible blockers actually block anything.
+  Kind: feature.
+  Source: in-session-2026-12-10 UT_MonsterHunt request (GAME-0375 blockers check).
 
 ## 0.5.0 — Map editor
 
