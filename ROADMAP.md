@@ -28472,7 +28472,7 @@ to.
   Kind: feature.
   Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
 
-- 📋 [UTA-0677] **ut-dump --embedded: waterZone, and what the floor hit was (mover, non-solid brush), so floating checks skip false alarms.**
+- ✅ [UTA-0677] **ut-dump --embedded: waterZone, and what the floor hit was (mover, non-solid brush), so floating checks skip false alarms.**
   UTA-0671 in UT_MonsterHunt's Map Repair flags 565 objects on 135 maps;
   about 37% are false alarms the dump cannot see: in water (121), on a
   non-solid brush (92), on a mover (18). Asks: (a) waterZone, whether the
@@ -28485,7 +28485,7 @@ to.
   Kind: feature.
   Source: in-session-2026-12-09 UT_MonsterHunt request (Map Repair floating check).
 
-- 📋 [UTA-0678] **ut-dump: --brushes gives each blocker its bCollideActors.**
+- ✅ [UTA-0678] **ut-dump: --brushes gives each blocker its bCollideActors.**
   UT_MonsterHunt's Map Repair blockers check (GAME-0375) counts inert blockers: a stock BlockPlayer defaults bCollideActors False, so one placed with no override blocks nothing. Add bCollideActors, through the class defaults, beside bBlockActors and bBlockPlayers.
   Lanes: dump.
   **Layman:** Tell the sister project which invisible blockers actually block anything.
