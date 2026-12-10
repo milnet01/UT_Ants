@@ -91,11 +91,14 @@ VkSurfaceKHR surfaceFrom(std::uint64_t handle) noexcept {
 #endif
 }
 
-bool layerInstalled(const char* wanted) {
-    std::uint32_t count = 0;
-    if (vkEnumerateInstanceLayerProperties(&count, nullptr) != VK_SUCCESS) return false;
-    std::vector<VkLayerProperties> layers(count);
-    if (vkEnumerateInstanceLayerProperties(&count, layers.data()) != VK_SUCCESS) return false;
+/// UTA-0645: a failed call is an error, not a missing layer.
+Result<bool> layerInstalled(const char* wanted) {
+    UTA_TRY(const std::vector<VkLayerProperties> layers,
+            enumerated<VkLayerProperties>(
+                [](std::uint32_t* count, VkLayerProperties* items) {
+                    return vkEnumerateInstanceLayerProperties(count, items);
+                },
+                "vkEnumerateInstanceLayerProperties"));
     return std::ranges::any_of(layers, [wanted](const VkLayerProperties& layer) {
         return std::strcmp(layer.layerName, wanted) == 0;
     });
@@ -184,11 +187,14 @@ Result<DeviceCandidate> describe(VkPhysicalDevice device, VkSurfaceKHR surface) 
 
 /// UTA-0352: whether `device` reports its compiler's statistics per pipeline.
 /// Not a requirement: a device without it draws the same, and reports none.
-bool offersShaderStatistics(VkPhysicalDevice device) {
-    std::uint32_t count = 0;
-    vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
-    std::vector<VkExtensionProperties> extensions(count);
-    vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+/// UTA-0645: a failed call is an error, not a missing extension.
+Result<bool> offersShaderStatistics(VkPhysicalDevice device) {
+    UTA_TRY(const std::vector<VkExtensionProperties> extensions,
+            enumerated<VkExtensionProperties>(
+                [device](std::uint32_t* count, VkExtensionProperties* items) {
+                    return vkEnumerateDeviceExtensionProperties(device, nullptr, count, items);
+                },
+                "vkEnumerateDeviceExtensionProperties"));
     if (!std::ranges::any_of(extensions, [](const VkExtensionProperties& e) {
             return std::strcmp(e.extensionName, VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME) == 0;
         }))
@@ -320,7 +326,8 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
 
     std::vector<const char*> layers;
     if (validation) {
-        if (layerInstalled(VALIDATION_LAYER)) {
+        UTA_TRY(const bool installed, layerInstalled(VALIDATION_LAYER));
+        if (installed) {
             layers.push_back(VALIDATION_LAYER);
         } else {
             // SS 6: logged, because a silent absence turns a validation-clean
@@ -412,7 +419,9 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     // and nothing else -- but UTA-0352's statistics, where the caller asked
     // and the device offers them, UTA-0461's anisotropy and UTA-0586's 16-bit
     // arithmetic, where the device offers them.
-    gpu->shaderStatistics_ = shaderStatistics && offersShaderStatistics(gpu->physical_);
+    if (shaderStatistics) {
+        UTA_TRY(gpu->shaderStatistics_, offersShaderStatistics(gpu->physical_));
+    }
     VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR enableExecutables{};
     enableExecutables.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR;
     enableExecutables.pipelineExecutableInfo = VK_TRUE;
