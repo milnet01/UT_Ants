@@ -77,8 +77,15 @@ cat >"$stubs/curl" <<'STUB'
 while [[ $# -gt 0 ]]; do [[ $1 == -o ]] && { : >"$2"; shift; }; shift; done
 STUB
 printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' >"$stubs/sha256sum"
-# Writes ccache.exe, then fails when UNZIP_CUT is set: a killed unzip.
-cat >"$stubs/unzip" <<'STUB'
+# cygpath -S names the stubs as Windows' system folder; -w passes a path on.
+cat >"$stubs/cygpath" <<STUB
+#!/usr/bin/env bash
+[[ \$1 == -S ]] && { printf '%s\n' "$stubs"; exit 0; }
+printf '%s\n' "\$2"
+STUB
+# Windows' tar.exe -xf <zip> -C <dir>: writes ccache.exe, then fails when
+# UNZIP_CUT is set, as a killed unpack does.
+cat >"$stubs/tar.exe" <<'STUB'
 #!/usr/bin/env bash
 zip=$2 dest=$4
 name=${zip##*/}

@@ -27,7 +27,9 @@ if [[ ! -x $root/$name/ccache.exe ]]; then
     # left at $name would pass the test above and be reused forever.
     unpack=$(mktemp -d "$root/.unzip.XXXXXX")
     trap 'rm -rf "$unpack"' EXIT
-    unzip -q "$root/$name.zip" -d "$unpack"
+    # Windows' own tar.exe (bsdtar) reads a zip; Git Bash's tar and unzip do
+    # not, or may be missing (GitHub's image dropped unzip, 2026-12-10).
+    "$(cygpath -S)/tar.exe" -xf "$(cygpath -w "$root/$name.zip")" -C "$(cygpath -w "$unpack")"
     mv "$unpack/$name" "$root/$name"
     rm -f "$root/$name.zip"
 fi

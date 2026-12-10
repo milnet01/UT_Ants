@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=678 -->
+<!-- ants-roadmap-id-high-water: UTA=679 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26032,11 +26032,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: security.
   Source: in-session-2026-12-03.
 
-- 📋 [UTA-0644] **ubake: tile questions leave out the recipe's covers, which the level geometry draws.**
+- 🚧 [UTA-0644] **ubake: tile questions leave out the recipe's covers, which the level geometry draws.**
   Found next door while fixing UTA-0543 (RC-B07-09): tileSurfaces now
   skips what buildGeometry skips, but still leaves out the recipe's covers
   (UTA-0109 § 4.6), which buildGeometry draws. Not raised by the review.
   Verify: a recipe cover on a tiled material counts in its tile question.
+  2026-12-10: fixed locally; tileSurfaces takes the covers and counts
+  each as its node's surface. Test UTA-0644 seen red (span, area) then
+  green; unit 1736/1737, the other the ci-scripts guard UTA-0679 fixes.
   **Layman:** The baker's check of which floor and wall pictures repeat misses a few surfaces a map recipe adds.
   Kind: fix.
   Source: review-code-2026-12-03.
@@ -26342,6 +26345,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: in-session-2026-12-08 GitHub CI run 48120363369.
   Lanes: ubake.
+
+- 🚧 [UTA-0679] **CI: GitHub's Windows image has no unzip; unpack ccache with Windows' tar.exe.**
+  Run 48545582372 (f4c36106): the MSVC leg failed at Install ccache,
+  scripts/ccache-windows.sh line 30, unzip: command not found. 55f24895
+  passed an hour earlier with the same script, so the runner image
+  changed. Both Windows legs now unpack with $(cygpath -S)/tar.exe;
+  checked on the local gate's Windows account 2026-12-10.
+  Verify: GitHub's MSVC leg green.
+  **Layman:** The Windows build on GitHub broke because a tool it used to unpack a download was removed; it now uses one Windows always has.
+  Kind: fix.
+  Source: in-session-2026-12-10 CI run 48545582372.
+  Lanes: ci.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
