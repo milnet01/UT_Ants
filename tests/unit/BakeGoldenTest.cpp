@@ -212,9 +212,11 @@ namespace {
 // 92: UTA-0664 reads the last of repeated object properties; only BAKR moved.
 // 93: UTA-0667 reads a LodMesh with remap anchors. The fixture's meshes have
 // none and read as before, so only BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 93;
+// 94: UTA-0644 asks tile questions of a recipe's covers; the fixture has no
+// recipe, so only BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 94;
 constexpr std::string_view GOLDEN =
-    "757a72b759d9122f1f2ef65f765de169d93d21367e66beed34a10a0b938fc518";
+    "7fa5997a071c82cb760d22372734f8477b276e0d0a6b76b6c1b86e598c492856";
 
 } // namespace
 

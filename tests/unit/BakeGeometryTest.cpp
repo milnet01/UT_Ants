@@ -622,6 +622,26 @@ TEST_CASE("UTA-0277 SS 4.2 step 1: the tile surfaces are the surfaces GEOM draws
     CHECK(surfaces.contains("t1"));
 }
 
+TEST_CASE("UTA-0644: a recipe's cover counts in its surface's tile question", "[ubake][geom][tilekind]") {
+    // UTA-0109 SS 4.6: buildGeometry draws a cover as its node's surface, so
+    // the tile question reads it too. The square alone spans one repeat; the
+    // cover stretches the surface to three in u and two in v.
+    Scene scene;
+    scene.add(square(0));
+    const std::vector<uta::ubake::Cover> covers{uta::ubake::Cover{0, {{64, 0, 0}, {192, 0, 0}, {192, 128, 0}}}};
+    Stub stub;
+
+    const auto alone = uta::ubake::tileSurfaces(scene.model, stub.lookup(), {});
+    REQUIRE(alone.contains("t1"));
+    CHECK_FALSE(alone.at("t1").spansTwo); // the fixture's own check: the square spans one repeat
+
+    const auto covered = uta::ubake::tileSurfaces(scene.model, stub.lookup(), {}, covers);
+    REQUIRE(covered.contains("t1"));
+    CHECK(covered.at("t1").surfaces == 1);
+    CHECK(covered.at("t1").spansTwo);
+    CHECK(covered.at("t1").largestArea == 64.0 * 64.0 + 128.0 * 128.0 / 2);
+}
+
 TEST_CASE("UTA-0364: the area overlapping portals share is counted once", "[ubake][geom][portal]") {
     // INV-14, SS 4.3 step 3a: the portals must cover 99% of the sheet. Two
     // portals over the same half of it cover half, though their areas sum

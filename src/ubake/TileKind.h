@@ -76,11 +76,13 @@ struct TileSurfaces {
 };
 
 /// Per material id, over the level Model's surfaces buildGeometry draws given
-/// `omitted`; a surface is every node sharing its `iSurf`. Runs after
+/// `omitted` and `covers`; a surface is every node sharing its `iSurf`, and
+/// each cover drawn as its node's surface (UTA-0109 SS 4.6). Runs after
 /// buildGeometry, which has refused a node whose index leaves its table, so
 /// such a node is skipped here.
 [[nodiscard]] std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model& model,
                                                                             const MaterialLookup& materials,
-                                                                            std::span<const std::uint32_t> omitted);
+                                                                            std::span<const std::uint32_t> omitted,
+                                                                            std::span<const Cover> covers = {});
 
 } // namespace uta::ubake

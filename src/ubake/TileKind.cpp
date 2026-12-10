@@ -195,7 +195,8 @@ std::array<std::byte, 32> pictureHash(const umat::Image& rgba) {
 
 std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model& model,
                                                               const MaterialLookup& materials,
-                                                              std::span<const std::uint32_t> omitted) {
+                                                              std::span<const std::uint32_t> omitted,
+                                                              std::span<const Cover> covers) {
     struct Gathered {
         const SurfaceMaterial* made = nullptr;
         double uMin = INFINITY, uMax = -INFINITY, vMin = INFINITY, vMax = -INFINITY;
@@ -209,29 +210,22 @@ std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model&
         double pieceExtent = 0;
     };
     std::map<std::int32_t, Gathered> bySurf; // ascending, so the result does not depend on node order
-    const std::vector<bool> hidden = hiddenBehindPortals(model);
-    for (std::size_t n = 0; n < model.nodes.size(); ++n) {
-        const upkg::BspNode& node = model.nodes[n];
-        if (node.numVertices < 3 || !within(node.iSurf, model.surfs.size())) continue;
-        const upkg::BspSurf& surf = model.surfs[static_cast<std::size_t>(node.iSurf)];
-        if ((surf.polyFlags & PF_INVISIBLE) != 0 || surf.texture.kind() == upkg::ObjectReferenceKind::Null) continue;
-        // Nor one buildGeometry leaves out: hidden by portals (step 3a), or omitted.
-        if (hidden[n] || std::ranges::binary_search(omitted, static_cast<std::uint32_t>(node.iSurf))) continue;
-        const auto corners = cornersOf(model, node);
-        if (!corners.has_value()) continue;
+    // One polygon buildGeometry draws as surface `iSurf`, an index within surfs.
+    const auto gather = [&](std::int32_t iSurf, const std::vector<Vec>& points) {
+        const upkg::BspSurf& surf = model.surfs[static_cast<std::size_t>(iSurf)];
+        if ((surf.polyFlags & PF_INVISIBLE) != 0 || surf.texture.kind() == upkg::ObjectReferenceKind::Null) return;
         if (!within(surf.pBase, model.points.size()) || !within(surf.vNormal, model.vectors.size())
             || !within(surf.vTextureU, model.vectors.size()) || !within(surf.vTextureV, model.vectors.size()))
-            continue;
+            return;
         const SurfaceMaterial* const made = materials(surf.texture, (surf.polyFlags & PF_MASKED) != 0);
-        if (made == nullptr || !(made->uSize > 0) || !(made->vSize > 0)) continue;
-        const std::vector<Vec>& points = *corners;
+        if (made == nullptr || !(made->uSize > 0) || !(made->vSize > 0)) return;
         // buildGeometry's step 5: no area along its surface's normal draws nothing.
         const Vec along = toDouble(model.vectors[static_cast<std::size_t>(surf.vNormal)]);
         double facing = 0;
         for (std::size_t k = 1; k + 1 < points.size(); ++k)
             facing += dot(cross(minus(points[k], points[0]), minus(points[k + 1], points[0])), along);
-        if (facing == 0) continue;
-        Gathered& g = bySurf[node.iSurf];
+        if (facing == 0) return;
+        Gathered& g = bySurf[iSurf];
         g.made = made;
         const Vec base = toDouble(model.points[static_cast<std::size_t>(surf.pBase)]);
         const Vec textureU = toDouble(model.vectors[static_cast<std::size_t>(surf.vTextureU)]);
@@ -266,7 +260,21 @@ std::map<std::string, TileSurfaces, std::less<>> tileSurfaces(const upkg::Model&
             for (std::size_t a = 0; a < 3; ++a) g.pieceCentre[a] = weighted[a] / pieceArea;
             g.pieceExtent = std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
         }
+    };
+    const std::vector<bool> hidden = hiddenBehindPortals(model);
+    for (std::size_t n = 0; n < model.nodes.size(); ++n) {
+        const upkg::BspNode& node = model.nodes[n];
+        if (node.numVertices < 3 || !within(node.iSurf, model.surfs.size())) continue;
+        // Nor one buildGeometry leaves out: hidden by portals (step 3a), or omitted.
+        if (hidden[n] || std::ranges::binary_search(omitted, static_cast<std::uint32_t>(node.iSurf))) continue;
+        const auto corners = cornersOf(model, node);
+        if (corners.has_value()) gather(node.iSurf, *corners);
     }
+    // UTA-0109 SS 4.6: each cover, drawn as its node's surface. buildGeometry
+    // has refused one whose node or iSurf leaves its table.
+    for (const Cover& cover : covers)
+        if (cover.node < model.nodes.size() && within(model.nodes[cover.node].iSurf, model.surfs.size()))
+            gather(model.nodes[cover.node].iSurf, cover.points);
     std::map<std::string, TileSurfaces, std::less<>> out;
     for (const auto& [index, g] : bySurf) {
         // A surface with no area or no normal is never seen, so it neither
