@@ -12,6 +12,7 @@
 
 #include "upkg/Geometry.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -65,5 +66,24 @@ struct Scan {
 /// not valid or not finite. A node with no drawn geometry under it, or no render bound, is
 /// not reported. Indices outside their tables are read as absent.
 [[nodiscard]] Scan scanModel(const upkg::Model& model, double tolerance);
+
+/// UTA-0673: one drawn polygon under a finding's node, for UT_MonsterHunt's
+/// culled-wall check (GAME-0374), which aims a camera at it.
+struct Polygon {
+    std::size_t node = 0;
+    /// In world space, in the order the node stores them.
+    std::vector<std::array<double, 3>> corners;
+    /// How far it reaches past the finding's box on its worst axis and side;
+    /// 0 for an Inverted finding, whose box holds nothing.
+    double excess = 0;
+    double area = 0;
+};
+
+/// UTA-0673: the drawn polygons in `finding`'s subtree, by the scan's own
+/// rule. A Miss gives those reaching past its box by more than `tolerance`,
+/// worst first; an Inverted gives every one, largest first; an Invalid none.
+/// Ties keep node order. At most `limit`.
+[[nodiscard]] std::vector<Polygon> polygonsOf(const upkg::Model& model, const Finding& finding,
+                                              double tolerance, std::size_t limit);
 
 } // namespace uta::boundscan

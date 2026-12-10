@@ -19,6 +19,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <sstream>
@@ -245,4 +246,88 @@ TEST_CASE("UTA-0553: --tolerance is read anywhere - once", "[ut-bound-scan]") {
     CHECK(after.out.find('\n') + 1 == after.out.size()); // one line: neither option word is a map
     CHECK(run({"no-such-dir/DM-Missing.unr", "--tolerance", "-1"}).code == 2);
     CHECK(run({"no-such-dir/DM-Missing.unr", "--tolerance"}).code == 2);
+}
+
+namespace {
+
+/// rootOverSquare, plus node 2 under the square's front: a square from x = 300
+/// to x = 400, larger in y and z, so it reaches further and is bigger.
+uta::upkg::Model rootOverTwoSquares(uta::upkg::Box rootBox) {
+    uta::upkg::Model model = rootOverSquare(Link::Front, rootBox);
+    model.points.insert(model.points.end(), {{300, 0, 0}, {400, 0, 0}, {400, 20, 0}, {300, 20, 0}});
+    model.verts.insert(model.verts.end(), {{4, 0}, {5, 0}, {6, 0}, {7, 0}});
+    uta::upkg::BspNode far = bareNode();
+    far.iSurf = 0;
+    far.iVertPool = 4;
+    far.numVertices = 4;
+    model.nodes[1].iFront = 2;
+    model.nodes.push_back(far);
+    return model;
+}
+
+} // namespace
+
+TEST_CASE("UTA-0673: a miss names the polygons that reach past its box - worst first", "[ut-bound-scan][uta-0673]") {
+    const auto model = rootOverTwoSquares(boxTo(50, true));
+    const auto scan = scanModel(model, 2);
+    REQUIRE(scan.findings.size() == 1);
+    const auto polygons = uta::boundscan::polygonsOf(model, scan.findings[0], 2, 10);
+    REQUIRE(polygons.size() == 2);
+    CHECK(polygons[0].node == 2);
+    CHECK(polygons[0].excess == 350);
+    CHECK(polygons[1].node == 1);
+    CHECK(polygons[1].excess == 150);
+    REQUIRE(polygons[1].corners.size() == 4);
+    CHECK(polygons[1].corners[2] == std::array<double, 3>{200, 10, 10});
+    // The limit keeps the worst.
+    const auto first = uta::boundscan::polygonsOf(model, scan.findings[0], 2, 1);
+    REQUIRE(first.size() == 1);
+    CHECK(first[0].node == 2);
+}
+
+TEST_CASE("UTA-0673: a polygon inside the box or within the tolerance is not named", "[ut-bound-scan][uta-0673]") {
+    // The box reaches x = 250: the near square is inside, the far one out by 150.
+    auto model = rootOverTwoSquares(boxTo(250));
+    model.bounds[0].max.y = model.bounds[0].max.z = 20;
+    const auto scan = scanModel(model, 2);
+    REQUIRE(scan.findings.size() == 1);
+    const auto polygons = uta::boundscan::polygonsOf(model, scan.findings[0], 2, 10);
+    REQUIRE(polygons.size() == 1);
+    CHECK(polygons[0].node == 2);
+    CHECK(uta::boundscan::polygonsOf(model, scan.findings[0], 150, 10).empty());
+}
+
+TEST_CASE("UTA-0673: an inverted box names every polygon under it - largest first", "[ut-bound-scan][uta-0673]") {
+    uta::upkg::Box inverted = boxTo(50);
+    inverted.min.x = 60;
+    const auto model = rootOverTwoSquares(inverted);
+    const auto scan = scanModel(model, 2);
+    REQUIRE(scan.findings.size() == 1);
+    REQUIRE(scan.findings[0].kind == Kind::Inverted);
+    const auto polygons = uta::boundscan::polygonsOf(model, scan.findings[0], 2, 10);
+    REQUIRE(polygons.size() == 2);
+    CHECK(polygons[0].node == 2); // 100 by 20
+    CHECK(polygons[0].area == 2000);
+    CHECK(polygons[1].node == 1); // 100 by the root of 200
+    CHECK(polygons[0].excess == 0);
+}
+
+TEST_CASE("UTA-0673: an invalid box names no polygons", "[ut-bound-scan][uta-0673]") {
+    const auto model = rootOverTwoSquares(boxTo(50, false));
+    const auto scan = scanModel(model, 2);
+    REQUIRE(scan.findings.size() == 1);
+    REQUIRE(scan.findings[0].kind == Kind::Invalid);
+    CHECK(uta::boundscan::polygonsOf(model, scan.findings[0], 2, 10).empty());
+}
+
+TEST_CASE("UTA-0673: --polygons wants a whole number from 1", "[ut-bound-scan][uta-0673]") {
+    for (const std::string bad : {"0", "1.5", "-1", "many", "inf"}) {
+        INFO(bad);
+        CHECK(run({"--polygons", bad, "map.unr"}).code == 2);
+    }
+    CHECK(run({"--polygons"}).code == 2);
+    CHECK(run({"--polygons", "3", "--polygons", "4", "map.unr"}).code == 2);
+    const auto good = run({"--polygons", "3", "no-such-dir/DM-Missing.unr"});
+    CHECK(good.code == 1);
+    CHECK(good.out.starts_with(R"({"kind":"refused","map":"DM-Missing.unr","reason":)"));
 }

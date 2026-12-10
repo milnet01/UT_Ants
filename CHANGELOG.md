@@ -129,6 +129,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Only the level's walls and floors block light here; glass, doors and
   props do not, and the output says so.
 
+- **ut-bound-scan --polygons names the walls behind each bad render box, so the sister project stops reading the map file itself.** (UTA-0673)
+  Each miss row lists the polygons that stick out of the box, worst first,
+  with how far and their corners; each inverted row lists the polygons
+  under it, largest first. The number given caps each list.
+
 - **ut-dump --embedded rows say how far each body's edges stand above the floor, how close the ceiling and the nearest wall are, how it is turned and what its class descends from, so props left floating over a ledge can be found.** (UTA-0671)
 
 - **ut-dump --lights lists every light in a map, so dark corners can be found from the map file alone.** (UTA-0669)

@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
@@ -66,8 +67,41 @@ void refuse(std::ostream& out, std::string_view map, const std::optional<std::st
     out << "}\n";
 }
 
-/// Scans one map; false when it was refused.
-bool scanFile(const stdfs::path& file, double tolerance, std::ostream& out) {
+/// A world-space figure to two decimals, never "-0.00".
+void writeFigure(std::ostream& out, double value) {
+    std::string text = std::format("{:.2f}", value);
+    if (text == "-0.00") text = "0.00";
+    out << text;
+}
+
+/// UTA-0673: `,"<key>":[{"node":..,["excess":..,]"corners":[[x,y,z],..]},..]`.
+void writePolygons(std::ostream& out, std::string_view key, const std::vector<Polygon>& polygons, bool excess) {
+    out << ",\"" << key << "\":[";
+    for (std::size_t p = 0; p < polygons.size(); ++p) {
+        if (p > 0) out << ',';
+        out << "{\"node\":" << polygons[p].node;
+        if (excess) {
+            out << ",\"excess\":";
+            writeFigure(out, polygons[p].excess);
+        }
+        out << ",\"corners\":[";
+        for (std::size_t k = 0; k < polygons[p].corners.size(); ++k) {
+            if (k > 0) out << ',';
+            out << '[';
+            for (std::size_t c = 0; c < 3; ++c) {
+                if (c > 0) out << ',';
+                writeFigure(out, polygons[p].corners[k][c]);
+            }
+            out << ']';
+        }
+        out << "]}";
+    }
+    out << ']';
+}
+
+/// Scans one map; false when it was refused. `polygons`, when given, is how
+/// many polygons each miss and inverted row names (UTA-0673).
+bool scanFile(const stdfs::path& file, double tolerance, std::optional<std::size_t> polygons, std::ostream& out) {
     const std::string map = ubake::detail::utf8(file.filename());
     const auto bytes = fs::readFile(file);
     if (!bytes) {
@@ -124,6 +158,10 @@ bool scanFile(const stdfs::path& file, double tolerance, std::ostream& out) {
             out << ",\"excess\":" << std::llround(finding.excess);
         else
             out << ",\"valid\":" << (finding.valid ? 1 : 0);
+        if (polygons && finding.kind != Kind::Invalid) {
+            const bool miss = finding.kind == Kind::Miss;
+            writePolygons(out, miss ? "pokes" : "under", polygonsOf(*model, finding, tolerance, *polygons), miss);
+        }
         out << "}\n";
     }
     open(out, "summary", map);
@@ -155,23 +193,34 @@ std::vector<stdfs::path> mapsIn(const stdfs::path& folder, std::error_code& list
 
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) {
     constexpr std::string_view USAGE =
-        "usage: ut-bound-scan [--tolerance <units>] <map.unr | folder>...\n";
+        "usage: ut-bound-scan [--tolerance <units>] [--polygons <count>] <map.unr | folder>...\n";
     if (tools::asksForHelp(args)) {
         err << USAGE;
         return 0;
     }
     double tolerance = 2;
+    std::optional<std::size_t> polygons;
     std::vector<std::string_view> targets;
     tools::OptionValues values("ut-bound-scan", args, err);
     for (std::size_t a = 0; a < args.size(); ++a) {
-        if (args[a] != "--tolerance") {
+        if (args[a] != "--tolerance" && args[a] != "--polygons") {
             targets.push_back(args[a]);
             continue;
         }
+        const bool isTolerance = args[a] == "--tolerance";
         const std::optional<std::string_view> text = values.take(a);
         if (!text) {
             err << USAGE;
             return 2;
+        }
+        if (!isTolerance) {
+            double count = 0;
+            if (!tools::readNumber(*text, count) || count < 1 || count > 1e6 || count != std::floor(count)) {
+                err << "ut-bound-scan: --polygons wants a whole number from 1 to 1000000\n";
+                return 2;
+            }
+            polygons = static_cast<std::size_t>(count);
+            continue;
         }
         if (!tools::readNumber(*text, tolerance) || tolerance < 0) {
             err << "ut-bound-scan: --tolerance wants a number of world units, 0 or more\n";
@@ -190,7 +239,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         if (stdfs::is_directory(path, ignored)) {
             std::error_code listing;
             for (const stdfs::path& map : mapsIn(path, listing))
-                refused = !scanFile(map, tolerance, out) || refused;
+                refused = !scanFile(map, tolerance, polygons, out) || refused;
             // A folder that would not list is refused, not taken as empty
             // (UTA-0372): exit 0 means every map was scanned.
             if (listing) {
@@ -198,7 +247,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
                 refused = true;
             }
         } else {
-            refused = !scanFile(path, tolerance, out) || refused;
+            refused = !scanFile(path, tolerance, polygons, out) || refused;
         }
     }
     return refused ? 1 : 0;

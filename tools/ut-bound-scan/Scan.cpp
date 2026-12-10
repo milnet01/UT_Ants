@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <ranges>
+#include <utility>
+#include <vector>
 
 namespace uta::boundscan {
 
@@ -37,6 +40,63 @@ bool inTable(std::int32_t index, std::size_t size) {
     return index >= 0 && static_cast<std::size_t>(index) < size;
 }
 
+/// Node `i`'s own drawn polygon: its corners that resolve, or none when it
+/// draws nothing or its surface is invisible.
+std::vector<std::array<double, 3>> drawnCorners(const upkg::Model& model, std::size_t i) {
+    std::vector<std::array<double, 3>> corners;
+    const upkg::BspNode& node = model.nodes[i];
+    if (node.numVertices < 3 || !inTable(node.iSurf, model.surfs.size()) ||
+        (model.surfs[static_cast<std::size_t>(node.iSurf)].polyFlags & PF_INVISIBLE) != 0)
+        return corners;
+    for (int k = 0; k < node.numVertices; ++k) {
+        // Widened: iVertPool is file data, and adding k to one near the top
+        // of i32 would overflow (review-code 2026-10-15).
+        const std::int64_t vert = std::int64_t{node.iVertPool} + k;
+        if (vert < 0 || static_cast<std::uint64_t>(vert) >= model.verts.size()) continue;
+        const std::int32_t point = model.verts[static_cast<std::size_t>(vert)].pVertex;
+        if (!inTable(point, model.points.size())) continue;
+        const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
+        corners.push_back({p.x, p.y, p.z});
+    }
+    return corners;
+}
+
+/// Every node in `root`'s subtree -- itself, front, back, coplanars -- each
+/// once, a link back up the tree cut.
+std::vector<std::size_t> subtreeOf(const upkg::Model& model, std::size_t root) {
+    const std::size_t count = model.nodes.size();
+    std::vector<char> seen(count, 0);
+    std::vector<std::size_t> out;
+    std::vector<std::size_t> stack{root};
+    seen[root] = 1;
+    while (!stack.empty()) {
+        const std::size_t i = stack.back();
+        stack.pop_back();
+        out.push_back(i);
+        const upkg::BspNode& node = model.nodes[i];
+        for (const std::int32_t child : {node.iFront, node.iBack, node.iPlane})
+            if (inTable(child, count) && seen[static_cast<std::size_t>(child)] == 0) {
+                seen[static_cast<std::size_t>(child)] = 1;
+                stack.push_back(static_cast<std::size_t>(child));
+            }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+/// Half the length of the polygon's Newell normal.
+double areaOf(const std::vector<std::array<double, 3>>& corners) {
+    std::array<double, 3> n{};
+    for (std::size_t k = 0; k < corners.size(); ++k) {
+        const auto& a = corners[k];
+        const auto& b = corners[(k + 1) % corners.size()];
+        n[0] += a[1] * b[2] - a[2] * b[1];
+        n[1] += a[2] * b[0] - a[0] * b[2];
+        n[2] += a[0] * b[1] - a[1] * b[0];
+    }
+    return std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
+}
+
 } // namespace
 
 Scan scanModel(const upkg::Model& model, double tolerance) {
@@ -46,22 +106,8 @@ Scan scanModel(const upkg::Model& model, double tolerance) {
 
     // Each node's own drawn polygon.
     std::vector<Extent> own(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        const upkg::BspNode& node = model.nodes[i];
-        if (node.numVertices < 3 || !inTable(node.iSurf, model.surfs.size()) ||
-            (model.surfs[static_cast<std::size_t>(node.iSurf)].polyFlags & PF_INVISIBLE) != 0)
-            continue;
-        for (int k = 0; k < node.numVertices; ++k) {
-            // Widened: iVertPool is file data, and adding k to one near the top
-            // of i32 would overflow (review-code 2026-10-15).
-            const std::int64_t vert = std::int64_t{node.iVertPool} + k;
-            if (vert < 0 || static_cast<std::uint64_t>(vert) >= model.verts.size()) continue;
-            const std::int32_t point = model.verts[static_cast<std::size_t>(vert)].pVertex;
-            if (!inTable(point, model.points.size())) continue;
-            const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
-            own[i].add(std::array<double, 3>{p.x, p.y, p.z});
-        }
-    }
+    for (std::size_t i = 0; i < count; ++i)
+        for (const auto& corner : drawnCorners(model, i)) own[i].add(corner);
 
     // Each node's whole subtree -- own, coplanars, front, back -- in post-order
     // from node 0, iteratively so a deep tree cannot overflow the stack. A
@@ -123,6 +169,37 @@ Scan scanModel(const upkg::Model& model, double tolerance) {
         scan.findings.push_back(finding);
     }
     return scan;
+}
+
+std::vector<Polygon> polygonsOf(const upkg::Model& model, const Finding& finding, double tolerance,
+                                std::size_t limit) {
+    std::vector<Polygon> out;
+    if (finding.kind == Kind::Invalid || finding.node >= model.nodes.size()) return out;
+    const bool miss = finding.kind == Kind::Miss;
+    std::array<double, 3> lo{}, hi{};
+    if (miss) {
+        if (!inTable(finding.bound, model.bounds.size())) return out;
+        const upkg::Box& box = model.bounds[static_cast<std::size_t>(finding.bound)];
+        lo = {box.min.x, box.min.y, box.min.z};
+        hi = {box.max.x, box.max.y, box.max.z};
+    }
+    for (const std::size_t i : subtreeOf(model, finding.node)) {
+        Polygon polygon{.node = i, .corners = drawnCorners(model, i)};
+        if (polygon.corners.empty()) continue;
+        if (miss) {
+            for (const auto& corner : polygon.corners)
+                for (std::size_t c = 0; c < 3; ++c)
+                    polygon.excess = std::max({polygon.excess, lo[c] - corner[c], corner[c] - hi[c]});
+            if (polygon.excess <= tolerance) continue;
+        }
+        polygon.area = areaOf(polygon.corners);
+        out.push_back(std::move(polygon));
+    }
+    // Stable, so ties keep node order.
+    std::ranges::stable_sort(out, std::ranges::greater{},
+                             [miss](const Polygon& p) { return miss ? p.excess : p.area; });
+    if (out.size() > limit) out.resize(limit);
+    return out;
 }
 
 } // namespace uta::boundscan
