@@ -28388,7 +28388,7 @@ to.
   Source: ut-monsterhunt-request-2026-12-07.
   Lanes: ut-dump, upkg.
 
-- 📋 [UTA-0667] **upkg: find why the LodMesh reader refuses about 3,000 placed meshes across the install's maps.**
+- ✅ [UTA-0667] **upkg: find why the LodMesh reader refuses about 3,000 placed meshes across the install's maps.**
   Found by UTA-0666 (43530b28), 2026-12-07: over the install's Maps
   folder, about 3,000 --embedded rows get meshBottom null because the
   LodMesh reader refuses their mesh, with errors such as "declares -73
