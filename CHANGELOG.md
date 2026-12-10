@@ -369,6 +369,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Decorations from older custom packages appear in baked maps** (UTA-0667)
+  Some custom models failed to load, so
+  maps with Jurassic dinosaurs, spinners, city props and other custom
+  decorations baked without them. On MH-LostInTime alone 289 placed
+  decorations were missing. Re-bake maps baked before this.
+
 - **Walking works on maps with a door or lift that has no solid shape** (UTA-0462)
   On AS-Guardia and other maps, G refused to walk because one mover had
   no surface to collide with. Such a mover now blocks nothing and walking
