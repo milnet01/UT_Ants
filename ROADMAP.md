@@ -28443,7 +28443,7 @@ to.
   Source: ut-monsterhunt-request-2026-12-08.
   Lanes: ut-dump, upkg.
 
-- 📋 [UTA-0673] **ut-bound-scan: name the nodes behind each miss and inverted row.**
+- ✅ [UTA-0673] **ut-bound-scan: name the nodes behind each miss and inverted row.**
   UT_MonsterHunt's culled-wall photo check (GAME-0374, analysis/cullcheck.py)
   parses the BSP node table itself today. On each miss row, list the nodes
   whose polygons poke out of the box, with their excess and world-space
@@ -28452,7 +28452,7 @@ to.
   Kind: feature.
   Source: in-session-2026-12-09 UT_MonsterHunt request (GAME-0374).
 
-- 📋 [UTA-0674] **ut-bound-scan: report the bound and node tables' file offsets, or write a copy with a given world box.**
+- ✅ [UTA-0674] **ut-bound-scan: report the bound and node tables' file offsets, or write a copy with a given world box.**
   UT_MonsterHunt finds the tables by heuristic to make a patched copy whose
   bounds are the world box. Either the offsets or a writer such as
   --world-box <bounds> that makes the copy. Their priority 3 (high).
