@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=680 -->
+<!-- ants-roadmap-id-high-water: UTA=681 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26377,6 +26377,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: user-request-2026-12-10.
   Lanes: urender.
+
+- 📋 [UTA-0681] **ut-dump --embedded: each row gains its drawn footprint radius.**
+  Asked by UT_MonsterHunt (2026-12-10): their floating check misread
+  MH-Underground's crates drawn at DrawScale 2 on radius-29 collision. Add
+  the drawn footprint: the mesh's plan radius times DrawScale (the class
+  default where the actor sets none), beside collisionRadius. Amends spec
+  UTA-0012.
+  Verify: a crate at DrawScale 2 reports twice its mesh's plan radius.
+  **Layman:** The map checker can tell how big a decoration looks, not just how big it collides.
+  Kind: feature.
+  Source: in-session-2026-12-10.
+  Lanes: ut-dump.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
