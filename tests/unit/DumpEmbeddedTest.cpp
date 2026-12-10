@@ -147,20 +147,34 @@ TEST_CASE("UTA-0677: with nothing else below the floor hit is the level's at flo
     CHECK_FALSE(floorHitBelow(level(), {}, Vec3{600, 0, 20}).has_value());
 }
 
-TEST_CASE("UTA-0677: a surface over the floor is hit first and named - either winding", "[dump][uta-0677]") {
-    for (const FloorKind kind : {FloorKind::Mover, FloorKind::NonSolid})
-        for (const bool reversed : {false, true}) {
-            INFO("kind " << static_cast<int>(kind) << " reversed " << reversed);
-            const std::vector<FloorPolygon> sheet{squareAt(kind, 0, 0, 50, reversed)};
-            const auto hit = floorHitBelow(level(), sheet, Vec3{0, 0, 80});
-            REQUIRE(hit.has_value());
-            CHECK(hit->kind == kind);
-            CHECK(hit->actor == (kind == FloorKind::Mover ? "Mover20" : "Brush5588"));
-            CHECK(std::abs(hit->gap - 30) < 1e-9);
-            // Outside it seen from above, or under it, the floor is hit.
-            CHECK(floorHitBelow(level(), sheet, Vec3{30, 0, 80})->kind == FloorKind::Level);
-            CHECK(floorHitBelow(level(), sheet, Vec3{0, 0, 40})->kind == FloorKind::Level);
-        }
+TEST_CASE("UTA-0677: a surface over the floor is hit first and named - if it faces up", "[dump][uta-0677]") {
+    for (const FloorKind kind : {FloorKind::Mover, FloorKind::NonSolid}) {
+        INFO("kind " << static_cast<int>(kind));
+        const std::vector<FloorPolygon> sheet{squareAt(kind, 0, 0, 50)};
+        const auto hit = floorHitBelow(level(), sheet, Vec3{0, 0, 80});
+        REQUIRE(hit.has_value());
+        CHECK(hit->kind == kind);
+        CHECK(hit->actor == (kind == FloorKind::Mover ? "Mover20" : "Brush5588"));
+        CHECK(std::abs(hit->gap - 30) < 1e-9);
+        // Outside it seen from above, or under it, the floor is hit.
+        CHECK(floorHitBelow(level(), sheet, Vec3{30, 0, 80})->kind == FloorKind::Level);
+        CHECK(floorHitBelow(level(), sheet, Vec3{0, 0, 40})->kind == FloorKind::Level);
+        // Facing down, nothing rests on it, unless it is drawn from both sides.
+        std::vector<FloorPolygon> down{squareAt(kind, 0, 0, 50, true)};
+        CHECK(floorHitBelow(level(), down, Vec3{0, 0, 80})->kind == FloorKind::Level);
+        down[0].twoSided = true;
+        CHECK(floorHitBelow(level(), down, Vec3{0, 0, 80})->kind == kind);
+    }
+}
+
+TEST_CASE("UTA-0677: a body inside a non-solid volume does not rest on its underside", "[dump][uta-0677]") {
+    // A bush: its top faces up at z = 100, its underside faces down at z = 50.
+    const std::vector<FloorPolygon> bush{squareAt(FloorKind::NonSolid, 0, 0, 100),
+                                         squareAt(FloorKind::NonSolid, 0, 0, 50, true)};
+    const auto inside = floorHitBelow(level(), bush, Vec3{0, 0, 80});
+    REQUIRE(inside.has_value());
+    CHECK(inside->kind == FloorKind::Level);
+    CHECK(floorHitBelow(level(), bush, Vec3{0, 0, 120})->kind == FloorKind::NonSolid);
 }
 
 TEST_CASE("UTA-0677: the nearest surface wins - and an upright one is never below", "[dump][uta-0677]") {

@@ -1568,6 +1568,7 @@ std::vector<uta::dump::FloorPolygon> floorPolygons(const uta::upkg::Package& map
                                                    const uta::ubundle::Placements& placements) {
     using uta::ubake::PF_INVISIBLE;
     using uta::ubake::PF_NOT_SOLID;
+    using uta::ubake::PF_TWO_SIDED;
     std::vector<uta::dump::FloorPolygon> out;
     const auto exports = map.exports();
     if (const auto sites = uta::ubake::findMovers(map, placements); sites.has_value()) {
@@ -1587,7 +1588,8 @@ std::vector<uta::dump::FloorPolygon> floorPolygons(const uta::upkg::Package& map
             const std::string name = exportName(map, exports[placements.actors[site.placement].exportIndex]);
             for (const uta::upkg::Polygon& polygon : polys->polygons) {
                 if ((polygon.polyFlags & PF_INVISIBLE) != 0) continue;
-                uta::dump::FloorPolygon placed{.kind = uta::dump::FloorKind::Mover, .actor = name, .corners = {}};
+                uta::dump::FloorPolygon placed{.kind = uta::dump::FloorKind::Mover, .actor = name, .corners = {},
+                                                .twoSided = (polygon.polyFlags & PF_TWO_SIDED) != 0};
                 for (const uta::upkg::Vector3& v : polygon.vertices)
                     placed.corners.push_back(uta::dump::placedOnMover(placement, pivot->point({v.x, v.y, v.z})));
                 out.push_back(std::move(placed));
@@ -1600,7 +1602,7 @@ std::vector<uta::dump::FloorPolygon> floorPolygons(const uta::upkg::Package& map
         const uta::upkg::BspSurf& surf = level.surfs[static_cast<std::size_t>(node.iSurf)];
         if ((surf.polyFlags & PF_NOT_SOLID) == 0 || (surf.polyFlags & PF_INVISIBLE) != 0) continue;
         uta::dump::FloorPolygon polygon{.kind = uta::dump::FloorKind::NonSolid, .actor = nameOr(map, surf.actor),
-                                        .corners = {}};
+                                        .corners = {}, .twoSided = (surf.polyFlags & PF_TWO_SIDED) != 0};
         for (int k = 0; k < node.numVertices; ++k) {
             const std::int64_t vert = std::int64_t{node.iVertPool} + k;
             if (vert < 0 || static_cast<std::uint64_t>(vert) >= level.verts.size()) continue;

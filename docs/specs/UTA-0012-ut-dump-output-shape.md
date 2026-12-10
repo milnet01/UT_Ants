@@ -509,7 +509,8 @@ export order. `UTA-0666` added the keys from `physics` on.
   `actor` `null`, `gap` the `floorGap`), `mover` (a polygon of the mover's
   own `Polys` at the pose the map stores, `ubake::poseOf`) or `nonSolid` (a
   drawn polygon of a non-solid brush in the level's BSP). Invisible polygons
-  are skipped; either facing counts. Polygons, not collision, because a
+  are skipped, and so is one facing down unless it is two-sided: a body
+  inside a bush does not rest on its underside. Polygons, not collision, because a
   mover's floor can be a sheet with no solid behind it (MH-Vale_Evelyn's
   Mover20). `actor` names the mover or brush as the map spells it. On a tie
   the level wins. It is `null` where nothing is below, or the actor stores

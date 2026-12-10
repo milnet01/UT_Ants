@@ -122,8 +122,11 @@ namespace {
 
 /// How far below `centre` the vertical line through it meets `polygon`'s
 /// plane inside the polygon, seen from above; absent for an upright polygon,
-/// one the line misses, or one above the centre.
-std::optional<double> gapTo(const std::vector<Vec3>& c, const Vec3& centre) {
+/// one facing down and not two-sided, one the line misses, or one above the
+/// centre. A downward face is a volume's underside: a body inside a bush
+/// does not rest on it (UT_MonsterHunt, 2026-12-10).
+std::optional<double> gapTo(const FloorPolygon& polygon, const Vec3& centre) {
+    const std::vector<Vec3>& c = polygon.corners;
     if (c.size() < 3) return std::nullopt;
     // Newell's normal: any winding, and a polygon not quite flat.
     Vec3 n{};
@@ -133,6 +136,8 @@ std::optional<double> gapTo(const std::vector<Vec3>& c, const Vec3& centre) {
         n = n + Vec3{(a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)};
     }
     if (std::abs(n.z) <= 1e-9 * uworld::length(n)) return std::nullopt;
+    // These maps wind a face that looks up so that Newell's normal points up.
+    if (n.z < 0 && !polygon.twoSided) return std::nullopt;
     // Inside a convex polygon seen from above: on the inner side of every
     // edge, the side its winding seen from above puts inside.
     const double sense = n.z > 0 ? 1 : -1;
@@ -162,7 +167,7 @@ std::optional<FloorHit> floorHitBelow(const ubundle::CollisionTree& level, const
     if (const uworld::Hit hit = uworld::trace(level, centre, centre + Vec3{0, 0, -FLOOR_REACH}); hit.fraction < 1)
         best = FloorHit{FloorKind::Level, {}, hit.fraction * FLOOR_REACH};
     for (const FloorPolygon& polygon : polygons)
-        if (const std::optional<double> gap = gapTo(polygon.corners, centre); gap && (!best || *gap < best->gap))
+        if (const std::optional<double> gap = gapTo(polygon, centre); gap && (!best || *gap < best->gap))
             best = FloorHit{polygon.kind, polygon.actor, *gap};
     return best;
 }

@@ -81,6 +81,8 @@ struct FloorPolygon {
     FloorKind kind = FloorKind::Mover;
     std::string actor;
     std::vector<uworld::Vec3> corners;
+    /// PF_TwoSided: drawn, and rested on, from either side.
+    bool twoSided = false;
 };
 
 /// Where the map stores a mover: UTA-0119 SS 4.5's Location, Rotation and
@@ -96,8 +98,8 @@ struct MoverPlacement {
 [[nodiscard]] uworld::Vec3 placedOnMover(const MoverPlacement& placement, const std::array<float, 3>& q);
 
 /// The first of the level's solid and `polygons` straight below `centre`,
-/// within FLOOR_REACH; absent where none is. A polygon counts whichever way
-/// it faces. The level wins a tie, then the earlier polygon.
+/// within FLOOR_REACH; absent where none is. A polygon counts only where it
+/// faces up, or is two-sided. The level wins a tie, then the earlier polygon.
 [[nodiscard]] std::optional<FloorHit> floorHitBelow(const ubundle::CollisionTree& level,
                                                     const std::vector<FloorPolygon>& polygons,
                                                     const uworld::Vec3& centre);
