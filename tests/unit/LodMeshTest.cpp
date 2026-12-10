@@ -79,6 +79,26 @@ TEST_CASE("UTA-0341 INV-2: the reader reads a whole export and refuses any other
     CHECK_FALSE(uta::upkg::readLodMesh(*package, exportNamed(*package, "Skin")).has_value());
 }
 
+TEST_CASE("UTA-0667: a LodMesh with remap anchors reads to its last byte", "[upkg][mesh][uta-0667]") {
+    // After SpecialFaces come eight 32-bit settings, RemapAnchors and an
+    // int32. With no anchors that is the same 37 bytes as nine settings and
+    // an empty array, which is why every stock mesh read; custom meshes
+    // with anchors did not.
+    MapBuilder map;
+    const std::int32_t texture = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    MeshSpec cube = cubeMesh(texture);
+    cube.remapAnchors = {3, 1, 4, 1, 5};
+    map.addLodMesh("Anchored", cube);
+    const std::vector<std::byte> bytes = asByteVector(map.build());
+    const auto package = uta::upkg::Package::open(bytes);
+    REQUIRE(package.has_value());
+
+    const auto mesh = uta::upkg::readLodMesh(*package, exportNamed(*package, "Anchored"));
+    if (!mesh.has_value()) FAIL(mesh.error().message());
+    CHECK(mesh->faces.size() == 12);
+    CHECK(mesh->wedges.size() == 24);
+}
+
 TEST_CASE("UTA-0532: a sequence with a negative start or length is refused", "[upkg][mesh]") {
     // A negative start or length is never a frame. A sequence running past
     // AnimFrames (the cube has one) is kept: a stock mesh holds one, and a

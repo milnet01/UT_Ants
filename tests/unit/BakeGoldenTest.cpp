@@ -210,9 +210,11 @@ namespace {
 // 90: UTA-0662 finds a prop's mesh only by a whole outer chain; only BAKR moved.
 // 91: UTA-0663 takes no invisible surface as a cover; only BAKR moved.
 // 92: UTA-0664 reads the last of repeated object properties; only BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 92;
+// 93: UTA-0667 reads a LodMesh with remap anchors. The fixture's meshes have
+// none and read as before, so only BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 93;
 constexpr std::string_view GOLDEN =
-    "bd1b59038a25abbf8bdf4da49eb01eaaa4ae1b0458d545d526fc4f26413fa7d8";
+    "757a72b759d9122f1f2ef65f765de169d93d21367e66beed34a10a0b938fc518";
 
 } // namespace
 

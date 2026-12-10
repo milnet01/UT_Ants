@@ -13,3 +13,4 @@ edited.
 | amend | 2026-11-05 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0450: the older Mesh class read from Tris (SS 4.2, SS 9), INV-14 added; layout measured on 751 Mesh exports. Baker revision 78. |
 | amend | 2026-12-03 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0531: § 4.1 item 4 also needs the mesh to hold a frame; a mesh with FrameVerts and no AnimFrames is skipped and named, where it crashed the bake. |
 | amend | 2026-12-07 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0611: § 4.2 names the reader's refusal of an export with no serialised data. |
+| amend | 2026-12-10 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0667: SS 4.2 item 6 is eight values, RemapAnchors and an int32, measured on 6,069 LodMesh exports. Baker revision 93. |

@@ -107,7 +107,8 @@ The layout, after the export's property list:
    `CollapseWedgeThus`, an array of uint16; `Wedges`, each a uint16 vertex
    index and two bytes U and V; `Materials`, each a uint32 PolyFlags and an
    int32 texture index; `SpecialFaces`, as `Faces`.
-6. Nine 32-bit values, then `RemapAnchors`, an array of uint16.
+6. Eight 32-bit values, then `RemapAnchors`, an array of uint16, then an
+   int32 (UTA-0667).
 
 `Verts` holds `FrameVerts` times `AnimFrames` entries, frame by frame.
 
@@ -116,6 +117,12 @@ The layout, after the export's property list:
 (537) to its last byte, and in each `Verts` held `FrameVerts` times
 `AnimFrames` entries. Decoding `Botpack.pipeM`'s 62 vertices gives exactly
 its stored bounding box. `Tris` was empty in all 537.
+
+**Measured 2026-12-10** (UTA-0667): item 6's layout consumed every
+`LodMesh` export in the install's System, Maps, Textures, Sounds and Music
+folders (6,069) to its last byte. Nine values and no int32 is the same
+length while `RemapAnchors` is empty, as in every stock mesh; it refused
+the 243 whose array is not, all in custom packages.
 
 A LodMesh reads its triangles from `Faces`. Only full detail is drawn: the
 LOD tables beyond `Faces` and `Wedges` are stepped over.

@@ -43,8 +43,8 @@ constexpr std::size_t MATERIAL_BYTES = 8;   // PolyFlags and a texture index
 constexpr std::size_t SEQUENCE_MIN_BYTES = 15; // two names, two int32, a count, a rate
 constexpr std::size_t NOTIFY_MIN_BYTES = 5; // a float and a name
 constexpr std::size_t REFERENCE_MIN_BYTES = 1;
-/// SS 4.2 item 6: the nine 32-bit LOD settings after SpecialFaces.
-constexpr std::size_t LOD_SETTINGS_BYTES = 9 * 4;
+/// SS 4.2 item 6: the eight 32-bit LOD settings after SpecialFaces.
+constexpr std::size_t LOD_SETTINGS_BYTES = 8 * 4;
 
 /// A table's count, checked against what is left before anything is read.
 Result<std::int32_t> readCount(ByteReader& reader, std::size_t elementBytes, std::string_view what,
@@ -224,7 +224,11 @@ Result<void> readLodPart(ByteReader& reader, LodMesh& mesh) {
     }
     UTA_CHECK(skipTable(reader, FACE_BYTES, "special faces", owner));
     UTA_CHECK(reader.skip(LOD_SETTINGS_BYTES));
-    return skipTable(reader, U16_BYTES, "remap anchors", owner);
+    UTA_CHECK(skipTable(reader, U16_BYTES, "remap anchors", owner));
+    // UTA-0667: then an int32. With no anchors, nine settings and the array
+    // are the same 37 bytes, so a stock mesh reads either way.
+    UTA_TRY([[maybe_unused]] const std::int32_t oldFrameVerts, reader.readI32());
+    return {};
 }
 
 /// The tables index one another; a reader hands on no index it has not checked.

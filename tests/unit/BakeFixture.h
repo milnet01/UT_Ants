@@ -171,6 +171,8 @@ struct MeshSpec {
     /// AnimFrames 0 and no vertex stored, while FrameVerts still counts
     /// `vertices`: a mesh with nothing to draw a frame from (UTA-0531).
     bool noFrames = false;
+    /// RemapAnchors, empty in every stock mesh (UTA-0667).
+    std::vector<std::uint16_t> remapAnchors;
 };
 
 /// A cube of side 32 about the mesh origin, wound so each face's

@@ -613,8 +613,10 @@ std::vector<std::uint8_t> MapBuilder::lodMeshBytes(const MeshSpec& mesh, bool lo
         appendI32(material.textureIndex);
     }
     empty(); // SpecialFaces
-    for (int setting = 0; setting < 9; ++setting) appendI32(0);
-    empty(); // RemapAnchors
+    for (int setting = 0; setting < 8; ++setting) appendI32(0);
+    appendIndex(out, static_cast<std::int32_t>(mesh.remapAnchors.size()));
+    for (const std::uint16_t anchor : mesh.remapAnchors) appendU16(anchor);
+    appendI32(static_cast<std::int32_t>(mesh.vertices.size())); // OldFrameVerts (UTA-0667)
     return out;
 }
 
