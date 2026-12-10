@@ -26,7 +26,9 @@
 #include "core/FileSystem.h"
 #include "ubake/Actors.h"
 #include "ubake/Collision.h"
+#include "ubake/Geometry.h"
 #include "ubake/LightModel.h"
+#include "ubake/Movers.h"
 #include "ubake/Props.h"
 #include "ubake/Zones.h"
 #include "umap/Build.h"
@@ -1557,6 +1559,61 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
     }
 }
 
+/// UTA-0677: the drawn polygons a body could rest on, in world space: each
+/// mover's own Polys, not invisible, at the pose the map stores; and each
+/// drawn polygon of a non-solid brush in the level's BSP, not invisible -- a
+/// visible portal sheet, such as a water surface, included. A mover whose
+/// Model or Polys do not read is left out.
+std::vector<uta::dump::FloorPolygon> floorPolygons(const uta::upkg::Package& map, const uta::upkg::Model& level,
+                                                   const uta::ubundle::Placements& placements) {
+    using uta::ubake::PF_INVISIBLE;
+    using uta::ubake::PF_NOT_SOLID;
+    std::vector<uta::dump::FloorPolygon> out;
+    const auto exports = map.exports();
+    if (const auto sites = uta::ubake::findMovers(map, placements); sites.has_value()) {
+        for (const uta::ubake::MoverSite& site : *sites) {
+            const auto model = uta::upkg::readModel(map, *site.model);
+            const auto pivot = uta::ubake::pivotSpaceOf(site, placements);
+            if (!model.has_value() || !pivot.has_value() || model->polys.kind() != uta::upkg::ObjectReferenceKind::Export
+                || model->polys.index() >= exports.size())
+                continue;
+            const auto polys = uta::upkg::readPolys(map, exports[model->polys.index()]);
+            if (!polys.has_value()) continue;
+            const uta::ubake::MoverPose pose = uta::ubake::poseOf(site, placements);
+            const uta::dump::MoverPlacement placement{
+                .location = {pose.location[0], pose.location[1], pose.location[2]},
+                .rotation = pose.rotation,
+                .postScale = {pose.postScale[0], pose.postScale[1], pose.postScale[2]}};
+            const std::string name = exportName(map, exports[placements.actors[site.placement].exportIndex]);
+            for (const uta::upkg::Polygon& polygon : polys->polygons) {
+                if ((polygon.polyFlags & PF_INVISIBLE) != 0) continue;
+                uta::dump::FloorPolygon placed{.kind = uta::dump::FloorKind::Mover, .actor = name, .corners = {}};
+                for (const uta::upkg::Vector3& v : polygon.vertices)
+                    placed.corners.push_back(uta::dump::placedOnMover(placement, pivot->point({v.x, v.y, v.z})));
+                out.push_back(std::move(placed));
+            }
+        }
+    }
+    for (const uta::upkg::BspNode& node : level.nodes) {
+        if (node.numVertices < 3 || node.iSurf < 0 || static_cast<std::size_t>(node.iSurf) >= level.surfs.size())
+            continue;
+        const uta::upkg::BspSurf& surf = level.surfs[static_cast<std::size_t>(node.iSurf)];
+        if ((surf.polyFlags & PF_NOT_SOLID) == 0 || (surf.polyFlags & PF_INVISIBLE) != 0) continue;
+        uta::dump::FloorPolygon polygon{.kind = uta::dump::FloorKind::NonSolid, .actor = nameOr(map, surf.actor),
+                                        .corners = {}};
+        for (int k = 0; k < node.numVertices; ++k) {
+            const std::int64_t vert = std::int64_t{node.iVertPool} + k;
+            if (vert < 0 || static_cast<std::uint64_t>(vert) >= level.verts.size()) continue;
+            const std::int32_t point = level.verts[static_cast<std::size_t>(vert)].pVertex;
+            if (point < 0 || static_cast<std::size_t>(point) >= level.points.size()) continue;
+            const uta::upkg::Vector3& p = level.points[static_cast<std::size_t>(point)];
+            polygon.corners.push_back({p.x, p.y, p.z});
+        }
+        out.push_back(std::move(polygon));
+    }
+    return out;
+}
+
 /// UTA-0522: `--embedded` adds `embedded`, one row per placed monster,
 /// inventory item and decoration, in export order -- UT_MonsterHunt's Map
 /// Repair asks which monsters sit inside the level's solid, without starting
@@ -1574,6 +1631,7 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
         {"engine.decoration", "decoration"},
     }};
     using uta::ubundle::ValueKind;
+    const std::vector<uta::dump::FloorPolygon> floors = floorPolygons(map, built->model, built->actors.placements);
     out << ",\n  \"embedded\": [";
     bool first = true;
     for (const uta::ubundle::ActorPlacement& actor : built->actors.placements.actors) {
@@ -1664,8 +1722,34 @@ void writeEmbedded(std::ostream& out, const uta::upkg::Package& map, std::string
             out << "], \"wallDistance\": ";
             writeOptional(out, reading.wallDistance);
         }
+        const std::optional<std::uint32_t> zone = zoneAtLocation(&built->rooms->map, location);
         out << ", \"zone\": ";
-        writeOptional(out, zoneAtLocation(&built->rooms->map, location));
+        writeOptional(out, zone);
+        // UTA-0677: whether that zone is water, by the baker's resolution
+        // (buildZones), as playerStarts reads it.
+        out << ", \"waterZone\": ";
+        if (zone.has_value() && *zone < built->zones.size()) out << (built->zones[*zone].water != 0 ? "true" : "false");
+        else out << "null";
+        // UTA-0677: what the look straight down meets first, movers and
+        // non-solid brushes included, which floorGap passes through.
+        out << ", \"floorHit\": ";
+        const bool placed = location.has_value() && std::isfinite(location->x) && std::isfinite(location->y)
+                            && std::isfinite(location->z);
+        const std::optional<uta::dump::FloorHit> hit =
+            placed ? uta::dump::floorHitBelow(*built->collision, floors,
+                                              uta::uworld::Vec3{location->x, location->y, location->z})
+                   : std::nullopt;
+        if (!hit.has_value()) {
+            out << "null";
+        } else {
+            constexpr std::array<std::string_view, 3> KINDS{"level", "mover", "nonSolid"};
+            out << "{\"kind\": \"" << KINDS[static_cast<std::size_t>(hit->kind)] << "\", \"actor\": ";
+            if (hit->actor.empty()) out << "null";
+            else writeJsonString(out, hit->actor);
+            out << ", \"gap\": ";
+            writeOptional(out, std::optional<double>{hit->gap});
+            out << "}";
+        }
         // UTA-0671: how the actor is turned, and its class's chain, so a
         // reader can tell a carcass from a prop without its name.
         out << ", \"rotation\": ";

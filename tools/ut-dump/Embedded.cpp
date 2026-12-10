@@ -2,9 +2,12 @@
 
 #include "Embedded.h"
 
+#include "core/Angles.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <vector>
 
@@ -113,6 +116,55 @@ EmbeddedReading readEmbedded(const ubundle::CollisionTree& tree, const Vec3& cen
                 return reading;
             }
     return reading;
+}
+
+namespace {
+
+/// How far below `centre` the vertical line through it meets `polygon`'s
+/// plane inside the polygon, seen from above; absent for an upright polygon,
+/// one the line misses, or one above the centre.
+std::optional<double> gapTo(const std::vector<Vec3>& c, const Vec3& centre) {
+    if (c.size() < 3) return std::nullopt;
+    // Newell's normal: any winding, and a polygon not quite flat.
+    Vec3 n{};
+    for (std::size_t k = 0; k < c.size(); ++k) {
+        const Vec3& a = c[k];
+        const Vec3& b = c[(k + 1) % c.size()];
+        n = n + Vec3{(a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)};
+    }
+    if (std::abs(n.z) <= 1e-9 * uworld::length(n)) return std::nullopt;
+    // Inside a convex polygon seen from above: on the inner side of every
+    // edge, the side its winding seen from above puts inside.
+    const double sense = n.z > 0 ? 1 : -1;
+    for (std::size_t k = 0; k < c.size(); ++k) {
+        const Vec3& a = c[k];
+        const Vec3& b = c[(k + 1) % c.size()];
+        if (sense * ((b.x - a.x) * (centre.y - a.y) - (b.y - a.y) * (centre.x - a.x)) < 0) return std::nullopt;
+    }
+    const double z = c[0].z - (n.x * (centre.x - c[0].x) + n.y * (centre.y - c[0].y)) / n.z;
+    const double gap = centre.z - z;
+    if (gap < 0 || gap > FLOOR_REACH) return std::nullopt;
+    return gap;
+}
+
+} // namespace
+
+Vec3 placedOnMover(const MoverPlacement& placement, const std::array<float, 3>& q) {
+    const std::array<double, 3> turned = core::rotated({q[0], q[1], q[2]}, placement.rotation);
+    return {placement.location.x + placement.postScale[0] * turned[0],
+            placement.location.y + placement.postScale[1] * turned[1],
+            placement.location.z + placement.postScale[2] * turned[2]};
+}
+
+std::optional<FloorHit> floorHitBelow(const ubundle::CollisionTree& level, const std::vector<FloorPolygon>& polygons,
+                                      const Vec3& centre) {
+    std::optional<FloorHit> best;
+    if (const uworld::Hit hit = uworld::trace(level, centre, centre + Vec3{0, 0, -FLOOR_REACH}); hit.fraction < 1)
+        best = FloorHit{FloorKind::Level, {}, hit.fraction * FLOOR_REACH};
+    for (const FloorPolygon& polygon : polygons)
+        if (const std::optional<double> gap = gapTo(polygon.corners, centre); gap && (!best || *gap < best->gap))
+            best = FloorHit{polygon.kind, polygon.actor, *gap};
+    return best;
 }
 
 } // namespace uta::dump

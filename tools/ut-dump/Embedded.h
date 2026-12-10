@@ -9,7 +9,10 @@
 #include "uworld/CollisionQuery.h"
 
 #include <array>
+#include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace uta::dump {
 
@@ -57,6 +60,48 @@ struct EmbeddedReading {
 /// above and below `centre`; both finite and positive. The cylinder tested is
 /// 1 smaller on every side, so a body resting on a floor or against a wall is
 /// free.
+/// UTA-0677: what a look straight down from a centre meets first.
+enum class FloorKind {
+    Level,    ///< the level's solid, where `floorGap` stops
+    Mover,    ///< a mover's drawn surface, at the pose the map stores
+    NonSolid, ///< a drawn surface of a non-solid brush, which nothing stands on in play
+};
+
+struct FloorHit {
+    FloorKind kind = FloorKind::Level;
+    /// The mover's or brush's name; empty for the level.
+    std::string actor;
+    /// From the centre down to it.
+    double gap = 0;
+};
+
+/// A drawn polygon a body could rest on, in world space: a mover's, at the
+/// pose the map stores, or a non-solid brush's, from the level's BSP.
+struct FloorPolygon {
+    FloorKind kind = FloorKind::Mover;
+    std::string actor;
+    std::vector<uworld::Vec3> corners;
+};
+
+/// Where the map stores a mover: UTA-0119 SS 4.5's Location, Rotation and
+/// PostScale.
+struct MoverPlacement {
+    uworld::Vec3 location{};
+    std::array<std::int32_t, 3> rotation{}; ///< pitch, yaw, roll; 65536 to a turn
+    std::array<double, 3> postScale{1, 1, 1};
+};
+
+/// A point of a mover's pivot space in the world: SS 4.5's
+/// `location + postScale * (Y P R q)`.
+[[nodiscard]] uworld::Vec3 placedOnMover(const MoverPlacement& placement, const std::array<float, 3>& q);
+
+/// The first of the level's solid and `polygons` straight below `centre`,
+/// within FLOOR_REACH; absent where none is. A polygon counts whichever way
+/// it faces. The level wins a tie, then the earlier polygon.
+[[nodiscard]] std::optional<FloorHit> floorHitBelow(const ubundle::CollisionTree& level,
+                                                    const std::vector<FloorPolygon>& polygons,
+                                                    const uworld::Vec3& centre);
+
 [[nodiscard]] EmbeddedReading readEmbedded(const ubundle::CollisionTree& tree, const uworld::Vec3& centre,
                                            double radius, double halfHeight);
 

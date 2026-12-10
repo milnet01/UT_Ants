@@ -7,7 +7,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <vector>
 
 using uta::dump::EmbeddedReading;
 using uta::dump::readEmbedded;
@@ -116,4 +119,73 @@ TEST_CASE("UTA-0671: a body's edges - ceiling and nearest wall are read from the
     REQUIRE(under.ceilingGap.has_value());
     CHECK(std::abs(*under.ceilingGap - 80) < 1e-9);
     CHECK_FALSE(under.wallDistance.has_value());
+}
+
+namespace {
+
+using uta::dump::FloorKind;
+using uta::dump::floorHitBelow;
+using uta::dump::FloorPolygon;
+
+/// A square 40 across at height `z`, about (x, y), wound one way or the other.
+FloorPolygon squareAt(FloorKind kind, double x, double y, double z, bool reversed = false) {
+    FloorPolygon square{.kind = kind,
+                        .actor = kind == FloorKind::Mover ? "Mover20" : "Brush5588",
+                        .corners = {{x - 20, y - 20, z}, {x + 20, y - 20, z}, {x + 20, y + 20, z}, {x - 20, y + 20, z}}};
+    if (reversed) std::ranges::reverse(square.corners);
+    return square;
+}
+
+} // namespace
+
+TEST_CASE("UTA-0677: with nothing else below the floor hit is the level's at floorGap", "[dump][uta-0677]") {
+    const auto hit = floorHitBelow(level(), {}, Vec3{0, 0, 20});
+    REQUIRE(hit.has_value());
+    CHECK(hit->kind == FloorKind::Level);
+    CHECK(hit->actor.empty());
+    CHECK(std::abs(hit->gap - 20) < 1e-9);
+    CHECK_FALSE(floorHitBelow(level(), {}, Vec3{600, 0, 20}).has_value());
+}
+
+TEST_CASE("UTA-0677: a surface over the floor is hit first and named - either winding", "[dump][uta-0677]") {
+    for (const FloorKind kind : {FloorKind::Mover, FloorKind::NonSolid})
+        for (const bool reversed : {false, true}) {
+            INFO("kind " << static_cast<int>(kind) << " reversed " << reversed);
+            const std::vector<FloorPolygon> sheet{squareAt(kind, 0, 0, 50, reversed)};
+            const auto hit = floorHitBelow(level(), sheet, Vec3{0, 0, 80});
+            REQUIRE(hit.has_value());
+            CHECK(hit->kind == kind);
+            CHECK(hit->actor == (kind == FloorKind::Mover ? "Mover20" : "Brush5588"));
+            CHECK(std::abs(hit->gap - 30) < 1e-9);
+            // Outside it seen from above, or under it, the floor is hit.
+            CHECK(floorHitBelow(level(), sheet, Vec3{30, 0, 80})->kind == FloorKind::Level);
+            CHECK(floorHitBelow(level(), sheet, Vec3{0, 0, 40})->kind == FloorKind::Level);
+        }
+}
+
+TEST_CASE("UTA-0677: the nearest surface wins - and an upright one is never below", "[dump][uta-0677]") {
+    const std::vector<FloorPolygon> two{squareAt(FloorKind::NonSolid, 0, 0, 30), squareAt(FloorKind::Mover, 0, 0, 60)};
+    CHECK(floorHitBelow(level(), two, Vec3{0, 0, 80})->kind == FloorKind::Mover);
+    // A sloped polygon is met where the line crosses it: z = x / 2 + 40 at x = 10.
+    const std::vector<FloorPolygon> slope{
+        {.kind = FloorKind::NonSolid, .actor = "Ramp", .corners = {{-20, -20, 30}, {20, -20, 50}, {20, 20, 50}, {-20, 20, 30}}}};
+    CHECK(std::abs(floorHitBelow(level(), slope, Vec3{10, 0, 80})->gap - 35) < 1e-9);
+    const std::vector<FloorPolygon> upright{
+        {.kind = FloorKind::NonSolid, .actor = "Wall", .corners = {{-20, 0, 0}, {20, 0, 0}, {20, 0, 60}, {-20, 0, 60}}}};
+    CHECK(floorHitBelow(level(), upright, Vec3{0, 0, 80})->kind == FloorKind::Level);
+}
+
+TEST_CASE("UTA-0677: a mover's polygon lands where UT99 places it", "[dump][uta-0677]") {
+    using uta::dump::placedOnMover;
+    // A quarter turn of yaw takes +X to +Y; PostScale then scales world axes.
+    const uta::dump::MoverPlacement turned{.location = {100, 200, 300}, .rotation = {0, 16384, 0}, .postScale = {1, 2, 1}};
+    const Vec3 p = placedOnMover(turned, {10, 0, 5});
+    CHECK(std::abs(p.x - 100) < 1e-9);
+    CHECK(std::abs(p.y - 220) < 1e-9);
+    CHECK(std::abs(p.z - 305) < 1e-9);
+    const uta::dump::MoverPlacement still{.location = {1, 2, 3}};
+    const Vec3 q = placedOnMover(still, {10, 20, 30});
+    CHECK(q.x == 11);
+    CHECK(q.y == 22);
+    CHECK(q.z == 33);
 }

@@ -1696,7 +1696,7 @@ TEST_CASE("UTA-0669: nav nodes and embedded rows name the zone each lands in", "
     // No stored Location: no zone, never a guessed one.
     CHECK(result.out.find(R"("location": null, "paths": [], "upstreamPaths": [], "prunedPaths": [], "zone": null})")
           != std::string::npos);
-    CHECK(result.out.find(R"("wallDistance": null, "zone": 2, "rotation": )") != std::string::npos);
+    CHECK(result.out.find(R"("wallDistance": null, "zone": 2, "waterZone": false, "floorHit": null, "rotation": )") != std::string::npos);
 }
 
 TEST_CASE("UTA-0671: --embedded rows carry the edge - ceiling and wall readings - rotation and class chain",
@@ -1716,13 +1716,13 @@ TEST_CASE("UTA-0671: --embedded rows carry the edge - ceiling and wall readings 
     INFO(result.out);
     REQUIRE(result.code == 0);
     CHECK(result.out.find(R"("depth": 0, "ceilingGap": null, "edgeFloorGaps": [null, null, null, null, null, )"
-                          R"(null, null, null], "wallDistance": null, "zone": 1, "rotation": [0, 16384, 0], )"
+                          R"(null, null, null], "wallDistance": null, "zone": 1, "waterZone": false, "floorHit": null, "rotation": [0, 16384, 0], )"
                           R"("classChain": ["mh-fixture.fixturepawn", "unrealshare.scriptedpawn", )"
                           R"("unrealshare.scriptedpawnbase"], "physics": )")
           != std::string::npos);
     // No place: no reading; nothing sets its Rotation.
     CHECK(result.out.find(R"("depth": null, "ceilingGap": null, "edgeFloorGaps": null, "wallDistance": null, )"
-                          R"("zone": null, "rotation": null, "classChain": ["mh-fixture.fixturepawn", )")
+                          R"("zone": null, "waterZone": null, "floorHit": null, "rotation": null, "classChain": ["mh-fixture.fixturepawn", )")
           != std::string::npos);
 }
 

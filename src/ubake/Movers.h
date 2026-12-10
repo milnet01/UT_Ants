@@ -59,6 +59,19 @@ struct PivotSpace {
 [[nodiscard]] Result<PivotSpace> pivotSpaceOf(const MoverSite& mover,
                                               const ubundle::Placements& actors);
 
+/// Where a mover stands as the map stores it: SS 4.5 step 4's Location,
+/// Rotation and PostScale, through its class defaults. A location part that
+/// is not finite reads as 0, a scale part as 1.
+struct MoverPose {
+    std::array<float, 3> location{};
+    std::array<std::int32_t, 3> rotation{}; ///< pitch, yaw, roll; 65536 to a turn
+    std::array<float, 3> postScale{1, 1, 1};
+};
+
+/// `mover`'s pose, as buildMover places its shape; UTA-0677's ut-dump reads
+/// it to place the mover's collision tree.
+[[nodiscard]] MoverPose poseOf(const MoverSite& mover, const ubundle::Placements& actors);
+
 /// UTA-0318: each surface of a mover's `model` that wears no texture takes
 /// the texture of its brush polygon in the Model's Polys -- the one UT99
 /// draws. That polygon is `iBrushPoly` where it names one; otherwise the one

@@ -129,6 +129,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Only the level's walls and floors block light here; glass, doors and
   props do not, and the output says so.
 
+- **ut-dump --embedded rows say whether a prop is in water and what it rests on, so props on lifts, see-through brushes or in water stop reading as floating.** (UTA-0677)
+  Each row gains `waterZone`, and `floorHit`: the first thing straight
+  below, the level, a mover or a non-solid brush, with its name and how
+  far down it is.
+
+- **ut-dump --brushes says whether each blocker collides with anything, so blockers that block nothing can be told apart.** (UTA-0678)
+
 - **ut-bound-scan --polygons names the walls behind each bad render box, so the sister project stops reading the map file itself.** (UTA-0673)
   Each miss row lists the polygons that stick out of the box, worst first,
   with how far and their corners; each inverted row lists the polygons

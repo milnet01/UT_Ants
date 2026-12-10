@@ -463,8 +463,8 @@ in the level, from the file alone.
 
 `embedded` is `[{export, name, class, family, location, drawScale,
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
-embedded, depth, ceilingGap, edgeFloorGaps, wallDistance, zone, rotation,
-classChain, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
+embedded, depth, ceilingGap, edgeFloorGaps, wallDistance, zone, waterZone,
+floorHit, rotation, classChain, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
 drawType, meshBottom}]`, one per placed actor of the three families, in
 export order. `UTA-0666` added the keys from `physics` on.
 
@@ -502,6 +502,19 @@ export order. `UTA-0666` added the keys from `physics` on.
   blocking actors are not in it.
 - `zone` is as in `playerStarts`, `null` where the actor stores no
   `Location` or lands in no zone. `UTA-0669` added it.
+- `waterZone` is as in `playerStarts`: whether that zone is water, `null`
+  where `zone` is. `UTA-0677` added it and `floorHit`.
+- `floorHit` is what the look straight down from the centre meets first,
+  within 10000: `{kind, actor, gap}`. `kind` is `level` (the tree above,
+  `actor` `null`, `gap` the `floorGap`), `mover` (a polygon of the mover's
+  own `Polys` at the pose the map stores, `ubake::poseOf`) or `nonSolid` (a
+  drawn polygon of a non-solid brush in the level's BSP). Invisible polygons
+  are skipped; either facing counts. Polygons, not collision, because a
+  mover's floor can be a sheet with no solid behind it (MH-Vale_Evelyn's
+  Mover20). `actor` names the mover or brush as the map spells it. On a tie
+  the level wins. It is `null` where nothing is below, or the actor stores
+  no finite `Location`. A mover whose Model or `Polys` do not read is not
+  looked at.
 - An actor with no stored `Location`, or no finite positive size, has
   `centreSolid`, `floorGap`, `embedded`, `depth`, `ceilingGap`,
   `edgeFloorGaps` and `wallDistance` all `null`.
@@ -644,6 +657,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0301, Map Repair's `flicker` check | `surfaces.nodePolygons`' `node`, `surface` and `vertices` (a `null` vertex skips the node), joined to `surfaces.list`' `index`, `texture`, `polyFlags`, `brush` and `normal` | It finds coplanar, overlapping faces that may fight to be drawn (UTA-0523) |
 | GAME-0303, Map Repair's monsters check | `embedded`' `name`, `class`, `family`, `location`, `drawScale`, `classDrawScale`, `embedded` and `depth`; `embedded` itself is checked for `null` | It finds placed monsters stuck in the level from the file alone (UTA-0522) |
 | GAME-0371, Map Repair's sunk check | `embedded`' `physics`, `bStatic`, `bPushable`, `bHidden`, `bCollideWorld`, `base`, `drawType` and `meshBottom`, with `null` read as no reading | It finds props stored sunk into the floor or floating, from the file alone (UTA-0666) |
+| Map Repair's floating check | `embedded`' `waterZone` and `floorHit` | It stops calling a prop floating that sits in water, on a mover or on a non-solid brush (UTA-0677) |
 | GAME-0375, Map Repair's blockers check | `brushes.blockers`' `bCollideActors` | It skips blockers that collide with no actor, which block nothing (UTA-0678) |
 | `analysis/mapcheck` checks | `nodeList`'s `name`, `class`; `edgeList`'s `from`, `to`, `reachFlags`, `collisionRadius`, `collisionHeight` (the route check); `classCounts` (paths, starts); `importedPackages` (load) | Per-map checks |
 | `analysis/pathtriage.py` | `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit`; `classCounts`; `wiring.dangling` | Path triage |

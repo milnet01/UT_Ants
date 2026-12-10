@@ -269,18 +269,29 @@ Result<ubundle::MoverShape> buildMover(const MoverSite& mover, const upkg::Model
             std::swap(shape.geometry.indices[i + 1], shape.geometry.indices[i + 2]);
 
     // Step 4.
+    const MoverPose pose = poseOf(mover, actors);
+    shape.location = pose.location;
+    shape.rotation = pose.rotation;
+    shape.postScale = pose.postScale;
+    return shape;
+}
+
+MoverPose poseOf(const MoverSite& mover, const ubundle::Placements& actors) {
+    const ubundle::ActorPlacement& actor = actors.actors[mover.placement];
+    const ubundle::ActorClass& actorClass = actors.classes[actor.classIndex];
+    MoverPose pose;
     // A part that is not finite reads as 0 for the location and 1 for the
     // scale: UTA-0217 guarded MainScale and PrePivot, and these are the same
     // actor's file data (review-code 2026-10-15).
-    shape.location = detail::finiteVector("location", actor.properties, actorClass.defaults);
+    pose.location = detail::finiteVector("location", actor.properties, actorClass.defaults);
     if (const PropertyRecord* rotation = resolved("rotation", ValueKind::Rotator, actor, actorClass))
-        shape.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
+        pose.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
     Vec3 postScale = scaleNamed("postscale", actor, actorClass);
     for (double& part : postScale)
         if (!std::isfinite(part)) part = 1;
-    shape.postScale = {static_cast<float>(postScale[0]), static_cast<float>(postScale[1]),
-                       static_cast<float>(postScale[2])};
-    return shape;
+    pose.postScale = {static_cast<float>(postScale[0]), static_cast<float>(postScale[1]),
+                      static_cast<float>(postScale[2])};
+    return pose;
 }
 
 } // namespace uta::ubake
