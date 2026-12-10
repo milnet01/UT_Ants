@@ -25,7 +25,11 @@ namespace uta::boundscan {
 ///   {"kind":"miss","map":..,"md5":..,"node":..,"brush":..,"texture":..,"bound":..,"excess":..}
 ///   {"kind":"inverted"|"invalid", ..the same fields but excess.., "valid":0|1}
 ///   {"kind":"summary","map":..,"md5":..,"nodes":..,"checked":..,"misses":..,
-///    "inverted":..,"invalid":..,"worst":..}
+///    "inverted":..,"invalid":..,"worst":..,"boundsOffset":..,"boundsCount":..}
+///
+/// `boundsOffset` is where render bound 0 starts in the map file, and bound
+/// `i` is 25 bytes on per index: six little-endian floats, min then max,
+/// and the valid byte (UTA-0674). It holds for the file whose MD5 is given.
 ///
 /// With `--polygons <count>` (UTA-0673), each miss row also carries
 /// `"pokes"` and each inverted row `"under"`: at most `count` drawn polygons

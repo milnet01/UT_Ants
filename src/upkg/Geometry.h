@@ -21,6 +21,7 @@
 #include "upkg/Properties.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -189,6 +190,11 @@ struct Model {
     std::vector<LightMapIndex> lightMap;
     std::vector<std::uint8_t> lightBits;
     std::vector<Box> bounds;
+    /// UTA-0674: where `bounds`' first box starts, in bytes from the start of
+    /// the export's serialised data; the boxes follow 25 bytes apart, six
+    /// floats and the valid byte. A tool patching a copy of the map writes
+    /// there instead of searching the file.
+    std::size_t boundsAt = 0;
     std::vector<std::int32_t> leafHulls;
     std::vector<Leaf> leaves;
     std::vector<ObjectReference> lights;

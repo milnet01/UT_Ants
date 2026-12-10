@@ -134,6 +134,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   with how far and their corners; each inverted row lists the polygons
   under it, largest first. The number given caps each list.
 
+- **ut-bound-scan says where a map's render boxes sit in its file, so a test copy with widened boxes needs no guessing.** (UTA-0674)
+  Each map's summary line gives the file position of the first box and
+  how many there are.
+
 - **ut-dump --embedded rows say how far each body's edges stand above the floor, how close the ceiling and the nearest wall are, how it is turned and what its class descends from, so props left floating over a ledge can be found.** (UTA-0671)
 
 - **ut-dump --lights lists every light in a map, so dark corners can be found from the map file alone.** (UTA-0669)

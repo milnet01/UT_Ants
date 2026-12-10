@@ -169,7 +169,9 @@ bool scanFile(const stdfs::path& file, double tolerance, std::optional<std::size
     tools::writeJsonString(out, md5);
     out << ",\"nodes\":" << scan.nodes << ",\"checked\":" << scan.checked
         << ",\"misses\":" << scan.misses << ",\"inverted\":" << scan.inverted
-        << ",\"invalid\":" << scan.invalid << ",\"worst\":" << std::llround(scan.worst) << "}\n";
+        << ",\"invalid\":" << scan.invalid << ",\"worst\":" << std::llround(scan.worst)
+        << ",\"boundsOffset\":" << (*modelEntry)->serialOffset + model->boundsAt
+        << ",\"boundsCount\":" << model->bounds.size() << "}\n";
     return true;
 }
 

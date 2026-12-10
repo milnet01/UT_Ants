@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -600,6 +601,17 @@ TEST_CASE("a Model export reads back its tables at known counts", "[upkg]") {
     REQUIRE(model->bounds.size() == 5);
     CHECK(model->bounds[0].min.x == 1.0F);
     CHECK(model->bounds[4].min.x == 5.0F);
+    // UTA-0674: boundsAt is where the first box's bytes are, and the fifth's
+    // are four boxes on: each min.x label reads back from the file there.
+    const auto labelAt = [&](std::size_t box) {
+        const std::size_t at = package->exports()[0].serialOffset + model->boundsAt + box * 25;
+        REQUIRE(at + 4 <= bytes.size());
+        float label = 0;
+        std::memcpy(&label, bytes.data() + at, sizeof label);
+        return label;
+    };
+    CHECK(labelAt(0) == 1.0F);
+    CHECK(labelAt(4) == 5.0F);
 
     REQUIRE(model->leafHulls.size() == 6);
     CHECK(model->leafHulls[0] == 500);

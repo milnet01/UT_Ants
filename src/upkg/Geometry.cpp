@@ -379,6 +379,7 @@ Result<Model> readModel(const Package& package, const ExportEntry& entry) {
         model.lightBits.assign(first, first + run.size());
     }
     UTA_TRY(model.bounds, readTable<Box>(reader, BOX_BYTES, "bounds", readBox));
+    model.boundsAt = reader.position() - model.bounds.size() * BOX_BYTES;
     UTA_TRY(model.leafHulls,
             readTable<std::int32_t>(reader, LEAF_HULL_BYTES, "leaf hulls",
                                     [](ByteReader& bytes) { return bytes.readI32(); }));
