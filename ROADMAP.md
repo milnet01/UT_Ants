@@ -26076,7 +26076,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: uworld.
 
-- 📋 [UTA-0647] **ut-dump and ut-paths: check three navigation leads found while fixing UTA-0549.**
+- 🚧 [UTA-0647] **ut-dump and ut-paths: check three navigation leads found while fixing UTA-0549.**
   Found next door while fixing UTA-0549 (2026-12-03); not raised by the
   review.
   - ut-dump counts more navigation nodes than actors whose class reaches
