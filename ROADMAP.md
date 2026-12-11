@@ -26109,7 +26109,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: ut-ants.
 
-- 📋 [UTA-0649] **Mutation files: fix the stale ugame and uaudio-loops anchors and guard every subject.**
+- ✅ [UTA-0649] **Mutation files: fix the stale ugame and uaudio-loops anchors and guard every subject.**
   Found while fixing UTA-0558 (2026-12-03): anchors that no longer
   match, probably moved by UTA-0548 and UTA-0563.
   - uaudio-loops INV-3 "a stopped loop keeps its slot": not found.
