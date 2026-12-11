@@ -437,6 +437,23 @@ TEST_CASE("UTA-0463: a target above the jump angle's line raises the angle until
     CHECK(std::abs(missAtTarget({0, 0, 0}, v, {100, 0, 400}, 950)) < 2);
 }
 
+TEST_CASE("UTA-0646: a jump pad at MaxAngle 90 launches - one unit short of straight up") {
+    // DEGREE_TO_UROT is UT's 182.04444444, short of 65536 / 360, so 90
+    // degrees truncates to pitch 16383: the cosine is never 0.
+    const BodyWorld world = floorWorld();
+    const BodySize size;
+    Teleporter upright = jumpPad({0, 0, 24}, {500, 0, 0}, 90);
+    upright.jumpPad->maxAngle = 90;
+    Teleporters teleporters({upright});
+    const auto launched = teleporters.touch(world, size, {0, 0, 39}, {}, 0, {}, 0.1);
+    REQUIRE(launched);
+    const Vec3& v = launched->velocity;
+    CHECK(std::isfinite(v.x));
+    CHECK(std::isfinite(v.z));
+    CHECK(v.x > 0); // toward the target
+    CHECK(v.z > 0);
+}
+
 TEST_CASE("UTA-0463: a jump pad aims at the floor below its target when it traces the ground - raised by TargetZOffset") {
     const BodyWorld world = floorWorld();
     const BodySize size;

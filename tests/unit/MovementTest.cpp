@@ -468,8 +468,10 @@ TEST_CASE("UTA-0017 INV-7: a fixed script over a level with a turning mover hash
     }
     INFO("hash " << hash);
     // Moved 2026-12-01 with UTA-0526: a hit touching at the start takes its
-    // normal from a cast SKIN back, not from Jolt's overlap.
-    CHECK(hash == 1895501110587500172ULL);
+    // normal from a cast SKIN back, not from Jolt's overlap. Moved again
+    // 2026-12-11 with UTA-0646: so does a hit whose back-off leaves no
+    // travel; the paths part by 1e-7 units at a glancing hit on the door.
+    CHECK(hash == 10480074951411133274ULL);
 }
 
 TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity - on the landing tick only") {

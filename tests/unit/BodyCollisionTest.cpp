@@ -447,3 +447,22 @@ TEST_CASE("UTA-0550: a touching body whose second cast meets nothing is not stop
         CHECK(world.fits(BODY, at + delta));
     }
 }
+
+TEST_CASE("UTA-0646: a body gliding past a pillar's edge a hair off it makes the whole move") {
+    // 0.002 off a pillar's upright edge and moving past it, never closer:
+    // Jolt meets the body 0.1 along, glancing, so backing off SKIN leaves
+    // no travel. The cast from SKIN back meets nothing, so nothing is in
+    // the way.
+    const auto world = worldOf({box({0, 0, -200}, {100, 100, 200})});
+    const Vec3 delta{0.164, -0.115, 0};
+    for (const Vec3 at : {Vec3{-10.205, -13.605, 39}, Vec3{-10.205, -13.605, 0}}) {
+        CAPTURE(at.z);
+        const Vec3 back = at - delta * (SKIN / std::sqrt(dot(delta, delta)));
+        REQUIRE(world.fits(BODY, back));
+        REQUIRE(world.sweep(BODY, back, at + delta).fraction == 1); // the second cast meets nothing
+        const auto hit = world.sweep(BODY, at, at + delta);
+        CHECK(hit.fraction == 1);
+        CHECK_FALSE(hit.startsInside);
+        CHECK(world.fits(BODY, at + delta));
+    }
+}

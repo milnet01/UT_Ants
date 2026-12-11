@@ -165,12 +165,13 @@ bool     BodyWorld::fits(const BodySize&, const Vec3& at) const;
   `max(0, contact − SKIN / max(|d·n|, 1/32))`, which leaves it `SKIN`
   off the hit surface; a body gliding nearly along a surface stops
   closer. `SKIN` is 0.125 units; the user chose touching (§ 3 item 3).
-  A hit at the very start takes its contact and normal from a second
-  cast begun `SKIN` back along the move, where the body fits there and
+  A hit at the very start, or one whose back-off leaves no travel,
+  takes its contact and normal from a second cast begun `SKIN` back
+  along the move, where the body fits there and
   that cast meets nothing before the start (UTA-0526). Touching, Jolt's
   normal comes from the overlap and may face any way. Where that second
   cast meets nothing at all, nothing is in the way: the move is clear
-  (UTA-0550).
+  (UTA-0550, UTA-0646).
 - **A body starting inside** returns `fraction 0`, `startsInside`, and
   as `normal` the way out of its deepest overlap. Where its centre is in
   solid, by the trees' `isEmpty`, `normal` is zero: a face knows its

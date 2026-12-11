@@ -385,8 +385,14 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     // of two shapes a hair apart and may face any way: a floor 0.002 below
     // came back as a wall, and stopped every move down at once. Cast again
     // from SKIN back along the move, where the contact is a real one.
+    // UTA-0646: so is a hit whose back-off leaves no travel. Gliding past a
+    // pillar's edge 0.002 off it, Jolt met the body 0.1 along a move that,
+    // cast from SKIN back, meets nothing.
+    const auto backOff = [&](const JPH::ShapeCastResult& h) {
+        return SKIN / std::max(std::abs(dot(unit(delta), unit(fromJoltDirection(-h.mPenetrationAxis)))), GRAZE);
+    };
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> again;
-    if (hit->mFraction <= 0 && moveLength > 0) {
+    if (moveLength > 0 && (hit->mFraction <= 0 || contact <= backOff(*hit))) {
         const Vec3 back = from - delta * (SKIN / moveLength);
         if (!state_->inSolid(back) && state_->overlap(body, back).depth <= 0) {
             const JPH::ShapeCast recast(&body, JPH::Vec3::sOne(), placeAt(back),
@@ -413,7 +419,7 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     const Vec3 normal = unit(fromJoltDirection(-hit->mPenetrationAxis));
 
     const double facing = std::abs(dot(unit(delta), normal));
-    const double travel = std::max(0.0, contact - SKIN / std::max(facing, GRAZE));
+    const double travel = std::max(0.0, contact - backOff(*hit));
     return BodyHit{moveLength > 0 ? travel / moveLength : 0, normal, false, contact * facing};
 }
 
