@@ -35,10 +35,11 @@ class ZoneRecordSize(unittest.TestCase):
 
 
 class Anchors(unittest.TestCase):
-    # The subjects UTA-0558 repaired. A search text found nowhere, or twice,
-    # never applies, and the probe reports it rather than grading the rule.
+    # A search text found nowhere, or twice, never applies, and the probe
+    # reports it rather than grading the rule.
     def test_every_mutation_applies_once(self):
-        for name in ("uaudio", "ubundle"):
+        self.assertTrue(probe.SUBJECTS)
+        for name in probe.SUBJECTS:
             for inv, label, rel, old, _ in probe.SUBJECTS[name]["mutations"]:
                 with self.subTest(subject=name, invariant=inv, label=label):
                     count = (ROOT / rel).read_bytes().count(old.encode())
