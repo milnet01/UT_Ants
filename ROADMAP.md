@@ -26076,7 +26076,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: uworld.
 
-- 🚧 [UTA-0647] **ut-dump and ut-paths: check three navigation leads found while fixing UTA-0549.**
+- ✅ [UTA-0647] **ut-dump and ut-paths: check three navigation leads found while fixing UTA-0549.**
   Found next door while fixing UTA-0549 (2026-12-03); not raised by the
   review.
   - ut-dump counts more navigation nodes than actors whose class reaches
@@ -26087,6 +26087,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   - tests/real/RealInstallTest.cpp keeps its own class lookup, which may
     miss UT 469's UnrealI-to-UnrealShare remap (upkg::resolveClass).
   Verify: each lead explained or fixed, with a test where fixed.
+  Shipped 2026-12-11 (5da3ef8b; GitHub run 48744237248 green). Lead 1:
+  the extra nodes are navigation exports outside the level's actor list,
+  all edgeless; ut-paths already drops them, UTA-0006 § 4.3 says so.
+  Lead 2: eventsOf already reads None as no event; no change. Lead 3:
+  the copy was in RealGraphsTest.cpp; it now uses upkg::resolveClass and
+  finds 188 more navigation points across the install.
   **Layman:** Three places where map tools may count or read navigation points differently from the game.
   Kind: investigate.
   Source: review-code-2026-12-03.
