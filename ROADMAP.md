@@ -26362,7 +26362,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-10 CI run 48545582372.
   Lanes: ci.
 
-- 📋 [UTA-0680] **urender: a lamp just behind a wall shows its corona through it.**
+- ✅ [UTA-0680] **urender: a lamp just behind a wall shows its corona through it.**
   Reported by the user from capture AS-Frigate-20261209-161330Z: three
   coronas glow through the boat's cabin walls. Light29, Light39 and Light20
   sit 8.5, 9.4 and 6.1 units behind the nearest BSP face toward that eye
