@@ -26059,7 +26059,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0646] **uworld: a sweep past a pillar corner can lose the whole move, and a jump pad at MaxAngle 90 launches nothing.**
+- 🚧 [UTA-0646] **uworld: a sweep past a pillar corner can lose the whole move, and a jump pad at MaxAngle 90 launches nothing.**
   Found next door while fixing UTA-0550 (2026-12-03); not raised by the
   review.
   - sweep's cast from the start and its cast from SKIN back disagree: at
