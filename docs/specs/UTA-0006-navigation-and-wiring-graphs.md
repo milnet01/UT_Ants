@@ -278,6 +278,12 @@ export of the literal class carries a `Paths` entry, and the set of
 subclasses does not close, so a name list cannot be complete. That is
 UTA-0005's walk and it is why this item is blocked by it.
 
+**An export the level's actor list does not name is still a node.** The
+editor leaves stale navigation points in a map's export table: AS-Overlord
+carries 993 of its 1247 nodes outside the level, none with an edge (UTA-0647,
+2026-12-11). The game never spawns them, so a consumer placing nodes in the
+world keeps only the level's actors, as ut-paths does.
+
 **One step of that walk is not `readAncestry`'s.** `readAncestry` is
 entered from a **class export**, and a stock map actor's class is an
 **import** — `Engine.PathNode`, not a class in the map. So the builder first

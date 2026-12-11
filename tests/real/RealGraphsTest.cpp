@@ -63,74 +63,33 @@ namespace {
 /// name match resolves nothing and a name LIST does not close -- the corpus
 /// was still introducing Paths-carrying classes in its last tenth. Ancestry is
 /// the only approach that survives, which is why this needs UTA-0005.
+///
+/// The class is found by `upkg::resolveClass`, as unav's builder finds it, so
+/// UT 469's UnrealI-to-UnrealShare remap and the skip of a class export with
+/// no data are the builder's own and not a copy that can drift (UTA-0647).
 bool descendsFromNavigationPoint(const uta::upkg::Package& package,
                                  const uta::upkg::ExportEntry& actor,
                                  const uta::upkg::PackageResolver& resolver,
-                                 const std::map<std::string, fs::path>& systemPackages,
-                                 std::map<std::string, bool>& cache);
-
-/// The package an import ultimately lives in: follow its outer chain to the
-/// root, which is where the package name sits.
-std::string importPackageName(const uta::upkg::Package& package,
-                              uta::upkg::ObjectReference reference) {
-    for (int depth = 0; depth < 32; ++depth) {
-        if (reference.kind() != uta::upkg::ObjectReferenceKind::Import) {
-            return {};
-        }
-        const uta::upkg::ImportEntry& import = package.imports()[reference.index()];
-        if (import.outer.kind() == uta::upkg::ObjectReferenceKind::Null) {
-            const auto name = package.name(import.objectName);
-            return name.has_value() ? std::string{*name} : std::string{};
-        }
-        reference = import.outer;
-    }
-    return {};
-}
-
-bool descendsFromNavigationPoint(const uta::upkg::Package& package,
-                                 const uta::upkg::ExportEntry& actor,
-                                 const uta::upkg::PackageResolver& resolver,
-                                 const std::map<std::string, fs::path>& systemPackages,
                                  std::map<std::string, bool>& cache) {
-    (void)systemPackages;
-    const auto className = package.objectName(actor.objectClass);
-    if (!className.has_value()) {
+    const auto site = uta::upkg::resolveClass(package, "<map>", actor.objectClass, resolver);
+    if (!site.has_value()) {
         return false;
     }
+    // Cached per imported CLASS, not per actor: a map holds thousands of
+    // actors of a few dozen classes, and the walk is what costs. A map's own
+    // class is not cached: two maps may each export a class of one name.
     const bool imported = actor.objectClass.kind() == uta::upkg::ObjectReferenceKind::Import;
-    const std::string home =
-        imported ? uta::asciiFolded(importPackageName(package, actor.objectClass)) : "<map>";
-    // Cached per CLASS, not per actor: a map holds thousands of actors of a
-    // few dozen classes, and the walk is what costs.
-    const std::string key = home + "/" + std::string{*className};
-    if (const auto found = cache.find(key); found != cache.end()) {
-        return found->second;
-    }
-
-    const uta::upkg::Package* classHome = nullptr;
-    const uta::upkg::ExportEntry* classExport = nullptr;
-    if (!imported) {
-        classHome = &package;
-        classExport = &package.exports()[actor.objectClass.index()];
-    } else if (!home.empty()) {
-        const auto resolved = resolver(home);
-        if (resolved.has_value() && *resolved != nullptr) {
-            for (const auto& candidate : (*resolved)->exports()) {
-                if (!isClassExport(candidate)) {
-                    continue;
-                }
-                const auto name = (*resolved)->name(candidate.objectName);
-                if (name.has_value() && *name == *className) {
-                    classHome = *resolved;
-                    classExport = &candidate;
-                    break;
-                }
-            }
+    const std::string key = site->package + "/" + uta::asciiFolded(site->name);
+    if (imported) {
+        if (const auto found = cache.find(key); found != cache.end()) {
+            return found->second;
         }
     }
 
     bool descends = false;
-    if (classHome != nullptr && classExport != nullptr) {
+    const uta::upkg::Package* const classHome = site->resolved.package;
+    const uta::upkg::ExportEntry* const classExport = site->resolved.entry;
+    if (classHome != nullptr && classExport != nullptr && classExport->serialSize != 0) {
         const auto ancestry = uta::upkg::readAncestry(*classHome, *classExport, resolver);
         if (ancestry.has_value()) {
             for (const auto& link : ancestry->chain) {
@@ -142,7 +101,10 @@ bool descendsFromNavigationPoint(const uta::upkg::Package& package,
             }
         }
     }
-    return cache.emplace(key, descends).first->second;
+    if (imported) {
+        cache.emplace(key, descends);
+    }
+    return descends;
 }
 
 } // namespace
@@ -199,8 +161,7 @@ TEST_CASE("a navigation point's Paths entries index the level's reach-spec array
             if (actor.objectClass.kind() == uta::upkg::ObjectReferenceKind::Null) {
                 continue;
             }
-            if (!descendsFromNavigationPoint(*package, actor, resolver, packages.paths(),
-                                             navigationClasses)) {
+            if (!descendsFromNavigationPoint(*package, actor, resolver, navigationClasses)) {
                 continue;
             }
             ++navigationPoints;
