@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -467,4 +468,41 @@ TEST_CASE("UTA-0510: a corona carries the material its Skin's path names", "[ren
     CHECK(asked == std::vector<std::string>{"genfx.lensflar.3", "genfx.missing"}); // never for None
     // With no lookup, every corona draws the round glow.
     CHECK(uta::urender::coronaInstances(bundle, 0.0)[0].material == uta::urender::gpu::NONE);
+}
+
+
+TEST_CASE("UTA-0680: a corona the level's BSP hides from the eye is not drawn", "[render]") {
+    // UT99 draws a corona only where its line check from the eye to the light
+    // crosses no solid. Empty for x > 0 and x < -10; solid between.
+    uta::ubundle::Bundle bundle = coronaBundle();
+    for (std::uint32_t index : {10u, 11u}) {
+        Light light = lightOfType(1, index);
+        light.corona = true;
+        bundle.lights->push_back(light);
+    }
+    (*bundle.lights)[0].location = {-20, 0, 0}; // behind the slab, as Light29 behind Frigate's cabin wall
+    (*bundle.lights)[1].location = {50, 0, 0};  // on the eye's side
+    uta::ubundle::CollisionNode wall;
+    wall.normal = {1, 0, 0};
+    wall.back = 1;
+    wall.outlineCount = 3; // a CSG node: its front is empty
+    uta::ubundle::CollisionNode far = wall;
+    far.normal = {-1, 0, 0};
+    far.distance = 10;
+    far.back = -1;
+    bundle.collision.emplace();
+    bundle.collision->level.nodes = {wall, far};
+
+    const std::array<float, 3> eye{100, 0, 0};
+    const auto seen = uta::urender::coronaInstances(bundle, 0.0, {}, eye);
+    REQUIRE(seen.size() == 1u);
+    CHECK(seen[0].location == std::array<float, 3>{50, 0, 0});
+    // From beyond the slab's far side, the near lamp is the hidden one.
+    const auto fromBehind = uta::urender::coronaInstances(bundle, 0.0, {}, std::array<float, 3>{-100, 0, 0});
+    REQUIRE(fromBehind.size() == 1u);
+    CHECK(fromBehind[0].location == std::array<float, 3>{-20, 0, 0});
+    // With no eye, or a bundle with no collision, nothing is hidden.
+    CHECK(uta::urender::coronaInstances(bundle, 0.0).size() == 2u);
+    bundle.collision.reset();
+    CHECK(uta::urender::coronaInstances(bundle, 0.0, {}, eye).size() == 2u);
 }

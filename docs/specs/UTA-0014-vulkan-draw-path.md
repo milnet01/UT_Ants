@@ -123,6 +123,8 @@ with its correctness graded by reading.
    is written by the same pass that shades. § 8 carries deferred's case.
 
 3. **This item reads a `ubundle::Bundle` and a camera, never `uworld`.**
+   UTA-0680 later linked `uworld` for its collision queries alone, as rule 5
+   allows; the renderer still writes nothing there.
    *This session, 2026-09-12.* `docs/design.md` rule 5 — *"`urender` reads
    `uworld`; it never writes to it"* — is a **prohibition on the edge's
    direction**, and it is satisfied trivially by an item that does not depend
@@ -163,11 +165,13 @@ the sources it lists, and links:
 
 ```cmake
 target_link_libraries(uta_urender PUBLIC uta_core uta_ubundle
-                                  PRIVATE uta_ufire Vulkan::Vulkan glm::glm)
+                                  PRIVATE uta_ufire uta_uworld Vulkan::Vulkan glm::glm)
 ```
 
 `uta_core` for `Result`, logging and the job system; `uta_ubundle` for the
-content types; `uta_ufire`, since UTA-0286, for the fire textures' replay.
+content types; `uta_ufire`, since UTA-0286, for the fire textures' replay;
+`uta_uworld`, since UTA-0680, for the line check that hides a corona behind
+the level's BSP.
 **Nothing else of this project's**, and the set is asserted at
 configure time in `src/urender/CMakeLists.txt` the way
 `src/ubundle/CMakeLists.txt` asserts `ubundle`'s (that item's INV-10) and
@@ -175,7 +179,7 @@ configure time in `src/urender/CMakeLists.txt` the way
 `uta_umat` and `uta_ubake` are build-time only (`docs/design.md` rule 2) and an
 edge to any of them is a configure failure, not a review finding.
 
-**The permitted list is `uta_core;uta_ubundle;uta_ufire;Vulkan::Vulkan;glm::glm`, and the
+**The permitted list is `uta_core;uta_ubundle;uta_ufire;uta_uworld;Vulkan::Vulkan;glm::glm`, and the
 two external targets are in it.** `ubundle`'s assertion compares the target's
 whole `LINK_LIBRARIES` property with `STREQUAL`, so a form copied across
 verbatim would fail configure on a *conforming* build here — this library links
@@ -1032,7 +1036,7 @@ guarded by exactly this. `static_assert` also survives `-DNDEBUG`, which
 ## 5. Invariants
 
 - **INV-1** — `uta_urender`'s link set is `uta_core`, `uta_ubundle` and
-  `uta_ufire` (UTA-0286) and nothing else of this project's; an edge to `uta_upkg`, `uta_umat` or
+  `uta_ufire` (UTA-0286) and `uta_uworld` (UTA-0680) and nothing else of this project's; an edge to `uta_upkg`, `uta_umat` or
   `uta_ubake` fails at configure time rather than at review.
   *Test:* the configure-time assertion in `src/urender/CMakeLists.txt`, and
   **that assertion alone** — the form `src/ubundle/CMakeLists.txt` already uses

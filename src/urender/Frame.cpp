@@ -839,7 +839,7 @@ struct Renderer::Impl {
                                       std::span<const gpu::Light> frameLights, std::uint8_t cameraZone, bool skyFace);
     Result<void> uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights, const ShadowPlan& plan);
     Result<void> placeShapes(const gpu::FrameData& frame, const Camera& camera, VkExtent2D region, bool skyFace);
-    Result<void> placeCoronas(const ubundle::Bundle& bundle, double seconds, bool skyFace);
+    Result<void> placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
     void readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times,
                    bool skyFace);
@@ -2394,7 +2394,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
     UTA_CHECK(uploadFrame(frame, frameLights, plan));
     UTA_CHECK(placeShapes(frame, camera, region, skyFace.has_value()));
-    UTA_CHECK(placeCoronas(bundle, seconds, skyFace.has_value()));
+    UTA_CHECK(placeCoronas(bundle, camera, seconds, skyFace.has_value()));
     // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none.
     grassDraws = skyFace ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
 
@@ -2847,11 +2847,12 @@ Result<void> Renderer::Impl::placeShapes(const gpu::FrameData& frame, const Came
 
 /// UTA-0321: this frame's coronas into `coronas`, flickering with their
 /// lights. None in a face of the sky, which is a picture of the sky, not a view.
-Result<void> Renderer::Impl::placeCoronas(const ubundle::Bundle& bundle, double seconds, bool skyFace) {
+Result<void> Renderer::Impl::placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds,
+                                          bool skyFace) {
     coronaCount = 0;
     if (skyFace || !enabled(Feature::Coronas, tier)) return {};
     const std::vector<gpu::CoronaInstance> instances =
-        coronaInstances(bundle, seconds, [this](const std::string& id) { return materials->find(id); });
+        coronaInstances(bundle, seconds, [this](const std::string& id) { return materials->find(id); }, camera.location);
     if (instances.empty()) return {};
     const VkDeviceSize bytes = instances.size() * sizeof(gpu::CoronaInstance);
     if (coronas.handle() == VK_NULL_HANDLE || coronas.size() < bytes) {

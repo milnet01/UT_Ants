@@ -2,6 +2,8 @@
 
 #include "urender/Lights.h"
 
+#include "uworld/CollisionQuery.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -194,13 +196,22 @@ std::vector<gpu::Light> drawnLights(const ubundle::Bundle& bundle, double second
 }
 
 std::vector<gpu::CoronaInstance> coronaInstances(const ubundle::Bundle& bundle, double seconds,
-                                                 const CoronaMaterial& material) {
+                                                 const CoronaMaterial& material,
+                                                 const std::optional<std::array<float, 3>>& eye) {
     std::vector<gpu::CoronaInstance> out;
     if (!bundle.lights) return out;
     const std::vector<std::optional<std::uint32_t>> flameSeed = flameSeeds(bundle);
     for (std::size_t index = 0; index < bundle.lights->size(); ++index) {
         const ubundle::Light& light = (*bundle.lights)[index];
         if (!light.corona || light.brightness == 0) continue;
+        // UTA-0680: UT99 draws a corona only where its line check from the eye
+        // to the light crosses no BSP solid. corona.vert's depth disc, pulled
+        // toward the eye past the lamp's fitting, still dims it behind meshes.
+        if (eye && bundle.collision) {
+            const uworld::Vec3 from{(*eye)[0], (*eye)[1], (*eye)[2]};
+            const uworld::Vec3 to{light.location[0], light.location[1], light.location[2]};
+            if (uworld::trace(bundle.collision->level, from, to).fraction < 1) continue;
+        }
         float scale = DEFAULT_DRAW_SCALE;
         std::uint32_t skin = gpu::NONE;
         if (bundle.placements)

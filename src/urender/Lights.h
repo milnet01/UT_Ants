@@ -13,8 +13,10 @@
 #include "ubundle/Bundle.h"
 #include "urender/ShaderTypes.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -75,8 +77,12 @@ inline constexpr float DEFAULT_DRAW_SCALE = 1.0f;
 /// UTA-0510: and its Skin's material, the MATS record `material` gives for
 /// the Skin's folded path -- the id the bake made it under -- or gpu::NONE.
 /// A light whose Skin is None, or names no material, has gpu::NONE.
+///
+/// UTA-0680: given the `eye`, a light the level's collision tree hides from
+/// it has none, as UT99's line check from the eye leaves it none.
 using CoronaMaterial = std::function<std::uint32_t(const std::string& id)>;
 [[nodiscard]] std::vector<gpu::CoronaInstance> coronaInstances(const ubundle::Bundle& bundle, double seconds,
-                                                               const CoronaMaterial& material = {});
+                                                               const CoronaMaterial& material = {},
+                                                               const std::optional<std::array<float, 3>>& eye = {});
 
 } // namespace uta::urender
