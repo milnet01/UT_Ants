@@ -26047,7 +26047,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0645] **urender: check the remaining Vulkan list calls the way UTA-0545 fixed the extension list.**
+- ✅ [UTA-0645] **urender: check the remaining Vulkan list calls the way UTA-0545 fixed the extension list.**
   Found next door while fixing UTA-0545 (RC-B02-03, RC-B02-04):
   in src/urender/Device.cpp, offersShaderStatistics ignores the result
   of its vkEnumerateDeviceExtensionProperties calls, and layerInstalled,
