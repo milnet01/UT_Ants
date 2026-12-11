@@ -26098,7 +26098,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: unav, tools.
 
-- 🚧 [UTA-0648] **ut-ants: a file name with an unpaired UTF-16 surrogate throws on Windows; use fs::utf8.**
+- ✅ [UTA-0648] **ut-ants: a file name with an unpaired UTF-16 surrogate throws on Windows; use fs::utf8.**
   Found next door while fixing UTA-0551 (2026-12-03); not raised by the
   review. On MSVC, path::string() throws on such a name, where fs::utf8
   puts U+FFFD in its place. Sites: apps/ut-ants MapList.cpp, main.cpp,
