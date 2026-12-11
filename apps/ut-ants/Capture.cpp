@@ -21,7 +21,7 @@ Result<void> writeBytes(const std::filesystem::path& path, std::span<const std::
     std::filesystem::create_directories(path.parent_path(), ec);
     if (ec)
         return std::unexpected(Error(ErrorCode::IoFailure, "cannot make " +
-                                                               path.parent_path().string() + ": " +
+                                                               fs::utf8(path.parent_path()) + ": " +
                                                                ec.message()));
     return fs::writeFileAtomically(path, bytes);
 }

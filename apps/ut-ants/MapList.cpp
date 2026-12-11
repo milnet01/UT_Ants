@@ -35,7 +35,7 @@ std::optional<std::string> bakerOf(const std::filesystem::path& bundle) {
 std::filesystem::path childIgnoringCase(const std::filesystem::path& directory, std::string_view name) {
     std::error_code ec;
     for (std::filesystem::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
-        if (uta::asciiFolded(it->path().filename().string()) == name) return it->path();
+        if (uta::asciiFolded(fs::utf8(it->path().filename())) == name) return it->path();
     }
     return directory / name;
 }
@@ -231,7 +231,7 @@ Result<void> writeText(const std::filesystem::path& path, std::string_view text)
     std::filesystem::create_directories(path.parent_path(), ec);
     if (ec)
         return std::unexpected(Error(ErrorCode::IoFailure,
-                                     "cannot make " + path.parent_path().string() + ": " + ec.message()));
+                                     "cannot make " + fs::utf8(path.parent_path()) + ": " + ec.message()));
     return fs::writeFileAtomically(path, std::as_bytes(std::span(text.data(), text.size())));
 }
 
@@ -256,8 +256,8 @@ std::vector<MapFile> listMaps(const std::filesystem::path& install) {
     for (std::filesystem::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
         const std::filesystem::path& path = it->path();
-        if (uta::asciiFolded(path.extension().string()) != ".unr") continue;
-        maps.push_back({path.stem().string(), path});
+        if (uta::asciiFolded(fs::utf8(path.extension())) != ".unr") continue;
+        maps.push_back({fs::utf8(path.stem()), path});
     }
     std::ranges::sort(maps, [](const MapFile& a, const MapFile& b) {
         const std::string left = uta::asciiFolded(a.name), right = uta::asciiFolded(b.name);
@@ -428,7 +428,7 @@ std::vector<std::filesystem::path> unreachableBakes(const std::filesystem::path&
     if (std::filesystem::status(results, ec).type() != std::filesystem::file_type::not_found) {
         std::error_code walk;
         for (std::filesystem::directory_iterator it(results, walk), end; !walk && it != end; it.increment(walk)) {
-            const std::optional<MapResult> result = readResult(results, it->path().stem().string());
+            const std::optional<MapResult> result = readResult(results, fs::utf8(it->path().stem()));
             if (result && result->bakerVersion == currentBaker) named.insert(result->bundle.filename());
         }
         if (walk) return {};
@@ -460,7 +460,7 @@ Result<void> writeOrRemove(const std::filesystem::path& path, std::string_view t
         std::error_code ec;
         std::filesystem::remove(path, ec);
         if (ec)
-            return std::unexpected(Error(ErrorCode::IoFailure, "cannot remove " + path.string() + ": " + ec.message()));
+            return std::unexpected(Error(ErrorCode::IoFailure, "cannot remove " + fs::utf8(path) + ": " + ec.message()));
         return {};
     }
     return writeText(path, text);

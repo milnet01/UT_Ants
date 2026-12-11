@@ -3,6 +3,7 @@
 
 #include "Console.h"
 #include "core/Ascii.h"
+#include "core/FileSystem.h"
 #include "core/Log.h"
 #include <algorithm>
 #include <charconv>
@@ -284,13 +285,13 @@ private:
 
 std::expected<std::unique_ptr<LineFeed>, std::string> fileFeed(const std::filesystem::path& file) {
     std::ifstream in(file);
-    if (!in) return std::unexpected(std::format("{} cannot be read", file.string()));
+    if (!in) return std::unexpected(std::format("{} cannot be read", fs::utf8(file)));
     std::vector<std::string> lines;
     for (std::string line; std::getline(in, line);) {
         if (!line.empty() && line.back() == '\r') line.pop_back(); // a file written on Windows
         lines.push_back(std::move(line));
     }
-    if (in.bad()) return std::unexpected(std::format("{} did not read to its end", file.string()));
+    if (in.bad()) return std::unexpected(std::format("{} did not read to its end", fs::utf8(file)));
     return std::make_unique<Lines>(std::move(lines));
 }
 

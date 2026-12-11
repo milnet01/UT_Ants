@@ -77,7 +77,7 @@ bool loadSounds(uta::uaudio::SoundBank& bank, uta::ubundle::Bundle& map, const s
     };
     add(map.sounds);
     if (!soundsBundle.empty()) {
-        const std::string shown = uta::sanitised(soundsBundle.string());
+        const std::string shown = uta::sanitised(uta::fs::utf8(soundsBundle));
         const auto bytes = uta::fs::readFile(soundsBundle);
         if (!bytes) {
             std::cerr << "ut-ants: " << uta::sanitised(bytes.error().message()) << "\n";
@@ -311,7 +311,7 @@ struct Viewer {
     // stem is the map's name (Cli.h). A run given no notes has only the
     // bundle's own name, which is a content hash.
     std::string mapName =
-        !options.notes.empty() ? options.notes.stem().string() : options.bundle.stem().string();
+        !options.notes.empty() ? uta::fs::utf8(options.notes.stem()) : uta::fs::utf8(options.bundle.stem());
 
     // UTA-0017: walking, toggled with G. The level's bodies are built when
     // the viewer opens, since the flying camera stops at them too (UTA-0342).
@@ -482,7 +482,7 @@ void Viewer::toggleWalking() {
         const std::filesystem::path file = uta::ugame::shippedDirectory() / "stock.weapons";
         auto loaded = uta::ugame::load(file);
         if (!loaded)
-            std::cerr << "ut-ants: walking unarmed: " << uta::sanitised(file.string()) << ": "
+            std::cerr << "ut-ants: walking unarmed: " << uta::sanitised(uta::fs::utf8(file)) << ": "
                       << uta::sanitised(loaded.error().message()) << "\n";
         weapons = loaded ? std::move(*loaded) : uta::ugame::WeaponSet{};
     }
@@ -893,13 +893,13 @@ int main(int argc, char** argv) {
     }
     auto bundle = uta::ubundle::read(*bytes);
     if (!bundle) {
-        std::cerr << "ut-ants: " << uta::sanitised(options->bundle.string()) << " did not read: " << bundle.error().message()
+        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " did not read: " << bundle.error().message()
                   << "\n";
         return EXIT_FAILED;
     }
     // Before anything is applied to it, or loaded for it.
     if (bundle->header.kind != uta::ubundle::BundleKind::Map) {
-        std::cerr << "ut-ants: " << uta::sanitised(options->bundle.string()) << " is not a map\n";
+        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " is not a map\n";
         return EXIT_FAILED;
     }
     // UTA-0277 SS 4.5: the player's answers about which pictures may move.
