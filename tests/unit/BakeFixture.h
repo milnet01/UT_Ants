@@ -93,7 +93,7 @@ struct TextureSpec {
 /// One tagged property an actor or a class default carries -- UTA-0110 SS 7.
 /// Built with the functions below rather than by hand.
 struct PropertySpec {
-    enum class Type { Byte, Int, Bool, Vector, Rotator, Object, Name, Scale, Float, Str, Class };
+    enum class Type { Byte, Int, Bool, Vector, Rotator, Object, Name, Scale, Float, Str, Class, Coords };
     std::string name;
     Type type = Type::Byte;
     std::int32_t value = 0;                ///< Byte, Int, Bool, an Object's reference, a Scale's SheerAxis
@@ -103,6 +103,7 @@ struct PropertySpec {
     std::string text;                      ///< Name
     float number = 0;                      ///< Float
     std::uint32_t arrayIndex = 0;          ///< Name, Int and Vector -- OutEvents(n), Paths(n), KeyPos(n)
+    std::array<float, 12> coords{};        ///< Coords: origin, then the x, y and z axes
 };
 
 [[nodiscard]] PropertySpec byteProperty(std::string name, std::uint8_t value);
@@ -130,6 +131,9 @@ struct PropertySpec {
 /// SheerAxis as a byte, seventeen bytes the reader carries undecoded.
 [[nodiscard]] PropertySpec scaleProperty(std::string name, float x, float y, float z,
                                          float rate = 0, std::int32_t axis = 0);
+/// A struct `Coords` -- Core/Object.uc's: Origin, XAxis, YAxis and ZAxis,
+/// twelve f32 the reader carries undecoded (UTA-0682's WarpCoords).
+[[nodiscard]] PropertySpec coordsProperty(std::string name, const std::array<float, 12>& coords);
 
 /// A Sound export -- UTA-0478 SS 7: its format name, then `payload` as the
 /// package holds it.

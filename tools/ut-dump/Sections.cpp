@@ -106,6 +106,15 @@ void writeNumber(std::ostream& out, float value) {
     else out << "null";
 }
 
+/// The little-endian f32 at `offset` of an undecoded struct's bytes. The
+/// caller has checked the struct's size.
+float floatAt(std::span<const std::byte> raw, std::size_t offset) {
+    std::uint32_t bits = 0;
+    for (std::size_t b = 0; b < 4; ++b)
+        bits |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>(raw[offset + b])) << (8U * b);
+    return std::bit_cast<float>(bits);
+}
+
 /// `value`, or `null` where there is none. A float is null where it is not
 /// finite, and a double past float's range too: narrowing it to float would be
 /// undefined (UTA-0534).
@@ -512,6 +521,10 @@ struct WiringFields {
     std::string thisTag;
     std::string otherSideURL;
     std::optional<bool> enabled;
+    // UTA-0682: a WarpZoneInfo's WarpCoords -- origin, then the x, y and z
+    // axes -- and the actor's Location, each as saved. Emitted on `warpZone`.
+    std::optional<std::array<uta::upkg::Vector3, 4>> warpCoords;
+    std::optional<uta::upkg::Vector3> location;
 };
 
 /// A Name or String property's text, resolved against the package its indices
@@ -575,6 +588,22 @@ void takeWiringProperty(WiringFields& fields, const uta::upkg::Package& origin,
     }
     if (folded == "basepos") {
         if (const auto* at = std::get_if<uta::upkg::Vector3>(&property.value)) fields.basePos = *at;
+        return;
+    }
+    if (folded == "location") {
+        if (const auto* at = std::get_if<uta::upkg::Vector3>(&property.value)) fields.location = *at;
+        return;
+    }
+    if (folded == "warpcoords") {
+        // A Coords struct: four Vectors, twelve f32 the reader leaves undecoded.
+        const auto* raw = std::get_if<std::span<const std::byte>>(&property.value);
+        const auto structName = origin.name(property.structNameIndex);
+        if (raw == nullptr || raw->size() != 48 || !structName.has_value() || asciiFolded(*structName) != "coords")
+            return;
+        std::array<uta::upkg::Vector3, 4> coords;
+        for (std::size_t v = 0; v < coords.size(); ++v)
+            coords[v] = {floatAt(*raw, v * 12), floatAt(*raw, v * 12 + 4), floatAt(*raw, v * 12 + 8)};
+        fields.warpCoords = coords;
         return;
     }
     auto text = textValue(origin, property.value);
@@ -935,6 +964,23 @@ void writeWiringActor(std::ostream& out, std::uint32_t exportIndex, std::string_
         writeJsonString(out, fields.thisTag);
         out << ", \"otherSideURL\": ";
         writeJsonString(out, fields.otherSideURL);
+        out << ", \"location\": ";
+        writeLocation(out, fields.location);
+        out << ", \"warpCoords\": ";
+        if (fields.warpCoords.has_value()) {
+            const auto& [origin, xAxis, yAxis, zAxis] = *fields.warpCoords;
+            out << "{\"origin\": ";
+            writeLocation(out, origin);
+            out << ", \"xAxis\": ";
+            writeLocation(out, xAxis);
+            out << ", \"yAxis\": ";
+            writeLocation(out, yAxis);
+            out << ", \"zAxis\": ";
+            writeLocation(out, zAxis);
+            out << "}";
+        } else {
+            out << "null";
+        }
         out << "}";
     } else {
         out << "null";
@@ -1308,12 +1354,7 @@ void writeScale(std::ostream& out, const ActorProperties& props, std::string_vie
         const auto* raw = std::get_if<std::span<const std::byte>>(&found->second.property->value);
         const auto structName = found->second.origin->name(found->second.property->structNameIndex);
         if (raw != nullptr && raw->size() == 17 && structName.has_value() && asciiFolded(*structName) == "scale") {
-            for (std::size_t i = 0; i < numbers.size(); ++i) {
-                std::uint32_t bits = 0;
-                for (std::size_t b = 0; b < 4; ++b)
-                    bits |= static_cast<std::uint32_t>(std::to_integer<std::uint8_t>((*raw)[i * 4 + b])) << (8U * b);
-                numbers[i] = std::bit_cast<float>(bits);
-            }
+            for (std::size_t i = 0; i < numbers.size(); ++i) numbers[i] = floatAt(*raw, i * 4);
             axis = std::to_integer<std::uint8_t>((*raw)[16]);
         }
     }

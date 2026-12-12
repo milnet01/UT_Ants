@@ -138,6 +138,12 @@ PropertySpec scaleProperty(std::string name, float x, float y, float z, float ra
     return spec;
 }
 
+PropertySpec coordsProperty(std::string name, const std::array<float, 12>& coords) {
+    PropertySpec spec{std::move(name), PropertySpec::Type::Coords};
+    spec.coords = coords;
+    return spec;
+}
+
 Picture picture(std::uint8_t seed) {
     Picture out;
     // Every index 0 to 3 appears, so the masked variant has index-0 texels to
@@ -322,6 +328,12 @@ std::vector<std::uint8_t> Packer::properties(const std::vector<PropertySpec>& sp
             appendU32(raw, std::bit_cast<std::uint32_t>(spec.rate));
             appendU8(raw, static_cast<std::uint8_t>(spec.value));
             writer.addUndecodedStruct(key, name("Scale"), raw);
+            break;
+        }
+        case PropertySpec::Type::Coords: {
+            std::vector<std::uint8_t> raw;
+            for (const float part : spec.coords) appendU32(raw, std::bit_cast<std::uint32_t>(part));
+            writer.addUndecodedStruct(key, name("Coords"), raw);
             break;
         }
         }

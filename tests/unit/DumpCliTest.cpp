@@ -1786,10 +1786,13 @@ TEST_CASE("UTA-0509: wiring.actors gives each warp zone its link names and each 
     const std::string actors = actorsArray(result.out);
     REQUIRE(!actors.empty());
     // A mapper's subclass is a warp zone by its chain; OtherSideURL through the defaults.
+    // UTA-0682's fields follow; its own case checks them.
     CHECK(actorNamed(actors, "MyWarp0")
-              .find("\"warpZone\": {\"thisTag\": \"Near\", \"otherSideURL\": \"Far\"}, \"teleporter\": null")
+              .find("\"warpZone\": {\"thisTag\": \"Near\", \"otherSideURL\": \"Far\", \"location\": ")
           != std::string::npos);
-    CHECK(actorNamed(actors, "WarpZoneInfo1").find("\"warpZone\": {\"thisTag\": \"\", \"otherSideURL\": \"Far\"}")
+    CHECK(actorNamed(actors, "MyWarp0").find("}, \"teleporter\": null") != std::string::npos);
+    CHECK(actorNamed(actors, "WarpZoneInfo1")
+              .find("\"warpZone\": {\"thisTag\": \"\", \"otherSideURL\": \"Far\", \"location\": ")
           != std::string::npos);
     CHECK(actorNamed(actors, "Teleporter0")
               .find("\"warpZone\": null, \"teleporter\": {\"bEnabled\": false}")
@@ -1798,6 +1801,35 @@ TEST_CASE("UTA-0509: wiring.actors gives each warp zone its link names and each 
     // No Teleporter in its chain: not a teleporter, whatever it is called.
     CHECK(actorNamed(actors, "BareTeleporter0").find("\"teleporter\": null") != std::string::npos);
     CHECK(actorNamed(actors, "PathNode5").find("\"warpZone\": null, \"teleporter\": null") != std::string::npos);
+}
+
+TEST_CASE("UTA-0682: a warp zone gives its Location and its WarpCoords as saved", "[dump]") {
+    // UT_MonsterHunt's GAME-0381: a pair whose WarpCoords face the same way
+    // bounces an actor between them until the client crashes.
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t warp = map.addClass("WarpZoneInfo");
+    map.addActor("WarpZoneInfo0", warp,
+                 {vectorProperty("Location", 14775.5F, -2.25F, 64),
+                  coordsProperty("WarpCoords", {14775.5F, -2.25F, 64, 0, -1, 0, 1, 0, 0, 0, 0, 1})})
+        .addActor("WarpZoneInfo1", warp)
+        .addActorOfClass("Engine", "PathNode");
+    const fs::path mapPath = writeMap(dir, map);
+    const Run result = run({"--system", (dir.path() / "System").string(), "--wiring-graph", mapPath.string()});
+    INFO(result.out);
+    REQUIRE(result.code == 0);
+    const std::string actors = actorsArray(result.out);
+    REQUIRE(!actors.empty());
+    CHECK(actorNamed(actors, "WarpZoneInfo0")
+              .find("\"warpZone\": {\"thisTag\": \"\", \"otherSideURL\": \"\", \"location\": [14775.5, -2.25, 64], "
+                    "\"warpCoords\": {\"origin\": [14775.5, -2.25, 64], \"xAxis\": [0, -1, 0], "
+                    "\"yAxis\": [1, 0, 0], \"zAxis\": [0, 0, 1]}}")
+          != std::string::npos);
+    // Neither saved: null, not UT99's zero, so a consumer can tell.
+    CHECK(actorNamed(actors, "WarpZoneInfo1")
+              .find("\"otherSideURL\": \"\", \"location\": null, \"warpCoords\": null}")
+          != std::string::npos);
+    CHECK(actorNamed(actors, "PathNode2").find("\"warpZone\": null") != std::string::npos);
 }
 
 TEST_CASE("UTA-0509: a teleporter whose family sets no bEnabled reads null - not false", "[dump]") {

@@ -193,8 +193,12 @@ One element per emitted actor, in export-table order:
   zero vector. A vector with a part that is not finite is `null`.
 - `warpZone` — added by `UTA-0509`: `null` unless `classChain` holds
   `WarpZoneInfo`, compared case-insensitively. Otherwise `{thisTag,
-  otherSideURL}`, the actor's `ThisTag` and `OtherSideURL` after the same
-  merge, `""` when unset. A chain cut short reads `null`, which is unknown.
+  otherSideURL, location, warpCoords}`, the actor's `ThisTag` and
+  `OtherSideURL` after the same merge, `""` when unset. `UTA-0682` added
+  `location`, the `Location` vector, and `warpCoords`, the `WarpCoords`
+  struct as `{origin, xAxis, yAxis, zAxis}`, each a vector; either is `null`
+  where neither the actor nor its class family stores it, or a part is not
+  finite. A chain cut short reads `null`, which is unknown.
 - `teleporter` — added by `UTA-0509`: `null` unless `classChain` holds
   `Teleporter`, compared case-insensitively. Otherwise `{bEnabled}`, after
   the same merge, and `null` where neither the actor nor its class family
