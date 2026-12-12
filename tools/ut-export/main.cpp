@@ -11,6 +11,7 @@
 // material its mean albedo as base colour (UTA-0504); without it every
 // material is white.
 
+#include "Output.h"
 #include "Path.h"
 #include "core/Log.h"
 #include "Scene.h"
@@ -33,15 +34,6 @@ constexpr std::string_view USAGE =
     "usage: ut-export --map <file.unr> --bundle <file.utab> --out <path stem>\n"
     "                 [--no-added-lamps] [--walkers N] [--seconds N]\n"
     "                 [--light-materials <file>]\n";
-
-int write(const std::string& path, std::span<const std::byte> bytes) {
-    if (auto written = uta::fs::writeFileAtomically(path, bytes); !written) {
-        std::cerr << "ut-export: " << path << ": " << uta::sanitised(written.error().message()) << "\n";
-        return 1;
-    }
-    std::cerr << "ut-export: wrote " << path << "\n";
-    return 0;
-}
 
 } // namespace
 
@@ -133,10 +125,9 @@ int main(int argc, char** argv) {
         std::cerr << "ut-export: no camera path: " << uta::sanitised(path.error().message()) << "\n";
         return 1;
     }
-    if (const int status = write(out + ".glb", *glb); status != 0) return status;
     std::cerr << "ut-export: " << report.walkers << " walkers over " << report.locatedNodes
               << " placed navigation points, " << report.tourStops << " tour stops, " << report.frames << " frames\n"
               << "ut-export: " << report.movingMovers << " movers move, in " << report.moverEntries
               << " frame entries; " << report.unturnedEntries << " lose a turn (the mover is in world space)\n";
-    return write(out + ".xrpath.json", std::as_bytes(std::span(*path)));
+    return uta::tools::exporter::writePair(out, *glb, std::as_bytes(std::span(*path)), std::cerr);
 }

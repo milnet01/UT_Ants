@@ -13,6 +13,7 @@
 #include "upkg/Texture.h"
 #include "ut-ants/Png.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -121,13 +122,14 @@ Result<Preview> previewOf(const upkg::Package& map, std::string_view mapName,
 }
 
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err) {
-    if (args.size() != 3) {
+    const bool help = std::ranges::any_of(args, [](std::string_view arg) { return arg == "--help" || arg == "-h"; });
+    if (help || args.size() != 3) {
         err << "usage: map-pic <install> <map.unr> <out.png>\n"
                "Saves the picture the map ships with -- its LevelInfo's Screenshot\n"
                "texture -- as a PNG and prints \"preview\", or prints \"none\" and writes\n"
                "nothing when it has none. The install resolves a picture kept in\n"
                "another package.\n";
-        return 2;
+        return help ? 0 : 2;
     }
     const stdfs::path installDir{std::string{args[0]}};
     const stdfs::path mapPath{std::string{args[1]}};

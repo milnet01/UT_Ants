@@ -70,7 +70,8 @@ std::vector<float> readPfm(const std::string& path, std::uint32_t width, std::ui
     std::vector<float> out(row * height);
     for (std::uint32_t y = height; y-- > 0;)
         in.read(reinterpret_cast<char*>(out.data() + y * row), static_cast<std::streamsize>(row * sizeof(float)));
-    if (!in) out.clear();
+    // Bytes after the pixels are another size's file, as in readFloats (UTA-0650).
+    if (!in || in.peek() != std::ifstream::traits_type::eof()) out.clear();
     return out;
 }
 
@@ -212,6 +213,10 @@ int score(const std::vector<std::string_view>& args) {
 int main(int argc, char** argv) {
     uta::Logger::instance().addSink(uta::consoleSink()); // UTA-0547: no sink drops every log line
     const std::vector<std::string_view> args(argv + 1, argv + argc);
+    if (tools::asksForHelp(args)) {
+        usage();
+        return 0;
+    }
     if (args.empty()) {
         usage();
         return 2;

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# UTA-0555: the measuring tools answer --help with their usage and exit 0, and
-# ut-ref refuses a depth past its cap and a reference file of the wrong size.
-# Each check lives in a tool's main.cpp, so the built binaries are run.
+# UTA-0555: the tools answer --help with their usage and exit 0, and ut-ref
+# refuses a depth past its cap and a reference file of the wrong size. Each
+# check lives in a tool's main.cpp, so the built binaries are run. UTA-0650
+# added map-pic, ut-dump and ut-paths, and ut-ref's PFM with bytes left over.
 #
 # Usage: tool-arguments-test.sh <work dir> <ut-export> <ut-mix> <ut-shot>
-#        <ut-bound-scan> <ut-origin> <ut-ref>
+#        <ut-bound-scan> <ut-origin> <ut-ref> <map-pic> <ut-dump> <ut-paths>
 set -Euo pipefail
 
 work=$1/tool-arguments
@@ -30,7 +31,7 @@ expect() {
     fi
 }
 
-for tool in "${@:1:5}"; do
+for tool in "$@"; do
     name=$(basename "$tool" .exe)
     for flag in --help -h; do
         expect 0 "$name $flag exits 0" "$tool" "$flag"
@@ -58,6 +59,11 @@ head -c 16 /dev/zero >"$work/short-0.f32"
 expect 0 "ut-ref score reads a reference of width x height x 5 floats" "$ref" score "$work/exact" "$work/shot" 1 1 1
 expect 1 "ut-ref score refuses a reference longer than its size" "$ref" score "$work/long" "$work/shot" 1 1 1
 expect 1 "ut-ref score refuses a reference shorter than its size" "$ref" score "$work/short" "$work/shot" 1 1 1
+# UTA-0650: a light-terms PFM with bytes after its pixels is another size's.
+cp "$work/shot-0-light.pfm" "$work/trail-0-light.pfm"
+head -c 4 /dev/zero >>"$work/trail-0-light.pfm"
+expect 1 "ut-ref score refuses a light-terms PFM with bytes after its pixels" \
+    "$ref" score "$work/exact" "$work/trail" 1 1 1
 
 rm -rf "$work"
 if [[ $failures -gt 0 ]]; then

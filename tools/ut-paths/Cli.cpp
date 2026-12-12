@@ -9,6 +9,7 @@
 #include "common/Json.h"
 #include "common/Options.h"
 #include "core/Ascii.h"
+#include "core/Error.h"
 #include "core/FileSystem.h"
 #include "core/Md5.h"
 #include "ubake/Bake.h"
@@ -294,6 +295,14 @@ std::optional<stdfs::path> foldedMap(const stdfs::path& install, std::string_vie
 
 /// Whether `name` is a plain file name: not empty, not a dot or two, and
 /// holding no separator, drive colon or NUL.
+/// Why resolveUnder refused: a name it will not take is not a plain map
+/// name, and anything else -- a folder that cannot be read -- is its own
+/// message (UTA-0650).
+std::string unresolved(const Error& error) {
+    return error.code() == ErrorCode::InvalidArgument ? std::string("not a plain map name")
+                                                       : std::string(error.message());
+}
+
 bool plainName(const std::string& name) {
     return !name.empty() && name != "." && name != ".." &&
            name.find_first_of(std::string_view{"/\\:\0", 4}) == std::string::npos;
@@ -322,7 +331,7 @@ Entry runFile(const stdfs::path& install, std::optional<ubake::Install>& install
     // resolveUnder refuses a Windows device name such as NUL, which a plain
     // name can still be (review-code 2026-10-15).
     const auto target = uta::fs::resolveUnder(outDir, uta::fs::pathFromUtf8(row.map + ".json"));
-    if (!target.has_value()) return refusal(row.map, "not a plain map name", err);
+    if (!target.has_value()) return refusal(row.map, unresolved(target.error()), err);
     const auto written = uta::fs::writeFileAtomically(
         *target, std::as_bytes(std::span<const char>(json.data(), json.size())));
     if (!written.has_value()) return refusal(row.map, std::string(written.error().message()), err);
@@ -342,7 +351,7 @@ Entry runMap(const stdfs::path& install, std::optional<ubake::Install>& installe
     // device name such as NUL, which opens a device in any folder
     // (review-code 2026-10-15).
     const auto resolved = uta::fs::resolveUnder(install / "Maps", uta::fs::pathFromUtf8(row.map + ".unr"));
-    if (!resolved.has_value()) return refusal(row.map, "not a plain map name", err);
+    if (!resolved.has_value()) return refusal(row.map, unresolved(resolved.error()), err);
     stdfs::path file = *resolved;
     std::error_code ec;
     if (!stdfs::is_regular_file(file, ec))
@@ -363,7 +372,13 @@ Entry runNamedFile(const stdfs::path& install, std::optional<ubake::Install>& in
     const Row row{ubake::detail::utf8(file.stem()), std::string(group)};
     if (!plainName(row.map)) return refusal(row.map, "not a plain map name", err);
     std::error_code ec;
-    if (!stdfs::is_regular_file(file, ec)) return refusal(row.map, "no such map file", err);
+    if (!stdfs::is_regular_file(file, ec)) {
+        // A file that is not there is the caller's to fix; any other failure,
+        // such as a folder that cannot be read, is said as it is (UTA-0650).
+        const bool absent = !ec || ec == std::errc::no_such_file_or_directory;
+        return refusal(row.map, absent ? std::string("no such map file") : ubake::detail::utf8(file) + ": " + ec.message(),
+                       err);
+    }
     return runFile(install, installed, outDir, row, file, err);
 }
 
@@ -430,7 +445,7 @@ SpotsEntry runSuspects(const stdfs::path& install, std::optional<ubake::Install>
     entry.found = suspectSpots(*model, graph, place(graph, scene->start));
     const std::string ini = addSpotsLines(entry.found.spots, entry.found.reached);
     const auto target = uta::fs::resolveUnder(outDir, uta::fs::pathFromUtf8(entry.map + ".spots.ini"));
-    if (!target.has_value()) return refuse("not a plain map name");
+    if (!target.has_value()) return refuse(unresolved(target.error()));
     const auto written =
         uta::fs::writeFileAtomically(*target, std::as_bytes(std::span<const char>(ini.data(), ini.size())));
     if (!written.has_value()) return refuse(std::string(written.error().message()));

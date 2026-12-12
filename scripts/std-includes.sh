@@ -51,24 +51,31 @@ if [[ ${#files[@]} -eq 0 ]]; then
     exit 2
 fi
 
-includes() { grep -qE "^[[:space:]]*#[[:space:]]*include[[:space:]]*<$2>" "$1"; }
+# The file with its comments, string and character literals each made one
+# space, keeping their line breaks, in one left-to-right pass: a "http://"
+# does not cut its line and hide a call after it, a /* */ or raw string may
+# span lines, and a quote inside either opens nothing (UTA-0650).
+stripped() {
+    perl -0777 -pe 's{R"([^()\\\s"]{0,16})\(.*?\)\1"|"(?:[^"\\\n]|\\.)*"|\x27(?:[^\x27\\\n]|\\.)\x27|//[^\n]*|/\*.*?\*/}{my $t = $&; $t =~ tr/\n//cd; " " . $t}gse' "$1"
+}
+
+# $1 the stripped text, $2 the header.
+includes() { grep -qE "^[[:space:]]*#[[:space:]]*include[[:space:]]*<$2>" <<<"$1"; }
 
 failures=0
 for f in "${files[@]}"; do
+    text=$(stripped "$f")
     pair=
-    [[ $f == *.cpp && -f ${f%.cpp}.h ]] && pair=${f%.cpp}.h
-    # A name in a // comment is not a call; sed drops the comment first, after
-    # emptying string and character literals, so a "http://" does not cut the
-    # line and hide a call after it.
+    [[ $f == *.cpp && -f ${f%.cpp}.h ]] && pair=$(stripped "${f%.cpp}.h")
     # std::ranges:: too: its algorithms need <algorithm> as much (UTA-0371).
     while IFS= read -r name; do
         h=${header[$name]:-}
         [[ -z $h ]] && continue
-        includes "$f" "$h" && continue
+        includes "$text" "$h" && continue
         [[ -n $pair ]] && includes "$pair" "$h" && continue
         printf '   %s uses std::%s but does not include <%s>\n' "$f" "$name" "$h" >&2
         failures=$((failures + 1))
-    done < <(sed -E "s/'([^'\\\\]|\\\\.)'/''/g; s/\"([^\"\\\\]|\\\\.)*\"/\"\"/g; s|//.*||" "$f" | grep -oE 'std::(ranges::)?[a-z_0-9]+[[:space:]]*[(<]' |
+    done < <(printf '%s\n' "$text" | grep -oE 'std::(ranges::)?[a-z_0-9]+[[:space:]]*[(<]' |
         sed -E 's/^std::(ranges::)?([a-z_0-9]+).*/\2/' | sort -u)
 done
 

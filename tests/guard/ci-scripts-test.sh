@@ -121,6 +121,35 @@ got=0
 bash "$SRC/scripts/std-includes.sh" "$WORK/comment.cpp" >/dev/null 2>&1 || got=$?
 expect 0 "$got" "std-includes still ignores a name in a // comment"
 
+# --- std-includes.sh: block comments and raw strings (UTA-0650) -------------
+printf '%s\n' '#include <vector>' '/* std::sort(a, b) is not a call,' '   nor std::fill(a, b, 0) */' \
+    'int f() { return 0; }' >"$WORK/block.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/block.cpp" >/dev/null 2>&1 || got=$?
+expect 0 "$got" "std-includes ignores names in a block comment over several lines"
+printf '%s\n' '#include <vector>' 'void f(std::vector<int>& v) { /* x */ std::sort(v.begin(), v.end()); }' \
+    >"$WORK/after-block.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/after-block.cpp" >/dev/null 2>&1 || got=$?
+expect 1 "$got" "std-includes sees a call after a block comment"
+printf '%s\n' '/* #include <algorithm> */' 'void f(int* a) { std::sort(a, a + 2); }' >"$WORK/include-comment.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/include-comment.cpp" >/dev/null 2>&1 || got=$?
+expect 1 "$got" "std-includes does not take an include inside a block comment"
+printf '%s\n' 'const char* help = R"(' 'std::sort(a, b) is text' ')";' 'int f() { return 0; }' >"$WORK/raw.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/raw.cpp" >/dev/null 2>&1 || got=$?
+expect 0 "$got" "std-includes ignores names in a raw string over several lines"
+printf '%s\n' 'const char* s = R"x(a "std::sort(" b)x";' >"$WORK/raw-quote.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/raw-quote.cpp" >/dev/null 2>&1 || got=$?
+expect 0 "$got" "std-includes ignores names inside a raw string holding quotes"
+printf '%s\n' '#include <vector>' 'const char* s = R"x(a )" b)x";' \
+    'void f(std::vector<int>& v) { std::sort(v.begin(), v.end()); }' >"$WORK/raw-delim.cpp"
+got=0
+bash "$SRC/scripts/std-includes.sh" "$WORK/raw-delim.cpp" >/dev/null 2>&1 || got=$?
+expect 1 "$got" "std-includes sees a call after a raw string with a delimiter"
+
 if [[ $failures -gt 0 ]]; then
     printf '%d case(s) failed\n' "$failures" >&2
     exit 1

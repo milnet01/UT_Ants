@@ -9,7 +9,9 @@
 // NO TEST NAME CONTAINS A COMMA, AND NONE STARTS WITH A DASH -- BakeCliTest.cpp
 // says why.
 
+#include "BakeFixture.h"
 #include "ut-export/JsonNumbers.h"
+#include "ut-export/Output.h"
 #include "ut-export/Path.h"
 #include "ut-export/Scene.h"
 #include "ubake/Geometry.h"
@@ -24,8 +26,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <numbers>
+#include <span>
+#include <sstream>
 #include <string>
 
 namespace {
@@ -620,4 +625,30 @@ TEST_CASE("UTA-0504: ut-export colours a material the light-materials file names
     const std::string json(reinterpret_cast<const char*>(glb.data()) + 20, jsonLength);
     CHECK(json.find("\"baseColorFactor\":[0.25,0.125,0.5,1]") != std::string::npos);
     CHECK(json.find("\"baseColorFactor\":[1,1,1,1]") != std::string::npos);
+}
+
+TEST_CASE("UTA-0650: writePair leaves both files or neither", "[export]") {
+    const uta::test::bake::TempDir dir;
+    const std::string stem = (dir.path() / "scene").string();
+    const std::string glbText = "glb bytes";
+    const std::string pathText = "{}";
+    const auto glb = std::as_bytes(std::span(glbText));
+    const auto path = std::as_bytes(std::span(pathText));
+    std::ostringstream err;
+
+    SECTION("both written") {
+        CHECK(ex::writePair(stem, glb, path, err) == 0);
+        CHECK(std::filesystem::file_size(stem + ".glb") == glbText.size());
+        CHECK(std::filesystem::file_size(stem + ".xrpath.json") == pathText.size());
+    }
+    SECTION("a camera path that cannot be written takes the scene with it") {
+        // A folder in the camera path's place, with a file in it, so the
+        // rename onto it fails on every platform.
+        std::filesystem::create_directories(stem + ".xrpath.json");
+        uta::test::bake::writeFile(std::filesystem::path(stem + ".xrpath.json") / "keep", {});
+        INFO(err.str());
+        CHECK(ex::writePair(stem, glb, path, err) == 1);
+        CHECK_FALSE(std::filesystem::exists(stem + ".glb"));
+        CHECK(std::filesystem::is_directory(stem + ".xrpath.json"));
+    }
 }

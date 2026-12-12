@@ -209,7 +209,8 @@ include("${PROJECT_SOURCE_DIR}/tools/ut-mix/Library.cmake")
 target_link_libraries(uta_unit_tests PRIVATE uta_mix)
 # And ut-export's scene and camera path -- UTA-0476.
 target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools/ut-export/Scene.cpp"
-                                      "${PROJECT_SOURCE_DIR}/tools/ut-export/Path.cpp")
+                                      "${PROJECT_SOURCE_DIR}/tools/ut-export/Path.cpp"
+                                      "${PROJECT_SOURCE_DIR}/tools/ut-export/Output.cpp")
 target_include_directories(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools")
 # And the client's parts that need no window -- UTA-0016. Compiled in whether or
 # not UTA_BUILD_CLIENT is on, because neither links SDL.
@@ -255,16 +256,17 @@ if(TARGET ut-origin)
     set_tests_properties("${uta_guard_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
 
-# UTA-0555: the measuring tools answer --help, and ut-ref refuses a depth past
-# its cap and a reference file of the wrong size. These live in each tool's
-# main.cpp, so the built binaries are run.
+# UTA-0555: the tools answer --help (UTA-0650 added three), and ut-ref
+# refuses a depth past its cap and a reference file of the wrong size. These
+# live in each tool's main.cpp, so the built binaries are run.
 if(TARGET ut-export AND TARGET ut-mix AND TARGET ut-shot AND TARGET ut-bound-scan AND TARGET ut-origin
-   AND TARGET ut-ref)
+   AND TARGET ut-ref AND TARGET map-pic AND TARGET ut-dump AND TARGET ut-paths)
     set(uta_tools_rule "UTA-0555: the measuring tools answer --help and ut-ref refuses bad depths and sizes")
     add_test(NAME "${uta_tools_rule}"
              COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/guard/tool-arguments-test.sh" "${CMAKE_CURRENT_BINARY_DIR}"
                      "$<TARGET_FILE:ut-export>" "$<TARGET_FILE:ut-mix>" "$<TARGET_FILE:ut-shot>"
-                     "$<TARGET_FILE:ut-bound-scan>" "$<TARGET_FILE:ut-origin>" "$<TARGET_FILE:ut-ref>")
+                     "$<TARGET_FILE:ut-bound-scan>" "$<TARGET_FILE:ut-origin>" "$<TARGET_FILE:ut-ref>"
+                     "$<TARGET_FILE:map-pic>" "$<TARGET_FILE:ut-dump>" "$<TARGET_FILE:ut-paths>")
     set_tests_properties("${uta_tools_rule}" PROPERTIES LABELS "unit" TIMEOUT 60)
 endif()
 

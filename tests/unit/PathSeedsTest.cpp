@@ -35,6 +35,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -916,6 +917,57 @@ TEST_CASE("UTA-0495: --map-file reads the one file named - outside the install -
     CHECK(missing.out.find("{\"map\": \"MH-Absent\", \"status\": \"refused\", \"why\": \"no such map file\"}")
           != std::string::npos);
 }
+
+#ifndef _WIN32
+namespace {
+/// A folder nobody may list or enter while it lives, opened again after, so
+/// the temporary folder holding it can be removed. POSIX only: Windows has no
+/// mode bits that std::filesystem::permissions can take away.
+struct Unreadable {
+    fs::path folder;
+    explicit Unreadable(fs::path path) : folder(std::move(path)) {
+        fs::permissions(folder, fs::perms::none);
+    }
+    ~Unreadable() { fs::permissions(folder, fs::perms::owner_all); }
+    Unreadable(const Unreadable&) = delete;
+    Unreadable& operator=(const Unreadable&) = delete;
+};
+} // namespace
+
+TEST_CASE("UTA-0650: a census map in an unreadable Maps folder is refused for what failed", "[paths][seeds]") {
+    const uta::test::bake::TempDir dir;
+    const fs::path install = dir.path() / "install";
+    fs::create_directories(install / "Maps");
+    const fs::path census = dir.path() / "census.tsv";
+    uta::test::bake::writeFile(census, bytesOf("map\tgroup\nMH-Locked\tPARTITIONED\n"));
+    const fs::path out = dir.path() / "out";
+
+    const Unreadable locked(install / "Maps");
+    const Run result = run({"--install", install.string(), "--census", census.string(), "--out", out.string()});
+    INFO(result.err);
+    INFO(result.out);
+    CHECK(result.out.find("{\"map\": \"MH-Locked\", \"status\": \"refused\"") != std::string::npos);
+    CHECK(result.out.find("not a plain map name") == std::string::npos);
+    CHECK(result.out.find("MH-Locked.unr") != std::string::npos);
+}
+
+TEST_CASE("UTA-0650: --map-file in an unreadable folder is refused for what failed", "[paths][seeds]") {
+    const uta::test::bake::TempDir dir;
+    const fs::path install = dir.path() / "install";
+    fs::create_directories(install / "Maps");
+    uta::test::bake::writeFile(dir.path() / "staging" / "MH-Staged.unr", bytesOf("not a package"));
+    const fs::path out = dir.path() / "out";
+
+    const Unreadable locked(dir.path() / "staging");
+    const Run result = run({"--install", install.string(), "--out", out.string(), "--map-file",
+                            (dir.path() / "staging" / "MH-Staged.unr").string(), "--group", "PARTITIONED"});
+    INFO(result.err);
+    INFO(result.out);
+    CHECK(result.code == 1);
+    CHECK(result.out.find("{\"map\": \"MH-Staged\", \"status\": \"refused\"") != std::string::npos);
+    CHECK(result.out.find("no such map file") == std::string::npos);
+}
+#endif
 
 TEST_CASE("UTA-0495: --map-file needs a group of the two - and takes no census or map names", "[paths][seeds]") {
     const uta::test::bake::TempDir dir;

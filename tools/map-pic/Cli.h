@@ -46,6 +46,7 @@ struct Preview {
 /// Prints `preview` and writes the PNG, or prints `none` and writes nothing,
 /// with the reason on `err`; both return 0. Returns 1 when the install or the
 /// map does not open or the PNG cannot be written, and 2 on wrong arguments.
+/// Asked for --help or -h, prints the usage and returns 0 (UTA-0650).
 [[nodiscard]] int runCli(std::span<const std::string_view> args, std::ostream& out,
                          std::ostream& err);
 
