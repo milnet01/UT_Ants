@@ -28545,7 +28545,7 @@ to.
   Kind: feature.
   Source: in-session-2026-12-10 UT_MonsterHunt request (GAME-0375 blockers check).
 
-- 📋 [UTA-0682] **ut-dump --wiring-classes WarpZoneInfo: add each warp zone's stored WarpCoords and its Location.**
+- 🚧 [UTA-0682] **ut-dump --wiring-classes WarpZoneInfo: add each warp zone's stored WarpCoords and its Location.**
   UT_MonsterHunt's GAME-0381: a warp-zone pair whose WarpCoords face the same way crashed both clients (SimulateWarp recursion) on MH-~ScA~Hebereke-BL00DsStyle57. In the warpZone object add warpCoords {origin, xAxis, yAxis, zAxis} as saved (null when the property is not saved) and the actor's Location. Test files: the broken map in the 469 install's Maps-broken/ (WarpZoneInfo3 xAxis 0,-1,0, zAxis 0,0,1) and UT_MonsterHunt's warpfix copy (xAxis 0,1,0, zAxis 0,0,-1).
   Verify: a unit test on a built package for both the saved and unsaved cases, and a run on both files showing the axes above.
   **Layman:** Lets the map-repair check find warp zones that face the wrong way and crash the game.
