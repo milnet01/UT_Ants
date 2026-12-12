@@ -26126,7 +26126,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: scripts.
 
-- 📋 [UTA-0650] **Tools: answer --help everywhere, give true refusal reasons, and never leave half an output pair.**
+- 🚧 [UTA-0650] **Tools: answer --help everywhere, give true refusal reasons, and never leave half an output pair.**
   Found next door while fixing UTA-0539, UTA-0554 and UTA-0555
   (2026-12-03); not raised by the review.
   - ut-ref, ut-dump, ut-paths and map-pic do not answer --help.
