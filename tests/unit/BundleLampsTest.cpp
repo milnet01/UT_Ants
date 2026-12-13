@@ -524,6 +524,18 @@ TEST_CASE("UTA-0256 INV-12: the setting keeps one kind of record and renames the
     probes.switched[0][0][0] = 4.0f;
     bundle.lightProbes = probes;
 
+    // The fold's result, checked before any test reads it: a missing section
+    // fails the case rather than crashing the run.
+    const auto folded = [&bundle](bool on) {
+        Bundle result = bundle;
+        uta::ubundle::applyAddedLamps(result, on);
+        REQUIRE(result.lights.has_value());
+        REQUIRE(result.lightProbes.has_value());
+        REQUIRE_FALSE(result.lightProbes->probes.empty());
+        REQUIRE(result.shadowMask.has_value());
+        REQUIRE_FALSE(result.shadowMask->charts.empty());
+        return result;
+    };
     const auto lightsOf = [](const Bundle& folded) {
         std::vector<std::uint32_t> out;
         for (const uta::ubundle::MaskPair& pair : folded.shadowMask->pairs) out.push_back(pair.light);
@@ -531,16 +543,14 @@ TEST_CASE("UTA-0256 INV-12: the setting keeps one kind of record and renames the
     };
 
     SECTION("on: the adding records join and the restoring one goes") {
-        Bundle on = bundle;
-        uta::ubundle::applyAddedLamps(on, true);
+        const Bundle on = folded(true);
         REQUIRE(on.lights->size() == 3);
         CHECK(lightsOf(on) == std::vector<std::uint32_t>{0, 1, 2, 3});
         CHECK(on.lightProbes->probes[0].cube[0][0] == 5.0f); // switched 4 + added 1
         CHECK(on.shadowMask->charts[0].pairCount == 4);
     }
     SECTION("off: the restoring record's light joins and the adding ones go") {
-        Bundle off = bundle;
-        uta::ubundle::applyAddedLamps(off, false);
+        const Bundle off = folded(false);
         REQUIRE(off.lights->size() == 2);
         CHECK((*off.lights)[1].exportIndex == 40);
         CHECK(lightsOf(off) == std::vector<std::uint32_t>{0, 1, 2});
