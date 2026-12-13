@@ -26143,7 +26143,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: tools.
 
-- 📋 [UTA-0651] **Bundle wiring and light-section rules lack tests and mutations.**
+- 🚧 [UTA-0651] **Bundle wiring and light-section rules lack tests and mutations.**
   Found closing UTA-0570 (2026-12-04): WIRG's "an incoming edge
   endpoint names no node" rule (src/ubundle/WiringSection.cpp) has no
   test; the Malformed fixture derives the incoming list from the edges,
