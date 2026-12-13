@@ -226,6 +226,136 @@ SUBJECT = {
          "        if (dangling.from >= graph.nodes.size())\n"
          '            return fail(code, "WIRG: a dangling event names no node");',
          "        // removed"),
+        ("INV-3", "the WIRG incoming endpoint bound is removed", "src/ubundle/WiringSection.cpp",
+         "        if (edge.from >= graph.nodes.size() || edge.to >= graph.nodes.size())\n"
+         "            return fail(code, \"WIRG: an incoming edge endpoint names no node\");",
+         "            (void)edge;"),
+
+        # -- The FLAM, LAMP, LITE and GEOM rules, tagged with the spec that
+        # states each (UTA-0651).
+        ("UTA-0263", "the FLAM material bound is removed", "src/ubundle/FlameSection.cpp",
+         "    if (flame.material >= materials)\n"
+         "        return fail(code, where + \" names material \" + std::to_string(flame.material) + \", and MATS holds \"\n"
+         "                              + std::to_string(materials));",
+         "    // removed"),
+        ("UTA-0263", "the FLAM flame-look rule is removed", "src/ubundle/FlameSection.cpp",
+         "    if (!(*bundle.materials)[flame.material].flame)\n"
+         "        return fail(code, where + \" names material \" + std::to_string(flame.material) + \", which has no flame look\");",
+         "    // removed"),
+        ("UTA-0263", "the FLAM light bound is removed", "src/ubundle/FlameSection.cpp",
+         "    if (flame.light < -1 || (flame.light >= 0 && static_cast<std::size_t>(flame.light) >= lights))\n"
+         "        return fail(code, where + \" names light \" + std::to_string(flame.light) + \", and only \"\n"
+         "                              + std::to_string(lights) + \" may be named\");",
+         "    // removed"),
+        ("UTA-0263", "the FLAM size rule is removed", "src/ubundle/FlameSection.cpp",
+         "    if (!finitePositive(flame.width) || !finitePositive(flame.height))\n"
+         "        return fail(code, where + \"'s width or height is not finite and positive\");",
+         "    // removed"),
+        ("UTA-0263", "the FLAM base rule is removed", "src/ubundle/FlameSection.cpp",
+         "        if (!std::isfinite(coordinate)) return fail(code, where + \"'s base is not finite\");",
+         "        (void)coordinate;"),
+        ("UTA-0256 INV-3", "the LAMP light check is removed", "src/ubundle/LampSection.cpp",
+         "        UTA_CHECK(validateLight(lamp.light, where + \"'s light\", code));",
+         "        // removed"),
+        ("UTA-0256 INV-3", "the LAMP strip rule is removed", "src/ubundle/LampSection.cpp",
+         "        if (lamp.light.strip != STRIP_NONE) return fail(code, where + \"'s light is part of a strip\");",
+         "        // removed"),
+        ("UTA-0256 INV-3", "the LAMP shape check is removed", "src/ubundle/LampSection.cpp",
+         "        if (!shape.has_value()) return fail(code, where + \"'s shape: \" + std::string(shape.error().message()));",
+         "        // removed"),
+        ("UTA-0256 INV-10", "the LAMP restoring-record shape rule is removed", "src/ubundle/LampSection.cpp",
+         "            if (!lamp.shape.indices.empty() || !lamp.shape.vertices.empty() || !lamp.flames.empty())\n"
+         "                return fail(code, where + \" restores a map light and has a shape or a flame\");",
+         "            // removed"),
+        ("UTA-0256 INV-10", "the LAMP adds-after-restores rule is removed", "src/ubundle/LampSection.cpp",
+         "            if (adding != i) return fail(code, where + \" adds a lamp after a record that restores\");",
+         "            // removed"),
+        ("UTA-0256 INV-3", "the LAMP flame check is removed", "src/ubundle/LampSection.cpp",
+         "            UTA_CHECK(validateFlame(bundle, lamp.flames[f], 0, flame, code));",
+         "            (void)flame;"),
+        ("UTA-0256 INV-3", "the LPRB added-cube count rule is removed", "src/ubundle/LampSection.cpp",
+         "        if (bundle.lightProbes->added.size() != wantAdded)\n"
+         "            return fail(code, \"LPRB: \" + std::to_string(bundle.lightProbes->added.size())\n"
+         "                                  + \" added-lamp cubes, and LAMP's \" + std::to_string(adding) + \" adding records need \"\n"
+         "                                  + std::to_string(wantAdded));",
+         "        // removed"),
+        ("UTA-0256 INV-10", "the LPRB switched-cube count rule is removed", "src/ubundle/LampSection.cpp",
+         "        if (bundle.lightProbes->switched.size() != wantRestored)\n"
+         "            return fail(code, \"LPRB: \" + std::to_string(bundle.lightProbes->switched.size())\n"
+         "                                  + \" switched-off cubes, and LAMP's \" + std::to_string(restoring)\n"
+         "                                  + \" restoring records need \" + std::to_string(wantRestored));",
+         "        // removed"),
+        ("UTA-0110", "the LITE ascending-exportIndex rule is removed", "src/ubundle/LightSection.cpp",
+         "    for (std::size_t i = 1; i < lights.size(); ++i)\n"
+         "        if (!(lights[i - 1].exportIndex < lights[i].exportIndex))\n"
+         "            return fail(code, \"LITE: light \" + std::to_string(i)\n"
+         "                                  + \"'s exportIndex does not sort strictly after the one before it\");",
+         "    // removed"),
+        ("UTA-0162", "the LITE strip-byte bound is removed", "src/ubundle/LightSection.cpp",
+         "    if (light.strip > STRIP_ABSORBED)\n"
+         "        return fail(code, where + \"'s strip byte \" + std::to_string(light.strip) + \" is not 0, 1 or 2\");",
+         "    // removed"),
+        ("UTA-0162", "the LITE equal-strip-ends rule is removed", "src/ubundle/LightSection.cpp",
+         "    if (light.strip == STRIP_LEADER && light.stripFrom == light.stripTo)\n"
+         "        return fail(code, where + \" leads a strip whose ends are equal\");",
+         "    // removed"),
+        ("UTA-0162", "the LITE ends-without-leader rule is removed", "src/ubundle/LightSection.cpp",
+         "    if (light.strip != STRIP_LEADER && !(zero(light.stripFrom) && zero(light.stripTo)))\n"
+         "        return fail(code, where + \" carries a strip end but does not lead a strip\");",
+         "    // removed"),
+        ("UTA-0156", "the LITE level-brightness rule is removed", "src/ubundle/LightSection.cpp",
+         "    if (!(std::isfinite(light.levelBrightness) && light.levelBrightness >= 0))\n"
+         "        return fail(code, where + \"'s level brightness \" + std::to_string(light.levelBrightness)\n"
+         "                              + \" is not a finite, non-negative number\");",
+         "    // removed"),
+        ("UTA-0055 INV-5", "the GEOM sway byte bound is removed", "src/ubundle/GeometrySection.cpp",
+         "    if (sway > static_cast<std::uint8_t>(SwayKind::Water))\n"
+         "        return fail(ErrorCode::MalformedData, \"GEOM: sway byte \" + std::to_string(sway) + \" is not 0 to 2\");",
+         "    // removed"),
+        ("UTA-0055 INV-5", "the GEOM sway kind bound is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Water))\n"
+         "            return fail(code, \"GEOM: vertex \" + std::to_string(i) + \"'s sway kind is not 0 to 2\");",
+         "        // removed"),
+        ("UTA-0055 INV-5", "the GEOM still-vertex weight rule is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (vertex.sway == SwayKind::None && (vertex.swayWeight != 0 || vertex.swayCell != 0))\n"
+         "            return fail(code, \"GEOM: vertex \" + std::to_string(i) + \" sways none but has a weight or cell\");",
+         "        // removed"),
+        ("UTA-0055 INV-5", "the GEOM sway cell rule is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (vertex.sway != SwayKind::None\n"
+         "            && (vertex.swayCell == 0 || vertex.swayCell > 16 || (vertex.swayCell & (vertex.swayCell - 1)) != 0))\n"
+         "            return fail(code, \"GEOM: vertex \" + std::to_string(i) + \"'s sway cell is not 1, 2, 4, 8 or 16\");",
+         "        // removed"),
+        ("UTA-0008", "the GEOM index bound is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (geometry.indices[i] >= vertexCount)\n"
+         "            return fail(code, \"GEOM: index \" + std::to_string(i) + \" names vertex \"\n"
+         "                                  + std::to_string(geometry.indices[i]) + \" of \"\n"
+         "                                  + std::to_string(vertexCount));",
+         "        // removed"),
+        ("UTA-0269", "the GEOM pan-rate rule is removed", "src/ubundle/GeometrySection.cpp",
+         "            if (!std::isfinite(part))\n"
+         "                return fail(code, \"GEOM: batch \" + std::to_string(i) + \"'s pan rate is not finite\");",
+         "            (void)part;"),
+        ("UTA-0008", "the GEOM batch key order rule is removed", "src/ubundle/GeometrySection.cpp",
+         "            if (!(std::tie(before.material, before.polyFlags, before.panRate)\n"
+         "                  < std::tie(batch.material, batch.polyFlags, batch.panRate)))\n"
+         "                return fail(code, \"GEOM: batch \" + std::to_string(i)\n"
+         "                                      + \"'s key does not sort strictly after the one before it\");",
+         "            // removed"),
+        ("UTA-0008", "the GEOM whole-triangles rule is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (batch.indexCount == 0 || batch.indexCount % 3 != 0)\n"
+         "            return fail(code, \"GEOM: batch \" + std::to_string(i) + \" holds \"\n"
+         "                                  + std::to_string(batch.indexCount)\n"
+         "                                  + \" indices, which is not a whole number of triangles\");",
+         "        // removed"),
+        ("UTA-0008", "the GEOM batch tiling rule is removed", "src/ubundle/GeometrySection.cpp",
+         "        if (batch.firstIndex != end)\n"
+         "            return fail(code, \"GEOM: batch \" + std::to_string(i)\n"
+         "                                  + \" does not start where the one before it ended\");",
+         "        // removed"),
+        ("UTA-0008", "the GEOM batches-end rule is removed", "src/ubundle/GeometrySection.cpp",
+         "    if (end != geometry.indices.size())\n"
+         "        return fail(code, \"GEOM: the batches do not end at the end of the index table\");",
+         "    // removed"),
 
         # -- SS 4.2 and SS 4.10: floats and the writer. INV-9, INV-8.
         ("INV-9", "a float is moved through a wider type", "src/ubundle/Codec.h",
@@ -253,6 +383,10 @@ SUBJECT = {
     # point of proving no fixture can isolate it. Adding a line here is a
     # claim; make it only after trying to build the fixture.
     "expected_survivors": {
+        "the GEOM sway byte bound is removed":
+            "Redundant. Every readGeometry caller (GEOM, MOVR, LAMP, PROP) runs "
+            "validateGeometry after it, whose sway-kind rule refuses the same byte; "
+            "only the message's wording differs (UTA-0651).",
         "readBytes' own bound is removed":
             "Undefined behaviour rather than a wrong answer, so the Release leg "
             "cannot see it. Run with --asan, where it reports a heap-buffer-overflow.",

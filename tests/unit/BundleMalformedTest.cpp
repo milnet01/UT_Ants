@@ -37,6 +37,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -193,6 +194,9 @@ struct WiringParts {
     /// Indices into the edge arrays above, giving `incoming`'s order: edge 1
     /// (to == 0) first, then edge 0 (to == 1).
     std::vector<std::size_t> incomingOrder = {1, 0};
+    /// When set, `incoming`'s first entry carries this `from` instead of its
+    /// edge's: the only way to make `incoming` hold an edge `edges` does not.
+    std::optional<std::uint32_t> firstIncomingFrom;
     std::uint32_t danglingFrom = 1;
 };
 
@@ -217,8 +221,9 @@ Bytes wiringPayload(const WiringParts& parts) {
     }
 
     out.u32(static_cast<std::uint32_t>(parts.incomingOrder.size()));
-    for (const std::size_t index : parts.incomingOrder) {
-        out.u32(parts.edgeFrom[index]);
+    for (std::size_t k = 0; k < parts.incomingOrder.size(); ++k) {
+        const std::size_t index = parts.incomingOrder[k];
+        out.u32(k == 0 && parts.firstIncomingFrom ? *parts.firstIncomingFrom : parts.edgeFrom[index]);
         out.u32(parts.edgeTo[index]);
         out.str("ev");
     }
@@ -795,6 +800,14 @@ TEST_CASE("a WIRG section that decodes cleanly must still satisfy its own rules"
         parts.edgeTo = {9, 0};
         parts.runs[1][3] = 0;
         refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: an edge endpoint names no node");
+    }
+
+    SECTION("an incoming edge endpoint naming no node") {
+        // The membership rule reads only `to`, and `edges` is untouched, so
+        // a bad `from` in `incoming` alone leaves this rule the only one broken.
+        WiringParts parts;
+        parts.firstIncomingFrom = 9;
+        refused(file({{"WIRG", wiringPayload(parts)}}), "WIRG: an incoming edge endpoint names no node");
     }
 
     SECTION("incoming and edges holding different numbers of edges") {
