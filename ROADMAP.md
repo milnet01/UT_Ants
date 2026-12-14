@@ -26168,7 +26168,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 📋 [UTA-0653] **urender: record the next frame on the CPU while the GPU draws this one (two frames in flight).**
+- 🚧 [UTA-0653] **urender: record the next frame on the CPU while the GPU draws this one (two frames in flight).**
   From UTA-0580's RC-X01-02 (review-code 2026-12-03). Measured
   2026-12-05: the most it can save is the CPU time per frame, 0.26-0.66
   ms (2.6-7%). A structural change, so the user chose its own item
