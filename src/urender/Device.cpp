@@ -551,14 +551,67 @@ Result<void> Gpu::run(const std::function<void(VkCommandBuffer)>& record) {
     if (outcome) outcome = check(vkWaitForFences(device_, 1, &fence, VK_TRUE, UINT64_MAX), "vkWaitForFences");
     if (!outcome) failedAfterRecording_ = true;
     release();
-    if (outcome && failOnValidationError_) {
+    if (!outcome) return outcome;
+    return validationOutcome();
+}
+
+Result<void> Gpu::validationOutcome() const {
+    if (failOnValidationError_) {
         if (const std::uint32_t errors = log_->errors.load(); errors > 0) {
             const std::scoped_lock lock(log_->mutex);
             return fail(ErrorCode::Unknown, std::format("the Vulkan validation layer reported {} error(s); the first: {}",
                                                         errors, log_->first));
         }
     }
+    return {};
+}
+
+Result<void> Gpu::submit(VkCommandBuffer commands, VkFence fence, const std::function<void(VkCommandBuffer)>& record,
+                         VkSemaphore wait, VkPipelineStageFlags2 waitStage, VkSemaphore signal) {
+    if (failedAfterRecording_)
+        return fail(ErrorCode::Unknown, "an earlier GPU submission failed, so the tracked image layouts are wrong");
+    UTA_CHECK(check(vkResetCommandBuffer(commands, 0), "vkResetCommandBuffer"));
+    VkCommandBufferBeginInfo begin{};
+    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    UTA_CHECK(check(vkBeginCommandBuffer(commands, &begin), "vkBeginCommandBuffer"));
+    record(commands);
+    // From here a failure leaves the tracked layouts ahead of the GPU's.
+    Result<void> outcome = check(vkEndCommandBuffer(commands), "vkEndCommandBuffer");
+    if (outcome) outcome = check(vkResetFences(device_, 1, &fence), "vkResetFences");
+    if (outcome) {
+        VkCommandBufferSubmitInfo buffer{};
+        buffer.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
+        buffer.commandBuffer = commands;
+        VkSemaphoreSubmitInfo waitInfo{};
+        waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+        waitInfo.semaphore = wait;
+        waitInfo.stageMask = waitStage;
+        VkSemaphoreSubmitInfo signalInfo{};
+        signalInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
+        signalInfo.semaphore = signal;
+        signalInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        VkSubmitInfo2 submitInfo{};
+        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+        submitInfo.commandBufferInfoCount = 1;
+        submitInfo.pCommandBufferInfos = &buffer;
+        submitInfo.waitSemaphoreInfoCount = wait != VK_NULL_HANDLE ? 1 : 0;
+        submitInfo.pWaitSemaphoreInfos = &waitInfo;
+        submitInfo.signalSemaphoreInfoCount = signal != VK_NULL_HANDLE ? 1 : 0;
+        submitInfo.pSignalSemaphoreInfos = &signalInfo;
+        outcome = check(vkQueueSubmit2(queue_, 1, &submitInfo, fence), "vkQueueSubmit2");
+    }
+    if (!outcome) failedAfterRecording_ = true;
     return outcome;
+}
+
+Result<void> Gpu::wait(VkFence fence) {
+    if (Result<void> waited = check(vkWaitForFences(device_, 1, &fence, VK_TRUE, UINT64_MAX), "vkWaitForFences");
+        !waited) {
+        failedAfterRecording_ = true;
+        return waited;
+    }
+    return validationOutcome();
 }
 
 } // namespace uta::urender

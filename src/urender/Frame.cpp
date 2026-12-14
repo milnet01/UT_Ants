@@ -509,9 +509,11 @@ struct FogSetup {
 /// When drawView's steps began and ended, for SS 6's stats.
 struct FrameTimes {
     std::chrono::steady_clock::time_point viewStarted; ///< drawView entered
-    std::chrono::steady_clock::time_point started;     ///< the GPU work submitted
+    std::chrono::steady_clock::time_point started;     ///< recording began
     std::chrono::steady_clock::duration recording{};
-    double milliseconds = 0; ///< submit to finished
+    /// UTA-0653: beginSlot's wait for the slot's last frame, before drawView
+    /// starts, so outside prepare's span.
+    std::chrono::steady_clock::duration waiting{};
 };
 
 /// UTA-0019 SS 4.8: consecutive shapes one draw takes -- one kind, one pipeline.
@@ -582,6 +584,33 @@ std::vector<ShapeRun> packShapes(std::span<const Shape> shapes, std::array<float
     return runs;
 }
 
+/// UTA-0653 SS 4.1: what one frame in flight owns -- its commands, the fence
+/// that says it finished, the presenting path's acquire semaphore, every
+/// buffer the host writes or reads back each frame, and the two descriptor
+/// sets that name them. The host touches none of it while `pending` is set.
+struct FrameSlot {
+    VkCommandBuffer commands = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    VkSemaphore acquired = VK_NULL_HANDLE;
+    VkDescriptorSet sceneSet = VK_NULL_HANDLE, fogSet = VK_NULL_HANDLE;
+    Buffer frameData, objects, lights, shadowFaces, clusterBounds, volumeLightIndices;
+    /// SS 6's overflow counts, which the GPU writes and the host reads back
+    /// once the frame finishes (UTA-0209: host-cached).
+    Buffer clusterCounts;
+    /// Grown, never shrunk: UTA-0321's coronas and UTA-0019's shapes.
+    Buffer coronas, shapeInstances;
+    /// UTA-0452: overlayPixelsHeld black texels, then as many white.
+    Buffer overlayPixels;
+    std::uint64_t overlayPixelsHeld = 0;
+    /// The frame submitted from here and not yet read back.
+    struct Pending {
+        std::uint64_t frame = 0;
+        bool steers = false; ///< the controller reads its time (UTA-0051 SS 4.4)
+        std::chrono::steady_clock::time_point submitted;
+    };
+    std::optional<Pending> pending;
+};
+
 } // namespace
 
 struct Renderer::Impl {
@@ -598,7 +627,27 @@ struct Renderer::Impl {
     VkSampler nearestSampler = VK_NULL_HANDLE;
     VkSampler shadowSampler = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkDescriptorSet sceneSet = VK_NULL_HANDLE;
+    /// UTA-0653 SS 4.1: one slot a frame in flight; a frame takes slot
+    /// frameIndex % framesInFlight, and waits on that slot's fence before it
+    /// writes anything the slot owns.
+    std::array<FrameSlot, FRAMES_IN_FLIGHT> slots;
+    std::uint32_t framesInFlight = FRAMES_IN_FLIGHT;
+    std::uint32_t slotIndex = 0;
+    [[nodiscard]] FrameSlot& slot() noexcept { return slots[slotIndex]; }
+    /// UTA-0653 SS 4.4: the GPU's figures of each frame read since the last
+    /// takeFinishedFrames().
+    std::vector<FinishedFrame> finishedFrames;
+    /// How long the last beginSlot waited, which FrameStats::waitMilliseconds
+    /// reports.
+    std::chrono::steady_clock::duration slotWait{};
+    /// UTA-0653 SS 4.1: take frameIndex's slot, waiting for its last frame.
+    Result<void> beginSlot() {
+        const auto started = std::chrono::steady_clock::now();
+        slotIndex = static_cast<std::uint32_t>(frameIndex % framesInFlight);
+        UTA_CHECK(finishSlot(slotIndex));
+        slotWait = std::chrono::steady_clock::now() - started;
+        return {};
+    }
     VkDescriptorSet postSet = VK_NULL_HANDLE;
     /// UTA-0154: EASU's set reads the upscale input, or FXAA's copy of it
     /// where the frame is anti-aliased; RCAS's reads EASU's output.
@@ -629,12 +678,10 @@ struct Renderer::Impl {
     Image emission;
     std::array<Image, BLOOM_LEVELS> bloom;
 
-    Buffer frameData, objects, lights;
-    Buffer clusterCounts, clusterIndices, clusterBounds;
+    Buffer clusterIndices;
     Buffer probeCells, probes;
     std::uint32_t probeSpacing = 0, probeCount = 0, probeTableMask = 0, probeLongestRun = 0;
-    Buffer shadowFaces;
-    /// What upload sized `lights` and `shadowFaces` for, in records; draw
+    /// What upload sized each slot's `lights` and `shadowFaces` for, in records; draw
     /// refuses a frame that would write past either (review-code 2026-10-15).
     std::size_t lightCapacity = 0, shadowFaceCapacity = 0;
     Buffer zones; ///< UTA-0156 SS 4.4
@@ -642,9 +689,8 @@ struct Renderer::Impl {
     /// are none so the binding is never empty, and how many to draw.
     Buffer flames;
     std::uint32_t flameCount = 0;
-    /// UTA-0321: this frame's coronas, host-written and grown, never shrunk,
-    /// and how many to draw: none at a tier without them or in a face of the sky.
-    Buffer coronas;
+    /// UTA-0321: how many of this frame's coronas (FrameSlot::coronas) to
+    /// draw: none at a tier without them or in a face of the sky.
     std::uint32_t coronaCount = 0;
     /// UTA-0293 SS 4.4: the clumps, one zero record below High or when there
     /// are none so the binding is never empty; their cells; and the draws
@@ -662,8 +708,6 @@ struct Renderer::Impl {
     /// last frame's scattering, and how many frames it holds since a cut.
     Image fogScattering, fogIntegrated, hazeShadow, fogHistory;
     std::uint64_t fogFrames = 0;
-    Buffer volumeLightIndices;
-    VkDescriptorSet fogSet = VK_NULL_HANDLE;
     std::vector<std::uint8_t> lightZones;
     ShadowPlanner shadowPlanner;
     /// UTA-0322: per directLights light, whether a surface reads its tiles up
@@ -725,16 +769,13 @@ struct Renderer::Impl {
     /// UTA-0452: the text drawn over each presented frame, and the black and
     /// white texels its copies read (Swapchain::recordBlit). Grown, never shrunk.
     std::string overlayText;
-    Buffer overlayPixels;
-    std::uint64_t overlayPixelsHeld = 0; ///< texels of each colour in overlayPixels
     bool crosshair = false; ///< UTA-0019 SS 4.8, drawn with the overlay
     double crosshairUp = 0; ///< UTA-0021 SS 4.5: of the half-height above the centre
     std::vector<OverlayLabel> overlayLabels; ///< UTA-0020 SS 4.6, drawn with the overlay
-    /// UTA-0019 SS 4.8: the stand-in shapes setShapes holds; this frame's
-    /// records of them, host-written and grown, never shrunk; the draws that
-    /// take them, empty when the frame draws none; and what shape.vert is pushed.
+    /// UTA-0019 SS 4.8: the stand-in shapes setShapes holds; the draws that
+    /// take this frame's records of them (FrameSlot::shapeInstances), empty
+    /// when the frame draws none; and what shape.vert is pushed.
     std::vector<Shape> shapes;
-    Buffer shapeInstances;
     std::vector<ShapeRun> shapeRuns;
     gpu::ShapeConstants shapeConstants{};
     /// The light time the last frame was drawn at, which UTA-0191's capture
@@ -772,8 +813,9 @@ struct Renderer::Impl {
     double renderScale = 1;
     double drawnScale = 1;
     double averagedMilliseconds = 0;
-    /// UTA-0351: GPU_PASS_COUNT + 1 timestamps a frame, the steps' bounds;
-    /// null on a queue that keeps none. A tick's length, and the bits it keeps.
+    /// UTA-0351: GPU_PASS_COUNT + 1 timestamps a frame, the steps' bounds,
+    /// for each slot in turn (UTA-0653); null on a queue that keeps none, or
+    /// with Config::ignoreTimestamps. A tick's length, and the bits it keeps.
     VkQueryPool passTimes = VK_NULL_HANDLE;
     double timestampNanoseconds = 0;
     std::uint64_t timestampMask = 0;
@@ -782,6 +824,12 @@ struct Renderer::Impl {
         if (!gpu) return;
         const VkDevice device = gpu->device();
         vkDeviceWaitIdle(device);
+        for (FrameSlot& frameSlot : slots) {
+            if (frameSlot.fence != VK_NULL_HANDLE) vkDestroyFence(device, frameSlot.fence, nullptr);
+            if (frameSlot.acquired != VK_NULL_HANDLE) vkDestroySemaphore(device, frameSlot.acquired, nullptr);
+            if (frameSlot.commands != VK_NULL_HANDLE)
+                vkFreeCommandBuffers(device, gpu->commandPool(), 1, &frameSlot.commands);
+        }
         if (pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, pool, nullptr);
         if (passTimes != VK_NULL_HANDLE) vkDestroyQueryPool(device, passTimes, nullptr);
         for (VkSampler sampler : {materialSampler, nearestSampler, shadowSampler, bloomSampler})
@@ -803,6 +851,18 @@ struct Renderer::Impl {
     }
     Result<void> createSamplers();
     Result<void> createPassTimes();
+    /// UTA-0653: the first of this slot's GPU_PASS_COUNT + 1 timestamps.
+    [[nodiscard]] std::uint32_t firstPassTime() const noexcept {
+        return slotIndex * static_cast<std::uint32_t>(GPU_PASS_COUNT + 1);
+    }
+    /// UTA-0653 SS 4.1: the slots' commands, fences and acquire semaphores.
+    Result<void> createSlots();
+    /// UTA-0653 SS 4.1: wait for slot `index`'s frame, if one is pending, and
+    /// read its figures (SS 4.4). Its time steers the controller where the
+    /// frame was marked so.
+    Result<void> finishSlot(std::uint32_t index);
+    /// UTA-0653 SS 4.4: finishSlot for every slot, oldest frame first.
+    Result<void> finishAll();
     Result<void> createStandIns();
     Result<void> createFogVolumes();
     Result<void> upload(const ubundle::Bundle& bundle);
@@ -996,7 +1056,7 @@ Result<void> Renderer::Impl::createPassTimes() {
     const std::uint32_t validBits = families.at(gpu->queueFamily()).timestampValidBits;
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(gpu->physical(), &properties);
-    if (validBits == 0 || !(properties.limits.timestampPeriod > 0)) {
+    if (config.ignoreTimestamps || validBits == 0 || !(properties.limits.timestampPeriod > 0)) {
         UTA_LOG(logRender, LogLevel::Info, "the queue keeps no timestamps, so no step of a frame is timed");
         return {};
     }
@@ -1005,27 +1065,111 @@ Result<void> Renderer::Impl::createPassTimes() {
     VkQueryPoolCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
     info.queryType = VK_QUERY_TYPE_TIMESTAMP;
-    info.queryCount = GPU_PASS_COUNT + 1;
+    info.queryCount = (GPU_PASS_COUNT + 1) * FRAMES_IN_FLIGHT; // UTA-0653: a range a slot
     return created(vkCreateQueryPool(gpu->device(), &info, nullptr, &passTimes), passTimes, "vkCreateQueryPool");
+}
+
+Result<void> Renderer::Impl::createSlots() {
+    const VkDevice device = gpu->device();
+    for (FrameSlot& frameSlot : slots) {
+        VkCommandBufferAllocateInfo allocate{};
+        allocate.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        allocate.commandPool = gpu->commandPool();
+        allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        allocate.commandBufferCount = 1;
+        UTA_CHECK(check(vkAllocateCommandBuffers(device, &allocate, &frameSlot.commands), "vkAllocateCommandBuffers"));
+        VkFenceCreateInfo fenceInfo{};
+        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        UTA_CHECK(created(vkCreateFence(device, &fenceInfo, nullptr, &frameSlot.fence), frameSlot.fence,
+                          "vkCreateFence"));
+        if (swapchain) {
+            VkSemaphoreCreateInfo semaphoreInfo{};
+            semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+            UTA_CHECK(created(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &frameSlot.acquired),
+                              frameSlot.acquired, "vkCreateSemaphore"));
+        }
+    }
+    return {};
+}
+
+Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
+    FrameSlot& frameSlot = slots[index];
+    if (!frameSlot.pending) return {};
+    const FrameSlot::Pending pending = *frameSlot.pending;
+    // Cleared first: a failed wait poisons the Gpu (UTA-0442), and the frame
+    // is not waited for twice.
+    frameSlot.pending.reset();
+    UTA_CHECK(gpu->wait(frameSlot.fence));
+
+    FinishedFrame finished;
+    finished.frame = pending.frame;
+    // SS 6: how many clusters dropped lights past their cap, read back from the
+    // pass that decided. One sequential copy out of the mapping: where the GPU
+    // offers no cached type, each read of it is uncached (UTA-0209).
+    std::array<std::uint32_t, gpu::CLUSTER_COUNT> counts{};
+    std::memcpy(counts.data(), frameSlot.clusterCounts.mapped(), sizeof(counts));
+    for (const std::uint32_t count : counts)
+        if ((count & gpu::CLUSTER_OVERFLOW) != 0) ++finished.overflowedClusters;
+    using Milliseconds = std::chrono::duration<double, std::milli>;
+    finished.milliseconds = Milliseconds(std::chrono::steady_clock::now() - pending.submitted).count();
+    if (passTimes != VK_NULL_HANDLE) {
+        // UTA-0351: the frame has finished, so every bound is written.
+        std::array<std::uint64_t, GPU_PASS_COUNT + 1> ticks{};
+        const VkResult read = vkGetQueryPoolResults(
+            gpu->device(), passTimes, index * static_cast<std::uint32_t>(GPU_PASS_COUNT + 1), GPU_PASS_COUNT + 1,
+            sizeof(ticks), ticks.data(), sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+        if (read == VK_SUCCESS) {
+            const auto between = [&](std::size_t from, std::size_t to) {
+                return static_cast<double>((ticks[to] - ticks[from]) & timestampMask) * timestampNanoseconds / 1e6;
+            };
+            for (std::size_t pass = 0; pass < GPU_PASS_COUNT; ++pass)
+                finished.passMilliseconds[pass] = between(pass, pass + 1);
+            finished.passesTimed = true;
+            // UTA-0653 SS 4.4: the GPU's own time, the whole frame's work.
+            finished.milliseconds = between(0, GPU_PASS_COUNT);
+        }
+    }
+
+    stats.gpuFrame = finished.frame;
+    stats.frameMilliseconds = finished.milliseconds;
+    stats.overflowedClusters = finished.overflowedClusters;
+    stats.passMilliseconds = finished.passMilliseconds;
+    stats.passesTimed = finished.passesTimed;
+    if (pending.steers) {
+        averagedMilliseconds = averagedMilliseconds == 0 ? finished.milliseconds
+                                                         : averagedMilliseconds * 0.8 + finished.milliseconds * 0.2;
+        renderScale = nextRenderScale(renderScale, averagedMilliseconds, settingsOf(tier));
+    }
+    finishedFrames.push_back(finished);
+    return {};
+}
+
+Result<void> Renderer::Impl::finishAll() {
+    // The slot after the current one holds the older frame.
+    for (std::uint32_t step = 1; step <= FRAMES_IN_FLIGHT; ++step)
+        UTA_CHECK(finishSlot((slotIndex + step) % FRAMES_IN_FLIGHT));
+    return {};
 }
 
 Result<void> Renderer::Impl::createStandIns() {
     const VkBufferUsageFlags storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    UTA_TRY(frameData, Buffer::create(*gpu, sizeof(gpu::FrameData), storage, BufferMemory::HostWrite));
     // SS 4.6: the grid is fixed, so its buffers are sized once. The counts are
     // read back each frame for SS 6's overflow count; the indices only the GPU
     // touches (UTA-0209).
-    UTA_TRY(clusterCounts,
-            Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT, storage, BufferMemory::HostRead));
     // UTA-0586: each cluster's list, then its two words of scattering slots.
     UTA_TRY(clusterIndices,
             Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT * (gpu::CLUSTER_CAPACITY + 2), storage,
                            BufferMemory::Device));
-    UTA_TRY(clusterBounds, Buffer::create(*gpu, sizeof(gpu::ClusterBounds) * gpu::CLUSTER_COUNT, storage,
-                                          BufferMemory::HostWrite));
-    // UTA-0015 SS 4.4: VOLUME_LIGHTS, sized for its capacity.
-    UTA_TRY(volumeLightIndices, Buffer::create(*gpu, sizeof(std::uint32_t) * VOLUME_LIGHT_CAPACITY, storage,
-                                               BufferMemory::HostWrite));
+    for (FrameSlot& frameSlot : slots) {
+        UTA_TRY(frameSlot.frameData, Buffer::create(*gpu, sizeof(gpu::FrameData), storage, BufferMemory::HostWrite));
+        UTA_TRY(frameSlot.clusterCounts,
+                Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT, storage, BufferMemory::HostRead));
+        UTA_TRY(frameSlot.clusterBounds, Buffer::create(*gpu, sizeof(gpu::ClusterBounds) * gpu::CLUSTER_COUNT,
+                                                        storage, BufferMemory::HostWrite));
+        // UTA-0015 SS 4.4: VOLUME_LIGHTS, sized for its capacity.
+        UTA_TRY(frameSlot.volumeLightIndices, Buffer::create(*gpu, sizeof(std::uint32_t) * VOLUME_LIGHT_CAPACITY,
+                                                             storage, BufferMemory::HostWrite));
+    }
     return {};
 }
 
@@ -1166,13 +1310,15 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     UTA_CHECK(uploadShadowMask(bundle));
     UTA_TRY(SceneGeometry uploadedGeometry, SceneGeometry::upload(*gpu, bundle, *materials));
     geometry.emplace(std::move(uploadedGeometry));
-    UTA_TRY(objects, Buffer::create(*gpu, sizeof(gpu::Object) * geometry->objectCount,
-                                    VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
     const std::vector<gpu::Light> uploaded = drawnLights(bundle, 0.0);
     // UTA-0015 SS 4.5: room for the flashlight after the bundle's lights.
     const std::size_t lightCount = uploaded.size() + 1;
-    UTA_TRY(lights, Buffer::create(*gpu, sizeof(gpu::Light) * lightCount, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                   BufferMemory::HostWrite));
+    for (FrameSlot& frameSlot : slots) {
+        UTA_TRY(frameSlot.objects, Buffer::create(*gpu, sizeof(gpu::Object) * geometry->objectCount,
+                                                  VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
+        UTA_TRY(frameSlot.lights, Buffer::create(*gpu, sizeof(gpu::Light) * lightCount,
+                                                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
+    }
     lightCapacity = lightCount;
     // UTA-0015 SS 4.4: each drawn light's zone, which decides whether it may glow.
     lightZones.clear();
@@ -1244,8 +1390,10 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     // most six faces.
     shadowPlanner.reset();
     // UTA-0163: and the sky's six after them.
-    UTA_TRY(shadowFaces, Buffer::create(*gpu, sizeof(gpu::ShadowFace) * (lightCount * 6 + 6),
-                                        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
+    for (FrameSlot& frameSlot : slots) { // braced: UTA_TRY is three statements
+        UTA_TRY(frameSlot.shadowFaces, Buffer::create(*gpu, sizeof(gpu::ShadowFace) * (lightCount * 6 + 6),
+                                                      VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
+    }
     shadowFaceCapacity = lightCount * 6 + 6;
     moverBounds.clear();
     if (bundle.movers) {
@@ -1273,21 +1421,27 @@ Result<void> Renderer::Impl::writeDescriptors() {
 
     const TextureSlots slots = textureSlots();
     const std::uint32_t textureCount = slots.count;
+    // UTA-0653: a scene set and a fog set for each slot.
+    constexpr std::uint32_t perSlot = FRAMES_IN_FLIGHT;
     const std::array sizes = {
         // The scene set's, then UTA-0015's VOLUME_LIGHTS.
-        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, gpu::GRASS + 1 + 1},
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, (gpu::GRASS + 1 + 1) * perSlot},
         // The atlas and the three post sets' sources, then UTA-0053's: bloom in
         // each post set, and one source per bloom step; then UTA-0015's fog
         // volume and UTA-0356's fog history.
         // UTA-0273: the refract set's two. UTA-0053: the FXAA set's two.
+        // The textures, atlas, fog volume and fog history are each slot's.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                             textureCount + 4 + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 + 1 + 2 + 2},
+                             (textureCount + 4) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
+                                 (1 + 1) * perSlot + 2 + 2},
         // UTA-0015: the fog set's two images; UTA-0333's haze shadow.
-        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3},
+        VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * perSlot},
     };
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.maxSets = 4 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 + 1 + 1; // the last, UTA-0053's FXAA set
+    // The scene and fog sets per slot; four post sets, the bloom sources, the
+    // refract set.
+    poolInfo.maxSets = 2 * perSlot + 4 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1;
     poolInfo.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
     poolInfo.pPoolSizes = sizes.data();
     UTA_CHECK(created(vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool), pool, "vkCreateDescriptorPool"));
@@ -1303,7 +1457,9 @@ Result<void> Renderer::Impl::writeDescriptors() {
     sceneAllocate.descriptorPool = pool;
     sceneAllocate.descriptorSetCount = 1;
     sceneAllocate.pSetLayouts = &sceneLayout;
-    UTA_CHECK(check(vkAllocateDescriptorSets(device, &sceneAllocate, &sceneSet), "vkAllocateDescriptorSets (scene)"));
+    for (FrameSlot& frameSlot : this->slots)
+        UTA_CHECK(check(vkAllocateDescriptorSets(device, &sceneAllocate, &frameSlot.sceneSet),
+                        "vkAllocateDescriptorSets (scene)"));
 
     // The post set, then UTA-0154's EASU and RCAS sets and UTA-0053's FXAA set,
     // all one layout.
@@ -1338,7 +1494,9 @@ Result<void> Renderer::Impl::writeDescriptors() {
     VkDescriptorSetAllocateInfo fogAllocate = postAllocate;
     fogAllocate.descriptorSetCount = 1;
     fogAllocate.pSetLayouts = &fogLayout;
-    UTA_CHECK(check(vkAllocateDescriptorSets(device, &fogAllocate, &fogSet), "vkAllocateDescriptorSets (fog)"));
+    for (FrameSlot& frameSlot : this->slots)
+        UTA_CHECK(check(vkAllocateDescriptorSets(device, &fogAllocate, &frameSlot.fogSet),
+                        "vkAllocateDescriptorSets (fog)"));
 
     // UTA-0273 SS 4.3: the refracting water's set 1.
     const VkDescriptorSetLayout refractLayout = pipelines->refractSetLayout();
@@ -1348,13 +1506,43 @@ Result<void> Renderer::Impl::writeDescriptors() {
     UTA_CHECK(check(vkAllocateDescriptorSets(device, &refractAllocate, &refractSet),
                     "vkAllocateDescriptorSets (refract)"));
 
-    const std::array<const Buffer*, gpu::GRASS + 1> buffers = {
-        &frameData,     &objects,       &materials->records(), &lights,     &clusterCounts,
-        &clusterIndices, &clusterBounds, &probeCells,          &probes,     &shadowFaces,
-        &zones,          &flames,        &materials->ramps(),  &materials->liquids(),
-        &maskCharts,     &maskPairs,    &grass};
-    std::array<VkDescriptorBufferInfo, gpu::GRASS + 1> bufferInfos{};
+    // UTA-0653: everything up to the post sets is written once a slot, each
+    // slot's sets naming its own buffers. The infos outlive the update.
     std::vector<VkWriteDescriptorSet> writes;
+    std::array<std::array<VkDescriptorBufferInfo, gpu::GRASS + 1>, FRAMES_IN_FLIGHT> bufferInfoSets{};
+    std::array<VkDescriptorBufferInfo, FRAMES_IN_FLIGHT> volumeLightInfos{};
+    const VkDescriptorImageInfo atlasInfo{shadowSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
+    // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
+    // and clamped as the bloom chain is; the fog stages write both images.
+    const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
+    const VkDescriptorImageInfo scatteringInfo{VK_NULL_HANDLE, fogScattering.view(), VK_IMAGE_LAYOUT_GENERAL};
+    const VkDescriptorImageInfo integratedInfo{VK_NULL_HANDLE, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
+    const VkDescriptorImageInfo hazeShadowInfo{VK_NULL_HANDLE, hazeShadow.view(), VK_IMAGE_LAYOUT_GENERAL};
+    // UTA-0356: filtered, so a reprojected centre between texels reads both.
+    const VkDescriptorImageInfo fogHistoryInfo{bloomSampler, fogHistory.view(), VK_IMAGE_LAYOUT_GENERAL};
+    // Each texture written at its TextureSlots index, so this array cannot
+    // disagree with the indices drawView hands the shaders.
+    std::vector<VkDescriptorImageInfo> textureInfos(textureCount);
+    const auto sampled = [this](const Image& image) {
+        return VkDescriptorImageInfo{materialSampler, image.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    };
+    for (std::size_t i = 0; i < materials->textures().size(); ++i) textureInfos[i] = sampled(materials->textures()[i]);
+    if (slots.sky != gpu::NONE) textureInfos[slots.sky] = sampled(sky);
+    if (slots.occlusion != gpu::NONE) textureInfos[slots.occlusion] = sampled(occlusion);
+    if (slots.shadowMask != gpu::NONE) textureInfos[slots.shadowMask] = sampled(shadowMask);
+    for (std::size_t i = 0; i < skyLayerLights.size(); ++i)
+        textureInfos[slots.firstSkyLayerLight + i] = sampled(skyLayerLights[i]);
+    for (std::size_t s = 0; s < FRAMES_IN_FLIGHT; ++s) {
+    const FrameSlot& frameSlot = this->slots[s];
+    const VkDescriptorSet sceneSet = frameSlot.sceneSet;
+    const VkDescriptorSet fogSet = frameSlot.fogSet;
+    const std::array<const Buffer*, gpu::GRASS + 1> buffers = {
+        &frameSlot.frameData,     &frameSlot.objects,       &materials->records(), &frameSlot.lights,
+        &frameSlot.clusterCounts, &clusterIndices,          &frameSlot.clusterBounds,
+        &probeCells,              &probes,                  &frameSlot.shadowFaces,
+        &zones,                   &flames,                  &materials->ramps(),  &materials->liquids(),
+        &maskCharts,              &maskPairs,               &grass};
+    std::array<VkDescriptorBufferInfo, gpu::GRASS + 1>& bufferInfos = bufferInfoSets[s];
     for (std::uint32_t i = 0; i < buffers.size(); ++i) {
         bufferInfos[i] = {buffers[i]->handle(), 0, VK_WHOLE_SIZE};
         VkWriteDescriptorSet write{};
@@ -1367,7 +1555,6 @@ Result<void> Renderer::Impl::writeDescriptors() {
         writes.push_back(write);
     }
 
-    const VkDescriptorImageInfo atlasInfo{shadowSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet atlasWrite{};
     atlasWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     atlasWrite.dstSet = sceneSet;
@@ -1377,9 +1564,6 @@ Result<void> Renderer::Impl::writeDescriptors() {
     atlasWrite.pImageInfo = &atlasInfo;
     writes.push_back(atlasWrite);
 
-    // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
-    // and clamped as the bloom chain is; the fog stages write both images.
-    const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet fogVolumeWrite = atlasWrite;
     fogVolumeWrite.dstBinding = gpu::FOG_VOLUME;
     fogVolumeWrite.pImageInfo = &fogVolumeInfo;
@@ -1395,37 +1579,20 @@ Result<void> Renderer::Impl::writeDescriptors() {
         write.pImageInfo = image;
         writes.push_back(write);
     };
-    const VkDescriptorImageInfo scatteringInfo{VK_NULL_HANDLE, fogScattering.view(), VK_IMAGE_LAYOUT_GENERAL};
     fogWrite(gpu::FOG_SCATTERING, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &scatteringInfo);
-    const VkDescriptorImageInfo integratedInfo{VK_NULL_HANDLE, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
     fogWrite(gpu::FOG_INTEGRATED, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &integratedInfo);
-    const VkDescriptorImageInfo hazeShadowInfo{VK_NULL_HANDLE, hazeShadow.view(), VK_IMAGE_LAYOUT_GENERAL};
     fogWrite(gpu::FOG_HAZE_SHADOW, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &hazeShadowInfo);
-    // UTA-0356: filtered, so a reprojected centre between texels reads both.
-    const VkDescriptorImageInfo fogHistoryInfo{bloomSampler, fogHistory.view(), VK_IMAGE_LAYOUT_GENERAL};
     fogWrite(gpu::FOG_HISTORY, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &fogHistoryInfo);
-    const VkDescriptorBufferInfo volumeLightInfo{volumeLightIndices.handle(), 0, VK_WHOLE_SIZE};
+    volumeLightInfos[s] = {frameSlot.volumeLightIndices.handle(), 0, VK_WHOLE_SIZE};
     VkWriteDescriptorSet volumeLightWrite{};
     volumeLightWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     volumeLightWrite.dstSet = fogSet;
     volumeLightWrite.dstBinding = gpu::FOG_VOLUME_LIGHTS;
     volumeLightWrite.descriptorCount = 1;
     volumeLightWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    volumeLightWrite.pBufferInfo = &volumeLightInfo;
+    volumeLightWrite.pBufferInfo = &volumeLightInfos[s];
     writes.push_back(volumeLightWrite);
 
-    // Each texture written at its TextureSlots index, so this array cannot
-    // disagree with the indices drawView hands the shaders.
-    std::vector<VkDescriptorImageInfo> textureInfos(textureCount);
-    const auto sampled = [this](const Image& image) {
-        return VkDescriptorImageInfo{materialSampler, image.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    };
-    for (std::size_t i = 0; i < materials->textures().size(); ++i) textureInfos[i] = sampled(materials->textures()[i]);
-    if (slots.sky != gpu::NONE) textureInfos[slots.sky] = sampled(sky);
-    if (slots.occlusion != gpu::NONE) textureInfos[slots.occlusion] = sampled(occlusion);
-    if (slots.shadowMask != gpu::NONE) textureInfos[slots.shadowMask] = sampled(shadowMask);
-    for (std::size_t i = 0; i < skyLayerLights.size(); ++i)
-        textureInfos[slots.firstSkyLayerLight + i] = sampled(skyLayerLights[i]);
     VkWriteDescriptorSet textureWrite{};
     textureWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     textureWrite.dstSet = sceneSet;
@@ -1434,6 +1601,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     textureWrite.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     textureWrite.pImageInfo = textureInfos.data();
     writes.push_back(textureWrite);
+    }
 
     const VkDescriptorImageInfo hdrInfo{nearestSampler, hdr.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet hdrWrite{};
@@ -1515,12 +1683,12 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     // UTA-0351: a timestamp at the frame's start and at each step's end, once
     // everything before it is done. Query k + 1 is step k's end.
     if (passTimes != VK_NULL_HANDLE) {
-        vkCmdResetQueryPool(commands, passTimes, 0, GPU_PASS_COUNT + 1);
-        vkCmdWriteTimestamp2(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, passTimes, 0);
+        vkCmdResetQueryPool(commands, passTimes, firstPassTime(), GPU_PASS_COUNT + 1);
+        vkCmdWriteTimestamp2(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, passTimes, firstPassTime());
     }
 
     // Fires: UTA-0286 SS 4.4's pictures, before anything samples them.
-    materials->recordFireUploads(commands);
+    materials->recordFireUploads(commands, slotIndex);
     stampPassEnd(commands, GpuPass::Fires);
 
     recordShadowTiles(commands, shadows, models);
@@ -1563,7 +1731,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
 void Renderer::Impl::stampPassEnd(VkCommandBuffer commands, GpuPass pass) {
     if (passTimes != VK_NULL_HANDLE)
         vkCmdWriteTimestamp2(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, passTimes,
-                             static_cast<std::uint32_t>(pass) + 1);
+                             firstPassTime() + static_cast<std::uint32_t>(pass) + 1);
 }
 
 /// Shadow tiles: only those this frame's plan says to draw (SS 4.8). Run for
@@ -1586,7 +1754,7 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
     shadowPass.pDepthAttachment = &atlasAttachment;
     vkCmdBeginRendering(commands, &shadowPass);
     VkPipeline bound = VK_NULL_HANDLE;
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->shadowLayout(), 0, 1, &sceneSet, 0,
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->shadowLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     if (!geometry->draws.empty()) {
         const VkBuffer vertexBuffer = geometry->vertices.handle();
@@ -1660,7 +1828,7 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
     // UTA-0333: each tile just drawn, copied into the haze's quarter-size
     // atlas, which the fog's scatter pass reads.
     if (enabled(Feature::VolumetricFog, tier)) {
-        const std::array<VkDescriptorSet, 2> sets{sceneSet, fogSet};
+        const std::array<VkDescriptorSet, 2> sets{slot().sceneSet, slot().fogSet};
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->hazeShadow());
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->fogLayout(), 0,
                                 static_cast<std::uint32_t>(sets.size()), sets.data(), 0, nullptr);
@@ -1678,7 +1846,7 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
 /// 0. Clustered light culling, a compute pass (SS 4.6).
 void Renderer::Impl::recordClusterCulling(VkCommandBuffer commands) {
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->clusters());
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->sceneLayout(), 0, 1, &sceneSet, 0,
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     vkCmdDispatch(commands, (gpu::CLUSTER_COUNT + 31) / 32, 1, 1); // cluster.comp's local size is 32
     // The culled lists are read by the fog's compute passes and the forward pass.
@@ -1693,7 +1861,7 @@ void Renderer::Impl::recordClusterCulling(VkCommandBuffer commands) {
 /// pipeline shares the layout, so the sets and the constants stay bound.
 void Renderer::Impl::recordFogVolume(VkCommandBuffer commands, const gpu::FogConstants& fog) {
     if (!enabled(Feature::VolumetricFog, tier)) return;
-    const std::array<VkDescriptorSet, 2> fogSets{sceneSet, fogSet};
+    const std::array<VkDescriptorSet, 2> fogSets{slot().sceneSet, slot().fogSet};
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->fogScatter());
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->fogLayout(), 0,
                             static_cast<std::uint32_t>(fogSets.size()), fogSets.data(), 0, nullptr);
@@ -1798,7 +1966,7 @@ void Renderer::Impl::recordGrass(VkCommandBuffer commands, SceneTargets& targets
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
     setViewportTo(commands, region);
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &sceneSet, 0,
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->grass());
     const GrassReach reach = grassReachOf(tier);
@@ -1930,7 +2098,7 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
     setViewportTo(commands, region);
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &sceneSet, 0,
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     if (flameCount != 0) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->flame());
@@ -1944,7 +2112,7 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->corona());
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 1, 1, &refractSet,
                                 0, nullptr);
-        const VkBuffer instances = coronas.handle();
+        const VkBuffer instances = slot().coronas.handle();
         const VkDeviceSize start = 0;
         vkCmdBindVertexBuffers(commands, 0, 1, &instances, &start);
         vkCmdDraw(commands, 6, coronaCount, 0, 0); // corona.vert's six corners, one instance a light
@@ -1982,7 +2150,7 @@ void Renderer::Impl::recordShapes(VkCommandBuffer commands, SceneTargets& target
     setViewportTo(commands, region);
     vkCmdPushConstants(commands, pipelines->shapeLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(shapeConstants),
                        &shapeConstants);
-    const VkBuffer instances = shapeInstances.handle();
+    const VkBuffer instances = slot().shapeInstances.handle();
     const VkDeviceSize start = 0;
     vkCmdBindVertexBuffers(commands, 0, 1, &instances, &start);
     std::optional<bool> bound;
@@ -2020,7 +2188,7 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
     const std::array<VkDeviceSize, 2> zeros = {0, 0};
     vkCmdBindVertexBuffers(commands, 0, 2, vertexBuffers.data(), zeros.data());
     vkCmdBindIndexBuffer(commands, geometry->indices.handle(), 0, VK_INDEX_TYPE_UINT32);
-    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &sceneSet, 0,
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     if (pass == ScenePass::Refract)
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 1, 1, &refractSet,
@@ -2235,6 +2403,10 @@ Result<Renderer> Renderer::create(const Config& config) {
         return fail(ErrorCode::InvalidArgument,
                     std::format("a hazeScale of {} is not a finite value of at least 0 (UTA-0015 SS 4.5)",
                                 config.hazeScale));
+    if (config.framesInFlight < 1 || config.framesInFlight > FRAMES_IN_FLIGHT)
+        return fail(ErrorCode::InvalidArgument,
+                    std::format("{} frames in flight: 1 or {} may be (UTA-0653)", config.framesInFlight,
+                                FRAMES_IN_FLIGHT));
     auto impl = std::make_unique<Impl>();
     impl->config = config;
     UTA_TRY(impl->gpu,
@@ -2263,6 +2435,10 @@ Result<Renderer> Renderer::create(const Config& config) {
     UTA_CHECK(impl->createStandIns());
     UTA_CHECK(impl->createFogVolumes());
     UTA_CHECK(impl->createPassTimes());
+    UTA_CHECK(impl->createSlots());
+    // UTA-0653 SS 4.4: with no timestamps the frame's time is the wall time of
+    // its submit and wait, so one frame is in flight.
+    impl->framesInFlight = impl->passTimes != VK_NULL_HANDLE ? config.framesInFlight : 1;
     return Renderer(std::move(impl));
 }
 
@@ -2273,6 +2449,8 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     // -- so it notices the window coming back.
     impl.lastDrawSkipped = true; // until a frame is drawn below
     if (impl.swapchain && (impl.resized || impl.swapchain->stale() || impl.swapchain->empty())) {
+        // UTA-0653 SS 4.3: no frame may still wait on the old one's semaphores.
+        UTA_CHECK(impl.finishAll());
         // A failed create still retires `old`, and a retired swapchain may not
         // be passed as `old` again, so the next attempt passes none.
         Result<std::unique_ptr<Swapchain>> rebuilt = Swapchain::create(
@@ -2291,6 +2469,7 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     // SS 4.3: a resize takes effect here -- every size-bound target, and the
     // output stage's view of the colour one.
     if (impl.resized) {
+        UTA_CHECK(impl.finishAll()); // UTA-0653 SS 4.4: the frames in flight draw into the old ones
         UTA_CHECK(impl.createTargets());
         if (impl.materials) UTA_CHECK(impl.writeDescriptors());
         impl.resized = false;
@@ -2298,6 +2477,7 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     const auto checkStarted = std::chrono::steady_clock::now();
     if (const BundleShape shape = shapeOf(bundle); !(shape == impl.shape) || !impl.geometry) {
         impl.shape = BundleShape{};
+        UTA_CHECK(impl.finishAll()); // UTA-0653 SS 4.4: upload replaces what the frames in flight read
         UTA_CHECK(impl.upload(bundle));
         impl.shape = shape;
         impl.fogFrames = 0; // UTA-0356: another level's fog is no history for this one
@@ -2313,7 +2493,8 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
             impl.skyLayerCapture = capture;
             for (std::uint32_t face = 0; face < 6; ++face) {
                 const Camera faceCamera = skyFaceCamera(*impl.skyView, face, impl.config.width, impl.config.height);
-                const Result<void> drawn = impl.drawView(bundle, faceCamera, std::nullopt, face);
+                Result<void> drawn = impl.beginSlot();
+                if (drawn) drawn = impl.drawView(bundle, faceCamera, std::nullopt, face);
                 if (!drawn) {
                     impl.skyCapturing = false;
                     impl.skyLayerCapture = 0;
@@ -2332,9 +2513,10 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     }
 
     // Before anything is planned: a skipped frame must change nothing (Swapchain.h).
+    UTA_CHECK(impl.beginSlot());
     std::optional<std::uint32_t> image;
     if (impl.swapchain) {
-        UTA_TRY(image, impl.swapchain->acquire());
+        UTA_TRY(image, impl.swapchain->acquire(impl.slot().acquired));
         if (!image) return {}; // out of date: rebuilt at the top of the next frame
     }
 
@@ -2346,6 +2528,9 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
 
 Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camera& camera,
                                       std::optional<std::uint32_t> image, std::optional<std::uint32_t> skyFace) {
+    // UTA-0653 INV-2: every write below goes to this slot, so its last frame
+    // must be finished (beginSlot).
+    if (slot().pending) return fail(ErrorCode::InvalidArgument, "a frame slot was written while its frame was pending");
     FrameTimes times;
     times.viewStarted = std::chrono::steady_clock::now();
     // UTA-0051 SS 4.4: the scale this frame draws at, and the top-left region of
@@ -2378,7 +2563,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
                                : std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     lastLightSeconds = seconds;
     // UTA-0286 SS 4.4: the fire looks run on the same clock.
-    materials->advanceFires(seconds, pinnedLightSeconds.has_value());
+    materials->advanceFires(seconds, pinnedLightSeconds.has_value(), slotIndex);
     std::vector<gpu::Light> frameLights = drawnLights(bundle, seconds);
 
     gpu::FrameData frame = frameDataOf(bundle, camera, region, matrices, seconds, skyFace.has_value());
@@ -2406,33 +2591,41 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         if (!overlay.empty()) UTA_CHECK(holdOverlayPixels(overlay.pixelCount()));
     }
 
-    // UTA-0051 SS 4.4: the measurement is this call, which waits for the GPU. It
-    // leaves out present, which waits for the display under FIFO.
+    // UTA-0653: submitted, not waited for; the slot's next use waits. The
+    // frame's time is read when it finishes (finishSlot).
     times.started = std::chrono::steady_clock::now();
-    const Result<void> ran = gpu->run([&](VkCommandBuffer commands) {
+    times.waiting = slotWait;
+    FrameSlot& frameSlot = slot();
+    const Result<void> ran = gpu->submit(
+        frameSlot.commands, frameSlot.fence,
+        [&](VkCommandBuffer commands) {
         const auto recordStarted = std::chrono::steady_clock::now();
+        // UTA-0653 SS 4.2: nothing of this frame starts on the GPU before the
+        // frame before it is done with every target and buffer it shares.
+        memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                      VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                      VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
         recordFrame(commands, plan, models, region, fog.constants);
         // SS 6's counts are read on the host once this finishes; the fence
         // alone does not make the compute pass's writes visible to it.
         memoryBarrier(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                       VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
-        if (image) swapchain->recordBlit(commands, output, *image, overlay, overlayPixels.handle());
+        if (image) swapchain->recordBlit(commands, output, *image, overlay, slot().overlayPixels.handle());
         if (skyFace) recordSkyFaceCopy(commands, region, *skyFace);
         times.recording = std::chrono::steady_clock::now() - recordStarted;
-    });
+        },
+        image ? frameSlot.acquired : VK_NULL_HANDLE, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+        image ? swapchain->renderedSemaphore(*image) : VK_NULL_HANDLE);
     if (!ran) return ran;
-    times.milliseconds =
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - times.started).count();
+    // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
+    const bool steers = !skyFace && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
+    frameSlot.pending = FrameSlot::Pending{frameIndex, steers, times.started};
     if (image) UTA_CHECK(swapchain->present(gpu->queue(), *image));
+    // UTA-0653 SS 4.4: one frame in flight waits for it here, as before.
+    if (framesInFlight == 1) UTA_CHECK(finishSlot(slotIndex));
 
     readStats(plan, fog.droppedVolumeLights, scale, times, skyFace.has_value());
     drawnScale = scale;
-    // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
-    if (!skyFace && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale) {
-        averagedMilliseconds =
-            averagedMilliseconds == 0 ? times.milliseconds : averagedMilliseconds * 0.8 + times.milliseconds * 0.2;
-        renderScale = nextRenderScale(renderScale, averagedMilliseconds, settings);
-    }
 
     previousViewProj = matrices.viewProj;
     previousFlameSeconds = frame.flameSeconds;
@@ -2481,7 +2674,7 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     frame.flameSeconds = std::isfinite(seconds) ? static_cast<float>(std::fmod(seconds, FLAME_CLOCK_WRAP)) : 0.0f;
     frame.previousFlameSeconds = previousFlameSeconds.value_or(frame.flameSeconds);
     const ClusterGrid grid = clusterGrid(camera, region.width, region.height);
-    std::memcpy(clusterBounds.mapped(), grid.bounds.data(), grid.bounds.size() * sizeof(gpu::ClusterBounds));
+    std::memcpy(slot().clusterBounds.mapped(), grid.bounds.data(), grid.bounds.size() * sizeof(gpu::ClusterBounds));
     frame.clusterGrid = gpu::CLUSTER_GRID;
     frame.clusterDepthScale = grid.depthScale;
     frame.clusterDepthBias = grid.depthBias;
@@ -2527,7 +2720,7 @@ std::vector<gpu::Mat4> Renderer::Impl::placeObjects(const ubundle::Bundle& bundl
     for (std::size_t i = 0; i < models.size(); ++i) mirrored[i] = mirrors(models[i]);
     for (std::size_t i = 0; i < models.size(); ++i) {
         const gpu::Object object{models[i], previousModels[i], normalMatrixOf(models[i])};
-        std::memcpy(objects.mapped() + i * sizeof(gpu::Object), &object, sizeof(object));
+        std::memcpy(slot().objects.mapped() + i * sizeof(gpu::Object), &object, sizeof(object));
     }
     return models;
 }
@@ -2633,7 +2826,7 @@ FogSetup Renderer::Impl::fogSetupOf(const ubundle::Bundle& bundle, const Camera&
         bundle.zones ? std::span<const ubundle::Zone>(*bundle.zones) : std::span<const ubundle::Zone>(noZone);
     const VolumeLightChoice glowing = volumeLights(frameLights, lightZones, cameraZone, zoneSpan, camera.location);
     if (!glowing.indices.empty())
-        std::memcpy(volumeLightIndices.mapped(), glowing.indices.data(),
+        std::memcpy(slot().volumeLightIndices.mapped(), glowing.indices.data(),
                     glowing.indices.size() * sizeof(std::uint32_t));
     const double tanVertical = std::tan(camera.verticalFovDegrees * std::numbers::pi / 360.0);
     FogSetup setup;
@@ -2670,19 +2863,19 @@ Result<void> Renderer::Impl::uploadFrame(gpu::FrameData& frame, std::span<const 
     if (frameLights.size() > lightCapacity || plan.faces.size() + 6 > shadowFaceCapacity)
         return fail(ErrorCode::InvalidArgument, "the bundle's drawn lights outgrew the buffers its upload sized; "
                                                 "it changed in place without a reload");
-    if (!frameLights.empty()) std::memcpy(lights.mapped(), frameLights.data(), frameLights.size() * sizeof(gpu::Light));
+    if (!frameLights.empty()) std::memcpy(slot().lights.mapped(), frameLights.data(), frameLights.size() * sizeof(gpu::Light));
     if (!plan.faces.empty())
-        std::memcpy(shadowFaces.mapped(), plan.faces.data(), plan.faces.size() * sizeof(gpu::ShadowFace));
+        std::memcpy(slot().shadowFaces.mapped(), plan.faces.data(), plan.faces.size() * sizeof(gpu::ShadowFace));
     frame.shadowFaceCount = static_cast<std::uint32_t>(plan.faces.size());
     // UTA-0163: the sky's six faces follow the lights'.
     frame.skyFirstFace = frame.shadowFaceCount;
     if (skyView)
         for (std::uint32_t face = 0; face < 6; ++face) {
             const gpu::ShadowFace sample = skyFaceSample(face);
-            std::memcpy(shadowFaces.mapped() + (frame.skyFirstFace + face) * sizeof(gpu::ShadowFace), &sample,
+            std::memcpy(slot().shadowFaces.mapped() + (frame.skyFirstFace + face) * sizeof(gpu::ShadowFace), &sample,
                         sizeof(sample));
         }
-    std::memcpy(frameData.mapped(), &frame, sizeof(frame));
+    std::memcpy(slot().frameData.mapped(), &frame, sizeof(frame));
     return {};
 }
 
@@ -2714,49 +2907,30 @@ void Renderer::Impl::recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D regi
 /// SS 6's stats of the frame just finished, and UTA-0351's GPU step times.
 void Renderer::Impl::readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale,
                                const FrameTimes& times, bool skyFace) {
-    // How many clusters dropped lights past their cap, read back from the
-    // pass that decided -- the frame has finished, so the counts are final. One
-    // sequential copy out of the mapping: where the GPU offers no cached type,
-    // each read of it is uncached, so a read per cluster costs thousands.
-    stats = {};
-    std::array<std::uint32_t, gpu::CLUSTER_COUNT> counts{};
-    std::memcpy(counts.data(), clusterCounts.mapped(), sizeof(counts));
-    for (const std::uint32_t count : counts)
-        if ((count & gpu::CLUSTER_OVERFLOW) != 0) ++stats.overflowedClusters;
+    // UTA-0653 SS 4.4: the host's figures, this frame's. The GPU's are the
+    // newest finished frame's, which finishSlot writes.
     stats.unshadowedLights = plan.unshadowed;
     stats.renderedShadowTiles = static_cast<std::uint32_t>(plan.draws.size());
     stats.droppedVolumeLights = droppedVolumeLights;
     stats.tier = tier;
     stats.renderScale = scale;
-    stats.frameMilliseconds = times.milliseconds;
     // UTA-0352: a sky face's draw made no bundle check of its own.
     using Milliseconds = std::chrono::duration<double, std::milli>;
     stats.prepareMilliseconds =
         Milliseconds(times.started - times.viewStarted + (skyFace ? std::chrono::steady_clock::duration{} : bundleCheck))
             .count();
     stats.recordMilliseconds = Milliseconds(times.recording).count();
-    if (passTimes != VK_NULL_HANDLE) {
-        // UTA-0351: the frame has finished, so every bound is written.
-        std::array<std::uint64_t, GPU_PASS_COUNT + 1> ticks{};
-        const VkResult read = vkGetQueryPoolResults(gpu->device(), passTimes, 0, GPU_PASS_COUNT + 1, sizeof(ticks),
-                                                    ticks.data(), sizeof(std::uint64_t),
-                                                    VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
-        if (read == VK_SUCCESS) {
-            for (std::size_t pass = 0; pass < GPU_PASS_COUNT; ++pass)
-                stats.passMilliseconds[pass] =
-                    static_cast<double>((ticks[pass + 1] - ticks[pass]) & timestampMask) * timestampNanoseconds / 1e6;
-            stats.passesTimed = true;
-        }
-    }
+    stats.waitMilliseconds = Milliseconds(times.waiting).count();
 }
 
 Result<std::vector<std::byte>> Renderer::readback(Target target) {
     // Both paths. The presenting path draws into impl.output too and blits THAT
-    // into the acquired swapchain image (Swapchain::recordBlit), and both paths
-    // submit and wait before presenting -- so the pixels are here and finished
-    // either way. UTA-0191's capture folder is what needed the presented frame.
+    // into the acquired swapchain image (Swapchain::recordBlit), so the pixels
+    // are here either way, once finishAll has waited for the frame. UTA-0191's
+    // capture folder is what needed the presented frame.
     Impl& impl = *impl_;
     if (!impl.drawn) return fail(ErrorCode::InvalidArgument, "readback before any frame was drawn");
+    UTA_CHECK(impl.finishAll()); // UTA-0653 SS 4.4: the frame may still be on the GPU
     if (impl.lastDrawSkipped)
         return fail(ErrorCode::InvalidArgument,
                     "readback after a skipped frame: the pixels are an older frame's, not the last draw's");
@@ -2798,6 +2972,10 @@ Result<std::vector<std::byte>> Renderer::readback(Target target) {
 
 FrameStats Renderer::lastFrameStats() const noexcept { return impl_->stats; }
 
+Result<void> Renderer::finish() { return impl_->finishAll(); }
+
+std::vector<FinishedFrame> Renderer::takeFinishedFrames() { return std::exchange(impl_->finishedFrames, {}); }
+
 void Renderer::setJitter(bool enabled) noexcept { impl_->jitter = enabled; }
 
 void Renderer::cut() noexcept {
@@ -2829,14 +3007,14 @@ Result<void> Renderer::Impl::placeShapes(const gpu::FrameData& frame, const Came
     shapeRuns = packShapes(shapes, camera.location, config.linearOutput ? 1.0f : 1.0f / EXPOSURE, instances);
     if (instances.empty()) return {};
     const VkDeviceSize bytes = instances.size() * sizeof(gpu::ShapeInstance);
-    if (shapeInstances.handle() == VK_NULL_HANDLE || shapeInstances.size() < bytes) {
-        // Every earlier frame was waited for, so the old buffer is free to go.
+    if (slot().shapeInstances.handle() == VK_NULL_HANDLE || slot().shapeInstances.size() < bytes) {
+        // This slot's last frame was waited for (beginSlot), so its old buffer is free to go.
         // Grown with room to spare, so a count that creeps up does not remake it each frame.
-        shapeInstances.reset();
-        UTA_TRY(shapeInstances, Buffer::create(*gpu, std::max<VkDeviceSize>(2 * bytes, 64 * sizeof(gpu::ShapeInstance)),
+        slot().shapeInstances.reset();
+        UTA_TRY(slot().shapeInstances, Buffer::create(*gpu, std::max<VkDeviceSize>(2 * bytes, 64 * sizeof(gpu::ShapeInstance)),
                                                VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, BufferMemory::HostWrite));
     }
-    std::memcpy(shapeInstances.mapped(), instances.data(), bytes);
+    std::memcpy(slot().shapeInstances.mapped(), instances.data(), bytes);
     shapeConstants.viewProj = frame.viewProj;
     shapeConstants.eye = camera.location;
     shapeConstants.pixelAngle = static_cast<float>(
@@ -2855,12 +3033,12 @@ Result<void> Renderer::Impl::placeCoronas(const ubundle::Bundle& bundle, const C
         coronaInstances(bundle, seconds, [this](const std::string& id) { return materials->find(id); }, camera.location);
     if (instances.empty()) return {};
     const VkDeviceSize bytes = instances.size() * sizeof(gpu::CoronaInstance);
-    if (coronas.handle() == VK_NULL_HANDLE || coronas.size() < bytes) {
-        // Every earlier frame was waited for, so the old buffer is free to go.
-        coronas.reset();
-        UTA_TRY(coronas, Buffer::create(*gpu, bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, BufferMemory::HostWrite));
+    if (slot().coronas.handle() == VK_NULL_HANDLE || slot().coronas.size() < bytes) {
+        // This slot's last frame was waited for (beginSlot), so its old buffer is free to go.
+        slot().coronas.reset();
+        UTA_TRY(slot().coronas, Buffer::create(*gpu, bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, BufferMemory::HostWrite));
     }
-    std::memcpy(coronas.mapped(), instances.data(), bytes);
+    std::memcpy(slot().coronas.mapped(), instances.data(), bytes);
     coronaCount = static_cast<std::uint32_t>(instances.size());
     return {};
 }
@@ -2870,15 +3048,15 @@ Result<void> Renderer::Impl::holdOverlayPixels(std::uint64_t pixels) {
     // Exactly, not at least: the copies find the white texels `pixels` in, so
     // a buffer kept from a larger layout would hand a smaller one black for
     // white (UTA-0472: the text went black when a shorter weapon name came up).
-    if (overlayPixels.handle() != VK_NULL_HANDLE && overlayPixelsHeld == pixels) return {};
-    // Every earlier frame was waited for, so the old buffer is free to go.
-    UTA_TRY(overlayPixels, Buffer::create(*gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
-    std::byte* const texels = overlayPixels.mapped();
+    if (slot().overlayPixels.handle() != VK_NULL_HANDLE && slot().overlayPixelsHeld == pixels) return {};
+    // This slot's last frame was waited for (beginSlot), so its old buffer is free to go.
+    UTA_TRY(slot().overlayPixels, Buffer::create(*gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
+    std::byte* const texels = slot().overlayPixels.mapped();
     for (std::uint64_t i = 0; i < pixels; ++i) { // opaque black, then opaque white
         std::memcpy(texels + i * 4, "\x00\x00\x00\xff", 4);
         std::memcpy(texels + (pixels + i) * 4, "\xff\xff\xff\xff", 4);
     }
-    overlayPixelsHeld = pixels;
+    slot().overlayPixelsHeld = pixels;
     return {};
 }
 

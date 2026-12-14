@@ -52,7 +52,13 @@ public:
 
     /// The image the next frame goes to, or none when the surface is out of
     /// date -- the frame is then skipped and the swapchain rebuilt first.
-    [[nodiscard]] Result<std::optional<std::uint32_t>> acquire();
+    /// UTA-0653 SS 4.3: `ready` is signalled once the image may be written;
+    /// the frame's submit waits on it at the blit's transfer stage.
+    [[nodiscard]] Result<std::optional<std::uint32_t>> acquire(VkSemaphore ready);
+
+    /// UTA-0653 SS 4.3: what image `index`'s frame signals and present waits
+    /// on, one an image, since present may hold one until its image is shown.
+    [[nodiscard]] VkSemaphore renderedSemaphore(std::uint32_t index) const { return rendered_.at(index); }
 
     /// Record copying `output` to image `index` and readying it to present.
     /// UTA-0452: a non-empty `overlay` is then copied over it from
@@ -61,7 +67,7 @@ public:
     void recordBlit(VkCommandBuffer commands, Image& output, std::uint32_t index, const OverlayLayout& overlay = {},
                     VkBuffer overlayPixels = VK_NULL_HANDLE);
 
-    /// Present image `index`, whose commands have finished.
+    /// Present image `index` once renderedSemaphore(index) is signalled.
     [[nodiscard]] Result<void> present(VkQueue queue, std::uint32_t index);
 
 private:
@@ -71,6 +77,7 @@ private:
     VkSwapchainKHR handle_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};
     std::vector<VkImage> images_;
+    std::vector<VkSemaphore> rendered_;
     bool stale_ = false;
 };
 

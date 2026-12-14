@@ -83,6 +83,13 @@ Result<std::unique_ptr<Swapchain>> Swapchain::create(const Gpu& gpu, std::uint32
     swapchain->images_.resize(count);
     UTA_CHECK(check(vkGetSwapchainImagesKHR(swapchain->device_, swapchain->handle_, &count, swapchain->images_.data()),
                     "vkGetSwapchainImagesKHR"));
+    swapchain->rendered_.assign(count, VK_NULL_HANDLE);
+    for (VkSemaphore& rendered : swapchain->rendered_) {
+        VkSemaphoreCreateInfo semaphoreInfo{};
+        semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        UTA_CHECK(created(vkCreateSemaphore(swapchain->device_, &semaphoreInfo, nullptr, &rendered), rendered,
+                          "vkCreateSemaphore"));
+    }
     return swapchain;
 }
 
@@ -90,6 +97,8 @@ Swapchain::~Swapchain() {
     if (handle_ == VK_NULL_HANDLE) return;
     // An image of it may still be queued to present.
     vkDeviceWaitIdle(device_);
+    for (VkSemaphore rendered : rendered_)
+        if (rendered != VK_NULL_HANDLE) vkDestroySemaphore(device_, rendered, nullptr);
     vkDestroySwapchainKHR(device_, handle_, nullptr);
 }
 

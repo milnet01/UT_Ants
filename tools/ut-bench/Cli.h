@@ -45,9 +45,10 @@ namespace detail {
 /// The bake workload's output schema number. Both workloads print the shared
 /// `machine` and `build` members, so a change to those raises both numbers.
 inline constexpr int BAKE_SCHEMA = 1;
-/// The frame workload's own: UTA-0352 renamed its steps and added `host`.
-/// A change to the shared members raises both.
-inline constexpr int FRAME_SCHEMA = 2;
+/// The frame workload's own: UTA-0352 renamed its steps and added `host`;
+/// UTA-0653 made `milliseconds` the interval between draws and `host`'s
+/// last step the wait. A change to the shared members raises both.
+inline constexpr int FRAME_SCHEMA = 3;
 
 /// The exit codes, both workloads'.
 inline constexpr int EXIT_OK = 0;

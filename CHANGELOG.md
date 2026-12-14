@@ -358,6 +358,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Changed
 
+- **The graphics card starts the next frame sooner** (UTA-0653)
+  The game now prepares the next frame while the graphics card is still
+  drawing the last one, instead of waiting for it. Frames take about 9%
+  less time at High: about 0.5 ms less on DM-CastleDeck16 and 0.8 ms less
+  on DM-ArchNemesis. The pictures are the same as before.
+
 - **Faster baking, loading and drawing** (UTA-0579, UTA-0580, UTA-0581, UTA-0582, UTA-0583, UTA-0585, UTA-0586, UTA-0589, UTA-0590)
   Maps bake faster, and the baked files come out the same:
   DM-FoT-SimpleX now takes about 3 minutes instead of over 4. A baked map

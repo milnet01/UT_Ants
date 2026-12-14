@@ -333,12 +333,16 @@ TEST_CASE("SS 6: a cluster reached by more lights than its cap drops some and sa
         return lights;
     };
 
+    // UTA-0653: the GPU's figures are the newest finished frame's, so each
+    // draw is finished before they are read.
     bundle.lights = lightsNearTheSquare(64);
     requireOk(renderer.draw(bundle, Camera{}));
+    requireOk(renderer.finish());
     CHECK(renderer.lastFrameStats().overflowedClusters == 0u);
 
     bundle.lights = lightsNearTheSquare(70);
     requireOk(renderer.draw(bundle, Camera{}));
+    requireOk(renderer.finish());
     CHECK(renderer.lastFrameStats().overflowedClusters > 0u);
     // Lighting degrades; nothing fails -- the square is still lit.
     const auto pixels = renderer.readback();

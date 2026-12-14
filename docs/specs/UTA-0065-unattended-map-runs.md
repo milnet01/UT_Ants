@@ -106,7 +106,8 @@ All are `dev` and `world`, as `goto` is.
 - **`status`**: `<physics>` is `walking`, `falling` or `mantling`
   (`uworld::Physics`); `<s>` is the horizontal speed in UT units a second;
   `<d>` counts deaths since the walker was made, and a `spawn` is not one;
-  `<t>` is `Renderer::lastFrameStats().frameMilliseconds`. Flying, it
+  `<t>` is `Renderer::lastFrameStats().frameMilliseconds`, the GPU's time
+  for the newest finished frame (`UTA-0653` § 4.4). Flying, it
   replies `flying ms <t>`.
 - **`hold` and `turn` while flying** move the fly camera, as the keys do.
 

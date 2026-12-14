@@ -186,10 +186,12 @@ reads. A change
 of scale creates or destroys no image; `resize` alone rebuilds targets, as
 `UTA-0014` § 4.3 says. FSR 1 is vendored in `third_party/fsr1/`.
 
-**The measurement is the wall time of the frame's `Gpu::run`**, which submits
-and waits for the GPU to finish. It excludes `Swapchain::present`, because the
-swapchain uses `VK_PRESENT_MODE_FIFO_KHR`, so time between frames sits at the
-display's refresh whatever the GPU's headroom.
+**The measurement is the GPU's own time for a frame**, its last timestamp less
+its first, read once the frame finishes (`UTA-0653` § 4.4). It excludes
+`Swapchain::present`, because the swapchain uses `VK_PRESENT_MODE_FIFO_KHR`,
+so time between frames sits at the display's refresh whatever the GPU's
+headroom. A queue with no timestamps measures the wall time of submit and
+wait instead.
 
 **The controller is `nextRenderScale`, and INV-5 states what it must do.** Its
 step size and damping are the implementation's.
@@ -355,7 +357,7 @@ EASU replaced by a linear stretch.
 | § 4.4, the presenting path at a reduced scale | **nothing** in CI — no leg has a display; checked by hand with `ut-ants --frames` |
 | § 4.4, shadow planning at `W` × `H` | **nothing** — a mutation planning at the region's size passed every unit and device test, whose shadows draw at scale 1 |
 | § 4.4, `FrameData::viewportSize` sized to the region | **nothing** — a mutation leaving it at `W` × `H` passed every test; INV-7's fixture is unlit, so no cluster lookup is graded at a reduced scale |
-| § 4.4, the measurement leaving out display pacing | **nothing** in CI — checked by hand: wall time around `Gpu::run` matched GPU timestamps to within 0.6 ms a frame, under FIFO and with `MESA_VK_WSI_PRESENT_MODE=immediate` |
+| § 4.4, the measurement leaving out display pacing | `UTA-0653` INV-6, `tests/device/RenderTiersTest.cpp`: the figure is the frame's timestamps, which present cannot reach |
 
 ## 11. Cross-doc impact
 

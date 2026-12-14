@@ -45,6 +45,10 @@ enum class Tier : std::uint8_t { Low = 0, Medium = 1, High = 2, Ultra = 3 };
 /// The tier's name, lower case.
 [[nodiscard]] std::string_view tierName(Tier tier) noexcept;
 
+/// UTA-0653: the most frames on the GPU at once. While the GPU draws one,
+/// the host prepares and records the next.
+inline constexpr std::uint32_t FRAMES_IN_FLIGHT = 2;
+
 /// What the caller supplies.
 struct Config {
     /// The instance extensions the caller's window needs -- what SDL3's
@@ -102,6 +106,12 @@ struct Config {
     /// VK_KHR_pipeline_executable_properties. For ut-bench; unset in normal
     /// play, which enables no extension for it.
     bool shaderStatistics = false;
+    /// UTA-0653: how many frames may be on the GPU at once, 1 or 2. At 1 each
+    /// draw waits for its frame, as before UTA-0653; ut-bench's A/B sets it.
+    /// `create` refuses any other value with InvalidArgument.
+    std::uint32_t framesInFlight = FRAMES_IN_FLIGHT;
+    /// UTA-0653 INV-7: act as a queue that keeps no timestamps. For tests.
+    bool ignoreTimestamps = false;
 };
 
 /// UTA-0352: what the driver's compiler reports for one stage of one of the
@@ -156,18 +166,38 @@ struct FrameStats {
     std::uint32_t renderedShadowTiles = 0;
     Tier tier = Tier::Low;        ///< UTA-0051: the tier in use
     double renderScale = 1;       ///< the scale this frame was drawn at
-    double frameMilliseconds = 0; ///< the wall time of this frame's GPU work (UTA-0051 SS 4.4)
+    /// UTA-0653 SS 4.4: the GPU's own time for frame `gpuFrame`, the newest
+    /// finished frame, from its first timestamp to its last -- what UTA-0051
+    /// SS 4.4's controller steers on. On a queue that keeps no timestamps, the
+    /// wall time of this frame's submit and wait, one frame being in flight.
+    double frameMilliseconds = 0;
     /// UTA-0352: the host's own steps, wall time. `prepareMilliseconds` is
     /// draw's work before the GPU is given the frame -- the bundle check, the
-    /// lights, the shadow plan, the fires' advance, the buffer writes -- which
-    /// frameMilliseconds leaves out. `recordMilliseconds` is the recording of
-    /// the frame's commands, which frameMilliseconds holds.
+    /// lights, the shadow plan, the fires' advance, the buffer writes.
+    /// `recordMilliseconds` is the recording of the frame's commands.
+    /// UTA-0653: `waitMilliseconds` is how long draw waited for the frame
+    /// that last used this frame's slot. All three are this frame's.
     double prepareMilliseconds = 0;
     double recordMilliseconds = 0;
+    double waitMilliseconds = 0;
+    /// UTA-0653 SS 4.4: the index of the frame frameMilliseconds,
+    /// overflowedClusters and the pass times describe; the rest describe the
+    /// frame just drawn. None before any frame has finished.
+    std::optional<std::uint64_t> gpuFrame;
     std::uint32_t droppedVolumeLights = 0; ///< UTA-0015: glowing lights past VOLUME_LIGHT_CAPACITY
     /// UTA-0351: each step's GPU time, indexed by GpuPass, read from the GPU's
     /// own clock. A step the frame skipped takes about none. All zero, and
     /// `passesTimed` false, on a queue that keeps no timestamps.
+    std::array<double, GPU_PASS_COUNT> passMilliseconds{};
+    bool passesTimed = false;
+};
+
+/// UTA-0653 SS 4.4: one finished frame's GPU figures, as FrameStats holds the
+/// newest's. `frame` counts every frame drawn, a sky face included.
+struct FinishedFrame {
+    std::uint64_t frame = 0;
+    double milliseconds = 0; ///< as FrameStats::frameMilliseconds
+    std::uint32_t overflowedClusters = 0;
     std::array<double, GPU_PASS_COUNT> passMilliseconds{};
     bool passesTimed = false;
 };
@@ -204,14 +234,22 @@ public:
     /// UTA-0191, and the restriction was never a limit of the hardware: the
     /// presenting path draws into the same colour target and `Swapchain::
     /// recordBlit` blits THAT into the acquired swapchain image, so the pixels
-    /// are here on both paths. Both also submit and wait before presenting
-    /// (Present.cpp's own header says so), so the frame is finished by the time
-    /// this is called and the copy needs no synchronisation of its own.
+    /// are here on both paths. It calls finish() first (UTA-0653), so the
+    /// frame has finished before it is copied.
     /// UTA-0191's capture folder is what needed the presented frame back.
     [[nodiscard]] Result<std::vector<std::byte>> readback(Target target = Target::Colour);
 
-    /// The last frame's SS 6 counts.
+    /// The last frame's SS 6 counts. UTA-0653: its GPU figures are the newest
+    /// finished frame's (FrameStats::gpuFrame).
     [[nodiscard]] FrameStats lastFrameStats() const noexcept;
+
+    /// UTA-0653 SS 4.4: wait for every frame on the GPU and read its figures,
+    /// so lastFrameStats() describes the last frame drawn.
+    [[nodiscard]] Result<void> finish();
+
+    /// UTA-0653 SS 4.4: the GPU figures of each frame read since the last
+    /// call, oldest first. finish() first for every frame drawn.
+    [[nodiscard]] std::vector<FinishedFrame> takeFinishedFrames();
 
     /// UTA-0075's sub-pixel jitter (SS 4.11 provision 1). OFF until a pass
     /// consumes it: with no temporal resolve to average it away, a jittered

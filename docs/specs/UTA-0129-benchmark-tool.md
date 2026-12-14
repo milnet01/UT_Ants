@@ -296,12 +296,13 @@ unit tests link (UTA-0433).
 ```text
 ut-bench frame --cameras <file> [--tier <low|medium|high|ultra>]
                [--size <width>x<height>] [--render-scale <s>]
-               [--still <n>] [--steps <n>] <bundle>
+               [--still <n>] [--steps <n>] [--frames-in-flight <1|2>] <bundle>
 ```
 
-It draws a baked map on the surfaceless path, as `ut-shot` does, and reads
-`urender::FrameStats::frameMilliseconds` after each frame: the wall time of
-the frame's GPU work, submit and wait, with no present.
+It draws a baked map on the surfaceless path, as `ut-shot` does. A frame's
+`milliseconds` is the wall time from one `draw` returning to the next, so it
+holds the host's work and any wait, with no present (`UTA-0653` § 4.6).
+`--frames-in-flight`, 2 unless given, is how many frames the GPU may hold.
 
 - `--cameras` names a file with one camera a line, as `ut-shot` reads one:
   `x y z pitch yaw roll horizontalFovDegrees`. Blank lines are skipped. A
@@ -321,7 +322,7 @@ the frame's GPU work, submit and wait, with no present.
 Standard output is one JSON object; standard error carries a table.
 
 ```json
-{"schema": 2, "workload": "frame",
+{"schema": 3, "workload": "frame",
  "machine": {}, "build": {},
  "device": "<the Vulkan device's own name>", "tier": "high",
  "width": 1920, "height": 1080, "renderScale": 1, "bundle": "<as given>",
@@ -330,7 +331,7 @@ Standard output is one JSON object; standard error carries a table.
             "milliseconds": {"min": 0.0, "p25": 0.0, "median": 0.0, "p75": 0.0,
                              "p99": 0.0, "max": 0.0},
             "shadowTiles": 0.0,
-            "host": {"prepare": 0.0, "record": 0.0, "submitAndWait": 0.0},
+            "host": {"prepare": 0.0, "record": 0.0, "wait": 0.0},
             "passes": {"fires": 0.0, "shadows": 0.0, "clusters": 0.0,
                        "fog": 0.0, "depth": 0.0, "opaque": 0.0,
                        "grass": 0.0, "translucent": 0.0, "flames": 0.0, "bloom": 0.0,
@@ -368,11 +369,9 @@ Standard output is one JSON object; standard error carries a table.
   upload no stamp covered; an old `scene` is the sum of the four.
 - `host` (`UTA-0352`) is the median of the host's own steps, wall time:
   `prepare`, `FrameStats::prepareMilliseconds`, the work before the GPU is
-  given the frame, which `milliseconds` leaves out; `record`,
-  `FrameStats::recordMilliseconds`, the recording of the commands; and
-  `submitAndWait`, each frame's `milliseconds` less `record` and every
-  step, so the submit, the blit out and the wait. It is `null` where
-  `passes` is.
+  given the frame; `record`, `FrameStats::recordMilliseconds`, the
+  recording of the commands; and `wait` (`UTA-0653`),
+  `FrameStats::waitMilliseconds`, the wait for the frame slot's last frame.
 - `shaders` (`UTA-0352`) is `Renderer::shaderStatistics`: each stage of
   each pipeline, under the renderer's name for the pipeline, with every
   statistic the driver reports, named and valued as the driver gives them.

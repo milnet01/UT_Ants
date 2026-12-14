@@ -13,8 +13,10 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -40,6 +42,7 @@ struct Arguments {
     double renderScale = 1; ///< asked for; the renderer raises it to the tier's floor
     unsigned still = 60;
     unsigned steps = 120;
+    unsigned framesInFlight = urender::FRAMES_IN_FLIGHT; ///< UTA-0653's A/B
     std::optional<std::string_view> cameras;
     std::optional<std::string_view> bundle;
 };
@@ -82,6 +85,12 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
             if (!values.takeWhole(i, parsed.still, 1)) return std::nullopt;
         } else if (arg == "--steps") {
             if (!values.takeWhole(i, parsed.steps, 1)) return std::nullopt;
+        } else if (arg == "--frames-in-flight") {
+            if (!values.takeWhole(i, parsed.framesInFlight, 1)) return std::nullopt;
+            if (parsed.framesInFlight > urender::FRAMES_IN_FLIGHT) {
+                err << "ut-bench: --frames-in-flight takes 1 or " << urender::FRAMES_IN_FLIGHT << "\n";
+                return std::nullopt;
+            }
         } else if (arg == "--cameras") {
             if (!(parsed.cameras = values.take(i))) return std::nullopt;
         } else if (arg.starts_with("-")) {
@@ -159,10 +168,9 @@ struct Timed {
     std::uint64_t shadowTiles = 0;
     /// UTA-0351: each step's GPU time a frame, empty where the queue kept none.
     std::array<std::vector<double>, urender::GPU_PASS_COUNT> passes;
-    /// UTA-0352: the host's steps a frame, and what of `milliseconds` neither
-    /// the recording nor any GPU step holds -- the submit, the blit out and
-    /// the wait. The last is empty where the queue kept no timestamps.
-    std::vector<double> prepare, record, submitAndWait;
+    /// UTA-0352: the host's steps a frame. UTA-0653: `wait` is the time a draw
+    /// waited for the frame its slot last held.
+    std::vector<double> prepare, record, wait;
 
     void add(const Timed& other) {
         const auto append = [](std::vector<double>& to, const std::vector<double>& from) {
@@ -173,7 +181,7 @@ struct Timed {
         for (std::size_t pass = 0; pass < passes.size(); ++pass) append(passes[pass], other.passes[pass]);
         append(prepare, other.prepare);
         append(record, other.record);
-        append(submitAndWait, other.submitAndWait);
+        append(wait, other.wait);
     }
 };
 
@@ -198,8 +206,8 @@ void writeTimed(std::ostream& out, const Timed& timed) {
     out << "\"milliseconds\": ";
     writeSpread(out, detail::frameSpreadOf(timed.milliseconds));
     out << ", \"shadowTiles\": " << threePlaces(tiles) << ", \"host\": {\"prepare\": " << threePlaces(medianOf(timed.prepare))
-        << ", \"record\": " << threePlaces(medianOf(timed.record)) << ", \"submitAndWait\": "
-        << (timed.submitAndWait.empty() ? "null" : threePlaces(medianOf(timed.submitAndWait))) << "}, \"passes\": ";
+        << ", \"record\": " << threePlaces(medianOf(timed.record)) << ", \"wait\": " << threePlaces(medianOf(timed.wait))
+        << "}, \"passes\": ";
     if (timed.passes[0].empty()) {
         out << "null";
         return;
@@ -215,9 +223,8 @@ void tableRow(std::ostream& err, std::string_view what, const Timed& timed) {
     const detail::FrameSpread spread = detail::frameSpreadOf(timed.milliseconds);
     err << std::format("  {:<28} median {:8.3f} ms   99th {:8.3f}   slowest {:8.3f}   over {} frame(s)\n", what,
                        spread.median, spread.p99, spread.max, timed.milliseconds.size());
-    err << std::format("    host: prepare {:.3f}  record {:.3f}", medianOf(timed.prepare), medianOf(timed.record));
-    if (!timed.submitAndWait.empty()) err << std::format("  submit and wait {:.3f}", medianOf(timed.submitAndWait));
-    err << " ms\n";
+    err << std::format("    host: prepare {:.3f}  record {:.3f}  wait {:.3f} ms\n", medianOf(timed.prepare),
+                       medianOf(timed.record), medianOf(timed.wait));
     if (timed.passes[0].empty()) return;
     err << "    median by step:";
     for (std::size_t pass = 0; pass < urender::GPU_PASS_COUNT; ++pass)
@@ -322,6 +329,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     config.tier = parsed->tier;
     config.fixedRenderScale = parsed->renderScale; // a frame's time at a scale that moves says nothing
     config.shaderStatistics = true; // UTA-0352: what each pipeline costs in registers
+    config.framesInFlight = parsed->framesInFlight;
     auto created = urender::Renderer::create(config);
     if (!created) {
         err << "ut-bench: the renderer did not start: " << uta::sanitised(created.error().message()) << "\n";
@@ -333,37 +341,67 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     const std::optional<double> load = detail::conditions(build, err);
 
     std::string failure;
+    // UTA-0653 SS 4.6: a frame's time is the interval from the draw before
+    // returning to this one returning, so it holds the host's work and the
+    // wait; the GPU's steps arrive once each frame finishes, and are filed
+    // under the Timed its draw named. No timed interval spans a finish().
+    using Clock = std::chrono::steady_clock;
+    std::optional<Clock::time_point> lastReturn;
+    std::deque<Timed*> awaiting; // each draw's Timed, or null, oldest first
+    const auto collect = [&] {
+        for (const urender::FinishedFrame& finished : renderer.takeFinishedFrames()) {
+            if (awaiting.empty()) break; // a sky face, drawn by the first draw before its frame
+            Timed* const into = awaiting.front();
+            awaiting.pop_front();
+            if (into == nullptr || !finished.passesTimed) continue;
+            for (std::size_t pass = 0; pass < urender::GPU_PASS_COUNT; ++pass)
+                into->passes[pass].push_back(finished.passMilliseconds[pass]);
+        }
+    };
+    const auto finish = [&] {
+        if (const auto finished = renderer.finish(); !finished) failure = std::string(finished.error().message());
+        collect();
+        lastReturn.reset();
+    };
     const auto draw = [&](const urender::Camera& camera, Timed* into) {
+        const Clock::time_point started = Clock::now();
         if (const auto drawn = renderer.draw(*bundle, camera); !drawn) {
             failure = std::string(drawn.error().message());
             return;
         }
+        const Clock::time_point returned = Clock::now();
+        awaiting.push_back(into);
         if (into != nullptr) {
             const urender::FrameStats stats = renderer.lastFrameStats();
-            into->milliseconds.push_back(stats.frameMilliseconds);
+            into->milliseconds.push_back(
+                std::chrono::duration<double, std::milli>(returned - lastReturn.value_or(started)).count());
             into->shadowTiles += stats.renderedShadowTiles;
             into->prepare.push_back(stats.prepareMilliseconds);
             into->record.push_back(stats.recordMilliseconds);
-            if (stats.passesTimed) {
-                double gpu = 0;
-                for (std::size_t pass = 0; pass < urender::GPU_PASS_COUNT; ++pass) {
-                    into->passes[pass].push_back(stats.passMilliseconds[pass]);
-                    gpu += stats.passMilliseconds[pass];
-                }
-                into->submitAndWait.push_back(stats.frameMilliseconds - stats.recordMilliseconds - gpu);
-            }
+            into->wait.push_back(stats.waitMilliseconds);
         }
+        lastReturn = returned;
+        collect();
     };
     std::vector<Timed> still(views->size()), moving(views->size() - 1);
     for (std::size_t v = 0; v < views->size() && failure.empty(); ++v) {
         const urender::Camera& camera = (*views)[v].camera;
         renderer.cut(); // UTA-0356: each view starts its fog afresh, as ut-shot's do
-        for (int frame = 0; frame < SETTLING_FRAMES && failure.empty(); ++frame) draw(camera, nullptr);
+        for (int frame = 0; frame < SETTLING_FRAMES && failure.empty(); ++frame) {
+            draw(camera, nullptr);
+            // The first draw loads the map and draws its sky faces: frames
+            // ut-bench did not ask for, and none of them timed.
+            if (v == 0 && frame == 0) {
+                finish();
+                awaiting.clear();
+            }
+        }
         for (unsigned frame = 0; frame < parsed->still && failure.empty(); ++frame) draw(camera, &still[v]);
         if (v + 1 == views->size()) break;
         for (unsigned step = 1; step <= parsed->steps && failure.empty(); ++step)
             draw(between(camera, (*views)[v + 1].camera, static_cast<double>(step) / parsed->steps), &moving[v]);
     }
+    if (failure.empty()) finish();
     if (!failure.empty()) {
         err << "ut-bench: a frame did not draw: " << failure << "\n";
         return EXIT_FAILED;

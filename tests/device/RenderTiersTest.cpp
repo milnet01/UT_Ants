@@ -4,10 +4,13 @@
 
 #include "device/DeviceFixture.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <utility>
+#include <vector>
 
 using namespace uta::test::render;
 using uta::urender::Camera;
@@ -117,6 +120,29 @@ TEST_CASE("UTA-0372: a pinned render scale draws at that scale and unpins", "[de
     renderer.unpinRenderScale();
     requireOk(renderer.draw(halves(), Camera{}));
     CHECK(renderer.lastFrameStats().renderScale > 0.5); // the controller's own again
+}
+
+TEST_CASE("UTA-0653 INV-6: the controller steers on the GPU's time of the newest finished frame", "[device]") {
+    removeDisplay();
+    Config config = squareConfig();
+    config.tier = Tier::Low;
+    config.dynamicResolution = true;
+    Renderer renderer = requireRenderer(config);
+    requireOk(renderer.draw(halves(), Camera{}));
+    requireOk(renderer.draw(halves(), Camera{}));
+    requireOk(renderer.finish());
+    const uta::urender::FrameStats stats = renderer.lastFrameStats();
+    const std::vector<uta::urender::FinishedFrame> finished = renderer.takeFinishedFrames();
+    REQUIRE(finished.size() == 2u);
+    REQUIRE(stats.passesTimed);
+    // The frame's time is its first stamp to its last, which its steps divide.
+    double steps = 0;
+    for (const double milliseconds : stats.passMilliseconds) steps += milliseconds;
+    CAPTURE(stats.frameMilliseconds, steps);
+    CHECK(stats.gpuFrame == std::optional<std::uint64_t>{1});
+    CHECK(stats.frameMilliseconds == finished.back().milliseconds);
+    CHECK(stats.frameMilliseconds > 0);
+    CHECK(stats.frameMilliseconds == Catch::Approx(steps).epsilon(1e-9));
 }
 
 TEST_CASE("UTA-0440: a pinned render scale does nothing without dynamic resolution", "[device]") {

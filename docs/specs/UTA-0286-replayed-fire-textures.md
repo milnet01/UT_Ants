@@ -190,9 +190,10 @@ A pinned target is capped at `FIRE_PINNED_STEP_LIMIT` (65536) steps, so a
 huge pinned time replays to the cap rather than stalling the draw
 (`UTA-0365`).
 
-A draw that ran any step uploads the new picture through one host-visible
-staging buffer, recorded before the scene pass. The renderer has one frame
-in flight and waits on it (`Renderer::draw`), so one staging buffer is safe.
+A draw that ran any step uploads the new picture through a host-visible
+staging buffer, recorded before the scene pass. Each frame slot has its
+own staging buffer, written only once that slot's last frame has finished
+(`UTA-0653` § 4.1).
 
 ### 4.5 What does not change
 
@@ -333,7 +334,7 @@ drawn by an actor, which `urender` does not draw yet.
 
 - **Bundle:** about 790 bytes a fire look, plus 8 a spark.
 - **GPU:** one RGBA8 image a fire material, its size times 4 bytes, and a
-  staging buffer of the same total.
+  staging buffer of the same total for each frame slot (`UTA-0653`).
 - **CPU:** a step costs one pass over the field plus the sparks and
   particles; at most 60 steps a second a texture.
 - **Frame time:** measured with `ut-bench frame` at `--tier ultra --size

@@ -38,7 +38,7 @@ void usage(std::ostream& err) {
            "               [--workers <n>] [--texture-cache <dir>] <map>...\n"
            "       ut-bench frame --cameras <file> [--tier <low|medium|high|ultra>]\n"
            "               [--size <width>x<height>] [--render-scale <s>]\n"
-           "               [--still <n>] [--steps <n>] <bundle>\n"
+           "               [--still <n>] [--steps <n>] [--frames-in-flight <1|2>] <bundle>\n"
            "       ut-bench --help\n"
            "\n"
            "Bakes each map --runs times (3 unless given), never from a cache, and\n"
@@ -60,7 +60,9 @@ void usage(std::ostream& err) {
            "median and the 99th percentile. --tier is high and --size 1920x1080 unless\n"
            "given. --render-scale is the fixed scale, above 0 and at most 1 (1 unless\n"
            "given); the renderer raises it to the tier's floor, and the JSON's\n"
-           "renderScale is the scale drawn.\n";
+           "renderScale is the scale drawn. A frame's time is the interval from one\n"
+           "draw returning to the next. --frames-in-flight is how many frames the GPU\n"
+           "may hold at once (2 unless given).\n";
 }
 
 struct Arguments {

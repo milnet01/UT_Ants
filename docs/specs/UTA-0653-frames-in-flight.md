@@ -83,17 +83,19 @@ one before it, as today; it exists for § 4.6's A/B and as the fallback in
 
 Targets and GPU-written buffers keep one copy: `hdr`, `velocity`, `depth`,
 `output`, the bloom chain, the fog images including `fogHistory`,
-`shadowAtlas`, `clusterCounts`'s GPU side, `clusterIndices`, the sky
+`shadowAtlas`, `clusterIndices`, the sky
 textures and every bundle buffer. One queue runs the frames in submission
-order, so frame N + 1's barriers order its first access to each after frame
-N's last. **Each target's first barrier in a frame names the previous frame's
-last stage and access, not `TOP_OF_PIPE` / none.** The Khronos validation
-layer's synchronisation check (`VK_VALIDATION_VALIDATE_SYNC`, which the device
-tier sets) reports a missed one. `fogHistory` and `shadowAtlas` keep their
+order. **Each frame's commands open with one memory barrier from every
+stage and access to every stage and access**, which orders all of frame
+N + 1's work after all of frame N's. It replaces a barrier per target naming
+the previous frame's last use: on one queue it costs the same and cannot
+miss a target. The Khronos validation layer's synchronisation check
+(`VK_VALIDATION_VALIDATE_SYNC`, which the device tier sets) reports a
+missed one. `fogHistory` and `shadowAtlas` keep their
 frame-to-frame meaning: frame N + 1 reads what frame N wrote, as today.
 
-`clusterCounts` is read on the host (`readStats`), so each slot copies it
-into a small host-readable buffer of its own at the end of its frame.
+`clusterCounts` is read on the host once its frame finishes, so each slot
+has its own, in host-readable memory, rather than a copy.
 
 ### 4.3 Presenting
 
@@ -128,9 +130,10 @@ results. `Renderer::takeFinishedFrames()` returns the GPU fields of every
 frame read since the last call, each with its index. It is how `ut-bench` and
 the tests get every frame's GPU figures, not only the newest.
 
-`readback`, `resize` taking effect, a new bundle's `upload`, the sky faces
-and every one-shot `Gpu::run` first call `finish()`. The sky faces are drawn
-at load and are not timed, so draining there costs nothing a player sees.
+`readback`, `resize` taking effect, a new bundle's `upload` and a rebuilt
+swapchain first call `finish()`. Every one-shot `Gpu::run` is in one of
+those or in `create`. The sky faces are frames like any other, each taking
+the next slot; they are drawn at load and not timed.
 
 ### 4.5 Frame-ordered host state
 
@@ -164,18 +167,17 @@ cameras, back to back.
   *Breaks when:* a slot buffer is shared, or a frame reads a buffer the next
   frame's host writes have already changed.
 - **INV-2** — The host never writes a slot's buffers while that slot's frame is
-  pending: each write through a slot's `Buffer::mapped()` is preceded, in the
-  same `draw`, by a signalled check of that slot's fence. *Test:*
-  `tests/device/RenderFramesInFlightTest.cpp`, through the slot's debug
-  record of the fence state at each write. *Breaks when:* the fence wait at the
+  pending: `drawView` refuses a slot whose frame has not finished, and
+  `beginSlot` finishes it first. *Test:* every device test at two in flight,
+  which the refusal fails, and the validation layer, which reports resetting
+  a pending slot's fence. *Breaks when:* the fence wait at the
   start of a frame is removed or moved after the first write, which INV-1
   catches only where the GPU is slow enough to lose the race.
 - **INV-3** — No frame-to-frame hazard: the device tier, at `framesInFlight` 2
   and with `VK_VALIDATION_VALIDATE_SYNC=true`, reports no synchronisation
   error over INV-1's run. *Test:* `tests/device/RenderFramesInFlightTest.cpp`
   under the validation layer, which fails on any layer error (UTA-0138).
-  *Breaks when:* a target's first barrier in a frame names `TOP_OF_PIPE` and
-  no access where the previous frame's last stage belongs.
+  *Breaks when:* the barrier opening each frame is removed or narrowed.
 - **INV-4** — `takeFinishedFrames()` returns every frame drawn exactly once,
   in order, by `gpuFrame`, once `finish()` has run. *Test:*
   `tests/device/RenderFramesInFlightTest.cpp`. *Breaks when:* a frame's
@@ -211,8 +213,9 @@ cameras, back to back.
 
 ## 7. Tests
 
-INV-1 to INV-4 and INV-7 are in a new `tests/device/RenderFramesInFlightTest.cpp`,
-label `device`. INV-5 re-runs `RenderOffscreenTest.cpp`'s cases at
+INV-1, INV-3, INV-4 and INV-7 are in a new
+`tests/device/RenderFramesInFlightTest.cpp`, label `device`. INV-2 is every
+device test, at the default of two in flight. INV-5 re-runs `RenderOffscreenTest.cpp`'s cases at
 `framesInFlight` 2. INV-6 extends `RenderTiersTest.cpp`. Each is mutated by
 hand: no `scripts/mutations/` file covers `urender` frame flow.
 
@@ -243,11 +246,12 @@ hand: no `scripts/mutations/` file covers `urender` frame flow.
 
 | Rule | What catches a breach |
 |------|----------------------|
-| INV-1 to INV-4, INV-7 | `tests/device/RenderFramesInFlightTest.cpp`, device tier, Linux only |
+| INV-1, INV-3, INV-4, INV-7 | `tests/device/RenderFramesInFlightTest.cpp`, device tier, Linux only |
+| INV-2 | `drawView`'s refusal, under every device test |
 | INV-5 | `tests/device/RenderOffscreenTest.cpp`, device tier |
 | INV-6 | `tests/device/RenderTiersTest.cpp`, device tier |
 | § 4.3, the presenting path's semaphores | **nothing** in CI: no leg has a display. Checked by hand with `ut-ants --frames` under the validation layer |
-| § 4.6, `ut-bench`'s schema 3 | `tests/device/BenchFrameTest.cpp`, once it checks the new keys |
+| § 4.6, `ut-bench`'s schema 3 | `tests/device/BenchFrameTest.cpp` |
 | The measured gain | **nothing**: one `ut-bench frame` A/B, recorded in the roadmap item |
 
 ## 11. Cross-doc impact

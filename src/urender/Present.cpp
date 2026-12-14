@@ -1,8 +1,9 @@
 // Putting a frame on the caller's surface -- docs/specs/UTA-0014-vulkan-draw-path.md
 // SS 4.3. Swapchain.h says what grades it.
 //
-// THE FRAME IS SUBMITTED AND WAITED FOR, as on the surfaceless path, so present
-// waits on no semaphore: by the time it is called the image is finished.
+// UTA-0653 SS 4.3: THE FRAME IS NOT WAITED FOR. Acquire signals the frame
+// slot's semaphore, the frame's blit waits on it, and present waits on the
+// semaphore the frame signals for its image.
 
 #include "urender/Resources.h"
 #include "urender/Swapchain.h"
@@ -56,29 +57,17 @@ void recordOverlay(VkCommandBuffer commands, VkImage target, const OverlayLayout
 
 } // namespace
 
-Result<std::optional<std::uint32_t>> Swapchain::acquire() {
+Result<std::optional<std::uint32_t>> Swapchain::acquire(VkSemaphore ready) {
     if (empty()) return std::optional<std::uint32_t>{};
 
-    VkFenceCreateInfo fenceInfo{};
-    fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    VkFence fence = VK_NULL_HANDLE;
-    UTA_CHECK(check(vkCreateFence(device_, &fenceInfo, nullptr, &fence), "vkCreateFence"));
-
     std::uint32_t index = 0;
-    const VkResult acquired = vkAcquireNextImageKHR(device_, handle_, UINT64_MAX, VK_NULL_HANDLE, fence, &index);
-    // The fence says the image is ready for a submission that waits on nothing.
-    Result<void> ready;
-    if (acquired == VK_SUCCESS || acquired == VK_SUBOPTIMAL_KHR)
-        ready = check(vkWaitForFences(device_, 1, &fence, VK_TRUE, UINT64_MAX), "vkWaitForFences");
-    vkDestroyFence(device_, fence, nullptr);
-
+    const VkResult acquired = vkAcquireNextImageKHR(device_, handle_, UINT64_MAX, ready, VK_NULL_HANDLE, &index);
     if (acquired == VK_ERROR_OUT_OF_DATE_KHR) {
         stale_ = true;
         return std::optional<std::uint32_t>{};
     }
     if (acquired == VK_SUBOPTIMAL_KHR) stale_ = true; // still presentable; rebuilt next frame
     else UTA_CHECK(check(acquired, "vkAcquireNextImageKHR"));
-    UTA_CHECK(ready);
     return std::optional<std::uint32_t>{index};
 }
 
@@ -87,8 +76,25 @@ void Swapchain::recordBlit(VkCommandBuffer commands, Image& output, std::uint32_
     const VkImage target = images_[index];
     output.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     // Every pixel is overwritten, so the image's last contents are not kept.
-    transitionImage(commands, target, VK_IMAGE_ASPECT_COLOR_BIT, 1, VK_IMAGE_LAYOUT_UNDEFINED,
-                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    // UTA-0653 SS 4.3: from the transfer stage the acquire semaphore is waited
+    // at, so the layout change follows the image's release by the presentation
+    // engine.
+    VkImageMemoryBarrier2 acquired{};
+    acquired.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    acquired.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+    acquired.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+    acquired.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    acquired.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    acquired.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    acquired.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    acquired.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    acquired.image = target;
+    acquired.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkDependencyInfo dependency{};
+    dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependency.imageMemoryBarrierCount = 1;
+    dependency.pImageMemoryBarriers = &acquired;
+    vkCmdPipelineBarrier2(commands, &dependency);
     VkImageBlit blit{};
     blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.srcOffsets[1] = {static_cast<std::int32_t>(output.desc().width),
@@ -108,6 +114,9 @@ Result<void> Swapchain::present(VkQueue queue, std::uint32_t index) {
     info.swapchainCount = 1;
     info.pSwapchains = &handle_;
     info.pImageIndices = &index;
+    const VkSemaphore rendered = rendered_.at(index);
+    info.waitSemaphoreCount = 1;
+    info.pWaitSemaphores = &rendered;
     const VkResult presented = vkQueuePresentKHR(queue, &info);
     if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR) {
         stale_ = true;

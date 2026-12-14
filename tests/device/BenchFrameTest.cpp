@@ -114,14 +114,16 @@ TEST_CASE("UTA-0129 INV-9: ut-bench frame draws each view and each move and says
     // UTA-0351: and each step's median, named, on a device that keeps timestamps.
     // UTA-0352: from the fire upload, with the scene's four passes, and the
     // host's steps beside them; the frame's own schema number says so.
-    CHECK(count(json, "\"schema\": 2, \"workload\": \"frame\"") == 1);
+    // UTA-0653: schema 3, the wait the host's last step.
+    CHECK(count(json, "\"schema\": 3, \"workload\": \"frame\"") == 1);
     CHECK(count(json, "\"passes\": {\"fires\": ") == 3 + 2 + 2);
     CHECK(count(json, ", \"depth\": ") == 3 + 2 + 2);
     CHECK(count(json, ", \"flames\": ") == 3 + 2 + 2);
     CHECK(count(json, ", \"post\": ") == 3 + 2 + 2);
     CHECK(count(json, "\"scene\": ") == 0);
     CHECK(count(json, "\"host\": {\"prepare\": ") == 3 + 2 + 2);
-    CHECK(count(json, ", \"submitAndWait\": null") == 0);
+    CHECK(count(json, ", \"wait\": ") == 3 + 2 + 2);
+    CHECK(count(json, "submitAndWait") == 0);
     CHECK(count(err.str(), "median by step:  fires ") == 3 + 2 + 2);
     CHECK(count(err.str(), "host: prepare ") == 3 + 2 + 2);
     // UTA-0352: the shaders' statistics, or null on a device that keeps none.

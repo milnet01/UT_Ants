@@ -19,6 +19,7 @@
 #include "urender/Device.h"
 #include "urender/Shadows.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -213,6 +214,8 @@ TEST_CASE("UTA-0351: the GPU times each step of a frame - and the shadow step co
     const uta::ubundle::Bundle blocked = squareLitBy(pointAt({60, 60, 0}), true, 30, 0);
     const auto shadows = static_cast<std::size_t>(uta::urender::GpuPass::Shadows);
 
+    // redAt reads the frame back, which waits for it (UTA-0653), so the GPU's
+    // figures are this frame's.
     (void)redAt(renderer, blocked, {80, 32});
     const uta::urender::FrameStats drawing = renderer.lastFrameStats();
     (void)redAt(renderer, blocked, {80, 32});
@@ -228,16 +231,17 @@ TEST_CASE("UTA-0351: the GPU times each step of a frame - and the shadow step co
             CHECK(milliseconds >= 0);
             sum += milliseconds;
         }
-        // The steps run inside the submission the frame's wall time covers.
+        // UTA-0653: the frame's time is its first stamp to its last, which
+        // the steps divide between them.
         CAPTURE(sum, stats.frameMilliseconds);
         CHECK(sum > 0);
-        CHECK(sum <= stats.frameMilliseconds);
+        CHECK(sum == Catch::Approx(stats.frameMilliseconds).epsilon(1e-9));
     }
     CAPTURE(drawing.passMilliseconds[shadows], keeping.passMilliseconds[shadows]);
     CHECK(drawing.passMilliseconds[shadows] > keeping.passMilliseconds[shadows]);
 }
 
-TEST_CASE("UTA-0352: the host's steps are timed and the recording and GPU steps fit inside the frame", "[device]") {
+TEST_CASE("UTA-0352: the host's steps are timed", "[device]") {
     removeDisplay();
     Renderer renderer = requireRenderer(linearFrame());
     const uta::ubundle::Bundle blocked = squareLitBy(pointAt({60, 60, 0}), true, 30, 0);
@@ -247,12 +251,11 @@ TEST_CASE("UTA-0352: the host's steps are timed and the recording and GPU steps 
     REQUIRE(stats.passesTimed);
     double gpu = 0;
     for (const double milliseconds : stats.passMilliseconds) gpu += milliseconds;
-    CAPTURE(stats.prepareMilliseconds, stats.recordMilliseconds, gpu, stats.frameMilliseconds);
+    CAPTURE(stats.prepareMilliseconds, stats.recordMilliseconds, stats.waitMilliseconds, gpu);
     CHECK(stats.prepareMilliseconds > 0);
     CHECK(stats.recordMilliseconds > 0);
-    // The commands are recorded before they are submitted, so the recording and
-    // the GPU's steps do not overlap inside the wall time that holds both.
-    CHECK(stats.recordMilliseconds + gpu <= stats.frameMilliseconds);
+    CHECK(stats.waitMilliseconds >= 0);
+    CHECK(gpu > 0);
 }
 
 TEST_CASE("UTA-0352: shader statistics come only when asked and only from a device that keeps them", "[device]") {

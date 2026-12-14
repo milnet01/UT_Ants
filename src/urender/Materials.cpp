@@ -416,9 +416,11 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
         }));
     }
 
-    if (fireStagingBytes != 0) { // braced: UTA_TRY is three statements
-        UTA_TRY(set.fireStaging_,
-                Buffer::create(gpu, fireStagingBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
+    if (fireStagingBytes != 0) {
+        for (Buffer& staging : set.fireStaging_) { // braced: UTA_TRY is three statements
+            UTA_TRY(staging,
+                    Buffer::create(gpu, fireStagingBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, BufferMemory::HostWrite));
+        }
     }
     // UTA-0273 SS 4.1: the liquids water.glsl's waterReflects takes, Wet or
     // Wave, on a material with no flame look, which scene.frag draws as flame.
@@ -532,7 +534,7 @@ std::uint8_t bc4Floor(const ubundle::CompressedTexture& texture) noexcept {
     return lowest;
 }
 
-void MaterialSet::advanceFires(double seconds, bool pinned) {
+void MaterialSet::advanceFires(double seconds, bool pinned, std::size_t slot) {
     // A light time that is not finite reads as 0, as the flames' clock does.
     const double clock = std::isfinite(seconds) && seconds > 0 ? seconds : 0;
     for (FireReplay& replay : fires_) {
@@ -550,12 +552,12 @@ void MaterialSet::advanceFires(double seconds, bool pinned) {
         replay.stepsRun = target; // what the cap left unrun counts as run
         const std::size_t bytes = replay.fire.heat().size() * 4;
         ufire::colour(replay.fire.heat(), replay.palette, replay.masked,
-                      std::span(fireStaging_.mapped() + replay.stagingOffset, bytes));
+                      std::span(fireStaging_[slot].mapped() + replay.stagingOffset, bytes));
         replay.changed = true;
     }
 }
 
-void MaterialSet::recordFireUploads(VkCommandBuffer commands) {
+void MaterialSet::recordFireUploads(VkCommandBuffer commands, std::size_t slot) {
     for (FireReplay& replay : fires_) {
         if (!replay.changed) continue;
         Image& image = textures_[replay.texture];
@@ -564,7 +566,7 @@ void MaterialSet::recordFireUploads(VkCommandBuffer commands) {
         copy.bufferOffset = replay.stagingOffset;
         copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         copy.imageExtent = {replay.fire.width(), replay.fire.height(), 1};
-        vkCmdCopyBufferToImage(commands, fireStaging_.handle(), image.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        vkCmdCopyBufferToImage(commands, fireStaging_[slot].handle(), image.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                1, &copy);
         image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         replay.changed = false;

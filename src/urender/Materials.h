@@ -18,6 +18,7 @@
 #include "ubundle/Bundle.h"
 #include "ufire/Fire.h"
 #include "urender/Device.h"
+#include "urender/Renderer.h"
 #include "urender/Resources.h"
 #include "urender/ShaderTypes.h"
 
@@ -150,10 +151,12 @@ public:
     /// colour each one that stepped into the staging buffer. A light time
     /// below the steps already run restarts the fire from its primed state;
     /// unpinned, a fire runs at most FIRE_CATCH_UP_STEPS a call.
-    void advanceFires(double seconds, bool pinned);
-    /// Record the copies of every picture advanceFires changed. The renderer
-    /// waits on each frame, so one staging buffer serves every frame.
-    void recordFireUploads(VkCommandBuffer commands);
+    /// UTA-0653: into frame slot `slot`'s staging buffer, which its last
+    /// frame is done with.
+    void advanceFires(double seconds, bool pinned, std::size_t slot);
+    /// Record the copies of every picture advanceFires changed, from the
+    /// staging buffer of the same `slot`.
+    void recordFireUploads(VkCommandBuffer commands, std::size_t slot);
 
 private:
     /// UTA-0286 SS 4.4: one fire look's replay, drawn into `texture`.
@@ -175,7 +178,7 @@ private:
     Buffer ramps_;
     Buffer liquids_;
     std::vector<FireReplay> fires_;
-    Buffer fireStaging_;
+    std::array<Buffer, FRAMES_IN_FLIGHT> fireStaging_; ///< UTA-0653: one a frame slot
     std::vector<std::uint32_t> rampByRecord_; ///< by MATS index
     std::vector<bool> waterByIndex_; ///< UTA-0273: by indexOf's index
     std::vector<bool> glossyByIndex_; ///< UTA-0451: by indexOf's index

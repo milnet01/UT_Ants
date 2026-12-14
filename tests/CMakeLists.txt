@@ -334,6 +334,7 @@ add_executable(uta_device_tests
     device/RenderFireReplayTest.cpp
     device/RenderCoronasTest.cpp
     device/RenderFlamesTest.cpp
+    device/RenderFramesInFlightTest.cpp
     device/RenderGrassTest.cpp
     device/RenderPropsTest.cpp
     device/RenderSpecularTest.cpp

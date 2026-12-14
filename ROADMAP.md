@@ -26174,6 +26174,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   ms (2.6-7%). A structural change, so the user chose its own item
   after batch 7 (user, 2026-12-05). Ledger row in
   docs/reviews/local/ledger-render-2026-12-03.json.
+  Measured 2026-12-14, ut-bench frame at High, 3840x2160 at render scale
+  0.6667, six rounds in cc-job, order alternated: median frame 5.76-6.08
+  ms at one in flight against 5.33-5.37 at two on DM-CastleDeck16, and
+  9.57-10.16 against 8.79-8.86 on DM-ArchNemesis. Two in flight won
+  every round. Spikes in both settings came while another session
+  compiled.
   **Layman:** The game could prepare each picture while the graphics card is still drawing the last one, saving a little time every frame.
   Kind: perf.
   Source: review-code-2026-12-03.

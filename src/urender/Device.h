@@ -177,6 +177,20 @@ public:
     /// the recording moved each image's tracked layout and the GPU never did.
     [[nodiscard]] Result<void> run(const std::function<void(VkCommandBuffer)>& record);
 
+    /// UTA-0653: one frame slot's submission, which returns without waiting.
+    /// Records with `record` into `commands` (from commandPool(), reset here),
+    /// resets `fence` and submits, waiting on `wait` at `waitStage` and
+    /// signalling `signal` where they are given. `fence` signals when the
+    /// frame finishes; wait() waits for it. The UTA-0442 rule holds as run's.
+    [[nodiscard]] Result<void> submit(VkCommandBuffer commands, VkFence fence,
+                                      const std::function<void(VkCommandBuffer)>& record,
+                                      VkSemaphore wait = VK_NULL_HANDLE, VkPipelineStageFlags2 waitStage = 0,
+                                      VkSemaphore signal = VK_NULL_HANDLE);
+    /// UTA-0653: wait for a fence submit() was given, then fail as run does
+    /// where the validation layer has reported an error.
+    [[nodiscard]] Result<void> wait(VkFence fence);
+    [[nodiscard]] VkCommandPool commandPool() const noexcept { return pool_; }
+
     /// UTA-0138: whether the validation layer is loaded and reporting here.
     [[nodiscard]] bool validating() const noexcept { return messenger_ != VK_NULL_HANDLE; }
     /// UTA-0138: the error messages the validation layer has reported so far.
@@ -193,6 +207,7 @@ public:
 
 private:
     Gpu() = default;
+    [[nodiscard]] Result<void> validationOutcome() const;
 
     VkInstance instance_ = VK_NULL_HANDLE;
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
