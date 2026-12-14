@@ -26143,7 +26143,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: tools.
 
-- 🚧 [UTA-0651] **Bundle wiring and light-section rules lack tests and mutations.**
+- ✅ [UTA-0651] **Bundle wiring and light-section rules lack tests and mutations.**
   Found closing UTA-0570 (2026-12-04): WIRG's "an incoming edge
   endpoint names no node" rule (src/ubundle/WiringSection.cpp) has no
   test; the Malformed fixture derives the incoming list from the edges,
@@ -26157,7 +26157,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-tests-2026-12-03.
   Lanes: review-tests.
 
-- 🚧 [UTA-0652] **BundleLampsTest reads applyAddedLamps' results without checking them first.**
+- ✅ [UTA-0652] **BundleLampsTest reads applyAddedLamps' results without checking them first.**
   Found closing UTA-0578 (2026-12-04): BundleLampsTest.cpp reads
   on.lights->, off.lights->, ->lightProbes-> and ->shadowMask-> on
   applyAddedLamps' result with no REQUIRE first. Same defect as RT-37,
