@@ -44,6 +44,11 @@ constexpr double OVERLAP = 0.01;
 /// stops closer than SKIN to a surface it is gliding along.
 constexpr double GRAZE = 1.0 / 32.0;
 
+/// UTA-0683: a hit with |d.n| under this is a glance, the body moving more
+/// along the surface than into it. Only a glance that leaves no travel is
+/// cast again from SKIN back; head on, Jolt's hit is a real one.
+constexpr double GLANCE = 0.5;
+
 /// UTA-0589: how far past a body's reach a mover or blocking actor is still
 /// tested. One unit, far over Jolt's own tolerance, so the box test drops
 /// only what Jolt could not have met; and over SKIN, so a sweep's reach
@@ -385,14 +390,17 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     // of two shapes a hair apart and may face any way: a floor 0.002 below
     // came back as a wall, and stopped every move down at once. Cast again
     // from SKIN back along the move, where the contact is a real one.
-    // UTA-0646: so is a hit whose back-off leaves no travel. Gliding past a
-    // pillar's edge 0.002 off it, Jolt met the body 0.1 along a move that,
-    // cast from SKIN back, meets nothing.
-    const auto backOff = [&](const JPH::ShapeCastResult& h) {
-        return SKIN / std::max(std::abs(dot(unit(delta), unit(fromJoltDirection(-h.mPenetrationAxis)))), GRAZE);
+    // UTA-0646: so is a glancing hit whose back-off leaves no travel. Gliding
+    // past a pillar's edge 0.002 off it, Jolt met the body 0.1 along a move
+    // that, cast from SKIN back, meets nothing. UTA-0683: only a glance; a
+    // body standing on a floor meets it head on each tick, and casting again
+    // there moved the hit by under 1e-5 and cost a third of a tick.
+    const auto facingOf = [&](const JPH::ShapeCastResult& h) {
+        return std::abs(dot(unit(delta), unit(fromJoltDirection(-h.mPenetrationAxis))));
     };
+    const auto backOff = [&](const JPH::ShapeCastResult& h) { return SKIN / std::max(facingOf(h), GRAZE); };
     JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> again;
-    if (moveLength > 0 && (hit->mFraction <= 0 || contact <= backOff(*hit))) {
+    if (moveLength > 0 && (hit->mFraction <= 0 || (contact <= backOff(*hit) && facingOf(*hit) < GLANCE))) {
         const Vec3 back = from - delta * (SKIN / moveLength);
         if (!state_->inSolid(back) && state_->overlap(body, back).depth <= 0) {
             const JPH::ShapeCast recast(&body, JPH::Vec3::sOne(), placeAt(back),
