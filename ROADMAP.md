@@ -26185,7 +26185,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0654] **urender: free a map's texture bytes in RAM once they are on the GPU.**
+- ✅ [UTA-0654] **urender: free a map's texture bytes in RAM once they are on the GPU.**
   From UTA-0590's RC-X04-05 (review-code 2026-12-03). Measured
   2026-12-06: 77 MB held on DM-Deck16][, 160 MB on CTF-Darji16;
   freeing it took CTF-Darji16 from 360 to 204 MB. Blocked by the
