@@ -26251,13 +26251,22 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: ubake.
 
-- 📋 [UTA-0658] **urender: measure the GPU shadow pass's per-draw cost while a mover moves.**
+- ✅ [UTA-0658] **urender: measure the GPU shadow pass's per-draw cost while a mover moves.**
   Found closing UTA-0580 (2026-12-05): with a mover moving, the
   shadow pass's per-draw GPU cost is where frame time remains.
   drawnLights (0.07 ms) and skyViewOf's scan of every placed object
   belong here only if they measure worth it.
   Verify: ut-bench frame at High on a map with a moving mover, before
   and after, pixels identical.
+  2026-12-15, 5450c3ea: measured, then cut. One mover moving on
+  DM-ArchNemesis redrew 822 tiles, 34,106 draws: shadow pass 2.01 ms
+  GPU (about 60 ns a draw), host recording 6.7 ms. A moved mover now
+  redraws only the faces it can land in: 179 tiles, shadows 0.49 ms,
+  record 1.89 ms, frame 11.60 -> 9.79 ms; pixels identical (48 of 48
+  view hashes). Every mover moving on DM-FoT-SimpleX stays at 89 ms
+  (515k draws a frame); left for its own item if it matters in play.
+  2026-12-15: on GitHub; run 49560438146 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** Shadows of moving doors and lifts still cost noticeable time each frame, and the next saving is likely there.
   Kind: perf.
   Source: review-code-2026-12-03.
