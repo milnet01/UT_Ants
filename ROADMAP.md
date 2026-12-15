@@ -26230,7 +26230,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 🚧 [UTA-0657] **ubake: measure bake ray traversal and the name step as the next bake-speed leads.**
+- ✅ [UTA-0657] **ubake: measure bake ray traversal and the name step as the next bake-speed leads.**
   Found closing UTA-0579 and UTA-0581 (2026-12-05): after 0579 ray
   traversal is about 71% of bake CPU (SurfaceRays::blocked 19%); on
   DM-Turbine the name step takes 1.98 s and clashes 0.4-0.85 s of an
@@ -26244,6 +26244,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   alternated: bake 8.66 -> 7.70 s, name 0.48 -> 0.14 s, shadow-mask
   3.84 -> 3.12 s, a cached load 0.65 -> 0.30 s. Bundles byte-identical
   (DM-Turbine, DM-Morpheus); bake name unchanged.
+  2026-12-15: on GitHub; run 49531843403 green on GCC 14, Clang 19 and
+  MSVC.
   **Layman:** After this round of speed-ups, most of a map's bake time is spent tracing light rays, so that is where to look next.
   Kind: perf.
   Source: review-code-2026-12-03.
@@ -29653,6 +29655,14 @@ docs/standards/versioning-overrides.md. Closes S8.
   A UTF-8 byte-order mark is never written. frameledger wants one real
   ut-bench file for its frozen set once this is built. The user keeps
   this item behind UTA-0467 and UTA-0479 (2026-11-20).
+  frameledger, 2026-12-15: the writer exists. include/frameledger.h in
+  its repo is a C/C++ header (FLED-0001 § 4.6); frameledger kit DIR
+  (§ 4.19) writes a kit whose driver turns our measured JSON into header
+  calls, with golden files and check --expect. Vestige and DOOM use it.
+  The header takes load {start, end, peak} and gpu_busy_pct; compare
+  warns on load_differs and gpu_busy_differs; fill them in. Bake phases
+  fit too: one frame per run, segment kind = phase, and alternate (§ 4.15)
+  runs old/new/old/new.
   **Layman:** Save every frame's timings in the format shared with Vestige and DOOM Ants, so one analyser can find stutters and compare builds for all three games.
   Kind: feature.
   Source: user-request-2026-10-24.
