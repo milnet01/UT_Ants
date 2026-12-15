@@ -26219,7 +26219,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: uworld.
 
-- 📋 [UTA-0656] **urender: a device test runs FSR's 32-bit EASU path.**
+- ✅ [UTA-0656] **urender: a device test runs FSR's 32-bit EASU path.**
   Found closing UTA-0586 (2026-12-06): since 29b30b3 both Linux
   drivers take the 16-bit EASU path and Windows runs no device tests,
   so nothing runs the 32-bit one.
