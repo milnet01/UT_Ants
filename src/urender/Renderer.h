@@ -106,6 +106,11 @@ struct Config {
     /// VK_KHR_pipeline_executable_properties. For ut-bench; unset in normal
     /// play, which enables no extension for it.
     bool shaderStatistics = false;
+    /// UTA-0586: let EASU take FSR 1's 16-bit path where the device offers
+    /// 16-bit floats and integers. Unset, it keeps the 32-bit path and neither
+    /// feature is enabled: every driver the device tier runs on offers both,
+    /// so UTA-0656's test of the 32-bit path unsets it.
+    bool halfPrecisionUpscale = true;
     /// UTA-0653: how many frames may be on the GPU at once, 1 or 2. At 1 each
     /// draw waits for its frame, as before UTA-0653; ut-bench's A/B sets it.
     /// `create` refuses any other value with InvalidArgument.
@@ -322,6 +327,10 @@ public:
     /// UTA-0138: whether the Vulkan validation layer is loaded and reporting.
     /// False when it was not asked for, or asked for and not installed.
     [[nodiscard]] bool validating() const noexcept;
+
+    /// UTA-0586: whether EASU runs FSR 1's 16-bit path -- the device offers it
+    /// and Config::halfPrecisionUpscale allowed it.
+    [[nodiscard]] bool halfPrecisionUpscale() const noexcept;
 
     /// Draw every later frame at `seconds` instead of reading the clock.
     ///

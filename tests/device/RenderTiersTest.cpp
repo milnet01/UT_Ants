@@ -45,6 +45,32 @@ Config squareConfig() {
     return config;
 }
 
+/// UTA-0051 INV-7's half-scale probes, drawn from `config` at Low and
+/// scale 0.5. Returns the renderer, for what the caller checks of it.
+Renderer checkUpscaled(const uta::ubundle::Bundle& bundle, Config config) {
+    config.tier = Tier::Low;
+    config.fixedRenderScale = 0.5;
+    Renderer renderer = requireRenderer(config);
+    requireOk(renderer.draw(bundle, Camera{}));
+    CHECK(renderer.lastFrameStats().renderScale == 0.5);
+
+    const auto pixels = renderer.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+    REQUIRE(pixels->size() == 64u * 64u * 4u);
+    // Below the half-size region: only the upscale reaches these.
+    CHECK(pixelAt(*pixels, 64, 16, 48) == RED);
+    CHECK(pixelAt(*pixels, 64, 48, 48) == BLUE);
+    // UTA-0154: FSR 1 crosses the centre line, not a linear stretch. RCAS
+    // overshoots two columns left of it, where a stretch stays between its
+    // two colours. EASU's edge is steeper at column 32: measured on
+    // lavapipe, its red channel is 57 (58 on the 16-bit path), a linear
+    // stretch's 109, and a linear stretch sharpened by RCAS 71.
+    // As int, so a failure prints the channel as a number rather than a character.
+    CHECK(static_cast<int>(pixelAt(*pixels, 64, 30, 48).r) > static_cast<int>(RED.r));
+    CHECK(static_cast<int>(pixelAt(*pixels, 64, 32, 48).r) < 64);
+    return renderer;
+}
+
 } // namespace
 
 TEST_CASE("UTA-0051 INV-4: a given tier is the tier in use", "[device]") {
@@ -78,28 +104,18 @@ TEST_CASE("UTA-0051 INV-7: a half-scale frame is the whole scene upscaled to the
     }
 
     SECTION("at scale 0.5 the probes are the upscaled region's") {
-        Config config = squareConfig();
-        config.tier = Tier::Low;
-        config.fixedRenderScale = 0.5;
-        Renderer renderer = requireRenderer(config);
-        requireOk(renderer.draw(bundle, Camera{}));
-        CHECK(renderer.lastFrameStats().renderScale == 0.5);
-
-        const auto pixels = renderer.readback();
-        if (!pixels.has_value()) FAIL(pixels.error().message());
-        REQUIRE(pixels->size() == 64u * 64u * 4u);
-        // Below the half-size region: only the upscale reaches these.
-        CHECK(pixelAt(*pixels, 64, 16, 48) == RED);
-        CHECK(pixelAt(*pixels, 64, 48, 48) == BLUE);
-        // UTA-0154: FSR 1 crosses the centre line, not a linear stretch. RCAS
-        // overshoots two columns left of it, where a stretch stays between its
-        // two colours. EASU's edge is steeper at column 32: measured on
-        // lavapipe, its red channel is 57, a linear stretch's 109, and a linear
-        // stretch sharpened by RCAS 71.
-        // As int, so a failure prints the channel as a number rather than a character.
-        CHECK(static_cast<int>(pixelAt(*pixels, 64, 30, 48).r) > static_cast<int>(RED.r));
-        CHECK(static_cast<int>(pixelAt(*pixels, 64, 32, 48).r) < 64);
+        checkUpscaled(bundle, squareConfig());
     }
+}
+
+TEST_CASE("UTA-0656: FSR 1's 32-bit EASU path passes UTA-0051 INV-7's half-scale probes", "[device]") {
+    // Every driver the tier runs on offers 16-bit floats and integers, so
+    // without the switch nothing would draw EASU's 32-bit path.
+    removeDisplay();
+    Config config = squareConfig();
+    config.halfPrecisionUpscale = false;
+    const Renderer renderer = checkUpscaled(halves(), config);
+    CHECK_FALSE(renderer.halfPrecisionUpscale());
 }
 
 TEST_CASE("UTA-0372: a pinned render scale draws at that scale and unpins", "[device]") {

@@ -2413,7 +2413,8 @@ Result<Renderer> Renderer::create(const Config& config) {
     auto impl = std::make_unique<Impl>();
     impl->config = config;
     UTA_TRY(impl->gpu,
-            Gpu::create(config.validation, config.instanceExtensions, config.createSurface, config.shaderStatistics));
+            Gpu::create(config.validation, config.instanceExtensions, config.createSurface, config.shaderStatistics,
+                        config.halfPrecisionUpscale));
     impl->gpu->failOnValidationError(config.failOnValidationError);
     // UTA-0051 SS 4.3: once, from the chosen device, unless the caller named one.
     impl->tier = config.tier.value_or(defaultTier(impl->gpu->type(), impl->gpu->deviceLocalBytes()));
@@ -3076,6 +3077,8 @@ Result<void> Renderer::Impl::holdOverlayPixels(std::uint64_t pixels) {
 double Renderer::lightSeconds() const noexcept { return impl_->lastLightSeconds; }
 
 bool Renderer::validating() const noexcept { return impl_->gpu->validating(); }
+
+bool Renderer::halfPrecisionUpscale() const noexcept { return impl_->gpu->halfPrecision(); }
 
 std::string Renderer::deviceName() const { return impl_->gpu->name(); }
 

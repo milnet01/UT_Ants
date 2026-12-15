@@ -130,9 +130,12 @@ public:
     /// present to it.
     /// UTA-0352: with `shaderStatistics`, the device also keeps its
     /// compiler's statistics per pipeline where it offers them.
+    /// UTA-0586: with `halfPrecision`, shaderFloat16 and shaderInt16 are
+    /// enabled where the device offers both; without it, neither is.
     [[nodiscard]] static Result<std::unique_ptr<Gpu>> create(
         bool validation, std::span<const std::string> instanceExtensions = {},
-        const std::function<std::uint64_t(std::uint64_t)>& createSurface = {}, bool shaderStatistics = false);
+        const std::function<std::uint64_t(std::uint64_t)>& createSurface = {}, bool shaderStatistics = false,
+        bool halfPrecision = true);
 
     Gpu(const Gpu&) = delete;
     Gpu& operator=(const Gpu&) = delete;

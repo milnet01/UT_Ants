@@ -321,7 +321,7 @@ VkDebugUtilsMessengerCreateInfoEXT messengerInfo(Gpu::ValidationLog* log) {
 
 Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::string> instanceExtensions,
                                          const std::function<std::uint64_t(std::uint64_t)>& createSurface,
-                                         bool shaderStatistics) {
+                                         bool shaderStatistics, bool halfPrecision) {
     std::unique_ptr<Gpu> gpu(new Gpu());
 
     std::vector<const char*> layers;
@@ -408,7 +408,7 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     gpu->name_ = candidates[chosen].name;
     gpu->type_ = candidates[chosen].type;
     gpu->anisotropy_ = urender::materialAnisotropy(candidates[chosen]);
-    gpu->halfPrecision_ = urender::offersHalfPrecision(candidates[chosen]);
+    gpu->halfPrecision_ = halfPrecision && urender::offersHalfPrecision(candidates[chosen]);
     gpu->maxAllocation_ = candidates[chosen].maxMemoryAllocationSize;
     // Always engaged for a selected device: a graphics queue, and on the
     // presenting path present support, are requirements.

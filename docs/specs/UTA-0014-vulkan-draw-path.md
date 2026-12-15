@@ -432,8 +432,10 @@ anisotropy. Mesa's CPU driver and RADV report both, at 16 (`vulkaninfo`,
 
 `shaderFloat16` and `shaderInt16` are not requirements either: `UTA-0586`
 enables both where the device reports both, and EASU then runs FSR 1's 16-bit
-path (`UTA-0051` § 4.4). A device without them runs the 32-bit path. Mesa's
-CPU driver and RADV report both (`vulkaninfo`, 2026-12-06).
+path (`UTA-0051` § 4.4). A device without them runs the 32-bit path, as
+does a renderer made with `Config::halfPrecisionUpscale` unset, which enables
+neither. Mesa's CPU driver and RADV report both (`vulkaninfo`, 2026-12-06), so
+the 32-bit path's device test unsets it (`UTA-0656`).
 
 **Read the feature bit, never the extension string** — except for
 `VK_KHR_swapchain`, which has no feature bit. A sibling project states

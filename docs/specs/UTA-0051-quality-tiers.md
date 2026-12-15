@@ -271,7 +271,8 @@ last frame's render scale. `ut-ants`'s command line is not a breaking surface
   the red channel is below 64: measured on lavapipe, EASU gives 57 (58 on its
   16-bit path, `UTA-0586`), a linear
   stretch 109, and a linear stretch sharpened by RCAS 71. A full-size draw
-  leaves those two pixels exactly red and blue.
+  leaves those two pixels exactly red and blue. The same probes pass with
+  `Config::halfPrecisionUpscale` unset, on EASU's 32-bit path (`UTA-0656`).
   *Breaks when:* the output stage stretches linearly, EASU is replaced by a
   linear stretch, RCAS is skipped, or the fixed scale is not applied.
 
