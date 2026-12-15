@@ -215,6 +215,12 @@ public:
     /// Draw `bundle` from `camera`.
     [[nodiscard]] Result<void> draw(const ubundle::Bundle& bundle, const Camera& camera);
 
+    /// UTA-0654: free `bundle`'s texture bytes, which draw has put on the GPU,
+    /// and go on drawing it without uploading it again. Refused, freeing
+    /// nothing, unless the last upload was of this bundle as it stands. A later
+    /// change to it that needs an upload then fails, as its textures are gone.
+    [[nodiscard]] Result<void> releaseTextureBytes(ubundle::Bundle& bundle);
+
     /// Which target `readback` copies. A plain enum, so no Vulkan type reaches
     /// this header (INV-2) and a test can name a target without holding one.
     enum class Target { Colour, Velocity, Emission };

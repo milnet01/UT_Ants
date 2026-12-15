@@ -691,7 +691,7 @@ private:
     Viewer& v_;
 };
 
-int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Options& options,
+int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& options,
         const std::string& bundleHash, uta::client::Audio& audio, uta::client::MapSounds& mapSounds,
         const uta::uaudio::SoundBank& sounds, std::unique_ptr<LineFeed> commandFeed) {
     uta::urender::Config config;
@@ -846,6 +846,12 @@ int run(SDL_Window* const window, const uta::ubundle::Bundle& bundle, const Opti
             return EXIT_FAILED;
         }
         viewer.shownView = view; // UTA-0191: what a capture redraws
+        // UTA-0654: the first frame put the textures on the GPU; drop the copy.
+        if (drawn == 0)
+            if (const auto released = viewer.renderer.releaseTextureBytes(bundle); !released) {
+                std::cerr << "ut-ants: " << uta::sanitised(released.error().message()) << "\n";
+                return EXIT_FAILED;
+            }
         ++drawn;
         if (options.frames.has_value() && drawn >= *options.frames) break;
         if (viewer.quitAsked) break; // UTA-0067's quit

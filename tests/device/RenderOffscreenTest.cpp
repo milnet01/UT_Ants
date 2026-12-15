@@ -142,6 +142,41 @@ TEST_CASE("another bundle of the same sizes in the same storage is drawn and not
     CHECK(pixelAt(*pixels, 64, 32, 32) == second);
 }
 
+TEST_CASE("UTA-0654: released texture bytes are not uploaded again", "[device]") {
+    // The renderer's shape sample reads each texture's bytes, so freeing them
+    // without taking the shape again would upload empty textures and fail.
+    removeDisplay();
+    Config config;
+    config.width = 64;
+    config.height = 64;
+    config.linearOutput = true;
+    Renderer renderer = requireRenderer(config);
+
+    const Rgba colour{201, 21, 41, 255};
+    uta::ubundle::Geometry geometry;
+    addSquare(geometry, 100, 0, 0, 50, "paint", PF_UNLIT);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "paint", colour);
+    REQUIRE(bundle.textures.has_value());
+    REQUIRE_FALSE(bundle.textures->empty());
+
+    // Not drawn yet: refused, and nothing freed.
+    CHECK_FALSE(renderer.releaseTextureBytes(bundle).has_value());
+    CHECK_FALSE(bundle.textures->front().blocks.empty());
+
+    requireOk(renderer.draw(bundle, Camera{}));
+    requireOk(renderer.releaseTextureBytes(bundle));
+    for (const uta::ubundle::CompressedTexture& texture : *bundle.textures) {
+        CHECK(texture.blocks.empty());
+        CHECK(texture.blocks.capacity() == 0);
+    }
+
+    requireOk(renderer.draw(bundle, Camera{}));
+    auto pixels = renderer.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+    CHECK(pixelAt(*pixels, 64, 32, 32) == colour);
+}
+
 TEST_CASE("resize rebuilds the targets at the new size for the next frame", "[device]") {
     // SS 4.3 and SS 10: the surfaceless half of resize, graded headlessly.
     removeDisplay();

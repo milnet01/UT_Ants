@@ -181,6 +181,9 @@ constexpr std::uint32_t MOTE_COUNT = 800;
 /// texture's name, format and first and last block, and the first and last
 /// vertex and index of each geometry, so it stays cheap per frame.
 ///
+/// releaseTextureBytes (UTA-0654) empties every texture's blocks and takes
+/// the shape again, so a released bundle matches and is not uploaded.
+///
 /// What it cannot see: an edit in place that changes only unsampled bytes. The
 /// movers' transforms are read every frame and need no upload. The lights are
 /// read every frame too, but upload sizes the light and shadow-face buffers by
@@ -2973,6 +2976,16 @@ Result<std::vector<std::byte>> Renderer::readback(Target target) {
 FrameStats Renderer::lastFrameStats() const noexcept { return impl_->stats; }
 
 Result<void> Renderer::finish() { return impl_->finishAll(); }
+
+Result<void> Renderer::releaseTextureBytes(ubundle::Bundle& bundle) {
+    Impl& impl = *impl_;
+    if (!impl.geometry || !(shapeOf(bundle) == impl.shape))
+        return fail(ErrorCode::InvalidArgument, "texture bytes are released only from the bundle last uploaded");
+    if (bundle.textures)
+        for (ubundle::CompressedTexture& texture : *bundle.textures) std::vector<std::byte>().swap(texture.blocks);
+    impl.shape = shapeOf(bundle); // its sample now reads the emptied blocks
+    return {};
+}
 
 std::vector<FinishedFrame> Renderer::takeFinishedFrames() { return std::exchange(impl_->finishedFrames, {}); }
 

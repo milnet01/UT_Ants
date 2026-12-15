@@ -615,7 +615,8 @@ probes when it sees a bundle it has not: another object, another size of any
 section, or another hash of a bounded sample of their bytes. The sample is what
 catches a same-sized map reloaded into the same storage. An edit in place that
 changes only unsampled bytes is not seen. Lights and mover transforms are read
-every frame.
+every frame. `releaseTextureBytes` (`UTA-0654`) frees a drawn bundle's
+texture bytes and keeps it from being uploaded again.
 
 ### 4.6 Direct light — one source of truth, in GLSL
 
