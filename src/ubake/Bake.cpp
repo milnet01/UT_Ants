@@ -1993,7 +1993,7 @@ Result<BakeOutcome> bakeToDirectory(const BakeRequest& request, JobSystem& jobs)
     phase.emplace(&times, "name");
     BakeOutcome outcome;
     std::vector<Replacement> replacements; // UTA-0181 SS 4.2: what the name counted
-    UTA_TRY(outcome.name, detail::bakeName(mapBytes, mapName, install, recipeIn, request.replacements, &replacements));
+    UTA_TRY(outcome.name, detail::bakeName(mapBytes, mapName, install, recipeIn, request.replacements, &replacements, &jobs));
     if (recipe.has_value()) outcome.recipe = recipe->path;
     outcome.path = request.outDir / (outcome.name + ".utab");
     phase.emplace(&times, "closure");

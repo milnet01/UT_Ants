@@ -4,6 +4,7 @@
 #include "ubake/Name.h"
 
 #include "core/FileSystem.h"
+#include "core/Jobs.h"
 #include "core/Sha256.h"
 #include "ubundle/Bundle.h"
 #include "umat/Library.h"
@@ -151,7 +152,8 @@ Result<std::vector<std::string>> closure(const upkg::Package& map,
 
 Result<std::string> bakeName(std::span<const std::byte> mapBytes, std::string_view mapName,
                              Install& install, const urecipe::Recipe* recipe,
-                             const std::filesystem::path& replacements, std::vector<Replacement>* found) {
+                             const std::filesystem::path& replacements, std::vector<Replacement>* found,
+                             JobSystem* jobs) {
     auto map = upkg::Package::open(mapBytes);
     if (!map.has_value())
         return std::unexpected(map.error().withContext("the map " + std::string(mapName)));
@@ -164,12 +166,27 @@ Result<std::string> bakeName(std::span<const std::byte> mapBytes, std::string_vi
     inputs.mapName = std::string(mapName);
     inputs.mapDigest = sha256(mapBytes);
     if (recipe != nullptr) inputs.recipeDigest = urecipe::bakeDigest(*recipe);
+    // Opened one at a time, as the install's cache is not shared between
+    // threads; hashed together on `jobs`, the name step's whole cost
+    // (UTA-0657).
+    std::vector<std::span<const std::byte>> bytes;
+    std::vector<std::size_t> hashed; // into inputs.closure, an entry per span
     for (const std::string& name : names) {
         if (name == mapName) continue; // SS 4.4: the map itself is left out
-        ClosureEntry entry{name, std::nullopt};
         UTA_TRY(const upkg::Package* const opened, resolver(name));
-        if (opened != nullptr) entry.digest = sha256(install.bytesOf(name));
-        inputs.closure.push_back(std::move(entry));
+        if (opened != nullptr) {
+            hashed.push_back(inputs.closure.size());
+            bytes.push_back(install.bytesOf(name));
+        }
+        inputs.closure.push_back(ClosureEntry{name, std::nullopt});
+    }
+    const auto hashOne = [&](std::size_t i) { inputs.closure[hashed[i]].digest = sha256(bytes[i]); };
+    if (jobs != nullptr) {
+        // A digest left unset would name the bake as if its package were absent.
+        if (const std::size_t threw = jobs->parallelFor(bytes.size(), hashOne); threw != 0)
+            return fail(ErrorCode::Unknown, "the bake name: " + std::to_string(threw) + " jobs threw while hashing");
+    } else {
+        for (std::size_t i = 0; i < bytes.size(); ++i) hashOne(i);
     }
     // UTA-0181 SS 4.2: the folders of the map's own package and of its closure.
     std::set<std::string> counted(names.begin(), names.end());

@@ -30,6 +30,7 @@
 #include <vector>
 
 namespace uta {
+class JobSystem;
 class Sha256;
 } // namespace uta
 
@@ -88,12 +89,14 @@ namespace detail {
 /// `bakeName` for a map whose bytes the caller already holds, so a bake does
 /// not read the map twice.
 /// `found`, when given, receives the replacements the name counted, for the
-/// bake to use (UTA-0181 SS 4.2).
+/// bake to use (UTA-0181 SS 4.2). `jobs`, when given, hashes the closure's
+/// packages at once; the name is the same either way.
 [[nodiscard]] Result<std::string> bakeName(std::span<const std::byte> mapBytes,
                                            std::string_view mapName, Install& install,
                                            const urecipe::Recipe* recipe = nullptr,
                                            const std::filesystem::path& replacements = {},
-                                           std::vector<Replacement>* found = nullptr);
+                                           std::vector<Replacement>* found = nullptr,
+                                           JobSystem* jobs = nullptr);
 
 /// UTA-0245: the name a bake fitted to `budgetBytes` takes, from its full
 /// bake's `name` -- 64 lower-case hex digits, never equal to `name`. A budget

@@ -26230,12 +26230,20 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender.
 
-- 📋 [UTA-0657] **ubake: measure bake ray traversal and the name step as the next bake-speed leads.**
+- 🚧 [UTA-0657] **ubake: measure bake ray traversal and the name step as the next bake-speed leads.**
   Found closing UTA-0579 and UTA-0581 (2026-12-05): after 0579 ray
   traversal is about 71% of bake CPU (SurfaceRays::blocked 19%); on
   DM-Turbine the name step takes 1.98 s and clashes 0.4-0.85 s of an
   8-9 s bake.
   Verify: ut-bench bake before and after, bundles byte-identical.
+  Measured 2026-12-15 on DM-Turbine (cached-load perf: Sha256::compress
+  83% of the name step; bake perf: the ray box test 52% of CPU). Cut:
+  the box test multiplies by a per-ray reciprocal, nearest-hit walks
+  visit the nearer child first, and the name hashes the closure's
+  packages on the job system. Quiet machine, best of 6, old and new
+  alternated: bake 8.66 -> 7.70 s, name 0.48 -> 0.14 s, shadow-mask
+  3.84 -> 3.12 s, a cached load 0.65 -> 0.30 s. Bundles byte-identical
+  (DM-Turbine, DM-Morpheus); bake name unchanged.
   **Layman:** After this round of speed-ups, most of a map's bake time is spent tracing light rays, so that is where to look next.
   Kind: perf.
   Source: review-code-2026-12-03.

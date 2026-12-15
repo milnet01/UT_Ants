@@ -103,6 +103,7 @@ private:
         std::uint32_t first = 0; ///< into triangles_, for a leaf
         std::uint32_t count = 0; ///< 0 for an inner node
         std::uint32_t left = 0, right = 0;
+        std::uint32_t axis = 0; ///< the axis an inner node was split along
     };
 
     std::uint32_t build(std::uint32_t first, std::uint32_t count);
@@ -121,6 +122,12 @@ private:
     /// leaf reached, in the tree's order, until it returns false.
     template <typename Skip, typename Leaf>
     void walk(Skip&& skip, Leaf&& leaf) const;
+
+    /// The same, an inner node's right child visited before its left where
+    /// rightFirst(node) says so. The order decides only which nodes are
+    /// pruned, never the answer.
+    template <typename Skip, typename Leaf, typename RightFirst>
+    void walk(Skip&& skip, Leaf&& leaf, RightFirst&& rightFirst) const;
 
     /// anyInFront's and gatherInFront's walk, each test loosened by `margin`:
     /// calls `visit(i)` on every triangle that passes, until it returns false.

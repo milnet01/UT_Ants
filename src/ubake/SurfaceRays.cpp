@@ -7,7 +7,6 @@
 #include "ubake/Charts.h"
 
 #include <algorithm>
-#include <array>
 #include <limits>
 #include <utility>
 
@@ -57,24 +56,33 @@ std::optional<double> meet(const Vec3& o, const Vec3& d, const Vec3& a, const Ve
     return at->t;
 }
 
-/// Whether o + t d, for some t in [lo, hi], lies in the box.
-bool reaches(const Vec3& o, const Vec3& d, const Vec3& min, const Vec3& max, double lo,
-             double hi) noexcept {
-    const std::array<double, 3> origin{o.x, o.y, o.z}, direction{d.x, d.y, d.z};
-    const std::array<double, 3> low{min.x, min.y, min.z}, high{max.x, max.y, max.z};
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-        if (direction[axis] == 0) {
-            if (origin[axis] < low[axis] || origin[axis] > high[axis]) return false;
-            continue;
-        }
-        double t0 = (low[axis] - origin[axis]) / direction[axis];
-        double t1 = (high[axis] - origin[axis]) / direction[axis];
+/// A ray with its direction's reciprocal, taken once a ray rather than at every
+/// box (UTA-0657: the box test was half a bake's CPU). An axis the ray does
+/// not move along keeps 0 there, and the box test never multiplies by it.
+struct Ray {
+    Vec3 o, d, inverse;
+};
+
+Ray rayOf(const Vec3& o, const Vec3& d) noexcept {
+    const auto reciprocal = [](double v) { return v == 0 ? 0.0 : 1.0 / v; };
+    return {o, d, {reciprocal(d.x), reciprocal(d.y), reciprocal(d.z)}};
+}
+
+/// Whether o + t d, for some t in [lo, hi], lies in the box. Multiplying by
+/// the reciprocal rounds differently from dividing, by far less than PAD, so
+/// no box holding a hit is ever pruned.
+bool reaches(const Ray& ray, const Vec3& min, const Vec3& max, double lo, double hi) noexcept {
+    const auto slab = [&lo, &hi](double o, double d, double inverse, double low, double high) {
+        if (d == 0) return o >= low && o <= high;
+        double t0 = (low - o) * inverse;
+        double t1 = (high - o) * inverse;
         if (t0 > t1) std::swap(t0, t1);
         lo = std::max(lo, t0);
         hi = std::min(hi, t1);
-        if (lo > hi) return false;
-    }
-    return true;
+        return lo <= hi;
+    };
+    return slab(ray.o.x, ray.d.x, ray.inverse.x, min.x, max.x) && slab(ray.o.y, ray.d.y, ray.inverse.y, min.y, max.y)
+           && slab(ray.o.z, ray.d.z, ray.inverse.z, min.z, max.z);
 }
 
 double component(const Vec3& v, int axis) noexcept {
@@ -145,11 +153,17 @@ std::uint32_t SurfaceRays::build(std::uint32_t first, std::uint32_t count) {
     const std::uint32_t right = build(first + half, count - half);
     nodes_[self].left = left;
     nodes_[self].right = right;
+    nodes_[self].axis = static_cast<std::uint32_t>(axis);
     return self;
 }
 
 template <typename Skip, typename Leaf>
 void SurfaceRays::walk(Skip&& skip, Leaf&& leaf) const {
+    walk(std::forward<Skip>(skip), std::forward<Leaf>(leaf), [](const Node&) { return false; });
+}
+
+template <typename Skip, typename Leaf, typename RightFirst>
+void SurfaceRays::walk(Skip&& skip, Leaf&& leaf, RightFirst&& rightFirst) const {
     if (nodes_.empty()) return;
     // One stack a thread, reused: a bake casts rays by the hundred million.
     thread_local std::vector<std::uint32_t> stack;
@@ -159,8 +173,9 @@ void SurfaceRays::walk(Skip&& skip, Leaf&& leaf) const {
         stack.pop_back();
         if (skip(node)) continue;
         if (node.count == 0) {
-            stack.push_back(node.right);
-            stack.push_back(node.left);
+            const bool flip = rightFirst(node);
+            stack.push_back(flip ? node.left : node.right);
+            stack.push_back(flip ? node.right : node.left);
             continue;
         }
         for (std::uint32_t i = node.first; i < node.first + node.count; ++i)
@@ -177,11 +192,10 @@ std::optional<SurfaceRays::Hit> SurfaceRays::first(const Vec3& origin, const Vec
 std::optional<SurfaceRays::Nearest> SurfaceRays::nearest(const Vec3& origin, const Vec3& direction, double limit,
                                                          const Hole& hole) const {
     std::optional<Nearest> best;
+    const Ray ray = rayOf(origin, direction);
     walk(
         // Inclusive at the best t, so a tie at it is still found.
-        [&](const Node& node) {
-            return !reaches(origin, direction, node.min, node.max, 0, best ? best->hit.t : limit);
-        },
+        [&](const Node& node) { return !reaches(ray, node.min, node.max, 0, best ? best->hit.t : limit); },
         [&](std::uint32_t i) {
             const Triangle& t = triangles_[i];
             const std::optional<Meeting> at = meetAt(origin, direction, t.a, t.ab, t.ac);
@@ -191,7 +205,10 @@ std::optional<SurfaceRays::Nearest> SurfaceRays::nearest(const Vec3& origin, con
             if (hole && hole(t.index, at->u, at->v)) return true;
             best = Nearest{Hit{t.index, at->t}, t.flags};
             return true;
-        });
+        },
+        // The nearer child first, so a near hit prunes the far one. The left
+        // child holds the lower centres along the node's axis.
+        [&](const Node& node) { return component(direction, static_cast<int>(node.axis)) < 0; });
     return best;
 }
 
@@ -278,7 +295,8 @@ bool SurfaceRays::blocked(const Vec3& a, const Vec3& b, const Hole& hole) const 
     // Any solid crossing blocks, so the order the tree yields them in does not
     // matter.
     bool crossed = false;
-    walk([&](const Node& node) { return !reaches(a, direction, node.min, node.max, 0, 1); },
+    const Ray ray = rayOf(a, direction);
+    walk([&](const Node& node) { return !reaches(ray, node.min, node.max, 0, 1); },
          [&](std::uint32_t i) {
              const Triangle& t = triangles_[i];
              const std::optional<Meeting> at = meetAt(a, direction, t.a, t.ab, t.ac);
