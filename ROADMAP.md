@@ -26433,7 +26433,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-10.
   Lanes: ut-dump.
 
-- 📋 [UTA-0683] **uworld: since UTA-0646 every sweep that ends touching casts twice, making a tick a third slower.**
+- 🚧 [UTA-0683] **uworld: since UTA-0646 every sweep that ends touching casts twice, making a tick a third slower.**
   Found working UTA-0655 (2026-12-15): since UTA-0646 (2bc136c)
   BodyWorld::sweep casts a second time, from SKIN back, for any hit
   whose back-off leaves no travel, not only a glancing one. Likely,
@@ -26447,6 +26447,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   which is what 0646's case needs.
   Verify: the same A/B back near the before figure; BodyCollisionTest's
   0646 case and MovementTest's hashes still pass.
+  2026-12-15, 3e0ba22c: only a hit at the start or a glance (|d.n| under
+  0.5) that leaves no travel casts again. Same A/B, mean over all views:
+  0.148-0.152 ms a tick before, 0.089-0.126 after, 0.088-0.112 before 0646.
+  MovementTest's turning-mover hash re-pinned (paths part at tick 523).
   **Layman:** A recent collision fix makes the game check every standing body's floor twice each tick, so the game logic runs about a third slower than it needs to.
   Kind: perf.
   Source: in-session-2026-12-15.
