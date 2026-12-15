@@ -92,6 +92,13 @@ bool movedMoverReaches(const std::vector<std::array<std::array<float, 3>, 2>>& m
     return std::ranges::any_of(moved, [&](const auto& box) { return boxReaches(box, centreOf(light), reachOf(light)); });
 }
 
+/// UTA-0658: whether a moved mover's box, before or after, can land in the
+/// face drawn with `viewProj`. A face it misses both times keeps its depth:
+/// recordShadowTiles leaves out of a face whatever shadowFaceMaySee rules out.
+bool movedMoverSeenBy(const std::vector<std::array<std::array<float, 3>, 2>>& moved, const gpu::Mat4& viewProj) noexcept {
+    return std::ranges::any_of(moved, [&](const auto& box) { return shadowFaceMaySee(box, viewProj); });
+}
+
 bool sameLight(const ubundle::Light& a, const ubundle::Light& b) noexcept {
     return a.location == b.location && a.rotation == b.rotation && a.radius == b.radius && a.cone == b.cone
            && a.effect == b.effect && a.strip == b.strip && a.stripFrom == b.stripFrom && a.stripTo == b.stripTo;
@@ -297,8 +304,10 @@ ShadowPlan ShadowPlanner::plan(const std::vector<ubundle::Light>& lights,
         for (std::size_t i = 0; i < lights.size(); ++i) {
             const std::vector<AtlasTile>& tiles = held_[i].tiles;
             if (tiles.empty() || !movedMoverReaches(movedMoverBounds, lights[i])) continue;
-            for (std::uint32_t face = 0; face < tiles.size(); ++face)
-                plan.draws.push_back({static_cast<std::uint32_t>(plan.firstFace[i]) + face, tiles[face]});
+            for (std::uint32_t face = 0; face < tiles.size(); ++face) {
+                const auto index = static_cast<std::uint32_t>(plan.firstFace[i]) + face;
+                if (movedMoverSeenBy(movedMoverBounds, plan.faces[index].viewProj)) plan.draws.push_back({index, tiles[face]});
+            }
         }
         return plan;
     }
@@ -361,9 +370,11 @@ ShadowPlan ShadowPlanner::plan(const std::vector<ubundle::Light>& lights,
         for (std::uint32_t face = 0; face < held.tiles.size(); ++face) {
             const AtlasTile& tile = held.tiles[face];
             const float scale = 1.0f / static_cast<float>(detail_.atlasSize);
-            if (redraw[i]) plan.draws.push_back({static_cast<std::uint32_t>(plan.faces.size()), tile});
-            plan.faces.push_back({shadowViewProj(lights[i], face),
-                                  {tile.x * scale, tile.y * scale, tile.size * scale, tile.size * scale}});
+            const gpu::Mat4 viewProj = shadowViewProj(lights[i], face);
+            // A replan draws every face; a moved mover only the faces it can reach.
+            if (redraw[i] && (replan || movedMoverSeenBy(movedMoverBounds, viewProj)))
+                plan.draws.push_back({static_cast<std::uint32_t>(plan.faces.size()), tile});
+            plan.faces.push_back({viewProj, {tile.x * scale, tile.y * scale, tile.size * scale, tile.size * scale}});
         }
     }
     planned_ = plan;

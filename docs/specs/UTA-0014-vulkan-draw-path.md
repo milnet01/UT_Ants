@@ -761,7 +761,8 @@ asks for.
 a texel, rounded up. When the set of lights changes, or any light's tile size,
 location, rotation, radius, cone or effect does, every light is admitted again,
 largest first, and all their tiles are drawn that frame. Otherwise a tile is
-drawn only when a moved mover's box, before or after, reaches its light.
+drawn only when a moved mover's box, before or after, reaches its light and
+can land in that tile's face (`UTA-0658`).
 `FrameStats` counts the tiles drawn, so the cache is observable.
 
 **Amended by `UTA-0166`: a tile's size reads the light and nothing else.** It

@@ -82,10 +82,12 @@ TEST_CASE("UTA-0162 INV-9: a strip's shadow is cast from its midpoint and reache
         // location, beyond R, and 450 from the midpoint.
         const std::vector lights = {stripLeader({400, 0, 0}, {1400, 0, 0}), pointLight({4000, 3000, 0}, 12)};
         (void)planner.plan(lights, {});
-        const std::vector<std::array<std::array<float, 3>, 2>> moved = {{{{1340, -10, -10}}, {{1360, 10, 10}}}};
+        using Box = std::array<std::array<float, 3>, 2>;
+        const std::vector<Box> moved = {Box{{{1340, -10, -10}, {1360, 10, 10}}}};
         const auto plan = planner.plan(lights, moved);
-        REQUIRE(plan.draws.size() == 6u);
-        for (const auto& draw : plan.draws) CHECK(draw.face < 6u);
+        // UTA-0658: only the face looking along +X from the midpoint sees it.
+        REQUIRE(plan.draws.size() == 1u);
+        CHECK(plan.draws[0].face == 0u);
     }
 }
 
@@ -491,10 +493,31 @@ TEST_CASE("SS 4.8: a mover that moved inside a light's radius redraws only that 
     (void)planner.plan(lights, {});
 
     // A box beside the first light, far from the second.
-    const std::vector<std::array<std::array<float, 3>, 2>> moved = {{{{380, -10, -10}}, {{420, 10, 10}}}};
+    // UTA-0658: one Box, spelled out; the bare braces this had made two boxes
+    // with a corner at the origin.
+    using Box = std::array<std::array<float, 3>, 2>;
+    const std::vector<Box> moved = {Box{{{380, -10, -10}, {420, 10, 10}}}};
     const auto plan = planner.plan(lights, moved);
     REQUIRE(plan.draws.size() == 6u);
     for (const auto& draw : plan.draws) CHECK(draw.face < 6u); // the first light's faces come first
+}
+
+TEST_CASE("UTA-0658: a mover that moved inside one face of a light redraws only that face", "[render]") {
+    ShadowPlanner planner;
+    const std::vector lights = {pointLight({400, 0, 0}, 20)}; // radius 525
+    (void)planner.plan(lights, {});
+
+    // Before and after, 200 units along +X from the light: inside face 0 alone.
+    using Box = std::array<std::array<float, 3>, 2>;
+    const std::vector<Box> moved = {Box{{{590, -10, -10}, {610, 10, 10}}}, Box{{{591, -10, -10}, {611, 10, 10}}}};
+    const auto kept = planner.plan(lights, moved); // the kept plan's path
+    REQUIRE(kept.draws.size() == 1u);
+    CHECK(kept.draws[0].face == 0u);
+
+    // The full path, taken when the near marks change and no size does.
+    const auto full = planner.plan(lights, moved, {false});
+    REQUIRE(full.draws.size() == 1u);
+    CHECK(full.draws[0].face == 0u);
 }
 
 namespace {

@@ -128,9 +128,11 @@ TEST_CASE("SS 4.8: a mover that moved inside a light's radius redraws that light
     requireOk(renderer.draw(bundle, Camera{}));
     CHECK(renderer.lastFrameStats().renderedShadowTiles == 0u);
 
+    // UTA-0658: only the faces the square can land in, before or after: the
+    // light's +X face and its -Y face. Its Z faces see none of it.
     (*bundle.movers)[0].location = {100, -25, 0};
     requireOk(renderer.draw(bundle, Camera{}));
-    CHECK(renderer.lastFrameStats().renderedShadowTiles == 6u);
+    CHECK(renderer.lastFrameStats().renderedShadowTiles == 2u);
     requireOk(renderer.draw(bundle, Camera{}));
     CHECK(renderer.lastFrameStats().renderedShadowTiles == 0u);
 }
