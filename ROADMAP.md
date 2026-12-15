@@ -26021,13 +26021,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: check-code-2026-12-03.
   Lanes: check-code.
 
-- 📋 [UTA-0643] **Tools: filter text from map files on standard output too.**
+- ✅ [UTA-0643] **Tools: filter text from map files on standard output too.**
   Found while fixing UTA-0535, which covers standard error and the log.
   The tools' JSON on standard output is not yet covered. Details are kept
   out of this public bullet; see the local ledger for 2026-12-03.
   Fixed locally 2026-12-03 in 7572dd7; unit tier green (1635 cases), sweep 2cd8611.
   Flips to shipped once the batch's push is green on GitHub's matrix
   (CLAUDE.md: never on a local run).
+  2026-12-15: on GitHub; run 48259861554 (2026-12-09), the first green
+  run found holding 7572dd7, green on GCC 14, Clang 19 and MSVC.
   **Layman:** Some tool output could still carry hidden terminal characters from a map file.
   Kind: security.
   Source: in-session-2026-12-03.
