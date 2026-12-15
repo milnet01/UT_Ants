@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=682 -->
+<!-- ants-roadmap-id-high-water: UTA=683 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26198,12 +26198,22 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-03.
   Lanes: urender, ut-ants.
 
-- 📋 [UTA-0655] **uworld: a falling body costs 2-3 ms a tick on DM-CastleDeck16.**
+- 🚫 [UTA-0655] **uworld: a falling body costs 2-3 ms a tick on DM-CastleDeck16.**
   Found closing UTA-0592 (2026-12-06): from the camera at
   1228 671 -748 on DM-CastleDeck16, a falling body ran 37 ticks in a
   row at 2.1-3.2 ms each, against a typical 0.03 ms, with no shots in
   the air. It repeats every time. Cause not investigated.
   Verify: the tick time at that spot back near the typical figure.
+  2026-12-15: dropped, not reproduced. 0592's harness was not kept;
+  rebuilt it (Walker::update one tick a call, placeEye at the eight
+  u211 cameras, 8 dummies, weapons cycled and fired), fresh per view
+  and one walker through all eight. Ran it on HEAD, on the uworld from
+  before 0589 and before 0646, and on 70385ba's uworld, ugame and
+  walker, against the 3 Dec bake and a fresh r94 bake: no tick over
+  0.5 ms at 1228 671 -748; worst 0.04 ms with 8 dummies. A bare drop
+  there lands in 13 ticks at under 0.01 ms each. projectLanding
+  (UTA-0021, inside Walker::update's timing) runs at most 170 ticks of
+  a fall, about 0.1 ms in open air. Found instead: UTA-0683.
   **Layman:** In one spot on one map, a falling player makes the game's physics about a hundred times slower for half a second.
   Kind: investigate.
   Source: review-code-2026-12-03.
@@ -26401,6 +26411,25 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: feature.
   Source: in-session-2026-12-10.
   Lanes: ut-dump.
+
+- 📋 [UTA-0683] **uworld: since UTA-0646 every sweep that ends touching casts twice, making a tick a third slower.**
+  Found working UTA-0655 (2026-12-15): since UTA-0646 (2bc136c)
+  BodyWorld::sweep casts a second time, from SKIN back, for any hit
+  whose back-off leaves no travel, not only a glancing one. Likely,
+  though not instrumented: every standing body's floor probe is such a
+  hit. Measured with
+  Walker::update one tick a call on DM-CastleDeck16, 8 views of 1700
+  ticks, 3 reps run one after another: with 32 dummies 0.118-0.126 ms
+  a tick before 0646 and 0.170-0.181 after; the player alone 0.020-
+  0.021 against 0.029-0.030.
+  Lead: run the second cast only for a hit at the start or a glance,
+  which is what 0646's case needs.
+  Verify: the same A/B back near the before figure; BodyCollisionTest's
+  0646 case and MovementTest's hashes still pass.
+  **Layman:** A recent collision fix makes the game check every standing body's floor twice each tick, so the game logic runs about a third slower than it needs to.
+  Kind: perf.
+  Source: in-session-2026-12-15.
+  Lanes: uworld.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
