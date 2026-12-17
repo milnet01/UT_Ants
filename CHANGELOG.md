@@ -129,6 +129,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Only the level's walls and floors block light here; glass, doors and
   props do not, and the output says so.
 
+- **ut-dump --embedded rows say how wide each prop is drawn, so a crate drawn at twice its size no longer reads as overhanging its collision.** (UTA-0681)
+  Each row gains `meshRadius` beside `meshBottom`: how far the drawn
+  mesh reaches sideways from the actor's position.
+
 - **ut-dump --embedded rows say whether a prop is in water and what it rests on, so props on lifts, see-through brushes or in water stop reading as floating.** (UTA-0677)
   Each row gains `waterZone`, and `floorHit`: the first thing straight
   below, the level, a mover or a non-solid brush, with its name and how

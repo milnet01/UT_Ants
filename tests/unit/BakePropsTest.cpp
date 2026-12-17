@@ -410,14 +410,21 @@ TEST_CASE("UTA-0666: a mesh bottom reads each stock mesh once and keeps a failur
         return out;
     };
     uta::ubake::MeshBottoms bottoms;
-    const auto bottom = [&](const std::string& mesh, float drawScale) {
+    const auto extent = [&](const std::string& mesh, float drawScale) {
         return bottoms(actor(mesh, drawScale), prop, *map, MAP_NAME, resolver);
+    };
+    const auto bottom = [&](const std::string& mesh, float drawScale) {
+        return extent(mesh, drawScale).transform([](const uta::ubake::MeshExtent& e) { return e.bottom; });
     };
 
     // The stock cube, side 32: read once, whatever each actor's DrawScale.
     CHECK(bottom("stock.cube", 1) == -16.0);
     CHECK(bottom("stock.cube", 2) == -32.0);
     CHECK(bottom("stock.cube", 1) == -16.0);
+    CHECK(bottoms.meshReads() == 1);
+    // UTA-0681: its plan radius is a corner's, and DrawScale 2 doubles it.
+    CHECK(std::abs(extent("stock.cube", 1)->radius - std::hypot(16.0, 16.0)) < 1e-9);
+    CHECK(std::abs(extent("stock.cube", 2)->radius - std::hypot(32.0, 32.0)) < 1e-9);
     CHECK(bottoms.meshReads() == 1);
     // A mesh that does not resolve is asked once, and says why each time.
     const auto lost = bottom("nosuchpkg.gone", 1);

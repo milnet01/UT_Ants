@@ -357,10 +357,10 @@ std::expected<upkg::LodMesh, std::string> MeshBottoms::read(const std::string& p
     return std::move(found->mesh);
 }
 
-std::expected<double, std::string> MeshBottoms::operator()(const ubundle::ActorPlacement& actor,
-                                                           const ubundle::ActorClass& actorClass,
-                                                           const upkg::Package& map, std::string_view mapName,
-                                                           const upkg::PackageResolver& resolver) {
+std::expected<MeshExtent, std::string> MeshBottoms::operator()(const ubundle::ActorPlacement& actor,
+                                                               const ubundle::ActorClass& actorClass,
+                                                               const upkg::Package& map, std::string_view mapName,
+                                                               const upkg::PackageResolver& resolver) {
     const auto* const drawType =
         detail::resolvedRecord("drawtype", ubundle::ValueKind::Byte, actor.properties, actorClass.defaults);
     if (drawType == nullptr) return std::unexpected("nothing sets its DrawType");
@@ -404,14 +404,19 @@ std::expected<double, std::string> MeshBottoms::operator()(const ubundle::ActorP
     const auto frameVerts = static_cast<std::size_t>(shape.mesh.frameVerts);
     if (frameVerts == 0) return std::unexpected("its Mesh has no vertices");
     const float drawScale = drawScaleOf(actor, actorClass);
-    const auto [lowest, fresh] = shape.lowest.try_emplace({*frame, std::bit_cast<std::uint32_t>(drawScale)}, 0.0);
+    const std::array<float, 3> prePivot = detail::finiteVector("prepivot", actor.properties, actorClass.defaults);
+    const auto [extent, fresh] = shape.extents.try_emplace(
+        {*frame,
+         {std::bit_cast<std::uint32_t>(drawScale), std::bit_cast<std::uint32_t>(prePivot[0]),
+          std::bit_cast<std::uint32_t>(prePivot[1]), std::bit_cast<std::uint32_t>(prePivot[2])}},
+        MeshExtent{});
     if (fresh) {
         auto points = shape.frames.find(*frame);
         if (points == shape.frames.end()) {
             if (!whole.has_value()) {
                 auto again = read(path, map, mapName, resolver);
                 if (!again.has_value()) {
-                    shape.lowest.erase(lowest);
+                    shape.extents.erase(extent);
                     return std::unexpected(std::move(again).error());
                 }
                 whole = std::move(*again);
@@ -421,13 +426,17 @@ std::expected<double, std::string> MeshBottoms::operator()(const ubundle::ActorP
         }
         const Vec scale = scaleOf(shape.mesh, drawScale);
         double low = std::numeric_limits<double>::infinity();
-        for (const auto& v : points->second) low = std::min(low, inActorFrame(shape.mesh, scale, v)[2]);
-        lowest->second = low;
+        double wide = 0;
+        for (const auto& v : points->second) {
+            const Vec at = inActorFrame(shape.mesh, scale, v);
+            low = std::min(low, at[2]);
+            wide = std::max(wide, std::hypot(at[0] + prePivot[0], at[1] + prePivot[1]));
+        }
+        extent->second = MeshExtent{.bottom = low + static_cast<double>(prePivot[2]), .radius = wide};
     }
-    const double bottom =
-        lowest->second + static_cast<double>(detail::finiteVector("prepivot", actor.properties, actorClass.defaults)[2]);
-    if (!std::isfinite(bottom)) return std::unexpected("its Mesh's Scale or Origin is not a finite number");
-    return bottom;
+    if (!std::isfinite(extent->second.bottom) || !std::isfinite(extent->second.radius))
+        return std::unexpected("its Mesh's Scale or Origin is not a finite number");
+    return extent->second;
 }
 
 ubundle::Geometry mergeGeometry(const std::vector<const ubundle::Geometry*>& parts) {

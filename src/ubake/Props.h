@@ -87,29 +87,34 @@ struct FoundProps {
 [[nodiscard]] FoundProps findProps(const ubundle::Placements& placements, const upkg::Package& map,
                                    std::string_view mapName, const upkg::PackageResolver& resolver);
 
-/// UTA-0666: how far above its Location (below, where negative) the lowest
-/// vertex of the mesh frame an actor draws sits: each vertex less the mesh's
-/// Origin, times its Scale and the actor's DrawScale, turned by RotOrigin,
-/// the lowest z of these, plus PrePivot.z -- SS 4.3's placement without the
-/// actor's own Rotation.
+/// Where the mesh frame an actor draws reaches from its Location: each vertex
+/// less the mesh's Origin, times its Scale and the actor's DrawScale, turned
+/// by RotOrigin, plus PrePivot -- SS 4.3's placement without the actor's own
+/// Rotation.
+struct MeshExtent {
+    double bottom = 0; ///< UTA-0666: the lowest vertex's z; below the Location where negative
+    double radius = 0; ///< UTA-0681: the farthest vertex's distance in plan, by x and y alone
+};
+
+/// UTA-0666 and UTA-0681: an actor's MeshExtent.
 ///
 /// KEPT FOR A RUN, because a library's maps place the same stock meshes: a
 /// mesh in a package the resolver holds is read once, and a failure is kept
-/// with its reason. What is kept is only what the bottom needs -- the mesh
+/// with its reason. What is kept is only what the extent needs -- the mesh
 /// without its vertices and faces, the vertices of each frame asked for, and
-/// each lowest z by frame and DrawScale -- so a later row computes nothing
+/// each extent by frame, DrawScale and PrePivot -- so a later row computes nothing
 /// twice and gets the same bytes. A mesh the map itself holds is read on
 /// every call: another map may hold another under the same path. One object
 /// per resolver.
 class MeshBottoms {
 public:
-    /// `actor`'s bottom, or why not, where it is not drawn as a mesh or its
+    /// `actor`'s extent, or why not, where it is not drawn as a mesh or its
     /// mesh does not resolve or read. `map`, `mapName` and `resolver` as
     /// findProps'.
-    [[nodiscard]] std::expected<double, std::string> operator()(const ubundle::ActorPlacement& actor,
-                                                                const ubundle::ActorClass& actorClass,
-                                                                const upkg::Package& map, std::string_view mapName,
-                                                                const upkg::PackageResolver& resolver);
+    [[nodiscard]] std::expected<MeshExtent, std::string> operator()(const ubundle::ActorPlacement& actor,
+                                                                    const ubundle::ActorClass& actorClass,
+                                                                    const upkg::Package& map, std::string_view mapName,
+                                                                    const upkg::PackageResolver& resolver);
 
     /// How many times a mesh was looked up and read, for the test that the
     /// cache holds.
@@ -119,7 +124,8 @@ private:
     struct Shape {
         upkg::LodMesh mesh; ///< without its vertices, faces, wedges, materials and textures
         std::map<std::size_t, std::vector<std::array<std::int16_t, 3>>> frames; ///< each frame's vertices
-        std::map<std::pair<std::size_t, std::uint32_t>, double> lowest; ///< by frame and DrawScale's bits
+        /// By frame, then the bits of DrawScale and PrePivot's x, y and z.
+        std::map<std::pair<std::size_t, std::array<std::uint32_t, 4>>, MeshExtent> extents;
     };
 
     std::expected<upkg::LodMesh, std::string> read(const std::string& path, const upkg::Package& map,

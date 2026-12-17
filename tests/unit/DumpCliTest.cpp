@@ -2201,9 +2201,14 @@ TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type an
         REQUIRE(from != std::string::npos);
         return result.out.substr(from, result.out.find('}', from) + 1 - from);
     };
-    // -6 doubled by DrawScale, then PrePivot's 3.
-    CHECK(tail("Box") == R"("physics": 2, "bStatic": false, "bPushable": true, "bHidden": true, )"
-                         R"("bCollideWorld": null, "base": "Lift1", "drawType": 2, "meshBottom": -9})");
+    // -6 doubled by DrawScale, then PrePivot's 3. UTA-0681: in plan the
+    // corner 16 out on x and y, doubled, then PrePivot's 1 on each.
+    const std::string boxRow = tail("Box");
+    const std::string boxHead = R"("physics": 2, "bStatic": false, "bPushable": true, "bHidden": true, )"
+                                R"("bCollideWorld": null, "base": "Lift1", "drawType": 2, "meshBottom": -9, )"
+                                R"("meshRadius": )";
+    REQUIRE(boxRow.starts_with(boxHead));
+    CHECK(std::abs(std::stod(boxRow.substr(boxHead.size())) - std::hypot(33.0, 33.0)) < 0.01);
 
     // UMesh::GetFrame's order, as INV-4 of BakePropsTest checks the bake's:
     // RotOrigin, then Scale times DrawScale, applied to V - Origin. No
@@ -2213,28 +2218,35 @@ TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type an
                       fcoords::Trig::Exact);
     fcoords::multiply(coords, fcoords::Scale{{tipped.scale[0], tipped.scale[1], tipped.scale[2]}});
     double lowest = std::numeric_limits<double>::max();
-    for (const auto& v : tipped.vertices)
-        lowest = std::min(lowest, fcoords::transformPointBy({v[0] - tipped.origin[0], v[1] - tipped.origin[1],
-                                                             v[2] - tipped.origin[2]}, coords).z);
+    double widest = 0;
+    for (const auto& v : tipped.vertices) {
+        const auto p = fcoords::transformPointBy({v[0] - tipped.origin[0], v[1] - tipped.origin[1],
+                                                  v[2] - tipped.origin[2]}, coords);
+        lowest = std::min(lowest, p.z);
+        widest = std::max(widest, std::hypot(p.x, p.y));
+    }
     const std::string tippedRow = tail("Tipped");
     const std::string head = R"("physics": 2, "bStatic": true, "bPushable": true, "bHidden": null, )"
                              R"("bCollideWorld": null, "base": null, "drawType": 2, "meshBottom": )";
     REQUIRE(tippedRow.starts_with(head));
     CHECK(std::abs(std::stod(tippedRow.substr(head.size())) - lowest) < 0.01);
+    const std::size_t radiusAt = tippedRow.find(R"("meshRadius": )");
+    REQUIRE(radiusAt != std::string::npos);
+    CHECK(std::abs(std::stod(tippedRow.substr(radiusAt + 14)) - widest) < 0.01);
     // The stored z alone would say -16; the tipped corner is lower.
     CHECK(lowest < -16.5);
 
     // Not drawn as a mesh, or a mesh that does not resolve: null, and why.
     CHECK(tail("Sprite") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
                             R"("bCollideWorld": null, "base": null, "drawType": 1, "meshBottom": null, )"
-                            R"("meshBottomError": "its DrawType is 1, not Mesh"})");
+                            R"("meshRadius": null, "meshBottomError": "its DrawType is 1, not Mesh"})");
     CHECK(tail("Lost").starts_with(R"("physics": 2, "bStatic": true, "bPushable": true, "bHidden": null, )"
                                    R"("bCollideWorld": null, "base": null, "drawType": 2, "meshBottom": null, )"
-                                   R"("meshBottomError": "its Mesh's package nosuchpkg is not in the install)"));
+                                   R"("meshRadius": null, "meshBottomError": "its Mesh's package nosuchpkg is not in the install)"));
     // A class nothing resolves: every field unknown.
     CHECK(tail("Inventory4") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
                                 R"("bCollideWorld": null, "base": null, "drawType": null, "meshBottom": null, )"
-                                R"("meshBottomError": "nothing sets its DrawType"})");
+                                R"("meshRadius": null, "meshBottomError": "nothing sets its DrawType"})");
 }
 
 TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so", "[dump]") {

@@ -1590,13 +1590,15 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
     else out << "null";
     out << ", \"drawType\": ";
     writeOptional(out, byteOf("drawtype"));
-    const auto bottom = meshBottoms(actor, actorClass, map, asciiFolded(mapName), resolver);
+    const auto extent = meshBottoms(actor, actorClass, map, asciiFolded(mapName), resolver);
     out << ", \"meshBottom\": ";
-    if (bottom.has_value()) {
-        writeOptional(out, std::optional<double>{*bottom});
+    if (extent.has_value()) {
+        writeOptional(out, std::optional<double>{extent->bottom});
+        out << ", \"meshRadius\": ";
+        writeOptional(out, std::optional<double>{extent->radius});
     } else {
-        out << "null, \"meshBottomError\": ";
-        writeJsonString(out, bottom.error());
+        out << "null, \"meshRadius\": null, \"meshBottomError\": ";
+        writeJsonString(out, extent.error());
     }
 }
 

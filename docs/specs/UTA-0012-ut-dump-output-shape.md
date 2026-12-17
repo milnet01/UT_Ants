@@ -465,7 +465,7 @@ in the level, from the file alone.
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
 embedded, depth, ceilingGap, edgeFloorGaps, wallDistance, zone, waterZone,
 floorHit, rotation, classChain, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
-drawType, meshBottom}]`, one per placed actor of the three families, in
+drawType, meshBottom, meshRadius}]`, one per placed actor of the three families, in
 export order. `UTA-0666` added the keys from `physics` on.
 
 - `family` is `monster` (`UnrealShare.ScriptedPawn`), `inventory`
@@ -539,7 +539,10 @@ export order. `UTA-0666` added the keys from `physics` on.
   `Rotation` is not applied. `DrawScale` and `PrePivot` come through the
   class defaults, as the bake reads them. Each mesh is read once per run,
   its failure too, so a library's stock meshes cost one read each.
-- `meshBottom` is `null`, with `meshBottomError` a string after it, where
+- `meshRadius` is how wide the actor is drawn, beside `collisionRadius`:
+  the farthest of the same vertices from the `Location` in plan, by x and y
+  alone, `PrePivot`'s x and y added. `UTA-0681` added it.
+- `meshBottom` and `meshRadius` are `null`, with `meshBottomError` a string after them, where
   nothing sets `DrawType`, it is not Mesh (2), the `Mesh` is None, its
   package is not in the install or does not open, or the mesh does not read
   or has no frame. `meshBottomError` is present only then.
@@ -659,6 +662,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0303, Map Repair's monsters check | `embedded`' `name`, `class`, `family`, `location`, `drawScale`, `classDrawScale`, `embedded` and `depth`; `embedded` itself is checked for `null` | It finds placed monsters stuck in the level from the file alone (UTA-0522) |
 | GAME-0371, Map Repair's sunk check | `embedded`' `physics`, `bStatic`, `bPushable`, `bHidden`, `bCollideWorld`, `base`, `drawType` and `meshBottom`, with `null` read as no reading | It finds props stored sunk into the floor or floating, from the file alone (UTA-0666) |
 | Map Repair's floating check | `embedded`' `waterZone` and `floorHit` | It stops calling a prop floating that sits in water, on a mover or on a non-solid brush (UTA-0677) |
+| UT_MonsterHunt's floating check | `embedded`' `meshRadius` | It sizes a prop by how wide it is drawn, not by its collision cylinder (UTA-0681) |
 | GAME-0375, Map Repair's blockers check | `brushes.blockers`' `bCollideActors` | It skips blockers that collide with no actor, which block nothing (UTA-0678) |
 | `analysis/mapcheck` checks | `nodeList`'s `name`, `class`; `edgeList`'s `from`, `to`, `reachFlags`, `collisionRadius`, `collisionHeight` (the route check); `classCounts` (paths, starts); `importedPackages` (load) | Per-map checks |
 | `analysis/pathtriage.py` | `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit`; `classCounts`; `wiring.dangling` | Path triage |
