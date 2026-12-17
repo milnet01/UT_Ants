@@ -29680,6 +29680,12 @@ docs/standards/versioning-overrides.md. Closes S8.
   warns on load_differs and gpu_busy_differs; fill them in. Bake phases
   fit too: one frame per run, segment kind = phase, and alternate (§ 4.15)
   runs old/new/old/new.
+  2026-12-17: frameledger FLED-0133 (bd39635) adds an optional sampler of other
+  programs' GPU time, include/frameledger_gpu.h (spec FLED-0001 § 4.6.1).
+  When this lands: call fled_gpu_start after warm-up, with every DRM
+  client already open; keep fled_gpu on the heap; tick from a side thread,
+  if (fled_gpu_tick(&g, t)) fled_gpu_close(&g, t), as a close costs up to
+  about 2 ms. Agreed with frameledger.
   **Layman:** Save every frame's timings in the format shared with Vestige and DOOM Ants, so one analyser can find stutters and compare builds for all three games.
   Kind: feature.
   Source: user-request-2026-10-24.
