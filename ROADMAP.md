@@ -26421,7 +26421,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-10.
   Lanes: urender.
 
-- 📋 [UTA-0681] **ut-dump --embedded: each row gains its drawn footprint radius.**
+- ✅ [UTA-0681] **ut-dump --embedded: each row gains its drawn footprint radius.**
   Asked by UT_MonsterHunt (2026-12-10): their floating check misread
   MH-Underground's crates drawn at DrawScale 2 on radius-29 collision. Add
   the drawn footprint: the mesh's plan radius times DrawScale (the class
