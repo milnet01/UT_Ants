@@ -21656,7 +21656,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-11-11.
   Lanes: ugame.
 
-- 🚧 [UTA-0470] **Modern explosion effects in place of UTA-0019's stand-in sphere.**
+- ✅ [UTA-0470] **Modern explosion effects in place of UTA-0019's stand-in sphere.**
   The user, 2026-11-12: "For explosion effects, please use modern
   more impressive looking explosion effects." Not the original's
   sprites. Covers every exploding shot: rocket, grenade, flak slug,
@@ -21677,6 +21677,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   scale 0.6667, two runs each: none 0.04 ms; one across the room 0.51;
   one filling the view 3.1; four together 2.4; close smoke 2.1 and, in
   the other run, 7.8, unexplained (the machine was shared).
+  Shipped 2026-12-22 in 0da3262d; GitHub's matrix green (run
+  51134124884).
   **Layman:** Explosions that look like a modern game's: a rolling fireball, a flash that lights the room, smoke, sparks and a shockwave.
   Kind: implement.
   Source: user-request-2026-11-12.
