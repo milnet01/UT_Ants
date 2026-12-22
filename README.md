@@ -7,6 +7,16 @@ Monster Hunt is a game type made by the game's players: a team fights its
 way through a level full of monsters, opening its doors with switches on
 the way.
 
+It is for anyone who still has their own copy of the game and wants to see
+its maps in a new light. It is unfinished: today you can explore a map and
+try the weapons, but there is nobody to play against yet.
+
+**Getting it.** There is no ready-made download yet, so for now you build it
+yourself, which takes some programming tools: see [Building it](#building-it).
+This page describes the newest source code. The latest release, 0.1.0
+(4 November 2026), can bake a map and fly you through it; walking, weapons,
+sound and your own replacement textures are newer than that release.
+
 ## Why
 
 Unreal Tournament is still played, and its community still makes maps.
@@ -69,8 +79,8 @@ What works today:
   and the shared plumbing underneath — error reporting, logging, file
   handling and running work on several processor cores at once.
 
-`ut-dump`, a developer tool for looking inside a map file, is partly
-built.
+`ut-dump`, a developer tool for looking inside a map file, works and is
+still being added to.
 
 Next comes what turns it into a game: weapon models, monsters and bots,
 then Monster Hunt itself.
@@ -89,7 +99,8 @@ and is not built.
 You need CMake, Ninja, and a C++ compiler recent enough for C++23: GCC 14,
 Clang 19, or Visual Studio 2022 version 17.10 — or anything newer.
 
-You also need **Vulkan 1.3 or newer** for the renderer: its headers, its loader
+You also need **Vulkan 1.3 or newer**, the system the renderer uses to draw
+with your graphics card: its headers, its loader
 and the `glslc` shader compiler. On Windows, install the LunarG Vulkan SDK. On
 Linux, either that SDK or your distribution's packages — on Ubuntu,
 `libvulkan-dev` and `glslc`. The Vulkan validation layers are worth having while
@@ -106,7 +117,11 @@ sudo apt-get install libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
   libpipewire-0.3-dev libdbus-1-dev libudev-dev
 ```
 
+Then download the source with Git, and build it:
+
 ```sh
+git clone https://github.com/milnet01/UT_Ants.git
+cd UT_Ants
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release   # set up a build folder
 cmake --build build                                        # compile everything
 ctest --test-dir build -L unit                             # run the automated tests
@@ -218,7 +233,8 @@ it is open. Y gives you a second Enforcer. T stands a
 target dummy a few metres ahead: it turns from green to red as it is hurt,
 and goes when it is killed. A crosshair marks your aim, and the weapon, its
 ammo, your health and the last hit's damage show under the frame counter.
-Shots and explosions are plain coloured shapes for now, with no weapon models.
+Explosions are fireballs with smoke, sparks and a flash that lights the walls.
+Shots are still plain coloured shapes, and there are no weapon models.
 Each weapon makes its sounds, and the map's machinery, lava and wind are heard
 from where they sit; doors, lifts and pickups are still silent.
 
@@ -284,14 +300,16 @@ when they recover; ultra never lowers it.
 
 ## License
 
-[GPL-3.0](LICENSE). Four pieces are someone else's work, each with its own
+[GPL-3.0](LICENSE). Four pieces in this repository are someone else's work, each with its own
 README saying which copy it is and where it came from. The texture compressor
 in [third_party/bc7enc/](third_party/bc7enc/) and the PNG writer in
 [third_party/stb/](third_party/stb/) are under the MIT licence or the
 Unlicense. The upscaler in [third_party/fsr1/](third_party/fsr1/) is AMD's
 FidelityFX Super Resolution 1, under the MIT licence. The baker's still picture of a fire texture is adapted from
 SurrealEngine under the zlib licence, whose notice is in
-[third_party/surrealengine/](third_party/surrealengine/).
+[third_party/surrealengine/](third_party/surrealengine/). The build also
+downloads other projects' code, such as SDL3, Jolt Physics, glm and LZ4, each
+under its own licence.
 
 ## Disclaimer
 
