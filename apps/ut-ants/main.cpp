@@ -318,7 +318,7 @@ struct Viewer {
     std::optional<uta::uworld::BodyWorld> bodies;
     std::optional<Walker> walker;
     // UTA-0019 SS 4.8: the walker carries the stock weapons, read on the first
-    // walk; its shots, explosions and dummies are drawn as stand-in shapes.
+    // walk; its shots and dummies are drawn as stand-in shapes.
     std::optional<uta::ugame::WeaponSet> weapons;
     StandIns standIns;
     std::string overlayShown; ///< the overlay's text as last set
@@ -462,6 +462,7 @@ void Viewer::toggleWalking() {
         walker.reset();
         standIns = {};
         renderer.setShapes({});
+        renderer.setBlasts({});
         renderer.setCrosshair(false);
         renderer.setOverlayLabels({});
         uta::uinput::Settings settings = input.settings();
@@ -812,6 +813,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
                     {landing->location.x, landing->location.y, landing->location.z}, size.radius, size.halfHeight));
             }
             viewer.renderer.setShapes(shapes);
+            viewer.renderer.setBlasts(viewer.standIns.blasts()); // UTA-0470
         } else {
             if (viewer.bodies)
                 camera.update(input, seconds, *viewer.bodies);

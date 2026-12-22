@@ -43,6 +43,7 @@ struct Arguments {
     unsigned still = 60;
     unsigned steps = 120;
     unsigned framesInFlight = urender::FRAMES_IN_FLIGHT; ///< UTA-0653's A/B
+    std::vector<urender::Blast> blasts; ///< UTA-0470: drawn in every frame, never ageing
     std::optional<std::string_view> cameras;
     std::optional<std::string_view> bundle;
 };
@@ -91,6 +92,15 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
                 err << "ut-bench: --frames-in-flight takes 1 or " << urender::FRAMES_IN_FLIGHT << "\n";
                 return std::nullopt;
             }
+        } else if (arg == "--blast") {
+            const auto text = values.take(i, true);
+            if (!text) return std::nullopt;
+            const std::optional<urender::Blast> blast = tools::readBlast(std::string(*text));
+            if (!blast) {
+                err << "ut-bench: --blast wants x,y,z,radius,age[,fire|shock|slime], given " << *text << "\n";
+                return std::nullopt;
+            }
+            parsed.blasts.push_back(*blast);
         } else if (arg == "--cameras") {
             if (!(parsed.cameras = values.take(i))) return std::nullopt;
         } else if (arg.starts_with("-")) {
@@ -336,6 +346,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
         return EXIT_FAILED;
     }
     urender::Renderer renderer = std::move(*created);
+    renderer.setBlasts(parsed->blasts); // UTA-0470
     renderer.pinLightSeconds(0); // a pulsing light must not move a frame's cost between runs
 
     const std::optional<double> load = detail::conditions(build, err);

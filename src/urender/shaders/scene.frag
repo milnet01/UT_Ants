@@ -606,6 +606,7 @@ void main() {
         vec3 direct = charted  ? chartedLight(n, surface, worldPosition, maskChart, maskTexel)
                       : special ? specialLight(n, surface, skyFlat)
                                 : clusterLight(n, surface, skyFlat, worldPosition);
+        if (!skyFlat) direct += flashLight(n, worldPosition); // UTA-0470
         // SS 4.7: the probes, through the same normal the lights use, on the
         // lit side (UTA-0215).
         ProbeLattice lattice = frameProbeLattice();

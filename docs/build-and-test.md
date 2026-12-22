@@ -103,7 +103,9 @@ moving between them, on this machine's GPU:
 
 A capture folder's `camera.txt` is one camera line. Compare on the median and
 the 99th percentile. A frame's time is the interval between draws, two
-frames in flight unless `--frames-in-flight 1` (`UTA-0653`). Each view also shows each step's median GPU time —
+frames in flight unless `--frames-in-flight 1` (`UTA-0653`).
+`--blast x,y,z,radius,age[,look]` holds an explosion in view, and may repeat;
+`ut-shot` takes it too (`UTA-0470`). Each view also shows each step's median GPU time —
 shadows, clusters, fog, scene, bloom and post (`UTA-0351`).
 
 **Every timed GPU run holds the machine's shared GPU lock** (`UTA-0475`), as

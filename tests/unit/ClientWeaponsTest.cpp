@@ -283,7 +283,7 @@ TEST_CASE("UTA-0019 SS 4.5: a player who kills itself comes back at a spawn with
     CHECK(walker.body().weapons[rockets].ammo == stock().weapons[rockets].ammoMax);
 }
 
-TEST_CASE("UTA-0019 SS 4.8: a shot is a sphere and a hit a line that fades and goes", "[client][weapons]") {
+TEST_CASE("UTA-0019 SS 4.8: a shot is a sphere - a hit a fading line - an explosion a blast", "[client][weapons]") {
     uta::ugame::Game game;
     game.bodies.resize(1); // the player's own body is not drawn
     // The smallest kind in the set, which is too small to see at its own size.
@@ -304,37 +304,40 @@ TEST_CASE("UTA-0019 SS 4.8: a shot is a sphere and a hit a line that fades and g
     game.shots.clear();
 
     const std::vector<Event> events{{Event::Kind::InstantHit, {0, 0, 0}, {100, 0, 0}, 0},
-                                    {Event::Kind::Explosion, {5, 6, 7}, {}, 200}};
+                                    {Event::Kind::Explosion, {5, 6, 7}, {}, 200},
+                                    {Event::Kind::Combo, {8, 0, 0}, {}, 250, uta::ugame::BlastLook::Shock},
+                                    {Event::Kind::Explosion, {9, 0, 0}, {}, 0}}; // a flak chunk's: no blast
     standIns.advance(FRAME, events);
     shapes = standIns.shapes(game, stock());
-    REQUIRE(shapes.size() == 2); // each new one is drawn, whatever the frame took
-    const auto line = std::find_if(shapes.begin(), shapes.end(), [](const Shape& s) { return s.kind == Shape::Kind::Line; });
-    const auto blast = std::find_if(shapes.begin(), shapes.end(), [](const Shape& s) { return s.kind == Shape::Kind::Sphere; });
-    REQUIRE(line != shapes.end());
-    REQUIRE(blast != shapes.end());
-    CHECK(line->b == std::array<float, 3>{100, 0, 0});
-    CHECK(line->colour[3] == 1);
-    CHECK(blast->a == std::array<float, 3>{5, 6, 7});
-    const float firstRadius = blast->radius, firstAlpha = blast->colour[3];
-    CHECK(firstRadius < 200);
+    REQUIRE(shapes.size() == 1); // each new one is drawn, whatever the frame took
+    CHECK(shapes[0].kind == Shape::Kind::Line);
+    CHECK(shapes[0].b == std::array<float, 3>{100, 0, 0});
+    CHECK(shapes[0].colour[3] == 1);
+    // UTA-0470.
+    std::vector<uta::urender::Blast> blasts = standIns.blasts();
+    REQUIRE(blasts.size() == 2);
+    CHECK(blasts[0].centre == std::array<float, 3>{5, 6, 7});
+    CHECK(blasts[0].radius == 200);
+    CHECK(blasts[0].age == 0);
+    CHECK(blasts[0].look == uta::urender::Blast::Look::Fire);
+    CHECK(blasts[1].look == uta::urender::Blast::Look::Shock);
+    CHECK(blasts[0].seed != blasts[1].seed);
+    const std::uint32_t seed = blasts[0].seed;
 
     standIns.advance(StandIns::LINE_SECONDS * 0.5, {});
     shapes = standIns.shapes(game, stock());
-    REQUIRE(shapes.size() == 2);
-    for (const Shape& s : shapes) {
-        if (s.kind == Shape::Kind::Line) CHECK(s.colour[3] < 1);
-        if (s.kind == Shape::Kind::Sphere) {
-            CHECK(s.radius > firstRadius); // growing
-            CHECK(s.radius <= 200);
-            CHECK(s.colour[3] < firstAlpha); // and fading
-        }
-    }
+    REQUIRE(shapes.size() == 1);
+    CHECK(shapes[0].colour[3] < 1);
+    blasts = standIns.blasts();
+    REQUIRE(blasts.size() == 2);
+    CHECK(blasts[0].age == static_cast<float>(StandIns::LINE_SECONDS * 0.5)); // ageing
+    CHECK(blasts[0].seed == seed); // and still the same explosion
     standIns.advance(StandIns::LINE_SECONDS * 0.6, {});
     shapes = standIns.shapes(game, stock());
-    REQUIRE(shapes.size() == 1); // the line has gone
-    CHECK(shapes[0].kind == Shape::Kind::Sphere);
-    standIns.advance(StandIns::BLAST_SECONDS, {});
-    CHECK(standIns.shapes(game, stock()).empty());
+    CHECK(shapes.empty()); // the line has gone
+    CHECK(standIns.blasts().size() == 2);
+    standIns.advance(uta::urender::BLAST_SECONDS, {});
+    CHECK(standIns.blasts().empty());
 }
 
 TEST_CASE("UTA-0019 SS 4.8: the overlay names the weapon and its ammo and the health", "[client][weapons]") {

@@ -124,6 +124,7 @@ splash-from = moved
 body-hit = direct
 splash-up-max = 0.45
 splash-radius-max = 140
+blast = shock
 strike = explode
 combo = boom
 sound = unrealshare.general.expl04
@@ -253,6 +254,8 @@ TEST_CASE("INV-2: the small set parses and reads back from write", "[ugame][weap
     CHECK(set->projectile("gel")->splashUpMax == 1);
     CHECK(set->projectile("ball")->splashRadiusMax == 140);
     CHECK(set->projectile("gel")->splashRadiusMax == 0);
+    CHECK(set->projectile("ball")->look == uta::ugame::BlastLook::Shock); // UTA-0470
+    CHECK(set->projectile("gel")->look == uta::ugame::BlastLook::Fire);
 
     const std::string written = uta::ugame::write(*set);
     const auto again = uta::ugame::parse(written);
@@ -379,6 +382,8 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
          "'middle' is not one of: contact, moved"},
         {"an unknown body hit", edited("body-hit = direct", "body-hit = glancing"), "body-hit",
          "'glancing' is not one of: splash, direct"},
+        {"an unknown blast", edited("blast = shock", "blast = confetti"), "blast",
+         "'confetti' is not one of: fire, shock, slime"},
         {"an upward cap past 1", edited("splash-up-max = 0.45", "splash-up-max = 1.5"), "splash-up-max",
          "is not a number from 0 to 1"},
         {"a second [set]", edited("[weapon gun]", "[set]\n[weapon gun]"), "[set]\n[weapon gun]", "a second [set]"},

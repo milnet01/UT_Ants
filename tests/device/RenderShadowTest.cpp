@@ -278,10 +278,10 @@ TEST_CASE("UTA-0352: shader statistics come only when asked and only from a devi
     for (const uta::urender::ShaderStatistics& stage : stats) pipelines.insert(stage.pipeline);
     // Six scene, six glossy scene (UTA-0451, where highlights are on), two
     // refracting (UTA-0273, Ultra only), two depth, grass (UTA-0293, High and
-    // up), and Pipelines::named's nineteen others (UTA-0019 added the two shape
+    // up), and Pipelines::named's twenty others (UTA-0019 added the two shape
     // ones, UTA-0321 the corona, UTA-0053 the two FXAA ones, UTA-0585 the solid
-    // shadow one).
-    CHECK(pipelines.size() == 36);
+    // shadow one, UTA-0470 the blast).
+    CHECK(pipelines.size() == 37);
     const auto sceneFragment = std::ranges::find_if(stats, [](const uta::urender::ShaderStatistics& stage) {
         return stage.pipeline == "scene opaque" && stage.stage == "fragment";
     });

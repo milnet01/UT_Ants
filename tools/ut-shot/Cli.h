@@ -22,6 +22,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace uta::shot {
 
@@ -52,6 +53,7 @@ struct Options {
     /// Set: draw every frame at this light time rather than reading the clock,
     /// so two builds agree on a pulsing light's phase (Renderer::pinLightSeconds).
     std::optional<double> lightSeconds;
+    std::vector<urender::Blast> blasts; ///< UTA-0470: drawn in every view
     bool linearOutput = false;
     bool probes = true;
     /// UTA-0256 SS 4.4: draw the recipe's added lamps. False draws the map as

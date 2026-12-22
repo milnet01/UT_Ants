@@ -185,6 +185,7 @@ constexpr std::string_view EXPIRE_NAMES[] = {"vanish", "explode"};
 constexpr std::string_view SPLASH_FROM_NAMES[] = {"contact", "moved"};
 constexpr std::string_view RANGE_FROM_NAMES[] = {"start", "body"};
 constexpr std::string_view BODY_HIT_NAMES[] = {"splash", "direct"};
+constexpr std::string_view LOOK_NAMES[] = {"fire", "shock", "slime"};
 constexpr std::string_view YES_NO[] = {"no", "yes"};
 /// FireRule's names, in its order; "none" is never written.
 constexpr std::string_view RULE_NAMES[] = {"none", "rocket-fan", "grenade-cluster", "hammer", "flak-spread"};
@@ -195,6 +196,7 @@ constexpr Archetype RULE_ARCHETYPES[] = {Archetype::InstantHit, Archetype::Proje
 // Each table is indexed by its enum: one name for each value, the last the
 // enum's last. The count is all a compiler can check; the order is by eye.
 static_assert(std::size(ARCHETYPE_NAMES) == static_cast<std::size_t>(Archetype::Guide) + 1);
+static_assert(std::size(LOOK_NAMES) == static_cast<std::size_t>(BlastLook::Slime) + 1);
 static_assert(std::size(STRIKE_NAMES) == static_cast<std::size_t>(Strike::Settle) + 1);
 static_assert(std::size(SCALES_NAMES) == static_cast<std::size_t>(ChargeScales::Count) + 1);
 static_assert(std::size(RULE_NAMES) == static_cast<std::size_t>(FireRule::FlakSpread) + 1);
@@ -445,6 +447,14 @@ Result<void> readFire(FireMode& mode, Keys& keys) {
     return keys.finish(std::format("{} {} fire", name.front() == 'i' ? "an" : "a", name));
 }
 
+/// UTA-0470: the optional `blast` key, fire where it is not given.
+Result<BlastLook> readLook(Keys& keys) {
+    UTA_TRY(const std::optional<Entry> look, keys.take("blast", false));
+    if (!look) return BlastLook::Fire;
+    UTA_TRY(const std::size_t which, choiceOf(LOOK_NAMES, *look));
+    return static_cast<BlastLook>(which);
+}
+
 Result<void> readProjectile(Projectile& projectile, Keys& keys, std::size_t heading) {
     const auto need = [&keys](std::string_view key, double min, double max) -> Result<double> {
         UTA_TRY(const std::optional<double> value, keys.decimal(key, true, min, max));
@@ -499,6 +509,7 @@ Result<void> readProjectile(Projectile& projectile, Keys& keys, std::size_t head
         UTA_TRY(const std::size_t explodes, choiceOf(EXPIRE_NAMES, *expire));
         projectile.expireExplodes = explodes == 1;
     }
+    UTA_TRY(projectile.look, readLook(keys));
     UTA_TRY(const std::optional<std::string> combo, keys.name("combo", false));
     projectile.combo = combo.value_or("");
     UTA_TRY(const std::optional<double> seekEvery, keys.decimal("seek-every", false, 0, TIME_MAX));
@@ -585,6 +596,7 @@ Result<void> readCombo(Combo& combo, Keys& keys) {
     }
     UTA_TRY(const std::optional<std::uint32_t> ammo, keys.number("ammo", false, 0, AMMO_MAX));
     combo.ammo = ammo.value_or(0);
+    UTA_TRY(combo.look, readLook(keys));
     UTA_TRY(combo.sound, keys.sound("sound"));
     return keys.finish(std::format("[combo {}]", combo.name));
 }
@@ -952,12 +964,16 @@ std::string write(const WeaponSet& set) {
             break;
         }
         if (!projectile.combo.empty()) out += std::format("combo = {}\n", projectile.combo);
+        if (projectile.look != BlastLook::Fire)
+            out += std::format("blast = {}\n", LOOK_NAMES[static_cast<std::size_t>(projectile.look)]);
         out += soundText("sound", projectile.sound);
     }
     for (const Combo& combo : set.combos) {
         out += std::format("\n[combo {}]\ndamage = {}\nmomentum = {}\nsplash-radius = {}\n", combo.name,
                            decimal(combo.damage), decimal(combo.momentum), decimal(combo.splashRadius));
         if (combo.ammo > 0) out += std::format("ammo = {}\n", combo.ammo);
+        if (combo.look != BlastLook::Fire)
+            out += std::format("blast = {}\n", LOOK_NAMES[static_cast<std::size_t>(combo.look)]);
         out += soundText("sound", combo.sound);
     }
     for (const Wave& wave : set.waves)

@@ -21656,7 +21656,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-11-11.
   Lanes: ugame.
 
-- 📋 [UTA-0470] **Modern explosion effects in place of UTA-0019's stand-in sphere.**
+- 🚧 [UTA-0470] **Modern explosion effects in place of UTA-0019's stand-in sphere.**
   The user, 2026-11-12: "For explosion effects, please use modern
   more impressive looking explosion effects." Not the original's
   sprites. Covers every exploding shot: rocket, grenade, flak slug,
@@ -21668,6 +21668,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   UTA-0019 keeps its growing sphere until this lands
   (docs/specs/UTA-0019-weapon-set.md § 4.8); the explosion's point,
   radius and timing come from UTA-0019's simulation, unchanged.
+  Built 2026-12-22. Fireball, smoke, sparks and shockwave are quads made
+  in blast.vert from the blast's seed and age, drawn after the stand-in
+  shapes; the flash is a light with no shadow map, so it also reaches
+  through walls. The weapons file's optional `blast` key picks fire,
+  shock or slime. Still a stand-in sphere: the Redeemer's spreading
+  wave. GPU time of the flames step, DM-ArchNemesis, High, 3840x2160 at
+  scale 0.6667, two runs each: none 0.04 ms; one across the room 0.51;
+  one filling the view 3.1; four together 2.4; close smoke 2.1 and, in
+  the other run, 7.8, unexplained (the machine was shared).
   **Layman:** Explosions that look like a modern game's: a rolling fireball, a flash that lights the room, smoke, sparks and a shockwave.
   Kind: implement.
   Source: user-request-2026-11-12.

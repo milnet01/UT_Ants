@@ -15,6 +15,8 @@
 #include "fsr_easu_half.frag.spv.h"
 #include "flame.frag.spv.h"
 #include "flame.vert.spv.h"
+#include "blast.frag.spv.h"
+#include "blast.vert.spv.h"
 #include "corona.frag.spv.h"
 #include "corona.vert.spv.h"
 #include "mote.frag.spv.h"
@@ -403,11 +405,12 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
 /// forward targets, so its formats match the opaque pass. UTA-0321's coronas
 /// are drawn the same way, from instance-rate records: `input` says how. They
 /// are not depth-tested (`depthTested` false): UTA-0511's corona.vert dims the
-/// whole glow by how much of its light the depth leaves visible.
+/// whole glow by how much of its light the depth leaves visible. `premultiplied`
+/// (UTA-0470's blasts) lets a fragment's alpha hide what lies behind it.
 Result<VkPipeline> flamePipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
                                  VkShaderModule vertex, VkShaderModule fragment,
                                  const VkPipelineVertexInputStateCreateInfo* input = nullptr,
-                                 bool depthTested = true) {
+                                 bool depthTested = true, bool premultiplied = false) {
     const std::array stages = {stage(VK_SHADER_STAGE_VERTEX_BIT, vertex), stage(VK_SHADER_STAGE_FRAGMENT_BIT, fragment)};
 
     GraphicsStates states = sharedStates();
@@ -418,7 +421,7 @@ Result<VkPipeline> flamePipeline(const Making& making, VkPipelineLayout layout, 
 
     VkPipelineColorBlendAttachmentState additive = keepingTargetAlpha();
     additive.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
-    additive.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+    additive.dstColorBlendFactor = premultiplied ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
     additive.colorBlendOp = VK_BLEND_OP_ADD;
     // One state for all three: independentBlend is not enabled. Velocity is
     // added too, and flame.frag writes 0 there, so it stays exactly as it was.
@@ -746,6 +749,26 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
     UTA_TRY(corona_,
             flamePipeline(making, sceneLayout_, formats, coronaVertex.handle, coronaFragment.handle, &coronaInput,
                           false));
+    // UTA-0470: explosions, from BlastInstance records at instance rate.
+    const VkVertexInputBindingDescription blastBinding{0, sizeof(gpu::BlastInstance), VK_VERTEX_INPUT_RATE_INSTANCE};
+    const std::array blastAttributes = {
+        VkVertexInputAttributeDescription{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(gpu::BlastInstance, centre)},
+        VkVertexInputAttributeDescription{1, 0, VK_FORMAT_R32_SFLOAT, offsetof(gpu::BlastInstance, radius)},
+        VkVertexInputAttributeDescription{2, 0, VK_FORMAT_R32_SFLOAT, offsetof(gpu::BlastInstance, age)},
+        VkVertexInputAttributeDescription{3, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, look)},
+        VkVertexInputAttributeDescription{4, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, seed)},
+        VkVertexInputAttributeDescription{5, 0, VK_FORMAT_R32_SFLOAT, offsetof(gpu::BlastInstance, gain)},
+    };
+    VkPipelineVertexInputStateCreateInfo blastInput = sharedStates().vertexInput;
+    blastInput.vertexBindingDescriptionCount = 1;
+    blastInput.pVertexBindingDescriptions = &blastBinding;
+    blastInput.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(blastAttributes.size());
+    blastInput.pVertexAttributeDescriptions = blastAttributes.data();
+    Module blastVertex{device_}, blastFragment{device_};
+    UTA_TRY(blastVertex.handle, shaderModule(device_, blast_vert_spv));
+    UTA_TRY(blastFragment.handle, shaderModule(device_, blast_frag_spv));
+    UTA_TRY(blast_, flamePipeline(making, sceneLayout_, formats, blastVertex.handle, blastFragment.handle, &blastInput,
+                                  true, true));
     // UTA-0293 SS 4.6: below High nothing draws grass, so nothing is made.
     if (enabled(Feature::Grass, tier)) {
         Module grassVertex{device_}, grassFragment{device_};
@@ -921,7 +944,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
     for (const auto& [name, pipeline] :
          std::initializer_list<std::pair<std::string_view, VkPipeline>>{
-             {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},
+             {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"blast", blast_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},
              {"rcas", rcas_}, {"fxaa", fxaa_}, {"fxaa to upscale input", fxaaToDisplay_}, {"bloom downsample", bloomDownsample_}, {"bloom upsample", bloomUpsample_},
              {"clusters", clusters_}, {"fog scatter", fogScatter_}, {"fog integrate", fogIntegrate_},
              {"haze shadow", hazeShadow_}, {"shadow", shadow_}, {"shadow solid", shadowSolid_}, {"shape", shapeOpaque_},

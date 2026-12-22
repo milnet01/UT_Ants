@@ -236,6 +236,8 @@ blast goes off (`UT_Grenade.Timer`'s 16). Striking a body,
 `Location` (the shock ball, Bio); the default `contact` is where it met
 the body. `body-hit = direct` hits the struck body alone, along the
 flight, keeping the blast for the level (the Ripper's alt).
+`blast` is the colours its explosion is drawn in: `fire` (the default),
+`shock` or `slime`; a `combo` takes it too (UTA-0470).
 `splash-up-max` caps the upward part of each push's direction, left
 unnormalised (`Razor2Alt.BlowUp`'s 0.45). `splash-radius-max` makes a
 charged shot's blast as much wider as its charge makes it stronger, up to
@@ -360,9 +362,10 @@ there is trusted once a recording agrees.
 - **Stand-in shapes.** The renderer gains a per-frame list of simple
   shapes in world space: spheres, lines and upright cylinders, each with
   a flat colour, depth-tested against the level. Projectiles are
-  spheres, beams and instant hits short-lived lines, explosions a sphere
-  that grows and fades, dummies cylinders. Modern explosion effects
-  replace that sphere in UTA-0470 (user, 2026-11-12).
+  spheres, beams and instant hits short-lived lines, dummies cylinders.
+- **Explosions** (UTA-0470; user, 2026-11-12) are a fireball, smoke,
+  sparks and a shockwave, sized by the blast's radius, and a flash that
+  lights the level. The renderer draws them from a second per-frame list.
 - **A crosshair** at the screen's centre, and the overlay text gains the
   weapon's name, its ammo and the player's health. A tipped view moves
   it up, onto the aim (UTA-0021 § 4.5).
@@ -799,7 +802,6 @@ yet) and the bot's use of it (UTA-0025). Weapon models, hand
 animation and muzzle flashes (UTA-0467). Sounds are
 `docs/specs/UTA-0467-weapon-sounds.md`: its § 4.2 adds the sound keys to
 this file's format, and its § 4.3 adds `Game::cues` beside the events.
-Modern explosion effects (UTA-0470).
 Placed weapon and ammo pickups (UTA-0027). The launcher's tight wad, its
 alt held while loading.
 Choosing a set per map (UTA-0029). The weapon wheel (UTA-0020).

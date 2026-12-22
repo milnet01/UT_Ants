@@ -62,6 +62,7 @@ void main() {
     bool charted = clump.maskChart != MASK_NO_CHART;
     vec3 direct = charted ? chartedLight(n, UP, worldPosition, clump.maskChart, clump.maskTexel)
                           : clusterLight(n, UP, false, worldPosition);
+    direct += flashLight(n, worldPosition); // UTA-0470
     ProbeLattice lattice = frameProbeLattice();
     vec3 probePoint = worldPosition + UP * (0.5 * float(frame.probeSpacing));
     vec3 indirect = indirectAt(lattice, probePoint, n);

@@ -14,6 +14,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Explosions look like explosions** (UTA-0470)
+  A rocket, grenade or flak shell now goes off as a rolling fireball with
+  sparks, a brief shockwave and dark smoke that lingers for about a
+  second, and its flash lights the walls and floor around it. The shock
+  combo bursts violet and bio gel splashes green. A custom weapon set
+  picks the colours with `blast = fire`, `shock` or `slime`. The
+  Redeemer's spreading wave is still a plain sphere.
+
 - **Walk, run, jump and dodge by UT99's rules** (UTA-0017, UTA-0457, UTA-0377)
   In the map launcher's viewer, G or pressing the pad's right stick
   switches from flying to walking. Walking, falling, air control,
@@ -293,8 +301,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   stands a target dummy a few metres ahead, which turns from green to red
   as it is hurt, is thrown by blasts, and goes when it is killed. A
   crosshair marks the aim, and the weapon, its ammo, your health and the
-  last hit's damage show under the frame-rate counter. Shots, beams and
-  explosions are plain coloured shapes for now, with no weapon models. On
+  last hit's damage show under the frame-rate counter. Shots and
+  beams are plain coloured shapes for now, with no weapon models. On
   a controller, walking moves fire and alt-fire onto the
   triggers; the shoulder buttons still jump and duck.
 

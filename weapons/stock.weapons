@@ -479,6 +479,7 @@ splash-from = moved        # script: UT_BioGel.Timer, HurtRadius at Location
 strike = stick
 fuse = 3.8                 # script: UT_BioGel.OnSurface, 3.8 s from landing
 lift = 120                 # SS 4.9: UT_BioGel's Flying state
+blast = slime
 sound = unrealshare.general.explg02  # default: UT_BioGel.MiscSound; script: UT_BioGel.Explode
 
 [projectile bio-glob]
@@ -496,6 +497,7 @@ splash-from = moved        # script: UT_BioGel.Timer, as the gel
 strike = stick
 fuse = 3.8                 # script: UT_BioGel, as the gel
 lift = 120                 # SS 4.9: BioGlob extends UT_BioGel
+blast = slime
 sound = unrealshare.general.explg02  # default: UT_BioGel.MiscSound, which BioGlob inherits
 
 [projectile shock-ball]
@@ -508,6 +510,7 @@ splash-radius = 70         # script: ShockProj.Explode
 splash-from = moved        # script: ShockProj.Explode, HurtRadius at Location
 strike = explode
 combo = shock-combo
+blast = shock
 sound = unrealshare.general.expla02  # default: ShockProj.ImpactSound; script: ShockProj.Explode
 
 [projectile plasma]
@@ -674,6 +677,7 @@ damage = 165               # script: ShockProj.SuperExplosion, Damage x 3
 momentum = 140000          # script: ShockProj.SuperExplosion, MomentumTransfer x 2
 splash-radius = 250        # script: ShockProj.SuperExplosion
 ammo = 2                   # script: ShockRifle.ProcessTraceHit, UseAmmo(2) on top of the shot's own
+blast = shock
 sound = unrealshare.general.specialexpl  # default: ShockProj.ExploSound; script: ShockProj.SuperExplosion
 
 [wave redeemer-wave]

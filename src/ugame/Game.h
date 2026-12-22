@@ -166,6 +166,7 @@ struct Event {
     Kind kind;
     Vec3 from{}, to{};  ///< a line's ends; an explosion's centre is `from`
     double radius = 0;  ///< an explosion's
+    BlastLook look = BlastLook::Fire; ///< UTA-0470: an explosion's
     bool operator==(const Event&) const = default;
 };
 

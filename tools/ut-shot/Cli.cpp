@@ -47,6 +47,9 @@ void usage(std::ostream& err) {
            "--tier <name>   low, medium, high or ultra. Default high.\n"
            "--render-scale <s>  draw at this share of the target and upscale.\n"
            "--light-time <s>    pin a pulsing light's phase to this many seconds.\n"
+           "--blast <x,y,z,radius,age[,look]>\n"
+           "                draw an explosion that many seconds old; look is fire,\n"
+           "                shock or slime. Give it again for another.\n"
            "--from-capture <folder>\n"
            "                take the tier, render scale, light time and size from\n"
            "                a capture folder's details.txt, and the cameras from\n"
@@ -140,6 +143,15 @@ std::optional<Options> parseOptions(std::span<const std::string_view> args, std:
                 return std::nullopt;
             }
             options.lightSeconds = seconds;
+        } else if (flag == "--blast") {
+            const auto text = values.take(index, true);
+            if (!text) return std::nullopt;
+            const std::optional<urender::Blast> blast = tools::readBlast(std::string(*text));
+            if (!blast) {
+                err << "ut-shot: --blast wants x,y,z,radius,age[,fire|shock|slime], given " << *text << "\n";
+                return std::nullopt;
+            }
+            options.blasts.push_back(*blast);
         } else if (flag == "--from-capture") {
             const auto folder = values.take(index);
             if (!folder) return std::nullopt;

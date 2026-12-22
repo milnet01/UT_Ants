@@ -145,6 +145,8 @@ int main(int argc, char** argv) {
     // disagrees with the capture beside it on a pulsing light's phase.
     if (options->lightSeconds) renderer.pinLightSeconds(*options->lightSeconds);
 
+    renderer.setBlasts(options->blasts); // UTA-0470
+
     const double aspect = static_cast<double>(config.height) / config.width;
 
     // --from-capture names the folder's camera.txt, which UTA-0191 writes in

@@ -15,7 +15,8 @@
 //   2. the translucent pass: colour only, depth-tested and not written;
 //   2.5. UTA-0263's camera-facing flames, UTA-0215's water specks and
 //      UTA-0321's coronas;
-//   2.75. UTA-0019's stand-in shapes, timed with the flames;
+//   2.75. UTA-0019's stand-in shapes, then UTA-0470's explosions, timed
+//      with the flames;
 //   3. UTA-0053's emissive bloom: the emission down a chain of half-size
 //      levels and back up it;
 //   4. the output stage: the bloom added, then exposure and the tone map into
@@ -30,6 +31,7 @@
 
 #include "urender/Renderer.h"
 
+#include "urender/BlastLights.h"
 #include "urender/Clusters.h"
 #include "urender/Device.h"
 #include "urender/Fog.h"
@@ -58,6 +60,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -600,8 +603,8 @@ struct FrameSlot {
     /// SS 6's overflow counts, which the GPU writes and the host reads back
     /// once the frame finishes (UTA-0209: host-cached).
     Buffer clusterCounts;
-    /// Grown, never shrunk: UTA-0321's coronas and UTA-0019's shapes.
-    Buffer coronas, shapeInstances;
+    /// Grown, never shrunk: UTA-0321's coronas, UTA-0019's shapes and UTA-0470's blasts.
+    Buffer coronas, shapeInstances, blastInstances;
     /// UTA-0452: overlayPixelsHeld black texels, then as many white.
     Buffer overlayPixels;
     std::uint64_t overlayPixelsHeld = 0;
@@ -695,6 +698,9 @@ struct Renderer::Impl {
     /// UTA-0321: how many of this frame's coronas (FrameSlot::coronas) to
     /// draw: none at a tier without them or in a face of the sky.
     std::uint32_t coronaCount = 0;
+    /// UTA-0470: the blasts setBlasts holds, and how many this frame draws.
+    std::vector<Blast> blasts;
+    std::uint32_t blastCount = 0;
     /// UTA-0293 SS 4.4: the clumps, one zero record below High or when there
     /// are none so the binding is never empty; their cells; and the draws
     /// this view's culling kept.
@@ -903,6 +909,7 @@ struct Renderer::Impl {
     Result<void> uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights, const ShadowPlan& plan);
     Result<void> placeShapes(const gpu::FrameData& frame, const Camera& camera, VkExtent2D region, bool skyFace);
     Result<void> placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds, bool skyFace);
+    Result<void> placeBlasts(const Camera& camera, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
     void readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times,
                    bool skyFace);
@@ -927,6 +934,7 @@ struct Renderer::Impl {
     void recordRefraction(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordShapes(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
+    void recordBlasts(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     [[nodiscard]] bool skyCaptureLeavesOut(const DrawItem& item, ScenePass pass) const;
     void recordBatches(VkCommandBuffer commands, ScenePass pass, VkExtent2D region);
     void recordBloom(VkCommandBuffer commands, VkExtent2D region);
@@ -950,7 +958,8 @@ Result<void> Renderer::Impl::createTargets() {
     UTA_TRY(velocity, Image::create(*gpu, {VELOCITY_FORMAT, w, h, 1,
                                            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}));
     // UTA-0273 SS 4.3: sampled by the refracting water, where the tier has it.
-    // UTA-0511: and by the coronas, at every tier that draws them.
+    // UTA-0511: and by the coronas, at every tier that draws them, which is
+    // every tier; UTA-0470's blasts rely on that.
     const bool refracting = enabled(Feature::WaterRefraction, tier);
     const bool depthSampled = refracting || enabled(Feature::Coronas, tier);
     UTA_TRY(depth, Image::create(*gpu, {DEPTH_FORMAT, w, h, 1,
@@ -1314,8 +1323,9 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     UTA_TRY(SceneGeometry uploadedGeometry, SceneGeometry::upload(*gpu, bundle, *materials));
     geometry.emplace(std::move(uploadedGeometry));
     const std::vector<gpu::Light> uploaded = drawnLights(bundle, 0.0);
-    // UTA-0015 SS 4.5: room for the flashlight after the bundle's lights.
-    const std::size_t lightCount = uploaded.size() + 1;
+    // UTA-0015 SS 4.5: room for the flashlight after the bundle's lights, then
+    // UTA-0470's flashes.
+    const std::size_t lightCount = uploaded.size() + 1 + MAX_FLASHES;
     for (FrameSlot& frameSlot : slots) {
         UTA_TRY(frameSlot.objects, Buffer::create(*gpu, sizeof(gpu::Object) * geometry->objectCount,
                                                   VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
@@ -1718,6 +1728,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
 
     recordFlames(commands, targets, region); // 2.5.
     recordShapes(commands, targets, region); // 2.75, timed with the flames.
+    recordBlasts(commands, targets, region);
     stampPassEnd(commands, GpuPass::Flames);
 
     recordBloom(commands, region); // 3.
@@ -2167,6 +2178,37 @@ void Renderer::Impl::recordShapes(VkCommandBuffer commands, SceneTargets& target
     vkCmdEndRendering(commands);
 }
 
+/// 2.75. UTA-0470's explosions, after the shapes so one is not painted over by
+/// a dummy behind it, whose depth hides what it should. They read the depth to
+/// fade where they meet the level, so it is attached read-only, as the coronas'
+/// pass attaches it. A frame with none begins no pass.
+void Renderer::Impl::recordBlasts(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region) {
+    if (blastCount == 0 || skyCapturing) return;
+    memoryBarrier(commands, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                  VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                  VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    for (VkRenderingAttachmentInfo& colour : targets.colours) colour.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
+    targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    targets.depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
+    targets.depth.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
+    const VkRenderingInfo rendering = targets.rendering(3);
+    vkCmdBeginRendering(commands, &rendering);
+    setViewportTo(commands, region);
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->blast());
+    const std::array sets = {slot().sceneSet, refractSet};
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0,
+                            static_cast<std::uint32_t>(sets.size()), sets.data(), 0, nullptr);
+    const VkBuffer instances = slot().blastInstances.handle();
+    const VkDeviceSize start = 0;
+    vkCmdBindVertexBuffers(commands, 0, 1, &instances, &start);
+    vkCmdDraw(commands, gpu::BLAST_VERTICES, blastCount, 0, 0);
+    vkCmdEndRendering(commands);
+    depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
+    targets.depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    targets.depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+}
+
 /// UTA-0337: while UTA-0163 captures the sky, which batches it leaves out.
 /// The sky's faces (skyLayerCapture 0) are captured without the sky zone's
 /// layers. A layer's light (skyLayerCapture i + 1, for layer i) colours that
@@ -2584,6 +2626,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     UTA_CHECK(uploadFrame(frame, frameLights, plan));
     UTA_CHECK(placeShapes(frame, camera, region, skyFace.has_value()));
     UTA_CHECK(placeCoronas(bundle, camera, seconds, skyFace.has_value()));
+    UTA_CHECK(placeBlasts(camera, skyFace.has_value()));
     // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none.
     grassDraws = skyFace ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
 
@@ -2756,6 +2799,10 @@ void Renderer::Impl::placeLights(gpu::FrameData& frame, std::vector<gpu::Light>&
         flashlight = static_cast<std::uint32_t>(frameLights.size());
         frameLights.push_back(flashlightOf(camera));
     }
+    // UTA-0470: none while the sky is captured, which is kept for the map's life.
+    frame.flashFirst = static_cast<std::uint32_t>(frameLights.size());
+    if (frame.skyCapture == 0) std::ranges::copy(flashesOf(blasts), std::back_inserter(frameLights));
+    frame.flashCount = static_cast<std::uint32_t>(frameLights.size()) - frame.flashFirst;
     frame.lightCount = static_cast<std::uint32_t>(frameLights.size());
     frame.flashlight = flashlight; // UTA-0326 SS 4.5
     // UTA-0338 SS 4.5: applySun put the sun last in LITE, if the bundle has one.
@@ -3010,6 +3057,28 @@ void Renderer::setCrosshair(bool shown, double up) {
 void Renderer::setOverlayLabels(std::vector<OverlayLabel> labels) { impl_->overlayLabels = std::move(labels); }
 
 void Renderer::setShapes(std::span<const Shape> shapes) { impl_->shapes.assign(shapes.begin(), shapes.end()); }
+
+void Renderer::setBlasts(std::span<const Blast> blasts) { impl_->blasts.assign(blasts.begin(), blasts.end()); }
+
+/// UTA-0470: this frame's explosions into blastInstances. None in a face of the sky.
+Result<void> Renderer::Impl::placeBlasts(const Camera& camera, bool skyFace) {
+    blastCount = 0;
+    if (blasts.empty() || skyFace) return {};
+    const std::vector<gpu::BlastInstance> instances =
+        blastInstances(blasts, camera.location, config.linearOutput ? 1.0f : 1.0f / EXPOSURE);
+    if (instances.empty()) return {};
+    const VkDeviceSize bytes = instances.size() * sizeof(gpu::BlastInstance);
+    Buffer& held = slot().blastInstances;
+    if (held.handle() == VK_NULL_HANDLE || held.size() < bytes) {
+        // This slot's last frame was waited for (beginSlot), so its old buffer is free to go.
+        held.reset();
+        UTA_TRY(held, Buffer::create(*gpu, std::max<VkDeviceSize>(2 * bytes, 16 * sizeof(gpu::BlastInstance)),
+                                     VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, BufferMemory::HostWrite));
+    }
+    std::memcpy(held.mapped(), instances.data(), bytes);
+    blastCount = static_cast<std::uint32_t>(instances.size());
+    return {};
+}
 
 /// UTA-0019 SS 4.8: this frame's shapes into shapeInstances, and the runs and
 /// constants recordShapes draws them with. None in a face of the sky.

@@ -71,6 +71,19 @@ vec3 flashlightLight(vec3 n, vec3 surface, vec3 position) {
     return lit;
 }
 
+// UTA-0470: the explosions' flashes at `position`, highlight included. They are
+// in no pair or cluster, and have no shadow map. Each caller adds them itself.
+vec3 flashLight(vec3 n, vec3 position) {
+    vec3 direct = vec3(0.0);
+    for (uint k = 0u; k < frame.flashCount; ++k) {
+        Light light = lights[frame.flashFirst + k];
+        vec3 lit = lightAt(light, position, n) * light.flicker;
+        direct += lit;
+        if (specularOn) gatherSpecular(light, position, lit);
+    }
+    return direct;
+}
+
 // UTA-0326 SS 4.5: the direct light at a level fragment, from its chart's pairs
 // in place of its cluster's lights, each seen through the baked mask -- or the
 // shadow map, where a mover can come between. `n` is the shading normal.

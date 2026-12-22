@@ -147,7 +147,7 @@ void hurtShot(Tick& tick, int shot, double damage, const Vec3& at) {
     tick.shotGone[static_cast<std::size_t>(shot)] = true;
     splash(tick, at, kind.damage * shell.damageScale, kind.momentum * shell.damageScale, kind.shotDownRadius,
            shell.owner);
-    tick.game.events.push_back(Event{Event::Kind::Explosion, shell.location, shell.location, kind.shotDownRadius});
+    tick.game.events.push_back(Event{Event::Kind::Explosion, shell.location, shell.location, kind.shotDownRadius, kind.look});
     tick.game.cues.push_back(Cue{Cue::Kind::Explode, shell.owner, shell.kind, -1, shell.location});
 }
 
@@ -220,7 +220,7 @@ void setOffCombo(Tick& tick, int shot, int instigator) {
     const Combo& combo = *tick.set.combo(tick.set.projectiles[ball.kind].combo);
     tick.shotGone[static_cast<std::size_t>(shot)] = true;
     splash(tick, ball.location, combo.damage, combo.momentum, combo.splashRadius, instigator);
-    tick.game.events.push_back(Event{Event::Kind::Combo, ball.location, ball.location, combo.splashRadius});
+    tick.game.events.push_back(Event{Event::Kind::Combo, ball.location, ball.location, combo.splashRadius, combo.look});
     tick.game.cues.push_back(Cue{Cue::Kind::Combo, instigator, static_cast<std::uint32_t>(&combo - tick.set.combos.data()),
                                  -1, ball.location});
 }

@@ -31,7 +31,16 @@ bool isBlast(ugame::Event::Kind kind) {
 }
 
 double lifeOf(ugame::Event::Kind kind) {
-    return isBlast(kind) ? StandIns::BLAST_SECONDS : StandIns::LINE_SECONDS;
+    return isBlast(kind) ? urender::BLAST_SECONDS : StandIns::LINE_SECONDS;
+}
+
+urender::Blast::Look lookOf(ugame::BlastLook look) {
+    switch (look) {
+    case ugame::BlastLook::Fire: return urender::Blast::Look::Fire;
+    case ugame::BlastLook::Shock: return urender::Blast::Look::Shock;
+    case ugame::BlastLook::Slime: return urender::Blast::Look::Slime;
+    }
+    return urender::Blast::Look::Fire; // unreachable
 }
 
 } // namespace
@@ -39,7 +48,20 @@ double lifeOf(ugame::Event::Kind kind) {
 void StandIns::advance(double seconds, std::span<const ugame::Event> events) {
     for (Effect& effect : effects_) effect.age += seconds;
     std::erase_if(effects_, [](const Effect& effect) { return effect.age >= lifeOf(effect.event.kind); });
-    for (const ugame::Event& event : events) effects_.push_back({event, 0});
+    for (const ugame::Event& event : events) effects_.push_back({event, 0, seeds_++});
+}
+
+std::vector<urender::Blast> StandIns::blasts() const {
+    std::vector<urender::Blast> out;
+    for (const Effect& effect : effects_) {
+        if (!isBlast(effect.event.kind) || effect.event.radius <= 0) continue;
+        out.push_back({.centre = place(effect.event.from),
+                       .radius = static_cast<float>(effect.event.radius),
+                       .age = static_cast<float>(effect.age),
+                       .seed = effect.seed,
+                       .look = lookOf(effect.event.look)});
+    }
+    return out;
 }
 
 std::vector<Shape> StandIns::shapes(const ugame::Game& game, const ugame::WeaponSet& set) const {
@@ -80,16 +102,8 @@ std::vector<Shape> StandIns::shapes(const ugame::Game& game, const ugame::Weapon
     }
     for (const Effect& effect : effects_) {
         const ugame::Event& event = effect.event;
+        if (isBlast(event.kind)) continue; // blasts() gives these
         const auto spent = static_cast<float>(effect.age / lifeOf(event.kind)); // 0 new, 1 gone
-        if (isBlast(event.kind)) {
-            const bool combo = event.kind == ugame::Event::Kind::Combo;
-            out.push_back({.kind = Shape::Kind::Sphere,
-                           .a = place(event.from),
-                           .radius = static_cast<float>(event.radius) * (0.3f + 0.7f * spent),
-                           .colour = {combo ? 0.5f : 1.0f, combo ? 0.4f : 0.5f, combo ? 1.0f : 0.1f,
-                                      0.7f * (1 - spent)}});
-            continue;
-        }
         const bool beam = event.kind == ugame::Event::Kind::Beam;
         out.push_back({.kind = Shape::Kind::Line,
                        .a = place(event.from),

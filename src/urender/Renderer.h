@@ -22,6 +22,7 @@
 #include "core/Error.h"
 #include "ubundle/Bundle.h"
 #include "urender/Overlay.h"
+#include "urender/Blasts.h"
 #include "urender/Shapes.h"
 
 #include <array>
@@ -308,6 +309,11 @@ public:
     /// Empty draws nothing. Flat and unlit, depth-tested against the level,
     /// on both paths, so readback sees them.
     void setShapes(std::span<const Shape> shapes);
+
+    /// UTA-0470: draw `blasts` in every later frame, until set again, each as
+    /// it stands at its age; the caller ages them. The four brightest also
+    /// light the level. On both paths, so readback sees them.
+    void setBlasts(std::span<const Blast> blasts);
 
     /// The light time the last frame was drawn at, in seconds -- SS 4.9's
     /// clock, which a flickering light's phase is measured from. Zero before

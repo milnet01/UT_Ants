@@ -16,6 +16,7 @@ add_library(uta_urender STATIC
     Device.cpp
     Resources.cpp
     Placement.cpp
+    BlastLights.cpp
     Pipelines.cpp
     Materials.cpp
     Geometry.cpp
@@ -123,7 +124,9 @@ uta_embed_shaders(uta_urender
     shaders/shape.vert
     shaders/shape.frag
     shaders/corona.vert
-    shaders/corona.frag)
+    shaders/corona.frag
+    shaders/blast.vert
+    shaders/blast.frag)
 # UTA-0273 SS 4.4: the scene shader again, for refracting water. Only the
 # refracting pipelines declare the scene copy and the depth they read.
 uta_embed_shader(uta_urender shaders/scene.frag scene_refract.frag UTA_REFRACT)

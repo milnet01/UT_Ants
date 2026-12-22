@@ -2,7 +2,7 @@
 //
 // Header-only, like Json.h. One rule for every tool that uses it: the
 // argument after a value-taking option is its value. An option given twice
-// is refused, and so is one with nothing after it; each refusal names the
+// is refused unless its tool lets it repeat, and so is one with nothing after it; each refusal names the
 // tool and the option.
 
 #pragma once
@@ -67,10 +67,10 @@ public:
         : tool_(tool), args_(args), err_(err) {}
 
     /// The value of the option at `args[at]`, moving `at` onto it; nullopt
-    /// after saying on `err` why there is none.
-    [[nodiscard]] std::optional<std::string_view> take(std::size_t& at) {
+    /// after saying on `err` why there is none. `repeats` allows it again.
+    [[nodiscard]] std::optional<std::string_view> take(std::size_t& at, bool repeats = false) {
         const std::string_view option = args_[at];
-        if (std::ranges::find(taken_, option) != taken_.end()) {
+        if (!repeats && std::ranges::find(taken_, option) != taken_.end()) {
             err_ << tool_ << ": " << option << " is given twice\n";
             return std::nullopt;
         }

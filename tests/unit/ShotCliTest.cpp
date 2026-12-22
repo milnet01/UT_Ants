@@ -146,6 +146,21 @@ TEST_CASE("UTA-0199: tier render scale and light time are taken from the command
     CHECK(parsed.options->lightSeconds == 12.25);
 }
 
+TEST_CASE("UTA-0470: --blast is read and a wrong one refused", "[shot]") {
+    const auto parsed = parse({"--blast", "1,-2,3.5,220,0.1", "--blast", "0,0,0,70,0,shock", "map.utab", "320", "240", "out"});
+    REQUIRE(parsed.options.has_value());
+    REQUIRE(parsed.options->blasts.size() == 2);
+    CHECK(parsed.options->blasts[0].centre == std::array<float, 3>{1, -2, 3.5f});
+    CHECK(parsed.options->blasts[0].radius == 220);
+    CHECK(parsed.options->blasts[0].age == 0.1f);
+    CHECK(parsed.options->blasts[0].look == uta::urender::Blast::Look::Fire);
+    CHECK(parsed.options->blasts[1].look == uta::urender::Blast::Look::Shock);
+    for (const char* bad : {"1,2,3,220", "1 2 3 220 0", "1,2,3,0,0", "1,2,3,220,9", "1,2,3,220,0,pink"}) {
+        INFO(bad);
+        CHECK_FALSE(parse({"--blast", bad, "map.utab", "320", "240", "out"}).options.has_value());
+    }
+}
+
 TEST_CASE("UTA-0199: a tier name that is not one is refused rather than ignored", "[shot]") {
     const auto parsed = parse({"--tier", "lowest", "map.utab", "320", "240", "out"});
     CHECK_FALSE(parsed.options.has_value());

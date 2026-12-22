@@ -102,7 +102,8 @@ struct FrameData {
     float outdoorHazeDepth;     // UTA-0337 part 3: UT units; 0 with no outdoors
     uint specialFirst;          // UTA-0438 SS 4.3: the special-lit lights' range
     uint specialCount;
-    uvec2 pad;
+    uint flashFirst;            // UTA-0470: the blasts' flashes' range
+    uint flashCount;
 };
 
 struct Object {

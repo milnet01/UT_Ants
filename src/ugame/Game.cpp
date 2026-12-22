@@ -658,7 +658,7 @@ void explode(Tick& tick, std::size_t index, int struck, const Vec3& away, const 
         const Vec3 along = speed > 0 ? shot.velocity * (1 / speed) : Vec3{};
         tick.owed.push_back(Owed{struck, damage, along * momentum, shot.owner});
     }
-    tick.game.events.push_back(Event{Event::Kind::Explosion, shot.location, shot.location, radius});
+    tick.game.events.push_back(Event{Event::Kind::Explosion, shot.location, shot.location, radius, kind.look});
     tick.game.cues.push_back(Cue{Cue::Kind::Explode, shot.owner, shot.kind, -1, shot.location});
     if (!kind.wave.empty()) {
         // SS 4.11, WarShell.Explode: the wave starts off what the shell struck.

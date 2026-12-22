@@ -170,7 +170,10 @@ struct FrameData {
     /// PF_SpecialLit surfaces take and no cluster lists.
     std::uint32_t specialFirst;
     std::uint32_t specialCount;
-    std::array<std::uint32_t, 2> pad; ///< std430 rounds the struct to 16 bytes
+    /// UTA-0470: the blasts' flashes' range of LIGHTS. No cluster or chart
+    /// lists them, so every lit surface loops over them itself.
+    std::uint32_t flashFirst;
+    std::uint32_t flashCount;
 };
 static_assert(sizeof(FrameData) == 800);
 static_assert(offsetof(FrameData, viewProj) == 0);
@@ -216,7 +219,8 @@ static_assert(offsetof(FrameData, outdoorHazeStart) == 776);
 static_assert(offsetof(FrameData, outdoorHazeDepth) == 780);
 static_assert(offsetof(FrameData, specialFirst) == 784); // UTA-0438 SS 4.3
 static_assert(offsetof(FrameData, specialCount) == 788);
-static_assert(offsetof(FrameData, pad) == 792);
+static_assert(offsetof(FrameData, flashFirst) == 792); // UTA-0470
+static_assert(offsetof(FrameData, flashCount) == 796);
 static_assert(offsetof(FrameData, waterFog) == 356);
 static_assert(offsetof(SkyLayer, plane) == 0);
 static_assert(offsetof(SkyLayer, u) == 16);
@@ -654,6 +658,27 @@ static_assert(offsetof(CoronaInstance, saturation) == 20);
 static_assert(offsetof(CoronaInstance, brightness) == 24);
 static_assert(offsetof(CoronaInstance, strength) == 28);
 static_assert(offsetof(CoronaInstance, material) == 32);
+
+/// UTA-0470: one explosion, read by blast.vert at instance rate, which makes
+/// all its particles from these.
+struct BlastInstance {
+    std::array<float, 3> centre;
+    float radius;
+    float age;          ///< seconds
+    std::uint32_t look; ///< Blast::Look
+    std::uint32_t seed;
+    float gain;         ///< the scene light that displays as 1
+};
+/// blast.vert's particles -- 8 of smoke, 11 of fire, a ring and 20 sparks --
+/// six vertices each.
+inline constexpr std::uint32_t BLAST_VERTICES = 6 * (8 + 11 + 1 + 20);
+static_assert(sizeof(BlastInstance) == 32);
+static_assert(offsetof(BlastInstance, centre) == 0);
+static_assert(offsetof(BlastInstance, radius) == 12);
+static_assert(offsetof(BlastInstance, age) == 16);
+static_assert(offsetof(BlastInstance, look) == 20);
+static_assert(offsetof(BlastInstance, seed) == 24);
+static_assert(offsetof(BlastInstance, gain) == 28);
 
 /// UTA-0333: shadow_reduce.comp's push constants, the atlas tile just drawn.
 /// Pushed through the fog layout, whose range FogConstants sizes.

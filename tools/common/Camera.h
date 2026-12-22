@@ -72,4 +72,26 @@ struct CameraLine {
     return read;
 }
 
+/// UTA-0470: an explosion as a tool's --blast gives it:
+/// x,y,z,radius,age[,look], where look is fire, shock or slime and fire when
+/// left out. nullopt where it does not read, or nothing of it would be drawn.
+[[nodiscard]] inline std::optional<urender::Blast> readBlast(const std::string& text) {
+    std::istringstream fields(text);
+    urender::Blast blast;
+    char comma[4] = {};
+    if (!(fields >> blast.centre[0] >> comma[0] >> blast.centre[1] >> comma[1] >> blast.centre[2] >> comma[2]
+          >> blast.radius >> comma[3] >> blast.age))
+        return std::nullopt;
+    for (const char c : comma)
+        if (c != ',') return std::nullopt;
+    if (std::string look; std::getline(fields, look) && !look.empty()) {
+        if (look == ",fire") blast.look = urender::Blast::Look::Fire;
+        else if (look == ",shock") blast.look = urender::Blast::Look::Shock;
+        else if (look == ",slime") blast.look = urender::Blast::Look::Slime;
+        else return std::nullopt;
+    }
+    if (!(blast.radius > 0) || !(blast.age >= 0) || !(blast.age < urender::BLAST_SECONDS)) return std::nullopt;
+    return blast;
+}
+
 } // namespace uta::tools

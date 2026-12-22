@@ -200,6 +200,10 @@ struct Weapon {
 /// WeaponSet.cpp names each value by its place: a new one goes in its name table too.
 enum class Strike : std::uint8_t { Explode, Bounce, Stick, Split, Settle };
 
+/// UTA-0470: the colours an explosion is drawn in. It changes nothing the
+/// game decides.
+enum class BlastLook : std::uint8_t { Fire, Shock, Slime };
+
 struct Projectile {
     std::string name;
     double speed = 0, radius = 0;
@@ -267,6 +271,7 @@ struct Projectile {
     std::string wave;
     double waveOff = 0;
     std::string sound;         ///< played where it explodes; a baked sound's path or empty
+    BlastLook look = BlastLook::Fire; ///< UTA-0470: its explosion's
     bool operator==(const Projectile&) const = default;
 };
 
@@ -276,6 +281,7 @@ struct Combo {
     double damage = 0, momentum = 0, splashRadius = 0;
     std::uint32_t ammo = 0; ///< what the hit setting it off spends on top of its own shot's, if there is that much
     std::string sound; ///< played where it goes off; a baked sound's path or empty
+    BlastLook look = BlastLook::Fire; ///< UTA-0470
     bool operator==(const Combo&) const = default;
 };
 

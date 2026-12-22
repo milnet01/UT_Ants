@@ -154,6 +154,7 @@ add_executable(uta_unit_tests
     unit/RenderShadowsTest.cpp
     unit/RenderSkyTest.cpp
     unit/RenderOverlayTest.cpp
+    unit/RenderBlastLightsTest.cpp
     unit/RenderTiersTest.cpp
     unit/RenderVolumeLightsTest.cpp
     unit/ZonesSeeingSkyTest.cpp
@@ -358,6 +359,7 @@ add_executable(uta_device_tests
     device/RenderProbeTest.cpp
     device/RenderRefractionTest.cpp
     device/RenderShadowTest.cpp
+    device/RenderBlastsTest.cpp
     device/RenderShapesTest.cpp
     device/RenderSurfaceFlagsTest.cpp
     device/RenderTiersTest.cpp
