@@ -54,6 +54,7 @@ enum class Feature : std::uint8_t {
     Grass,             ///< UTA-0293's blades on grass floors
     Specular,          ///< UTA-0298's highlights on lit surfaces
     Coronas,           ///< UTA-0321's glow about bCorona lights
+    Embers,            ///< UTA-0291's sparks and smoke above camera-facing flames
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
 };
@@ -108,6 +109,9 @@ enum class Feature : std::uint8_t {
     // UTA-0321: a small quad a corona light, drawn as the flames are. Part of
     // how the original looks, so every tier draws it.
     case Feature::Coronas: return Tier::Low;
+    // UTA-0291: fifteen quads a flame, with an eye close to one covering much of
+    // the view, so not on Low.
+    case Feature::Embers: return Tier::Medium;
     // UTA-0053: one full-size pass of a few texel reads a pixel. Lower tiers
     // draw fewer pixels, so their edges are the most jagged.
     case Feature::AntiAliasing: return Tier::Low;

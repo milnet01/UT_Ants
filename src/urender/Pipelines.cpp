@@ -15,6 +15,8 @@
 #include "fsr_easu_half.frag.spv.h"
 #include "flame.frag.spv.h"
 #include "flame.vert.spv.h"
+#include "ember.frag.spv.h"
+#include "ember.vert.spv.h"
 #include "blast.frag.spv.h"
 #include "blast.vert.spv.h"
 #include "corona.frag.spv.h"
@@ -667,7 +669,8 @@ Result<void> Pipelines::createPostSet() {
 /// The forward pass's six scene pipelines and, where highlights are on,
 /// UTA-0451's six glossy ones; UTA-0273's two refracting ones at Ultra; two
 /// depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
-/// UTA-0321's coronas; and UTA-0293's grass from High.
+/// UTA-0321's coronas; UTA-0291's embers from Medium; and UTA-0293's grass from
+/// High.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
                                              bool specular) {
     const Making making{device_, createFlags()};
@@ -722,6 +725,14 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
     UTA_TRY(flameVertex.handle, shaderModule(device_, flame_vert_spv));
     UTA_TRY(flameFragment.handle, shaderModule(device_, flame_frag_spv));
     UTA_TRY(flame_, flamePipeline(making, sceneLayout_, formats, flameVertex.handle, flameFragment.handle));
+    // UTA-0291: below Medium nothing draws embers, so nothing is made.
+    if (enabled(Feature::Embers, tier)) {
+        Module emberVertex{device_}, emberFragment{device_};
+        UTA_TRY(emberVertex.handle, shaderModule(device_, ember_vert_spv));
+        UTA_TRY(emberFragment.handle, shaderModule(device_, ember_frag_spv));
+        UTA_TRY(ember_, flamePipeline(making, sceneLayout_, formats, emberVertex.handle, emberFragment.handle, nullptr,
+                                      true, true));
+    }
     // UTA-0215: the water's specks are drawn as the flames are.
     Module moteVertex{device_}, moteFragment{device_};
     UTA_TRY(moteVertex.handle, shaderModule(device_, mote_vert_spv));
@@ -942,6 +953,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
     out.emplace_back("depth", depth_[0]);
     out.emplace_back("depth two-sided", depth_[1]);
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
+    if (ember_ != VK_NULL_HANDLE) out.emplace_back("ember", ember_); // UTA-0291: Medium and up
     for (const auto& [name, pipeline] :
          std::initializer_list<std::pair<std::string_view, VkPipeline>>{
              {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"blast", blast_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},

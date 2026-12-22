@@ -19627,7 +19627,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-05.
   Lanes: umat, ubake, render.
 
-- 📋 [UTA-0291] **urender: sparks, embers and smoke rise above shader flames.**
+- 🚧 [UTA-0291] **urender: sparks, embers and smoke rise above shader flames.**
   Split out of UTA-0286 by the user, 2026-10-05. UTA-0263 § 9 deferred
   sparks, embers and smoke above a flame and queued nothing; UTA-0286
   had claimed it alongside the non-flame FireTextures, which it now

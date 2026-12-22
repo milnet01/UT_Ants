@@ -483,6 +483,9 @@ static_assert(offsetof(FlameInstance, height) == 16);
 static_assert(offsetof(FlameInstance, seed) == 20);
 static_assert(offsetof(FlameInstance, ramp) == 24);
 static_assert(offsetof(FlameInstance, zone) == 28);
+/// UTA-0291: ember.vert's particles a flame -- 5 of smoke, 10 sparks -- six
+/// vertices each.
+inline constexpr std::uint32_t EMBER_VERTICES = 6 * (5 + 10);
 
 /// The scene pipelines' push constants: which object, which material, and the
 /// batch's own flags, which the shaders test bit by bit. UTA-0269: how far its

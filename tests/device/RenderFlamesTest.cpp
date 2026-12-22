@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -201,4 +202,86 @@ TEST_CASE("UTA-0546: from under water a flame fades only in a water zone", "[dev
     CHECK(std::abs(apart - dry) <= dry / 100);
     CHECK(inside > dry * 0.4);
     CHECK(inside < dry * 0.6);
+}
+
+namespace {
+
+/// The first row of pixels under the top of flameRoom's flame, whose tip is
+/// 32 up at 100 ahead; two rows are left for rounding. Rows count down.
+constexpr std::uint32_t TIP_ROW = 41;
+
+/// How many pixels above the flame's tip emit, over a dozen moments.
+std::size_t sparksAbove(Renderer& renderer, const uta::ubundle::Bundle& bundle) {
+    std::size_t count = 0;
+    for (int moment = 0; moment < 12; ++moment) {
+        const std::vector<float> emission = emissionAt(renderer, bundle, Camera{}, PINNED + 0.21 * moment);
+        for (std::size_t i = 0; i < std::size_t{TIP_ROW} * WIDTH * 4; i += 4) count += emission[i] > 0;
+    }
+    return count;
+}
+
+Config configAt(Tier tier) {
+    Config out = config();
+    out.tier = tier;
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("UTA-0291: sparks fly above a torch flame and glow", "[device][flames]") {
+    removeDisplay();
+    auto renderer = requireRenderer(configAt(Tier::High));
+    CHECK(sparksAbove(renderer, flameRoom()) > 12);
+}
+
+TEST_CASE("UTA-0291: the Low tier draws no sparks", "[device][flames]") {
+    removeDisplay();
+    auto renderer = requireRenderer(configAt(Tier::Low));
+    CHECK(sparksAbove(renderer, flameRoom()) == 0);
+}
+
+TEST_CASE("UTA-0291: a candle and a flame in water throw no sparks", "[device][flames]") {
+    removeDisplay();
+    auto renderer = requireRenderer(configAt(Tier::High));
+    // The candle stands with its tip where the torch's is, so a spark of its
+    // own would show above the same row.
+    uta::ubundle::Bundle candle = flameRoom();
+    (*candle.flames)[0].base = {100.0f, 0.0f, 18.0f};
+    (*candle.flames)[0].width = 7;
+    (*candle.flames)[0].height = 14;
+    CHECK(sparksAbove(renderer, candle) == 0);
+    uta::ubundle::Bundle wet = flameRoom();
+    wet.zones = std::vector<uta::ubundle::Zone>(1);
+    (*wet.zones)[0].water = 1;
+    CHECK(sparksAbove(renderer, wet) == 0);
+}
+
+TEST_CASE("UTA-0291: smoke above a flame darkens a bright wall and stops at one in front", "[device][flames]") {
+    removeDisplay();
+    auto renderer = requireRenderer(configAt(Tier::High));
+    renderer.pinLightSeconds(PINNED);
+    // The darkest any pixel above the flame's tip gets, over a few moments.
+    const auto darkest = [&](float wallAhead) {
+        uta::ubundle::Bundle bundle = flameRoom();
+        uta::ubundle::Geometry geometry;
+        addSquare(geometry, wallAhead, 0, 0, 400, "wall", PF_UNLIT);
+        bundle.geometry = std::move(geometry);
+        addSolidMaterial(bundle, "wall", Rgba{201, 201, 201, 255});
+        int least = 255;
+        for (int moment = 0; moment < 6; ++moment) {
+            renderer.pinLightSeconds(PINNED + 0.4 * moment);
+            requireOk(renderer.draw(bundle, Camera{}));
+            auto pixels = renderer.readback();
+            REQUIRE(pixels.has_value());
+            if (moment == 0) continue; // the first frame is not comparable
+            for (std::uint32_t y = 0; y < TIP_ROW; ++y)
+                for (std::uint32_t x = 0; x < WIDTH; ++x) least = std::min<int>(least, pixelAt(*pixels, WIDTH, x, y).r);
+        }
+        return least;
+    };
+    const int behind = darkest(300);
+    const int before = darkest(60);
+    CAPTURE(behind, before);
+    CHECK(before >= 199);
+    CHECK(behind < before - 6);
 }

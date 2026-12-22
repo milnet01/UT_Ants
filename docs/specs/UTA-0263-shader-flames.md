@@ -359,7 +359,8 @@ recorded beside their constants, not asserted by a test.
 
 ## 9. Out of scope
 
-- Sparks, embers and smoke above a flame — tracked by UTA-0291.
+- Sparks, embers and smoke above a flame — built by UTA-0291 from the same
+  `FLAM` records, in `src/urender/shaders/ember.vert`.
 - Soft depth fade where a flame meets geometry — deferred; not yet queued.
 - Flames on actors (sprites, meshes, decorations): `urender` draws no actors
   yet. Deferred; not yet queued.

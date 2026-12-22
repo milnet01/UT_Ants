@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Torches throw sparks and smoke** (UTA-0291)
+  Glowing sparks drift up from torches and fires, in the fire's own colour,
+  and thin smoke curls off the top. Candle-sized flames and flames under
+  water give off neither. Maps need no new bake. The Low quality setting
+  leaves them out.
+
 - **Explosions look like explosions** (UTA-0470)
   A rocket, grenade or flak shell now goes off as a rolling fireball with
   sparks, a brief shockwave and dark smoke that lingers for about a

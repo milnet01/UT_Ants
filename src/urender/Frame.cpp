@@ -13,8 +13,8 @@
 //      velocity (zero while WRITES_VELOCITY is off), emission and depth;
 //   1.5. UTA-0293's grass, from the tier that draws it;
 //   2. the translucent pass: colour only, depth-tested and not written;
-//   2.5. UTA-0263's camera-facing flames, UTA-0215's water specks and
-//      UTA-0321's coronas;
+//   2.5. UTA-0263's camera-facing flames, UTA-0291's smoke and sparks above
+//      them, UTA-0215's water specks and UTA-0321's coronas;
 //   2.75. UTA-0019's stand-in shapes, then UTA-0470's explosions, timed
 //      with the flames;
 //   3. UTA-0053's emissive bloom: the emission down a chain of half-size
@@ -959,7 +959,7 @@ Result<void> Renderer::Impl::createTargets() {
                                            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}));
     // UTA-0273 SS 4.3: sampled by the refracting water, where the tier has it.
     // UTA-0511: and by the coronas, at every tier that draws them, which is
-    // every tier; UTA-0470's blasts rely on that.
+    // every tier; UTA-0470's blasts and UTA-0291's embers rely on that.
     const bool refracting = enabled(Feature::WaterRefraction, tier);
     const bool depthSampled = refracting || enabled(Feature::Coronas, tier);
     UTA_TRY(depth, Image::create(*gpu, {DEPTH_FORMAT, w, h, 1,
@@ -2085,9 +2085,14 @@ void Renderer::Impl::recordRefraction(VkCommandBuffer commands, SceneTargets& ta
 /// translucent pass binds no target for, so this pass binds all three;
 /// velocity takes the flame's zero, added. UTA-0215: the water's specks are
 /// drawn in the same pass, under water only. UTA-0321: so are the lights'
-/// coronas, which add nothing to emission.
+/// coronas, which add nothing to emission. UTA-0291: so are the flames' smoke
+/// and sparks. Smoke hides, and is not sorted either: it is too thin for the
+/// order of two flames' to show. A captured sky takes none, since it would hold
+/// them still.
 void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region) {
     const bool motes = viewZone.water != 0 && enabled(Feature::WaterMotes, tier);
+    const bool embers = flameCount != 0 && !skyCapturing && enabled(Feature::Embers, tier);
+    const bool readsDepth = coronaCount != 0 || embers;
     // UTA-0337: a layer's light holds that layer alone.
     if ((flameCount == 0 && !motes && coronaCount == 0) || (skyCapturing && skyLayerCapture != 0)) return;
     memoryBarrier(commands,
@@ -2102,8 +2107,8 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     // Every attachment keeps what the passes before drew.
     for (VkRenderingAttachmentInfo& colour : targets.colours) colour.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-    if (coronaCount != 0) {
-        // UTA-0511: the coronas sample the depth, so it is attached read-only,
+    if (readsDepth) {
+        // UTA-0511: the coronas, and UTA-0291's embers, sample the depth, so it is attached read-only,
         // as the refracting water's pass attaches it. Nothing here writes it.
         depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
         targets.depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
@@ -2118,21 +2123,26 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->flame());
         vkCmdDraw(commands, 6, flameCount, 0, 0); // flame.vert's six corners, one instance a flame
     }
+    if (readsDepth)
+        vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 1, 1, &refractSet,
+                                0, nullptr);
+    if (embers) {
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->ember());
+        vkCmdDraw(commands, gpu::EMBER_VERTICES, flameCount, 0, 0); // one instance a flame, as flame.vert's
+    }
     if (motes) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->mote());
         vkCmdDraw(commands, 6, MOTE_COUNT, 0, 0); // mote.vert's six corners, one instance a speck
     }
     if (coronaCount != 0) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->corona());
-        vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 1, 1, &refractSet,
-                                0, nullptr);
         const VkBuffer instances = slot().coronas.handle();
         const VkDeviceSize start = 0;
         vkCmdBindVertexBuffers(commands, 0, 1, &instances, &start);
         vkCmdDraw(commands, 6, coronaCount, 0, 0); // corona.vert's six corners, one instance a light
     }
     vkCmdEndRendering(commands);
-    if (coronaCount != 0) { // the shapes after this pass write the depth
+    if (readsDepth) { // the shapes after this pass write the depth
         depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
         targets.depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
         targets.depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;

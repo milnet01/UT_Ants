@@ -78,6 +78,8 @@ public:
     [[nodiscard]] VkPipeline depthFor(std::uint32_t polyFlags) const noexcept;
     /// UTA-0263 SS 4.4: the camera-facing flames, instanced over FLAMES.
     [[nodiscard]] VkPipeline flame() const noexcept { return flame_; }
+    /// UTA-0291: the smoke and sparks above them; null where the tier draws none.
+    [[nodiscard]] VkPipeline ember() const noexcept { return ember_; }
     /// UTA-0215: the specks in the water about the eye, drawn as the flames are.
     [[nodiscard]] VkPipeline mote() const noexcept { return mote_; }
     /// UTA-0321: the lights' coronas, drawn as the flames are, from
@@ -174,6 +176,7 @@ private:
     /// UTA-0260: indexed [twoSided].
     std::array<VkPipeline, 2> depth_{};
     VkPipeline flame_ = VK_NULL_HANDLE;
+    VkPipeline ember_ = VK_NULL_HANDLE; ///< UTA-0291
     VkPipeline mote_ = VK_NULL_HANDLE;
     VkPipeline corona_ = VK_NULL_HANDLE;
     VkPipeline blast_ = VK_NULL_HANDLE; ///< UTA-0470

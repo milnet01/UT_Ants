@@ -172,6 +172,13 @@ TEST_CASE("UTA-0215: water motes start at Medium", "[render]") {
     CHECK(uta::urender::enabled(Feature::WaterMotes, Tier::Medium));
 }
 
+TEST_CASE("UTA-0291: embers start at Medium", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::Embers) == Tier::Medium);
+    CHECK_FALSE(uta::urender::enabled(Feature::Embers, Tier::Low));
+    CHECK(uta::urender::enabled(Feature::Embers, Tier::Medium));
+}
+
 TEST_CASE("UTA-0277: shuffled tiles start at Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::TileShuffle) == Tier::Medium);

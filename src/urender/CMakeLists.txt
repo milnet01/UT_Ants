@@ -109,6 +109,8 @@ uta_embed_shaders(uta_urender
     shaders/scene.frag
     shaders/flame.vert
     shaders/flame.frag
+    shaders/ember.vert
+    shaders/ember.frag
     shaders/mote.vert
     shaders/mote.frag
     shaders/grass.vert
