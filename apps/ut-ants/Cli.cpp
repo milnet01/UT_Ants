@@ -66,7 +66,7 @@ void usage(std::ostream& err) {
            "Y, or the pad's down, gives you a second Enforcer: two fire in turn.\n"
            "The "
            "weapon, its ammo, your health and the last hit's damage show under the\n"
-           "frame-rate counter. Shots and explosions are plain shapes for now.\n"
+           "frame-rate counter. Shots are plain shapes for now.\n"
            "--notes appends that line to a file too; the launcher passes the map's\n"
            "notes.\n"
            "F12, or the pad's left face button, saves a capture folder: the frame as\n"
