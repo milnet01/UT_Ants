@@ -233,6 +233,16 @@ TEST_CASE("UTA-0090: a body falls into water without landing, and may dodge or a
     CHECK(push(s, {0, 0, 100}).physics == Physics::Swimming);
 }
 
+TEST_CASE("UTA-0090: a hundredth of a second left of a tick at the surface is dropped (swim-surface at 60 fps, row 14)") {
+    MoveCommand jump;
+    jump.jump = true;
+    // The original's surface is at -272: 0.0093 s are left where it breaks it.
+    const MoveState s = Pool{}.run(swimmingAt({0, 0, SURFACE - 0.700073}, {-6.444262, 0, 67.161774}), jump, 0.018584);
+    CHECK(s.physics == Physics::Falling);
+    CHECK(s.location.z == Approx(SURFACE + 0.012085).margin(0.002));
+    CHECK(s.velocity.z == Approx(42.4646).margin(0.002));
+}
+
 TEST_CASE("UTA-0090: a gentle fall into water is made one depth (swim-surface, row 55)") {
     const Pool pool;
     const MoveState s = pool.run(fallingAt({0, 0, SURFACE + 0.4}, {0, 0, -43}), {}, 0.0120);

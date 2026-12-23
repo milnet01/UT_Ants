@@ -307,7 +307,8 @@ state where a script decides.
   the new velocity.
 - **Crossing the surface.** The original halves the tick's move until less
   than a unit is left, and takes the far end of that bit as the surface.
-  The rest of the tick falls or swims from there.
+  The rest of the tick falls or swims from there, unless it is 0.01 s or
+  less, which is dropped.
 - **Bobbing.** Coming out at under 160 up, the vertical speed becomes 40 plus
   0.4 of the level speed; falling in at under 160, it becomes −80 less 0.7 of
   the level speed.

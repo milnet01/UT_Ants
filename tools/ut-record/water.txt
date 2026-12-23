@@ -133,12 +133,12 @@ water wet
 0 D
 end 28
 
-run fall-in CTF-Niven -1410 -100 40 0
+run fall-in CTF-Niven -1410 -100 -20 0
 water air
 0 -
 end 4
 
-run fall-in-rise CTF-Niven -1410 -100 40 0
+run fall-in-rise CTF-Niven -1410 -100 -20 0
 water air
 0 -
 0.8 J

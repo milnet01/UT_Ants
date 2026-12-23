@@ -51,9 +51,11 @@ Physics physicsOf(const std::string& recorded) {
 }
 
 /// Whether anything solid is within the original's reach of a body at `at`:
-/// its box's corner and the gap it stops at.
+/// its box's corner, and what a tick can move past the gap it stops at. The
+/// original cuts a falling body's air control as it comes to a wall, so the
+/// tick before it arrives is near one too (swim-out at 60 fps, row 37).
 bool nearSolid(const BodyWorld& world, const BodySize& body, const Vec3& at) {
-    constexpr double GAP = 3;
+    constexpr double GAP = 6;
     return !world.fits({body.radius * 1.4142135623730951 + GAP, body.halfHeight + GAP}, at);
 }
 
