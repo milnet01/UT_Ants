@@ -21,6 +21,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
@@ -102,8 +103,18 @@ Physics physicsOf(const std::string& recorded) {
                                         : Physics::Walking;
 }
 
+/// Lowers `at` onto a floor less than MAX_HOVER below it; how far it went.
+double setDown(const BodyWorld& world, const BodySize& body, Vec3& at) {
+    constexpr double MAX_HOVER = 10;
+    const Vec3 reach{0, 0, -MAX_HOVER};
+    const BodyHit floor = world.sweep(body, at, at + reach);
+    if (floor.startsInside || floor.fraction >= 1) return 0;
+    at = at + reach * floor.fraction;
+    return MAX_HOVER * floor.fraction;
+}
+
 struct Errors {
-    double position = 0, velocity = 0;
+    double position = 0, velocity = 0, hover = 0;
     std::size_t positionRow = 0, velocityRow = 0, compared = 0, solid = 0, longTicks = 0, changes = 0;
 };
 
@@ -152,13 +163,15 @@ Errors replay(const Level& level, const uta::test::MovementRecording& r) {
                 continue;
             }
         }
+        // The original's body rides a few units over the floor, which ours does
+        // not copy (spec SS 3 item 4): both ends are set down on it.
+        Vec3 to = vec(want.location);
+        if (s.physics == Physics::Walking || (row.velocity[2] == 0 && want.location[2] == row.location[2])) {
+            e.hover = std::max({e.hover, setDown(*level.world, body, s.location), setDown(*level.world, body, to)});
+        }
         s = tick(*level.world, body, rules, s, c, row.dt, level.lookup.get());
         ++e.compared;
-        // Nor is a resting body's height: the original stands its box a few
-        // units above where ours stands a round body (spec SS 3 item 4).
-        Vec3 off = s.location - vec(want.location);
-        if (want.velocity[2] == 0 && want.location[2] == row.location[2]) off.z = 0;
-        const double position = length(off);
+        const double position = length(s.location - to);
         const double velocity = length(s.velocity - vec(want.velocity));
         if (std::getenv("UTA_ZONE_VERBOSE") != nullptr && (position > MAX_POSITION_ERROR || velocity > MAX_VELOCITY_ERROR))
             std::cout << "  row " << k << " dt " << row.dt << " " << row.physics << " had v " << row.velocity[0] << " "
@@ -192,7 +205,7 @@ TEST_CASE("UTA-0684: a zone's gravity and current and friction move a body as th
         const Errors e = replay(*level, *recording);
         std::cout << "UTA-0684 " << recording->run << " " << recording->rate << " fps: " << e.compared
                   << " compared, position " << e.position << " (row " << e.positionRow << "), velocity " << e.velocity
-                  << " (row " << e.velocityRow << "), " << e.changes << " changes, " << e.solid << " near solid, "
+                  << " (row " << e.velocityRow << "), " << e.changes << " changes, hover " << e.hover << ", " << e.solid << " near solid, "
                   << e.longTicks << " on a long tick\n";
         INFO(recording->run << " at " << recording->rate << " fps");
         CHECK(e.position <= MAX_POSITION_ERROR);

@@ -435,7 +435,7 @@ BodyMove BodyWorld::slide(const BodySize& size, const Vec3& from, const Vec3& de
     BodyMove move{from, {}};
     Vec3 remaining = delta;
     Vec3 firstNormal{};
-    for (int turn = 0;; ++turn) {
+    for (int turn = 0, again = 0;; ++turn) {
         const BodyHit hit = sweep(size, move.end, move.end + remaining);
         move.hits.push_back(hit);
         move.end = move.end + remaining * hit.fraction;
@@ -454,6 +454,13 @@ BodyMove BodyWorld::slide(const BodySize& size, const Vec3& from, const Vec3& de
 
         const Vec3 rest = remaining * (1 - hit.fraction);
         const Vec3 crease = cross(firstNormal, hit.normal);
+        // UTA-0684: crossing a seam between two faces of one flat floor, Jolt
+        // can report that floor again though the move runs along it. That is
+        // no turn; counted as one, it used up the turns and lost the rest.
+        if (turn > 0 && length(crease) < 1e-6 && again < MAX_SEAMS) {
+            ++again;
+            --turn;
+        }
         if (turn == 0 || length(crease) < 1e-6) {
             // Along the surface: the rest of the move less its part into it.
             remaining = rest - hit.normal * dot(rest, hit.normal);

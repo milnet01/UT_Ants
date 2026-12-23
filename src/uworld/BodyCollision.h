@@ -36,6 +36,8 @@ inline constexpr double SKIN = 0.125;
 
 /// How many times `slide` turns along a surface before it stops (SS 4.4).
 inline constexpr int MAX_SLIDES = 2;
+/// How many hits more on the surface it already slides along `slide` passes.
+inline constexpr int MAX_SEAMS = 4;
 
 struct BodyHit {
     double fraction = 1;       ///< of the move travelled; 1 when nothing was hit
@@ -49,7 +51,7 @@ struct BodyHit {
 
 struct BodyMove {
     Vec3 end{};                ///< where the body came to rest
-    std::vector<BodyHit> hits; ///< each sweep's, in order; at most MAX_SLIDES + 1
+    std::vector<BodyHit> hits; ///< each sweep's, in order; at most MAX_SLIDES + MAX_SEAMS + 1
 };
 
 class BodyWorld {
@@ -86,7 +88,8 @@ public:
     [[nodiscard]] BodyHit sweep(const BodySize& size, const Vec3& from, const Vec3& to) const;
 
     /// Sweeps `delta`, then slides along what it hits: along the surface, then
-    /// along the crease of two, for at most MAX_SLIDES turns.
+    /// along the crease of two, for at most MAX_SLIDES turns. Meeting the
+    /// first surface again is not a turn.
     [[nodiscard]] BodyMove slide(const BodySize& size, const Vec3& from, const Vec3& delta) const;
 
     /// A segment from `from` to `to` against the level and the movers, by

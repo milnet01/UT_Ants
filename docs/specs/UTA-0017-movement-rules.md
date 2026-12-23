@@ -417,7 +417,8 @@ recordings (UTA-0684).
 
 - **INV-9** — A zone moves a body as the original's does (§ 4.10). Replayed
   as INV-8 is, every compared row of the zone recordings is within 0.15 in
-  place and 1 in speed. *Test:* `RealZoneMotionTest`, and `ZoneMotionTest`'s
+  place and 1 in speed; a body over a floor is set down on it first, as the
+  original's hover is not copied (§ 3 item 4). *Test:* `RealZoneMotionTest`, and `ZoneMotionTest`'s
   copies of recorded rows.
 
 ## 6. Failure modes

@@ -150,7 +150,7 @@ struct BodyHit {
 
 struct BodyMove {
     Vec3 end;                    // where the body came to rest
-    std::vector<BodyHit> hits;   // in order, at most MAX_SLIDES + 1
+    std::vector<BodyHit> hits;   // in order, at most MAX_SLIDES + MAX_SEAMS + 1
 };
 
 BodyHit  BodyWorld::sweep(const BodySize&, const Vec3& from, const Vec3& to) const;
@@ -181,7 +181,9 @@ bool     BodyWorld::fits(const BodySize&, const Vec3& at) const;
 - **`slide`** sweeps `delta`; on a hit it removes the remainder's
   component into the surface and sweeps again; on a second hit it moves
   along the crease the two surfaces make; it stops after `MAX_SLIDES`
-  (2) slides. Stepping up, the floor and the hover are UTA-0017's.
+  (2) slides. Meeting the first surface again, as Jolt can report where
+  two faces of one floor join, is no slide, up to `MAX_SEAMS` (4) times
+  (UTA-0684). Stepping up, the floor and the hover are UTA-0017's.
   A hit that stops the body at once from closer than half of `SKIN`
   first steps it back to `SKIN`, along the hit's normal, where the
   body fits there, before the remainder is swept (UTA-0479). A body
