@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=689 -->
+<!-- ants-roadmap-id-high-water: UTA=691 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26668,6 +26668,29 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: feature.
   Source: in-session-2026-12-23.
   Lanes: ut-dump.
+
+- 🚧 [UTA-0690] **ugame: an explosion must not hurt through a wall, and must reach a body whose edge it touches.**
+  L10-02, src/ugame/Fire.cpp splash. Engine.u's Actor.HurtRadius uses
+  VisibleCollidingActors with bAddOtherRadius set, read 2026-12-23: a
+  victim must be in sight of the blast's centre, and its own radius counts
+  towards the reach. Ours checked neither. Written on branch uta-review;
+  not yet built or tested.
+  **Layman:** Rockets and other explosions could hurt you through solid walls; the original's cannot.
+  Kind: review-fix.
+  Source: review-code-2026-12-23.
+  Priority: 2 — Every splash weapon, in ordinary play.
+  Lanes: ugame.
+
+- 🚧 [UTA-0691] **ut-ants: walking mode started beside a wall must not leave the player stuck.**
+  L09-01, apps/ut-ants/Walker.cpp clearOf, which only lifts a body that
+  does not fit. It now also tries up to about a body's width to the side,
+  never through a wall. Written on branch uta-review; not yet built or
+  tested.
+  **Layman:** Starting to walk while the camera is right against a wall could leave you unable to move.
+  Kind: review-fix.
+  Source: review-code-2026-12-23.
+  Priority: 2 — The player cannot move at all until respawning.
+  Lanes: ut-ants.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
