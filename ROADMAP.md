@@ -19444,7 +19444,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-10-02 from UTA-0274.
   Lanes: urender, ubake, umat.
 
-- 🚧 [UTA-0279] **urender: replace every map's painted water texture with our own realistic water material.**
+- ✅ [UTA-0279] **urender: replace every map's painted water texture with our own realistic water material.**
   User (2026-10-03): "can you replace their water texture for water in any
   map and make it look like real water?" Today UTA-0089 keeps the map's
   own water texture and lays a faked reflection and Fresnel over it.
@@ -19466,12 +19466,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   texture and looks like real water. Small containers count, not only
   pools; a trough with no water zone may need the texture-name route.
   2026-12-23: built on branch uta-0090. To do: its GPU cost.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix. With
+  UTA-0299 in the same build, DM-ArcaneTemple's pool views cost 0.6 to
+  0.7 ms more in the translucent pass (High, RX 6600, 2560x1440; the
+  machine was busy, so only the passes are read).
   **Layman:** Instead of the old game's flat painted water picture, every pool and river should be drawn as modern-looking water.
   Kind: feature.
   Source: user-request-2026-10-03.
   Lanes: urender, umat, ubake.
 
-- 🚧 [UTA-0280] **urender: every harmful liquid bubbles, pops, splashes and steams, so danger reads from the surface; acid also turns clear green.**
+- ✅ [UTA-0280] **urender: every harmful liquid bubbles, pops, splashes and steams, so danger reads from the surface; acid also turns clear green.**
   User (2026-10-03): "for the liquids that do the player harm, like acid,
   please add bubbling and splashes (like a constant chemical reaction is
   taking place). I want us to be able to see what liquid is dangerous and
@@ -19527,12 +19531,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-23: built on branch uta-0090. The light a dangerous liquid
   casts, and a recipe's say in which liquids are acid, are items of their
   own.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix. On a
+  lava view the GPU passes rose by about 0.1 ms (High, RX 6600,
+  2560x1440; the machine was busy, so only the passes are read).
   **Layman:** Every pool that hurts you, such as acid, slime or lava, bubbles, pops, splashes and steams, so you can tell at a glance which are safe to swim in; acid also turns into clear green liquid.
   Kind: feature.
   Source: user-request-2026-10-03.
   Lanes: urender, ubake, umat.
 
-- 🚧 [UTA-0282] **urender: replace each map's skybox with a proper-looking sky inspired by its original sky texture.**
+- ✅ [UTA-0282] **urender: replace each map's skybox with a proper-looking sky inspired by its original sky texture.**
   User (2026-10-03), with the screenshot on the sky-surface fix filed
   beside this: "replace these sky boxes with a proper looking sky that
   takes inspiration from the original sky texture." Cheap methods first:
@@ -19547,6 +19554,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   2026-12-23: built on branch uta-0090. A moving cloud sheet is drawn as
   shaded noise in the original's colours; a sky with no moving sheet is
   unchanged. Its GPU cost is not measured yet.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix.
   **Layman:** Outdoor maps should get a real-looking sky -- soft clouds with depth and light -- that keeps the colours and mood of the original's painted sky.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -19702,7 +19710,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-05.
   Lanes: urender, ubake.
 
-- 📋 [UTA-0302] **urender: hide a map's hard outer edge, by a horizon beyond it or by fog thick enough to end the view.**
+- 🚧 [UTA-0302] **urender: hide a map's hard outer edge, by a horizon beyond it or by fog thick enough to end the view.**
   The user, 2026-10-06: on some maps a hard edge of the map can be seen;
   mask it, either by showing the map continuing to the horizon or by fog
   so thick at the edge that you cannot see past it. Which suits is map
@@ -20087,7 +20095,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-08.
   Lanes: urender.
 
-- 🚧 [UTA-0090] **uworld: water volumes that behave like water.**
+- ✅ [UTA-0090] **uworld: water volumes that behave like water.**
   The user's requirement (2026-09-10): water sections must behave like
   water, not only look like it. Nothing on the roadmap covered the
   behaviour: UTA-0017's movement model does not mention water, and the
@@ -20123,6 +20131,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Bundles already carry each zone's water flag, so nothing is re-baked.
   Currents and per-zone friction are a separate item, since bundles do
   not carry them.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix.
   **Layman:** Jumping into water should mean swimming, slower movement and a way to climb back out, the way the original game does it.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -20389,7 +20398,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-09-10 optimisation pass.
   Lanes: umap.
 
-- 📋 [UTA-0184] **ut-ants: give the map launcher a modern look, keeping its large text.**
+- 🚧 [UTA-0184] **ut-ants: give the map launcher a modern look, keeping its large text.**
   The user asked on 2026-09-17: the launcher looks like it was developed in
   the 1990s; modernise it. They like its font size, which suits their
   eyes, and the controller support, which works in the launcher; both stay.
@@ -20549,7 +20558,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: ubake, ubundle, urecipe.
 
-- 📋 [UTA-0296] **urender: soft shadows that stay sharp where an object touches and soften with distance.**
+- 🚧 [UTA-0296] **urender: soft shadows that stay sharp where an object touches and soften with distance.**
   The user, 2026-10-06, asked whether we have contact hardening and
   agreed to add it "when it is relevant", by "whatever cheap methods we
   can". Today shadowOf (src/urender/shaders/shadows.glsl) reads the
@@ -20607,7 +20616,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 🚧 [UTA-0299] **urender: mirror floors and walls reflect the room, as the original's mirrored surfaces do.**
+- ✅ [UTA-0299] **urender: mirror floors and walls reflect the room, as the original's mirrored surfaces do.**
   The user, 2026-10-06: some original maps have a mirror floor, and we
   should use whatever method the original used for it. UT99 marks such a
   surface with the PF_Mirrored poly flag and draws the scene again
@@ -20628,12 +20637,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Built on branch uta-0299: the scene drawn once more about one plane a
   frame, the one that fills most of the view, and not when a wall hides
   it. Shots, sparks, coronas and grass are left out of the reflection.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix.
   **Layman:** Maps whose floor is a mirror in the original show the room reflected in it again, instead of a plain floor.
   Kind: feature.
   Source: user-request-2026-10-06.
   Lanes: ubake, urender.
 
-- 🚧 [UTA-0300] **urender: the view adapts to brightness, as eyes do, when moving between dark and bright places.**
+- ✅ [UTA-0300] **urender: the view adapts to brightness, as eyes do, when moving between dark and bright places.**
   Proposed 2026-10-06 and accepted by the user as part of the realism
   work (UTA-0292). Cheap method: measure the frame's average brightness
   from a small downsampled copy, and move the exposure slowly toward the
@@ -20647,6 +20657,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   calibrated one: the eye lags the scene, rather than steering every view
   to one target, which would have brightened a dark map for good.
   To do: its GPU cost, and a look in a real map.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix. Its
+  GPU cost was too small to tell from noise (ut-bench passes, High, RX
+  6600, drawing at 2560x1440).
   **Layman:** Stepping from a dark tunnel into a bright hall dazzles for a moment, then settles, the way your eyes adjust.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -20667,7 +20680,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: ubake, urender.
 
-- 📋 [UTA-0313] **urender: heavy, patchy mist at a map's open edge, thicker in places and thinner in others.**
+- 🚧 [UTA-0313] **urender: heavy, patchy mist at a map's open edge, thicker in places and thinner in others.**
   User, 2026-10-06, from a viewer capture of DM-Pyramid (camera 202.75
   568.16 507.59 -1704 -53636 0 121.28): the map's edge shows flat sky
   panels hanging over an empty void. "This one will require mist but it
@@ -20923,7 +20936,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 📋 [UTA-0330] **urender: open water that looks like a real sea and runs on to the horizon, first on TheBoat.**
+- 🚧 [UTA-0330] **urender: open water that looks like a real sea and runs on to the horizon, first on TheBoat.**
   The user, 2026-10-07, from nine viewer captures of
   MH-()mG-TheBoat-V2mini-BP: "The water texture they used in the map
   is not great. If we can make that look like an actual sea, that would
@@ -26499,7 +26512,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-15.
   Lanes: uworld.
 
-- 🚧 [UTA-0684] **uworld and ubundle: each zone's own gravity, current, friction and top falling speed.**
+- ✅ [UTA-0684] **uworld and ubundle: each zone's own gravity, current, friction and top falling speed.**
   Split from UTA-0090. A zone may set ZoneVelocity (a current, a wind or a
   conveyor), ZoneFluidFriction and ZoneTerminalVelocity. A bundle's zone
   record carries none of them, so swimming uses the defaults everywhere.
@@ -26524,6 +26537,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   replay, each compared row within 0.002 in place. The strong current's
   rows and most of the wind's are not compared, as a wall or mover holds
   the player there.
+  Shipped 2026-12-23 on main (a40fec92), green on GitHub's matrix. Maps
+  baked before format 42 must be baked again.
   **Layman:** Rivers and wind tunnels push the player along, as they do in the original.
   Kind: feature.
   Source: in-session-2026-12-23.
@@ -26551,7 +26566,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: urecipe, ubake, urender.
 
-- 📋 [UTA-0687] **uworld: a body pressed hard over a floor's seams can lose a tick's movement.**
+- 🚧 [UTA-0687] **uworld: a body pressed hard over a floor's seams can lose a tick's movement.**
   Found building UTA-0684. Swept hard down onto a flat floor made of
   several boxes, about 1 slide in 1,500 (13 of 20,000: 21.8 along, 119.7
   down, starting SKIN above it) gets a first hit whose normal leans, as an
