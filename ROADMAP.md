@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=687 -->
+<!-- ants-roadmap-id-high-water: UTA=688 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -19630,13 +19630,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-10-05 split-from-UTA-0113.
   Lanes: ut-ants.
 
-- 📋 [UTA-0290] **urender: modern effects in place of UT99's replayed non-flame FireTextures — lightning, shields, sparkles, waterfalls.**
+- 🚧 [UTA-0290] **urender: modern effects in place of UT99's replayed non-flame FireTextures — lightning, shields, sparkles, waterfalls.**
   The user, 2026-10-05, choosing how UTA-0286 moves the non-flame
   FireTextures: replay UT99's own animation for now, "but I would like
   this project to create better looking effects using modern techniques
   later." This is that later step. It replaces UTA-0286's replay family
   by family, as UTA-0263 replaced flames. Placed in 0.2.0 beside the
   other after-0.1.0 look items (UTA-0272, UTA-0273).
+  Built on branch uta-0296, 2026-12-23. The original's strike rate was
+  settled by UT_MonsterHunt's capture of MH-Bluff.
   **Layman:** Lightning, shields and sparkle effects get a modern look instead of the original game's 1999 pixel animation.
   Kind: feature.
   Source: user-request-2026-10-05.
@@ -20960,7 +20962,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Lanes: urender, ubake.
   Evidence: ~/.local/state/ut-ants/map-captures/reviewed/MH-()mG-TheBoat-V2mini-BP-20261007-131945/frame.png, ~/.local/state/ut-ants/map-captures/reviewed/MH-()mG-TheBoat-V2mini-BP-20261007-132002/frame.png
 
-- 📋 [UTA-0331] **ubake: add geometry a map lacks, starting with TheBoat's cannons and the hangings of its floating platforms.**
+- 🚧 [UTA-0331] **ubake: add geometry a map lacks, starting with TheBoat's cannons and the hangings of its floating platforms.**
   The user, 2026-10-07: "I would also like geometry added that helps
   keep up the various platforms they have." On
   MH-()mG-TheBoat-V2mini-BP, sand-coloured platforms hang in the air
@@ -20987,6 +20989,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   these platforms / items / boxes aren't just floating in the air."
   Widened: every floating item and box on the map, not only the
   platforms. Capture reviewed/MH-()mG-TheBoat-V2mini-BP-20261019-165948Z.
+  Built on branch uta-0296, 2026-12-23: a recipe's [build] section, and
+  TheBoat's piles, chains, blocks and cannons. The user saw the pictures
+  the same day: "Those screenshots look great." The shapes are drawn
+  only; making them solid is a separate item.
   **Layman:** Add posts or beams under platforms that float in mid-air, so the map looks built rather than hanging in space.
   Kind: feature.
   Source: user-request-2026-10-07.
@@ -26581,6 +26587,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: in-session-2026-12-23.
   Lanes: uworld.
+
+- 📋 [UTA-0688] **ubake: shapes a recipe builds are solid, so players bump into TheBoat's new piles and cannons.**
+  UTA-0331 asked for "collision included"; its [build] shapes are drawn only.
+  COLL holds UT99's own tree transcribed (UTA-0111 § 3), read two ways:
+  uworld's trace walks it, and BodyCollision makes a mesh of it for Jolt. A
+  beam is a convex solid, so it can be held beside the tree as a list of
+  planes, which raises the bundle format. Few of TheBoat's shapes are in
+  reach: the blocks under the hold's sand cabin, and the piles in the sea.
+  Must not block a route the map's own paths use (check with ut-paths).
+  **Layman:** The posts, blocks and cannons added to TheBoat should stop you walking through them.
+  Kind: feature.
+  Source: user-request-2026-10-07.
+  Lanes: ubake, uworld.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
