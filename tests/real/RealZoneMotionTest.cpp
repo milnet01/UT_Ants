@@ -107,7 +107,14 @@ Physics physicsOf(const std::string& recorded) {
 double setDown(const BodyWorld& world, const BodySize& body, Vec3& at) {
     constexpr double MAX_HOVER = 10;
     const Vec3 reach{0, 0, -MAX_HOVER};
-    const BodyHit floor = world.sweep(body, at, at + reach);
+    BodyHit floor = world.sweep(body, at, at + reach);
+    // At a seam of a flat floor the hit's normal can lie on its side, and it
+    // then stops short: look again from beside it, as walking does.
+    if (!floor.startsInside && floor.fraction < 1 && floor.normal.z < 0.7) {
+        const Vec3 beside = at + Vec3{floor.normal.x, floor.normal.y, 0} * SKIN;
+        const BodyHit again = world.sweep(body, beside, beside + reach);
+        if (!again.startsInside && again.normal.z >= 0.7) floor = again;
+    }
     if (floor.startsInside || floor.fraction >= 1) return 0;
     at = at + reach * floor.fraction;
     return MAX_HOVER * floor.fraction;
@@ -163,6 +170,26 @@ Errors replay(const Level& level, const uta::test::MovementRecording& r) {
                 continue;
             }
         }
+        // Carried against a wall or a mover, the original stops a little short
+        // of where our level, which has no movers here, stops it.
+        const Vec3 drift = vec({zonesOfMaps().at(r.map).velocity[0], zonesOfMaps().at(r.map).velocity[1], 0});
+        if (s.physics == Physics::Walking && length(drift) > 0) {
+            constexpr double GAP = 6;
+            const Vec3 ahead = drift * ((GAP + length(s.velocity) * row.dt) / length(drift));
+            const Vec3 raised = s.location + Vec3{0, 0, 1};
+            if (length(vec(want.location) - s.location) < 0.1 || level.world->sweep(body, raised, raised + ahead).fraction < 1) {
+                ++e.solid;
+                continue;
+            }
+        }
+        // Water about a faller's feet is RealSwimmingTest.cpp's to compare.
+        if (s.physics == Physics::Falling && k < r.swim.size()) {
+            const auto* zone = level.lookup->zoneAt(s.location - Vec3{0, 0, body.halfHeight});
+            if (zone != nullptr && zone->water != 0) {
+                ++e.solid;
+                continue;
+            }
+        }
         // The original's body rides a few units over the floor, which ours does
         // not copy (spec SS 3 item 4): both ends are set down on it.
         Vec3 to = vec(want.location);
@@ -177,7 +204,8 @@ Errors replay(const Level& level, const uta::test::MovementRecording& r) {
             std::cout << "  row " << k << " dt " << row.dt << " " << row.physics << " had v " << row.velocity[0] << " "
                       << row.velocity[1] << " " << row.velocity[2] << ", want " << want.velocity[0] << " "
                       << want.velocity[1] << " " << want.velocity[2] << ", ours " << s.velocity.x << " " << s.velocity.y
-                      << " " << s.velocity.z << ", off by " << position << "\n";
+                      << " " << s.velocity.z << ", off by " << position << " (" << (s.location - to).x << " "
+                      << (s.location - to).y << " " << (s.location - to).z << ")\n";
         if (position > e.position) e.position = position, e.positionRow = k;
         if (velocity > e.velocity) e.velocity = velocity, e.velocityRow = k;
     }

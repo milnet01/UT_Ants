@@ -335,11 +335,16 @@ recordings (UTA-0684).
 
 - **Gravity** takes the place of § 4.4's and § 4.9's, all three parts of it.
 - **Walking,** a body gains `25·current·dt`, level, after § 4.4's braking and
-  cap. So a conveyor carries a standing body at `25/16` of its current.
+  cap. So a conveyor carries a standing body at `25/16` of its current. The
+  cap to `groundSpeed` holds with no key held too, which only a body on a
+  belt faster than it can run ever meets.
 - **Swimming,** it gains the same, vertical part too, after the cut to
   `waterSpeed`, so a strong current carries it faster than it can swim.
+- **Swimming in thin water,** § 4.9's turn, and one of its two brakings,
+  take a friction of 1 where the zone's is less.
 - **Falling,** the body moves by `current·dt` beside its own velocity, which
-  the current leaves alone.
+  the current leaves alone. After the move, a velocity over the zone's
+  `terminalVelocity` is cut to it.
 
 ## 5. Invariants
 
@@ -418,7 +423,9 @@ recordings (UTA-0684).
 - **INV-9** — A zone moves a body as the original's does (§ 4.10). Replayed
   as INV-8 is, every compared row of the zone recordings is within 0.15 in
   place and 1 in speed; a body over a floor is set down on it first, as the
-  original's hover is not copied (§ 3 item 4). *Test:* `RealZoneMotionTest`, and `ZoneMotionTest`'s
+  original's hover is not copied (§ 3 item 4). Not compared: a walker the
+  current holds against a wall or mover, and a faller with its feet in
+  water, which is INV-8's. *Test:* `RealZoneMotionTest`, and `ZoneMotionTest`'s
   copies of recorded rows.
 
 ## 6. Failure modes

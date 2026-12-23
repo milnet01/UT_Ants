@@ -43,7 +43,10 @@ Vec3 walkingVelocity(const MoveRules& rules, const Vec3& old, const Vec3& push, 
     if (push == Vec3{}) {
         const Vec3 braked = v - v * (2 * rules.groundFriction * dt);
         if (dot(braked, v) < 0 || dot(braked, braked) < rules.stopSpeed * rules.stopSpeed) return {};
-        return braked;
+        // A belt can carry a body faster than it runs; its own speed is still
+        // capped before the belt pushes again (belt-stand).
+        const double speed = length(braked);
+        return speed > rules.groundSpeed ? braked * (rules.groundSpeed / speed) : braked;
     }
     const double scale = slow ? rules.walkingPct : 1.0;
     const Vec3 turned = v - (v - push * length(v)) * (rules.groundFriction * dt);
@@ -209,18 +212,20 @@ Vec3 swimAcceleration(const MoveRules& rules, const MoveCommand& command, bool s
 
 /// Swimming's new velocity. Fluid friction always acts; with no key held it
 /// acts twice, and with one held the velocity also turns towards the push.
+/// The second braking, and the turn, take no friction below 1 (thin-water).
 /// Slow, a speed past walkingPct of the most is braked, not cut.
 Vec3 swimVelocity(const MoveRules& rules, const Vec3& old, const Vec3& acceleration, bool slow, double dt) {
     const double friction = rules.fluidFriction * dt;
+    const double turning = std::max(1.0, rules.fluidFriction) * dt;
     const Vec3 sink = rules.gravity * ((1 - rules.buoyancy) * dt);
     const double push = length(acceleration);
     Vec3 v = old;
     if (push == 0) {
-        v = v * ((1 - friction) * (1 - friction)) + sink;
+        v = v * ((1 - turning) * (1 - friction)) + sink;
         const double drift = length(v);
         return drift > rules.waterSpeed ? v * (rules.waterSpeed / drift) : v; // current-strong
     }
-    v = v - (v - acceleration * (length(v) / push)) * friction;
+    v = v - (v - acceleration * (length(v) / push)) * turning;
     v = v * (1 - friction) + acceleration * dt + sink;
     const double speed = length(v), slowest = rules.waterSpeed * rules.walkingPct;
     double kept = speed;
@@ -320,6 +325,8 @@ MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     v = v + rules.gravity * dt;
     // UTA-0684: wind carries a falling body beside its own velocity.
     const BodyMove move = world.slide(size, s.location, (old + v) * (0.5 * dt) + rules.current * dt);
+    // UTA-0684: the zone's top speed holds from the next tick on (fall-capped).
+    if (const double speed = length(v); speed > rules.terminalVelocity) v = v * (rules.terminalVelocity / speed);
     if (!move.hits.empty() && move.hits.front().startsInside) {
         s.velocity = v;
         return s;

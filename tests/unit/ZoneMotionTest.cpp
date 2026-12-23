@@ -149,3 +149,53 @@ TEST_CASE("UTA-0684: a current carries a swimmer past its own top speed (current
     const MoveState swum = place.run(at(1000, Physics::Swimming, {0, 378.397, 0}), up, 0.037393);
     CHECK(swum.velocity.y > 380);
 }
+
+// belt-stand at 85 fps, row 18: a belt faster than a body can run.
+TEST_CASE("UTA-0684: a belt adds to a body's own speed after that is capped", "[uworld][zone]") {
+    Zone belt;
+    belt.velocity = {0, 120, 0};
+    belt.groundFriction = 2;
+    MoveState s;
+    s.location = {0, 0, STANDING};
+    s.velocity = {0, 439.07, 0};
+    s.physics = Physics::Walking;
+    s = Place(belt).run(s, {}, 0.013006);
+    CHECK(s.velocity.y == Approx(439.02).margin(0.05));
+}
+
+// fall-capped at 60 fps, row 112: the tick that passes the cap still moves by
+// the speed it reached, and the next starts at the cap.
+TEST_CASE("UTA-0684: a zone's top falling speed holds a body to it", "[uworld][zone]") {
+    Zone shaft;
+    shaft.terminalVelocity = 500;
+    MoveState s;
+    s.location = {0, 0, 5000};
+    s.velocity = {0, 0, -500};
+    s.physics = Physics::Falling;
+    const double dt = 0.018397;
+    s = Place(shaft).run(s, {}, dt);
+    CHECK(s.velocity.z == Approx(-500));
+    CHECK(s.location.z == Approx(5000 - (500 + 0.5 * 950 * dt) * dt));
+    // A zone with the original's own cap leaves the same fall free.
+    s = Place(Zone{}).run(s, {}, dt);
+    CHECK(s.velocity.z < -515);
+}
+
+// thin-water at 85 fps, rows 57 and 146: up held, then nothing held.
+TEST_CASE("UTA-0684: thin water turns and stops a swimmer no slower than friction 1", "[uworld][zone]") {
+    Zone thin;
+    thin.water = 1;
+    thin.fluidFriction = 0.6F;
+    MoveState s;
+    s.location = {0, 0, 1000};
+    s.velocity = {199.999496, 0, -1.361115};
+    s.physics = Physics::Swimming;
+    MoveCommand up;
+    up.jump = true;
+    const MoveState turned = Place(thin).run(s, up, 0.013001);
+    CHECK(turned.velocity.x == Approx(195.860).margin(0.05));
+    CHECK(turned.velocity.z == Approx(8.920).margin(0.05));
+    s.velocity = {5.23806, 0, 135.451065};
+    const MoveState slowed = Place(thin).run(s, {}, 0.028116);
+    CHECK(slowed.velocity.z == Approx(129.156).margin(0.05));
+}
