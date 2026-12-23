@@ -56,7 +56,9 @@ struct BodyMove {
 
 class BodyWorld {
 public:
-    /// The level's mesh and each mover's, each mover at its MOVR pose.
+    /// The level's mesh, the solids its recipe builds, and each mover's mesh,
+    /// each mover at its MOVR pose. A built solid under twice FACE_PROBE
+    /// (CollisionMesh.h) wide may block nothing.
     /// `movers` is the bundle's MOVR list; each of `collision.movers` must
     /// have a shape there with its export index, or the build refuses naming
     /// it. A mover whose mesh has no triangle is kept, so indices still match
@@ -92,8 +94,8 @@ public:
     /// first surface again is not a turn.
     [[nodiscard]] BodyMove slide(const BodySize& size, const Vec3& from, const Vec3& delta) const;
 
-    /// A segment from `from` to `to` against the level and the movers, by
-    /// their collision trees (UTA-0019 SS 4.1): a shot, or a projectile too
+    /// A segment from `from` to `to` against the level, the built solids and
+    /// the movers, by their collision trees (UTA-0019 SS 4.1): a shot, or a projectile too
     /// small to sweep. `fraction` is where it first enters solid, `normal`
     /// that surface's, facing `from`. A segment starting in solid stops at
     /// once: fraction 0, startsInside, no normal.

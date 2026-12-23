@@ -16,10 +16,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 - **TheBoat's floating things are held up, and its cannons are whole** (UTA-0331)
   The sand platforms beside the ship stand on piles in the sea, the boxes in
-  the hold hang on chains or stand on blocks, and every gun port has a cannon
+  the hold hang on chains, and every gun port has a cannon
   on a wheeled carriage instead of a bare barrel. A `[build]` section in a
-  map's recipe can add such shapes to any map. They are for looking at:
-  nothing bumps into them. Bake TheBoat again to see them.
+  map's recipe can add such shapes to any map. They are solid (UTA-0688).
+  Bundle format 44, baker revision 97: re-bake every map.
 
 - **Lightning, shields and energy effects look modern** (UTA-0290)
   Close up, the original's moving pictures no longer show as blurred squares

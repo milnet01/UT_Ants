@@ -46,7 +46,7 @@ namespace uta::ubundle {
 /// Any change to the framing or to a section's layout bumps it, and a bundle
 /// baked before the bump must be re-baked. Which change brought each version,
 /// and the line a new one adds: docs/bundle-format-history.md.
-inline constexpr std::uint32_t FORMAT_VERSION = 43;
+inline constexpr std::uint32_t FORMAT_VERSION = 44;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -509,6 +509,9 @@ struct MoverCollision {
 struct Collision {
     CollisionTree level;
     std::vector<MoverCollision> movers; ///< strictly ascending by exportIndex
+    /// UTA-0688: one convex solid for each beam the map's recipe builds, in the
+    /// world. Apart from `level`, which stays UT99's own tree.
+    std::vector<CollisionTree> builds;
 };
 
 /// One light probe: a lattice point, and the light reaching it from each axis

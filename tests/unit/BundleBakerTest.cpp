@@ -53,7 +53,7 @@ std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, By
                                 std::uint32_t count) {
     Bytes out;
     out.id("UTAB");
-    out.u32(43); // formatVersion -- 43 since UTA-0313 added the edge mist
+    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
     out.u8(0);   // origin: Derived
     out.u8(0);   // kind: Map
     out.u16(0);  // reserved

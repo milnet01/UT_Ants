@@ -26,6 +26,8 @@ constexpr std::uint64_t MIN_HULL_PLANE = 5;
 constexpr std::uint64_t MIN_COLLISION_HULL = 28;
 /// SS 4.2: a u32, then a tree of four empty vectors and a u8.
 constexpr std::uint64_t MIN_MOVER_COLLISION = 21;
+/// SS 4.2: a tree of four empty vectors and a u8.
+constexpr std::uint64_t MIN_COLLISION_TREE = 17;
 /// Three f32, fixed.
 constexpr std::uint64_t MIN_POINT = 12;
 
@@ -97,7 +99,8 @@ constexpr std::uint64_t MIN_POINT = 12;
     return index >= 0 && static_cast<std::uint64_t>(index) < size;
 }
 
-/// SS 4.2's six rules over one tree. `where` is "level" or "mover tree <n>".
+/// SS 4.2's six rules over one tree. `where` is "level", "mover tree <n>" or
+/// "built tree <n>".
 [[nodiscard]] Result<void> validateTree(const CollisionTree& tree, const std::string& where,
                                         ErrorCode code) {
     const std::size_t count = tree.nodes.size();
@@ -213,6 +216,8 @@ Result<Collision> readCollision(Cursor& cursor) {
     UTA_TRY(collision.level, readTree(cursor));
     UTA_TRY(collision.movers,
             readVector<MoverCollision>(cursor, MIN_MOVER_COLLISION, "mover trees", readMover));
+    UTA_TRY(collision.builds,
+            readVector<CollisionTree>(cursor, MIN_COLLISION_TREE, "built trees", readTree));
     return collision;
 }
 
@@ -225,6 +230,8 @@ Result<void> validateCollision(const Collision& collision, ErrorCode code) {
                                   + "'s exportIndex does not sort strictly after the one before it");
         UTA_CHECK(validateTree(collision.movers[i].tree, "mover tree " + std::to_string(i), code));
     }
+    for (std::size_t i = 0; i < collision.builds.size(); ++i)
+        UTA_CHECK(validateTree(collision.builds[i], "built tree " + std::to_string(i), code));
     return {};
 }
 
@@ -232,6 +239,7 @@ Result<std::vector<std::byte>> encodeCollision(const Collision& collision) {
     Sink sink;
     putTree(sink, collision.level);
     sink.putVector(collision.movers, putMover);
+    sink.putVector(collision.builds, putTree);
     return std::move(sink).finish("COLL");
 }
 

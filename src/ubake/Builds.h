@@ -4,8 +4,9 @@
 // rope, a cannon's barrel or its wheel. The bake merges them into GEOM, so
 // they are lit, shadow and are shadowed as the level's own surfaces are.
 //
-// NOTHING COLLIDES WITH ONE. COLL is UT99's own tree transcribed (UTA-0111
-// SS 3 decision 3), and the map's routes were built without these shapes.
+// A BEAM IS SOLID (UTA-0688), as a tree of its own beside the level's: COLL's
+// level tree is UT99's own transcribed (UTA-0111 SS 3 decision 3). The map's
+// routes were built without these shapes, so a recipe must keep them clear.
 //
 // THE SAME BYTES ON EVERY COMPILER: in double, through core/Angles.h's
 // portable sine and a square root.
@@ -48,5 +49,9 @@ using WornTextureLookup = std::function<WornTexture(std::string_view texture)>;
 [[nodiscard]] Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
                                                     const WornTextureLookup& worn, const umap::RoomMap& rooms,
                                                     std::size_t zoneCount);
+
+/// The same beams as solids, for COLL's `builds`: one convex tree a beam, its
+/// points the corners drawn.
+[[nodiscard]] std::vector<ubundle::CollisionTree> solidShapes(const std::vector<urecipe::Build>& builds);
 
 } // namespace uta::ubake

@@ -220,9 +220,11 @@ namespace {
 // edge in the mask softens with distance. Then UTA-0313's MIST bumped the
 // format to 43 under the same revision, before either was on main; the
 // fixture has no mist, so only the header moved.
-constexpr std::uint32_t RECORDED_UNDER = 96;
+// 97: UTA-0688 gave COLL a recipe's built solids and bumped the format to 44.
+// The fixture has no recipe: the header, COLL's empty count and BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 97;
 constexpr std::string_view GOLDEN =
-    "8266a258415e010456ff4663b1522d3a43a73d1b1343bc9499275ff1154ce321";
+    "3737b1dfaf0ddb423958804f9e430e3373e7ce7e822890baf07f6ab7a9f845e3";
 
 } // namespace
 

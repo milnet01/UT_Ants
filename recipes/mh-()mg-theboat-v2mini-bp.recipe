@@ -349,19 +349,24 @@ beam = -876.2 351 -60 67.8 569.8 -1200 32
 beam = 67.8 569.8 -1200 -961 385 -2280 32
 beam = -919.7 368.5 -1200 73.1 613.9 -2280 32
 
-# The sand cabin in the bow end of the hold stands on blocks.
+# The sand cabin in the bow end of the hold hangs on chains from the hold's
+# ceiling, timbers under it at each pair. On blocks, it would shut the ways
+# the map's own paths take beneath it.
 [build sand-hold]
 place = 144 304 -24560
 texture = adeserts.25
-beam = -290 -420 10 -290 -420 -140 64
-beam = -290 0 10 -290 0 -140 64
-beam = -290 420 10 -290 420 -140 64
-beam = 0 -420 10 0 -420 -140 64
-beam = 0 0 10 0 0 -140 64
-beam = 0 420 10 0 420 -140 64
-beam = 290 -420 10 290 -420 -140 64
-beam = 290 0 10 290 0 -140 64
-beam = 290 420 10 290 420 -140 64
+beam = -316 -330 -14 316 -330 -14 28
+beam = -316 0 -14 316 0 -14 28
+beam = -316 330 -14 316 330 -14 28
+texture = motc.thunderbolt.barco2
+beam = -304 -344 -14 -304 -344 1684 14 6
+beam = -304 -316 -14 -304 -316 1684 14 6
+beam = 304 -344 -14 304 -344 1684 14 6
+beam = 304 -316 -14 304 -316 1684 14 6
+beam = -304 316 -14 -304 316 1684 14 6
+beam = -304 344 -14 -304 344 1684 14 6
+beam = 304 316 -14 304 316 1684 14 6
+beam = 304 344 -14 304 344 1684 14 6
 
 # The long box in the hold hangs on chains from the one above it, a timber
 # under it at each pair.

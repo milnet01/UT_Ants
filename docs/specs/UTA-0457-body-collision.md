@@ -116,7 +116,8 @@ struct BodySize { double radius = 17, halfHeight = 39; };
 class BodyWorld {
 public:
     /// The level's mesh and each mover's, every mover at its MOVR pose,
-    /// and each blocking actor's cylinder (§ 4.7).
+    /// and each blocking actor's cylinder (§ 4.7). Since UTA-0688 also the
+    /// solids a recipe builds, which every query here meets as the level.
     static Result<BodyWorld> build(const ubundle::Collision& collision,
                                    std::span<const ubundle::MoverShape> movers,
                                    std::span<const Blocker> blockers = {});
