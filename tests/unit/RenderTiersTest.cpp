@@ -179,6 +179,13 @@ TEST_CASE("UTA-0291: embers start at Medium", "[render]") {
     CHECK(uta::urender::enabled(Feature::Embers, Tier::Medium));
 }
 
+TEST_CASE("UTA-0280: reacting liquids start at Medium", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::LiquidReactions) == Tier::Medium);
+    CHECK_FALSE(uta::urender::enabled(Feature::LiquidReactions, Tier::Low));
+    CHECK(uta::urender::enabled(Feature::LiquidReactions, Tier::Medium));
+}
+
 TEST_CASE("UTA-0277: shuffled tiles start at Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::TileShuffle) == Tier::Medium);

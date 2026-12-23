@@ -17,6 +17,8 @@
 #include "flame.vert.spv.h"
 #include "ember.frag.spv.h"
 #include "ember.vert.spv.h"
+#include "reaction.frag.spv.h"
+#include "reaction.vert.spv.h"
 #include "blast.frag.spv.h"
 #include "blast.vert.spv.h"
 #include "corona.frag.spv.h"
@@ -624,7 +626,7 @@ Result<void> Pipelines::createSceneSet() {
     bindings[gpu::FOG_VOLUME] = {gpu::FOG_VOLUME, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                  VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     bindings[gpu::TEXTURES] = {gpu::TEXTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, textureCapacity_,
-                               VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     // descriptorBindingPartiallyBound is what lets an absent :emit slot go
     // unbound; the variable count is what sizes the array to the bundle.
     bindingFlags[gpu::TEXTURES] =
@@ -669,8 +671,8 @@ Result<void> Pipelines::createPostSet() {
 /// The forward pass's six scene pipelines and, where highlights are on,
 /// UTA-0451's six glossy ones; UTA-0273's two refracting ones at Ultra; two
 /// depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
-/// UTA-0321's coronas; UTA-0291's embers from Medium; and UTA-0293's grass from
-/// High.
+/// UTA-0321's coronas; UTA-0291's embers and UTA-0280's reactions from Medium;
+/// and UTA-0293's grass from High.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
                                              bool specular) {
     const Making making{device_, createFlags()};
@@ -732,6 +734,25 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
         UTA_TRY(emberFragment.handle, shaderModule(device_, ember_frag_spv));
         UTA_TRY(ember_, flamePipeline(making, sceneLayout_, formats, emberVertex.handle, emberFragment.handle, nullptr,
                                       true, true));
+    }
+    // UTA-0280: bubbling liquids, from ReactionPoint records at instance rate.
+    if (enabled(Feature::LiquidReactions, tier)) {
+        const VkVertexInputBindingDescription binding{0, sizeof(gpu::ReactionPoint), VK_VERTEX_INPUT_RATE_INSTANCE};
+        const std::array attributes = {
+            VkVertexInputAttributeDescription{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(gpu::ReactionPoint, location)},
+            VkVertexInputAttributeDescription{1, 0, VK_FORMAT_R32_UINT, offsetof(gpu::ReactionPoint, material)},
+            VkVertexInputAttributeDescription{2, 0, VK_FORMAT_R32_UINT, offsetof(gpu::ReactionPoint, unlit)},
+        };
+        VkPipelineVertexInputStateCreateInfo input = sharedStates().vertexInput;
+        input.vertexBindingDescriptionCount = 1;
+        input.pVertexBindingDescriptions = &binding;
+        input.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attributes.size());
+        input.pVertexAttributeDescriptions = attributes.data();
+        Module vertex{device_}, fragment{device_};
+        UTA_TRY(vertex.handle, shaderModule(device_, reaction_vert_spv));
+        UTA_TRY(fragment.handle, shaderModule(device_, reaction_frag_spv));
+        UTA_TRY(reaction_,
+                flamePipeline(making, sceneLayout_, formats, vertex.handle, fragment.handle, &input, true, true));
     }
     // UTA-0215: the water's specks are drawn as the flames are.
     Module moteVertex{device_}, moteFragment{device_};
@@ -954,6 +975,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
     out.emplace_back("depth two-sided", depth_[1]);
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
     if (ember_ != VK_NULL_HANDLE) out.emplace_back("ember", ember_); // UTA-0291: Medium and up
+    if (reaction_ != VK_NULL_HANDLE) out.emplace_back("reaction", reaction_); // UTA-0280: Medium and up
     for (const auto& [name, pipeline] :
          std::initializer_list<std::pair<std::string_view, VkPipeline>>{
              {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"blast", blast_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},

@@ -25,7 +25,9 @@ add_library(uta_urender STATIC
     Fog.cpp
     Grass.cpp
     Clusters.cpp
+    Culling.cpp
     Probes.cpp
+    Reactions.cpp
     Refraction.cpp
     Shadows.cpp
     Sky.cpp
@@ -112,6 +114,8 @@ uta_embed_shaders(uta_urender
     shaders/flame.frag
     shaders/ember.vert
     shaders/ember.frag
+    shaders/reaction.vert
+    shaders/reaction.frag
     shaders/mote.vert
     shaders/mote.frag
     shaders/grass.vert

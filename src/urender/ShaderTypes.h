@@ -662,6 +662,18 @@ static_assert(offsetof(CoronaInstance, brightness) == 24);
 static_assert(offsetof(CoronaInstance, strength) == 28);
 static_assert(offsetof(CoronaInstance, material) == 32);
 
+/// UTA-0280: one place a harmful liquid reacts at, read by reaction.vert at
+/// instance rate, which makes all its particles from these.
+struct ReactionPoint {
+    std::array<float, 3> location;
+    std::uint32_t material = NONE;
+    std::uint32_t unlit = 0; ///< 1 where the liquid's surface takes no light
+};
+static_assert(sizeof(ReactionPoint) == 20);
+/// reaction.vert's particles -- a bubble or its ring, 3 drops and the steam --
+/// six corners each.
+inline constexpr std::uint32_t REACTION_VERTICES = 6 * (1 + 3 + 1);
+
 /// UTA-0470: one explosion, read by blast.vert at instance rate, which makes
 /// all its particles from these.
 struct BlastInstance {

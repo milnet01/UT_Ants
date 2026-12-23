@@ -14,6 +14,18 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Liquids that hurt you bubble and steam** (UTA-0280)
+  Acid, slime, lava and waste now bubble, pop, splash and steam all over
+  their surface, so you can tell them from water that is safe to swim in.
+  Lava's bubbles glow. Maps need no new bake. The Low quality setting
+  leaves it out.
+
+- **Swimming** (UTA-0090)
+  Water is now water: you swim where you look, slower than you walk, rise
+  with jump and sink with crouch, bob at the surface and climb out onto a
+  ledge. It follows UT99's own swimming, measured against recordings of
+  the original game. Falling into water does not hurt.
+
 - **Torches throw sparks and smoke** (UTA-0291)
   Glowing sparks drift up from torches and fires, in the fire's own colour,
   and thin smoke curls off the top. Candle-sized flames and flames under

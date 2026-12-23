@@ -45,6 +45,7 @@
 #include "urender/Pipelines.h"
 #include "urender/Placement.h"
 #include "urender/Probes.h"
+#include "urender/Reactions.h"
 #include "urender/Refraction.h"
 #include "urender/Shadows.h"
 #include "urender/Sky.h"
@@ -297,6 +298,8 @@ BundleShape shapeOf(const ubundle::Bundle& bundle) {
             fnv.addValue(zone.fog); // UTA-0015
             fnv.addValue(zone.panSpeed); // UTA-0276
             fnv.addValue(zone.water);    // UTA-0215: the caustics read it
+            fnv.addValue(zone.pain);     // UTA-0280: with the damage, where a liquid reacts
+            fnv.addValue(zone.damagePerSec);
         }
     }
     if (bundle.textures) {
@@ -715,6 +718,11 @@ struct Renderer::Impl {
     /// are none so the binding is never empty, and how many to draw.
     Buffer flames;
     std::uint32_t flameCount = 0;
+    /// UTA-0280: where the level's harmful liquids react, by cell, null below
+    /// Medium or where none does; and the cells this view sees.
+    Buffer reactionPoints;
+    std::vector<ReactionCell> reactionCells;
+    std::vector<std::uint32_t> reactionDraws;
     /// UTA-0321: how many of this frame's coronas (FrameSlot::coronas) to
     /// draw: none at a tier without them or in a face of the sky.
     std::uint32_t coronaCount = 0;
@@ -1423,6 +1431,18 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     if (flameRecords.empty()) flameRecords.push_back(gpu::FlameInstance{});
     UTA_TRY(flames, Buffer::upload(*gpu, std::as_bytes(std::span(flameRecords)), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
 
+    // UTA-0280: below Medium no liquid reacts.
+    reactionDraws.clear();
+    reactionPoints.reset();
+    Reactions reactions;
+    if (enabled(Feature::LiquidReactions, tier))
+        reactions = reactionsOf(bundle, [this](const std::string& id) { return materials->indexOf(id); });
+    reactionCells = std::move(reactions.cells);
+    if (!reactions.points.empty()) { // braced: UTA_TRY is three statements
+        UTA_TRY(reactionPoints, Buffer::upload(*gpu, std::as_bytes(std::span(reactions.points)),
+                                               VK_BUFFER_USAGE_VERTEX_BUFFER_BIT));
+    }
+
     // UTA-0293 SS 4.6: below High no clump is uploaded, culled or drawn.
     std::vector<gpu::GrassClump> clumpRecords;
     grassRuns.clear();
@@ -2129,15 +2149,16 @@ void Renderer::Impl::recordRefraction(VkCommandBuffer commands, SceneTargets& ta
 /// velocity takes the flame's zero, added. UTA-0215: the water's specks are
 /// drawn in the same pass, under water only. UTA-0321: so are the lights'
 /// coronas, which add nothing to emission. UTA-0291: so are the flames' smoke
-/// and sparks. Smoke hides, and is not sorted either: it is too thin for the
+/// and sparks, and UTA-0280's bubbling liquids. Smoke hides, and is not sorted either: it is too thin for the
 /// order of two flames' to show. A captured sky takes none, since it would hold
 /// them still.
 void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region) {
     const bool motes = viewZone.water != 0 && enabled(Feature::WaterMotes, tier);
     const bool embers = flameCount != 0 && !skyCapturing && enabled(Feature::Embers, tier);
-    const bool readsDepth = coronaCount != 0 || embers;
+    const bool reacts = !reactionDraws.empty();
+    const bool readsDepth = coronaCount != 0 || embers || reacts;
     // UTA-0337: a layer's light holds that layer alone.
-    if ((flameCount == 0 && !motes && coronaCount == 0) || (skyCapturing && skyLayerCapture != 0)) return;
+    if ((flameCount == 0 && !motes && !readsDepth) || (skyCapturing && skyLayerCapture != 0)) return;
     memoryBarrier(commands,
                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
                       | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
@@ -2151,8 +2172,9 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     for (VkRenderingAttachmentInfo& colour : targets.colours) colour.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     if (readsDepth) {
-        // UTA-0511: the coronas, and UTA-0291's embers, sample the depth, so it is attached read-only,
-        // as the refracting water's pass attaches it. Nothing here writes it.
+        // UTA-0511: the coronas, UTA-0291's embers and UTA-0280's reactions sample the
+        // depth, so it is attached read-only, as the refracting water's pass
+        // attaches it. Nothing here writes it.
         depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
         targets.depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
         targets.depth.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
@@ -2172,6 +2194,14 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     if (embers) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->ember());
         vkCmdDraw(commands, gpu::EMBER_VERTICES, flameCount, 0, 0); // one instance a flame, as flame.vert's
+    }
+    if (reacts) {
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->reaction());
+        const VkBuffer points = reactionPoints.handle();
+        const VkDeviceSize start = 0;
+        vkCmdBindVertexBuffers(commands, 0, 1, &points, &start);
+        for (const std::uint32_t cell : reactionDraws)
+            vkCmdDraw(commands, gpu::REACTION_VERTICES, reactionCells[cell].count, 0, reactionCells[cell].first);
     }
     if (motes) {
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->mote());
@@ -2708,6 +2738,8 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     UTA_CHECK(placeBlasts(camera, skyFace.has_value()));
     // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none.
     grassDraws = skyFace ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
+    reactionDraws = skyFace ? std::vector<std::uint32_t>{}
+                            : visibleReactions(reactionCells, matrices.viewProj, camera.location);
 
     // UTA-0452: the overlay goes on the presented image only.
     OverlayLayout overlay;
