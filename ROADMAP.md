@@ -19630,7 +19630,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-10-05 split-from-UTA-0113.
   Lanes: ut-ants.
 
-- 🚧 [UTA-0290] **urender: modern effects in place of UT99's replayed non-flame FireTextures — lightning, shields, sparkles, waterfalls.**
+- ✅ [UTA-0290] **urender: modern effects in place of UT99's replayed non-flame FireTextures — lightning, shields, sparkles, waterfalls.**
   The user, 2026-10-05, choosing how UTA-0286 moves the non-flame
   FireTextures: replay UT99's own animation for now, "but I would like
   this project to create better looking effects using modern techniques
@@ -19639,6 +19639,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   other after-0.1.0 look items (UTA-0272, UTA-0273).
   Built on branch uta-0296, 2026-12-23. The original's strike rate was
   settled by UT_MonsterHunt's capture of MH-Bluff.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** Lightning, shields and sparkle effects get a modern look instead of the original game's 1999 pixel animation.
   Kind: feature.
   Source: user-request-2026-10-05.
@@ -19712,7 +19714,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-05.
   Lanes: urender, ubake.
 
-- 🚧 [UTA-0302] **urender: hide a map's hard outer edge, by a horizon beyond it or by fog thick enough to end the view.**
+- ✅ [UTA-0302] **urender: hide a map's hard outer edge, by a horizon beyond it or by fog thick enough to end the view.**
   The user, 2026-10-06: on some maps a hard edge of the map can be seen;
   mask it, either by showing the map continuing to the horizon or by fog
   so thick at the edge that you cannot see past it. Which suits is map
@@ -19734,6 +19736,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   huge box that we are in". The viewer captures show flat sky-blue walls
   all round. Captures in ~/.local/state/ut-ants/map-captures/reviewed/,
   stamped 20261007-131945 to -132125. Its sea is UTA-0330.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23. Its two named cases: TheBoat's sea and horizon came
+  right with UTA-0330, and Aliens_Xmas already drew right.
   **Layman:** On outdoor maps where you can see the world simply stop, the land seems to carry on to the horizon, or haze closes in so the edge cannot be seen.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -20400,7 +20405,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-09-10 optimisation pass.
   Lanes: umap.
 
-- 🚧 [UTA-0184] **ut-ants: give the map launcher a modern look, keeping its large text.**
+- ✅ [UTA-0184] **ut-ants: give the map launcher a modern look, keeping its large text.**
   The user asked on 2026-09-17: the launcher looks like it was developed in
   the 1990s; modernise it. They like its font size, which suits their
   eyes, and the controller support, which works in the launcher; both stay.
@@ -20422,6 +20427,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Placed 2026-09-17 (the user leaves placement to the session): after
   UTA-0181 and before UTA-0157. The launcher works as it is, so the
   drawing defects and the tiling work come first.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** The map list looks like a 1990s program; make it look like a current app while keeping the text big.
   Kind: ux.
   Source: user-request-2026-09-17.
@@ -20560,7 +20567,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: ubake, ubundle, urecipe.
 
-- 🚧 [UTA-0296] **urender: soft shadows that stay sharp where an object touches and soften with distance.**
+- ✅ [UTA-0296] **urender: soft shadows that stay sharp where an object touches and soften with distance.**
   The user, 2026-10-06, asked whether we have contact hardening and
   agreed to add it "when it is relevant", by "whatever cheap methods we
   can". Today shadowOf (src/urender/shaders/shadows.glsl) reads the
@@ -20580,6 +20587,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   DM-Deck16][ lift views, two runs): no soft live shadows about 3.2 ms,
   soft about 4.3 ms, soft with df8e84b1's shortcuts about 4.0 ms. The
   shortcuts stay. Two deck views: about 0.3 ms with or without them.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** A shadow is crisp right where a thing meets the floor and grows softer further away, as it does in real light.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -20686,7 +20695,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: ubake, urender.
 
-- 🚧 [UTA-0313] **urender: heavy, patchy mist at a map's open edge, thicker in places and thinner in others.**
+- ✅ [UTA-0313] **urender: heavy, patchy mist at a map's open edge, thicker in places and thinner in others.**
   User, 2026-10-06, from a viewer capture of DM-Pyramid (camera 202.75
   568.16 507.59 -1704 -53636 0 121.28): the map's edge shows flat sky
   panels hanging over an empty void. "This one will require mist but it
@@ -20705,6 +20714,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   against the starry sky. A night scene wants DARK fog at the edge,
   not the pinkish haze drawn now, so the edge fog's colour must follow
   the scene (sky and zone) rather than one fixed tint.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** Where a map ends in open sky or a void, fill the edge with heavy, uneven mist, like Silent Hill 2's but thicker, instead of showing a flat edge.
   Kind: enhancement.
   Source: user-request-2026-10-06.
@@ -20942,7 +20953,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 🚧 [UTA-0330] **urender: open water that looks like a real sea and runs on to the horizon, first on TheBoat.**
+- ✅ [UTA-0330] **urender: open water that looks like a real sea and runs on to the horizon, first on TheBoat.**
   The user, 2026-10-07, from nine viewer captures of
   MH-()mG-TheBoat-V2mini-BP: "The water texture they used in the map
   is not great. If we can make that look like an actual sea, that would
@@ -20960,13 +20971,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   V2mini-BP-20261019-170022Z: the sea ends in a straight line against
   the sky. Answer given: this item and UTA-0302 (a horizon past the
   edge), both in 0.2.0.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** On maps set at sea, the water should look like a real sea stretching away to the sky, not a flat patterned floor inside a box.
   Kind: feature.
   Source: user-request-2026-10-07.
   Lanes: urender, ubake.
   Evidence: ~/.local/state/ut-ants/map-captures/reviewed/MH-()mG-TheBoat-V2mini-BP-20261007-131945/frame.png, ~/.local/state/ut-ants/map-captures/reviewed/MH-()mG-TheBoat-V2mini-BP-20261007-132002/frame.png
 
-- 🚧 [UTA-0331] **ubake: add geometry a map lacks, starting with TheBoat's cannons and the hangings of its floating platforms.**
+- ✅ [UTA-0331] **ubake: add geometry a map lacks, starting with TheBoat's cannons and the hangings of its floating platforms.**
   The user, 2026-10-07: "I would also like geometry added that helps
   keep up the various platforms they have." On
   MH-()mG-TheBoat-V2mini-BP, sand-coloured platforms hang in the air
@@ -20997,6 +21010,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   TheBoat's piles, chains, blocks and cannons. The user saw the pictures
   the same day: "Those screenshots look great." The shapes are drawn
   only; making them solid is a separate item.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23. The shapes are not solid yet: UTA-0688.
   **Layman:** Add posts or beams under platforms that float in mid-air, so the map looks built rather than hanging in space.
   Kind: feature.
   Source: user-request-2026-10-07.
@@ -26576,7 +26591,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: urecipe, ubake, urender.
 
-- 🚧 [UTA-0687] **uworld: a body pressed hard over a floor's seams can lose a tick's movement.**
+- ✅ [UTA-0687] **uworld: a body pressed hard over a floor's seams can lose a tick's movement.**
   Found building UTA-0684. Swept hard down onto a flat floor made of
   several boxes, about 1 slide in 1,500 (13 of 20,000: 21.8 along, 119.7
   down, starting SKIN above it) gets a first hit whose normal leans, as an
@@ -26587,6 +26602,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   837.3, 3103.78 on DM-Reactor-Sector_6_INF, a straight-down sweep finds
   the floor at the right distance with its normal on its side (z 0.018),
   so it stops 3.9 short. walk() looks again beside it and stands right.
+  Shipped in afe04414; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** Very rarely, a player pushed hard against the ground, as by a strong underwater current, hitches for an instant where two floor pieces meet.
   Kind: fix.
   Source: in-session-2026-12-23.
