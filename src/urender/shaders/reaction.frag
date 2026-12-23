@@ -57,7 +57,7 @@ void main() {
         at = frame.eye + ray * (-along - sqrt(inside));
         vec3 n = (at - sphere.xyz) / sphere.w;
         if (n.z < 0.0) discard; // under the surface
-        float rim = pow(1.0 - max(dot(n, -ray), 0.0), 2.0);
+        float rim = pow(1.0 - clamp(dot(n, -ray), 0.0, 1.0), 2.0);
         float gloss = pow(max(dot(reflect(ray, n), GLOSS_FROM), 0.0), 32.0);
         alpha = 0.35 + 0.45 * rim;
         colour = tint * (alpha * (0.75 + 1.1 * rim)) + (0.5 * light + 0.25 * tint) * gloss;
