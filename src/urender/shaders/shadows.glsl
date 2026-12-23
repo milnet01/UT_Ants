@@ -129,9 +129,14 @@ vec2 turned(vec2 p) {
     return vec2(p.x * softLampTurn.x - p.y * softLampTurn.y, p.x * softLampTurn.y + p.y * softLampTurn.x);
 }
 
+// What penumbraOf answers where its looks settle the surface without a read:
+// all of them blocked, or none and too close together to have missed anything.
+const float ALL_BLOCKED = -1.0;
+const float ALL_LIT = -2.0;
+
 // The radius, in atlas texels, of the blur a lamp of radius `lamp` gives the
 // shadow at `uv`; 0 where five looks find nothing nearer the lamp than the
-// surface. The face's own projection turns a stored depth back into distance.
+// surface; or ALL_BLOCKED or ALL_LIT. The face's own projection turns a stored depth back into distance.
 float penumbraOf(ShadowFace shadow, float here, vec2 uv, float depth, vec2 slope, vec2 atlasSize, float lamp) {
     mat4 m = shadow.viewProj;
     vec3 across = vec3(m[0][0], m[1][0], m[2][0]);
@@ -159,7 +164,8 @@ float penumbraOf(ShadowFace shadow, float here, vec2 uv, float depth, vec2 slope
         sum += dot(nearer, b / (stored - a));
         count += dot(nearer, vec4(1.0));
     }
-    if (count == 0.0) return 0.0;
+    if (count == 0.0) return look <= NINE_READS_REACH ? ALL_LIT : 0.0;
+    if (count == 20.0) return ALL_BLOCKED;
     float blocker = sum / count;
     return clamp(texels * (here - blocker) / blocker, 0.0, WIDEST_DISC);
 }
@@ -183,6 +189,7 @@ float softShadowOf(Light light, vec3 x, vec3 normal, float lamp) {
 
     if (softLamps && lamp > 0.0) {
         float reach = penumbraOf(shadow, clip.w, uv, depth, slope, atlasSize, lamp);
+        if (reach < 0.0) return reach == ALL_LIT ? 1.0 : 0.0;
         if (reach > NINE_READS_REACH) {
             float seen = 0.0;
             for (int k = 0; k < 16; ++k) {
