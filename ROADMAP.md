@@ -26938,7 +26938,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: scripts.
 
-- 📋 [UTA-0713] **Bundle and package tests that pass without the check they name.**
+- 🚧 [UTA-0713] **Bundle and package tests that pass without the check they name.**
   Partial review, 6 of 26 areas; every finding is in
   docs/reviews/local/review-tests-2026-12-23-findings.md (kept out of git).
   Worst first: BundleBakerTest's too-many-sections case is refused by
