@@ -70,7 +70,8 @@ enum Binding : std::uint32_t {
     SHADOW_ATLAS = 17,
     FOG_VOLUME = 18, ///< UTA-0015 SS 4.4: the integrated fog image, as a sampler3D
     SHADOW_DEPTHS = 19, ///< UTA-0296: the shadow atlas read as depths, uncompared
-    TEXTURES = 20,   ///< last: it is the variable-count binding
+    SUN_SHADOW_ATLAS = 20, ///< UTA-0339: the movers' tiles, seen from the sun
+    TEXTURES = 21,   ///< last: it is the variable-count binding
 };
 
 /// UTA-0015 SS 4.4: the fog set's (set 1) bindings. fog_scatter.comp,
@@ -193,9 +194,15 @@ struct FrameData {
     std::array<float, 4> seaU;
     std::array<float, 4> seaV;
     float edgeMist; ///< UTA-0313: ubundle::Mist's strength, or 0 for none
-    std::array<float, 3> pad; ///< to the struct's 16-byte alignment
+    /// UTA-0339: the range of SHADOW_FACES that is the movers' tiles in
+    /// SUN_SHADOW_ATLAS, which every sunlit fragment asks; none at Low.
+    std::uint32_t sunFirstFace;
+    std::uint32_t sunFaceCount;
+    float pad; ///< to the struct's 16-byte alignment
 };
 static_assert(sizeof(FrameData) == 880);
+static_assert(offsetof(FrameData, sunFirstFace) == 868); // UTA-0339
+static_assert(offsetof(FrameData, sunFaceCount) == 872);
 static_assert(offsetof(FrameData, edgeMist) == 864); // UTA-0313
 static_assert(offsetof(FrameData, seaMaterial) == 824); // UTA-0330
 static_assert(offsetof(FrameData, seaHeight) == 828);

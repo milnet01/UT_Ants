@@ -5,12 +5,15 @@
 // docs/specs/UTA-0338-baked-sun.md SS 4.5. The sun reaches the renderer as
 // the game hands it over, by ubundle::applySun once the bundle is read.
 //
+// Also UTA-0339: a mover's shadow in that sunlight, on the level and on a mover.
+//
 // Also UTA-0387 INV-3 and INV-4: the outdoor haze only as far as the probes
 // see the sky (docs/specs/UTA-0387-sky-seen-haze.md SS 4.3).
 
 #include "device/DeviceFixture.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -166,6 +169,54 @@ TEST_CASE("UTA-0338 INV-8: the sun lights a level surface through its pair", "[d
     uta::ubundle::Bundle unpaired = maskedSquare(1);
     unpaired.sun = behindTheCamera();
     CHECK(pixelAt(frameOf(renderer, unpaired), WIDTH, WIDTH / 2, HEIGHT / 2) == without);
+}
+
+TEST_CASE("UTA-0339: a mover in the sun shades the level and a mover behind it", "[device]") {
+    // The sun travels +X and down 22.5 degrees, so a mover 50 units in front of
+    // the wall and 20 up shades the wall's middle, and is drawn above it.
+    // The wall is the level's, lit through its chart, or a second mover's, lit
+    // through the probes.
+    const bool levelWall = GENERATE(true, false);
+    CAPTURE(levelWall);
+    const auto scene = [&](float height) {
+        uta::ubundle::Bundle bundle;
+        if (levelWall) {
+            bundle = maskedSquare(2);
+        } else {
+            bundle = bundleOf(uta::ubundle::Geometry{});
+            addSolidMaterial(bundle, "grey", GREY);
+        }
+        bundle.movers.emplace();
+        uta::ubundle::Geometry blocker;
+        addSquare(blocker, 0, 0, 0, 10, "grey", 0);
+        bundle.movers->push_back(uta::ubundle::MoverShape{1, {50, 0, height}, {}, {1, 1, 1}, std::move(blocker)});
+        if (!levelWall) {
+            uta::ubundle::Geometry wall;
+            addSquare(wall, 100, 0, 0, 40, "grey", 0);
+            bundle.movers->push_back(uta::ubundle::MoverShape{2, {}, {}, {1, 1, 1}, std::move(wall)});
+        }
+        addEvenProbes(bundle, {0, -128, -128}, {128, 128, 128}, 0.02f);
+        bundle.sun = behindTheCamera();
+        bundle.lightProbes->sunSeen.assign(bundle.lightProbes->probes.size(), 1.0f);
+        return bundle;
+    };
+    const auto wallAt = [&](Renderer& renderer, float height, std::uint32_t column) {
+        return sum(pixelAt(frameOf(renderer, scene(height)), WIDTH, column, HEIGHT / 2));
+    };
+    Config config = linearFrame();
+    config.tier = uta::urender::Tier::Medium;
+    Renderer renderer = requireRenderer(config);
+    const int shaded = wallAt(renderer, 20, WIDTH / 2);
+    const int beside = wallAt(renderer, 20, WIDTH / 2 + 8);
+    // Raised, it shades higher up the wall, and the middle is lit again.
+    const int raised = wallAt(renderer, 60, WIDTH / 2);
+    const int besideRaised = wallAt(renderer, 60, WIDTH / 2 + 8);
+    CAPTURE(shaded, beside, raised, besideRaised);
+    CHECK(shaded < raised - 30);
+    CHECK(std::abs(beside - besideRaised) <= 3);
+
+    Renderer low = requireRenderer(linearFrame());
+    CHECK(std::abs(wallAt(low, 20, WIDTH / 2) - wallAt(low, 60, WIDTH / 2)) <= 3);
 }
 
 TEST_CASE("UTA-0338 INV-8: a still mover takes the sun its probes see", "[device]") {

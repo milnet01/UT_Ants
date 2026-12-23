@@ -33,6 +33,7 @@ add_library(uta_urender STATIC
     Reactions.cpp
     Refraction.cpp
     Shadows.cpp
+    SunShadows.cpp
     Sky.cpp
     Tiers.cpp
     Zones.cpp

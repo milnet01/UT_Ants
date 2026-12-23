@@ -713,7 +713,7 @@ void main() {
         vec3 indirect = skyFlat ? indirectAround(lattice, probePoint) : indirectAt(lattice, probePoint, n);
         // UTA-0338 SS 4.5: a fragment the mask does not light -- a mover, an
         // actor -- takes the sun through the probes' view of it, read where the
-        // probes are. It has no cluster and no shadow map.
+        // probes are. It has no cluster, and a shadow map of the movers alone.
         // UTA-0382: the sky room takes it whole, as UTA-0345 takes its lights
         // without shadow. A closed room hid the sun from its probes, and a
         // night map's moon left its scenery black.
@@ -723,6 +723,7 @@ void main() {
                 direct += lightThrough(lights[frame.sun], worldPosition);
             } else {
                 vec3 sunLit = lightAt(lights[frame.sun], worldPosition, n) * sunSeenAt(lattice, probePoint);
+                if (any(greaterThan(sunLit, vec3(0.0)))) sunLit *= moverSunShadow(worldPosition, litSurface); // UTA-0339
                 direct += sunLit;
                 if (specularOn) gatherSpecular(lights[frame.sun], worldPosition, sunLit);
             }

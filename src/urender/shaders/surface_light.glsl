@@ -84,6 +84,36 @@ vec3 flashLight(vec3 n, vec3 position) {
     return direct;
 }
 
+// UTA-0339: how far past itself, in world units, a mover's shadow begins, so
+// its own lit faces do not shade themselves.
+const float SUN_SHADOW_BIAS = 0.5;
+
+// UTA-0339: how much of the sun the movers let through to a surface at
+// `position` facing `normal`, which the caller already knows the level lets
+// the sun reach. Each face looks straight down the sun at one mover, so w is 1,
+// and a point whose tile is empty there, or outside it, is lit. A point past
+// the mover, however far, compares at the far plane.
+float moverSunShadow(vec3 position, vec3 normal) {
+    float seen = 1.0;
+    for (uint k = 0u; k < frame.sunFaceCount; ++k) {
+        ShadowFace shadow = shadowFaces[frame.sunFirstFace + k];
+        vec4 clip = vec4((shadow.viewProj * vec4(position, 1.0)).xyz, 1.0);
+        if (abs(clip.x) > 1.0 || abs(clip.y) > 1.0 || clip.z < 0.0) continue;
+        vec2 atlasSize = vec2(textureSize(sunShadowAtlas, 0));
+        vec2 uv = shadow.atlasRect.xy + (clip.xy * 0.5 + 0.5) * shadow.atlasRect.zw;
+        // Depth per world unit along the sun is the length of the depth row.
+        vec3 deep = vec3(shadow.viewProj[0][2], shadow.viewProj[1][2], shadow.viewProj[2][2]);
+        float depth = clip.z - SUN_SHADOW_BIAS * length(deep);
+        vec2 slope;
+        float through = depthSlope(shadow, clip, normal, atlasSize, slope)
+            ? nineReads(sunShadowAtlas, shadow.atlasRect, uv, depth, slope)
+            : shadowTap(sunShadowAtlas, shadow.atlasRect, uv, min(depth, 1.0));
+        seen = min(seen, through);
+        if (seen == 0.0) break;
+    }
+    return seen;
+}
+
 // UTA-0326 SS 4.5: the direct light at a level fragment, from its chart's pairs
 // in place of its cluster's lights, each seen through the baked mask -- or the
 // shadow map, where a mover can come between. `n` is the shading normal.
@@ -117,6 +147,7 @@ vec3 chartedLight(vec3 n, vec3 surface, vec3 position, uint maskChart, vec2 mask
                 vec2 at = vec2(pair.x, pair.y) + clamp(maskTexel, vec2(0.5), chartSize - 0.5);
                 seen = textureLod(textures[nonuniformEXT(frame.shadowMaskTexture)], at / atlasSize, 0.0).r;
             }
+            if (pair.light == frame.sun && seen > 0.0) seen *= moverSunShadow(position, surface); // UTA-0339
             direct += lit * (light.flicker * seen);
             if (specularOn) gatherSpecular(light, position, lit * (light.flicker * seen));
         }

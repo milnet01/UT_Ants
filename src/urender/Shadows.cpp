@@ -169,7 +169,8 @@ std::uint32_t shadowFacesOf(const ubundle::Light& light) noexcept {
     // volume keeps such a light in directLights, and its tiles were wasted.
     // Nor does a spot of cone 0 -- the rule is litDirectly's (UTA-0326 SS 4.1).
     if (!ubundle::litDirectly(light)) return 0;
-    // UTA-0338 SS 3: the sun has no shadow map; the probes' view of it stands in.
+    // UTA-0338 SS 3: the sun has no tile here; the probes' view of it stands in,
+    // and SunShadows.h shades by the movers.
     if (light.effect == ubundle::SUN_EFFECT) return 0;
     // UTA-0438 SS 3 decision 3: a special-lit light's level surfaces take its
     // baked mask, and its movers take it unshadowed.

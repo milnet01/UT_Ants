@@ -14,6 +14,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Doors, lifts and other moving parts throw shadows in sunlight** (UTA-0339)
+  On a map with a sun, a lift or gate outdoors now shades the ground and the
+  walls behind it, and the shadow moves with it. The Low quality setting
+  leaves it out.
+
+- **`ut-dump --embedded` rows say how high each prop is drawn** (UTA-0689)
+  `meshTop` stands beside `meshBottom`, so a checker can tell what a prop
+  carries.
+
 - **TheBoat's floating things are held up, and its cannons are whole** (UTA-0331)
   The sand platforms beside the ship stand on piles in the sea, the boxes in
   the hold hang on chains, and every gun port has a cannon

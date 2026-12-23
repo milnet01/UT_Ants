@@ -4,7 +4,8 @@
 // THE FRAME, IN ORDER -- recordFrame's order, one function a stage:
 //   fires: UTA-0286's replayed pictures the frame advanced, uploaded;
 //   shadow tiles: those this frame's plan says to draw (SS 4.8), each then
-//      copied into UTA-0333's quarter-size copy for the haze;
+//      copied into UTA-0333's quarter-size copy for the haze; then UTA-0339's
+//      of the movers in sunlight;
 //   0. clustered light culling, a compute pass (SS 4.6);
 //   0.5. UTA-0015's fog volume, two compute passes over a froxel grid, from
 //      the tier that draws it; the forward pass reads it;
@@ -50,6 +51,7 @@
 #include "urender/Reactions.h"
 #include "urender/Refraction.h"
 #include "urender/Shadows.h"
+#include "urender/SunShadows.h"
 #include "urender/Sky.h"
 #include "urender/Resources.h"
 #include "urender/ShaderTypes.h"
@@ -439,21 +441,6 @@ bool mirrors(const gpu::Mat4& m) noexcept {
 
 using Box = Bounds;
 
-/// `local` carried by `model` and boxed again in world space.
-Box worldBox(const Box& local, const gpu::Mat4& model) noexcept {
-    Box out{{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}}};
-    for (int corner = 0; corner < 8; ++corner) {
-        const std::array<float, 3> p{local[corner & 1][0], local[(corner >> 1) & 1][1], local[(corner >> 2) & 1][2]};
-        for (int row = 0; row < 3; ++row) {
-            const float v = model[0 * 4 + row] * p[0] + model[1 * 4 + row] * p[1] + model[2 * 4 + row] * p[2]
-                            + model[3 * 4 + row];
-            out[0][row] = std::min(out[0][row], v);
-            out[1][row] = std::max(out[1][row], v);
-        }
-    }
-    return out;
-}
-
 /// SS 4.11 provision 3: where a UI pass draws, at output resolution, into the
 /// presented image rather than into anything an upscaler would consume. uui
 /// does not exist yet, so the pass is empty; its position is the provision.
@@ -516,6 +503,14 @@ struct ViewMatrices {
     gpu::Mat4 view;
     gpu::Mat4 viewProj;        ///< unjittered
     gpu::Mat4 drawnProjection; ///< jittered when the tier jitters
+};
+
+/// One shadow tile to draw: what sees it, where it is, and -- UTA-0339 -- the one
+/// object it shows, or gpu::NONE for all of them.
+struct TileDraw {
+    gpu::Mat4 viewProj;
+    AtlasTile tile;
+    std::uint32_t object = gpu::NONE;
 };
 
 /// UTA-0015's per-frame fog constants, and how many glowing lights missed the cap.
@@ -756,6 +751,10 @@ struct Renderer::Impl {
     std::uint64_t fogFrames = 0;
     std::vector<std::uint8_t> lightZones;
     ShadowPlanner shadowPlanner;
+    /// UTA-0339: the movers' shadows in sunlight, and their tiles -- one texel
+    /// where the level has none to draw or the tier draws none.
+    SunShadowPlanner sunShadowPlanner;
+    Image sunShadowAtlas;
     /// UTA-0322: per directLights light, whether a surface reads its tiles up
     /// close -- one of its SMSK pairs is moverReach. Empty with no SMSK, which
     /// marks every light near.
@@ -905,6 +904,10 @@ struct Renderer::Impl {
 
     Result<void> createTargets();
     Result<void> createShadowAtlas();
+    /// UTA-0339: sunShadowAtlas, for the level sunShadowPlanner was reset for.
+    Result<void> createSunShadowAtlas();
+    /// A depth image for shadow tiles, cleared to the far plane.
+    [[nodiscard]] Result<Image> depthAtlas(std::uint32_t width, std::uint32_t height);
 
     /// SS 4.3: the targets follow the swapchain's extent, which the surface may
     /// decide. True when that changed the target size.
@@ -964,6 +967,8 @@ struct Renderer::Impl {
                                              const ViewMatrices& matrices, double seconds, bool skyFace);
     [[nodiscard]] std::vector<gpu::Mat4> placeObjects(const ubundle::Bundle& bundle);
     [[nodiscard]] ShadowPlan planShadows(const ubundle::Bundle& bundle, std::span<const gpu::Mat4> models);
+    [[nodiscard]] SunShadowPlan planSunShadows(const ubundle::Bundle& bundle, std::span<const gpu::Mat4> models,
+                                               const gpu::Mat4& viewProj, const Camera& camera);
     void placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights, const ShadowPlan& plan,
                      const Camera& camera);
     std::uint8_t placeViewZone(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera);
@@ -972,21 +977,25 @@ struct Renderer::Impl {
                         VkExtent2D region, bool skyFace);
     [[nodiscard]] FogSetup fogSetupOf(const ubundle::Bundle& bundle, const Camera& camera, VkExtent2D region,
                                       std::span<const gpu::Light> frameLights, std::uint8_t cameraZone, bool skyFace);
-    Result<void> uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights, const ShadowPlan& plan);
+    Result<void> uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights, const ShadowPlan& plan,
+                             const SunShadowPlan& sunShadows);
     Result<void> placeShapes(const gpu::FrameData& frame, const Camera& camera, VkExtent2D region, bool skyFace);
     Result<void> placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds, bool skyFace);
     Result<void> placeBlasts(const Camera& camera, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
     void recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region);
-    void readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times,
-                   bool skyFace);
+    void readStats(const ShadowPlan& plan, const SunShadowPlan& sunShadows, std::uint32_t droppedVolumeLights,
+                   double scale, const FrameTimes& times, bool skyFace);
 
-    void recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, std::span<const gpu::Mat4> models,
-                     VkExtent2D region, const gpu::FogConstants& fog);
+    void recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, const SunShadowPlan& sunShadows,
+                     std::span<const gpu::Mat4> models, VkExtent2D region, const gpu::FogConstants& fog);
 
     // recordFrame's stages, in the order it records them.
     void stampPassEnd(VkCommandBuffer commands, GpuPass pass);
+    void recordTiles(VkCommandBuffer commands, Image& atlas, std::span<const TileDraw> tiles,
+                     std::span<const gpu::Mat4> models);
     void recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows, std::span<const gpu::Mat4> models);
+    void recordSunShadowTiles(VkCommandBuffer commands, const SunShadowPlan& shadows, std::span<const gpu::Mat4> models);
     void recordClusterCulling(VkCommandBuffer commands);
     void recordFogVolume(VkCommandBuffer commands, const gpu::FogConstants& fog);
     [[nodiscard]] SceneTargets prepareSceneTargets(VkCommandBuffer commands, VkExtent2D region);
@@ -1074,19 +1083,32 @@ Result<void> Renderer::Impl::createTargets() {
 /// layout at once; no tile is read before a frame has drawn it.
 Result<void> Renderer::Impl::createShadowAtlas() {
     const std::uint32_t side = shadowPlanner.detail().atlasSize; // UTA-0175: the tier's
-    UTA_TRY(shadowAtlas, Image::create(*gpu, {DEPTH_FORMAT, side, side, 1,
-                                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
-                                                  | VK_IMAGE_USAGE_TRANSFER_DST_BIT}));
+    UTA_TRY(shadowAtlas, depthAtlas(side, side));
+    return {};
+}
+
+Result<void> Renderer::Impl::createSunShadowAtlas() {
+    const bool on = sunShadowPlanner.any() && enabled(Feature::MoverSunShadows, tier);
+    UTA_TRY(sunShadowAtlas, on ? depthAtlas(SUN_SHADOW_GRID[0] * SUN_SHADOW_TILE, SUN_SHADOW_GRID[1] * SUN_SHADOW_TILE)
+                               : depthAtlas(1, 1));
+    return {};
+}
+
+Result<Image> Renderer::Impl::depthAtlas(std::uint32_t width, std::uint32_t height) {
+    Image atlas;
+    UTA_TRY(atlas, Image::create(*gpu, {DEPTH_FORMAT, width, height, 1,
+                                        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
+                                            | VK_IMAGE_USAGE_TRANSFER_DST_BIT}));
     // Cleared to the far plane, which shadows nothing, so no tile is ever read
     // holding whatever the allocation held.
-    return gpu->run([&](VkCommandBuffer commands) {
-        shadowAtlas.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) {
+        atlas.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         const VkClearDepthStencilValue far{1.0f, 0};
         const VkImageSubresourceRange depth{VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
-        vkCmdClearDepthStencilImage(commands, shadowAtlas.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &far, 1,
-                                    &depth);
-        shadowAtlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
-    });
+        vkCmdClearDepthStencilImage(commands, atlas.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &far, 1, &depth);
+        atlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
+    }));
+    return atlas;
 }
 
 Result<void> Renderer::Impl::createSamplers() {
@@ -1603,12 +1625,12 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     // SS 4.8: no tile shows this bundle's geometry yet, and each light holds at
     // most six faces.
     shadowPlanner.reset();
-    // UTA-0163: and the sky's six after them.
+    // UTA-0163: and the sky's six after them, then UTA-0339's movers' faces.
+    shadowFaceCapacity = lightCount * 6 + 6 + SUN_SHADOW_CASTERS;
     for (FrameSlot& frameSlot : slots) { // braced: UTA_TRY is three statements
-        UTA_TRY(frameSlot.shadowFaces, Buffer::create(*gpu, sizeof(gpu::ShadowFace) * (lightCount * 6 + 6),
+        UTA_TRY(frameSlot.shadowFaces, Buffer::create(*gpu, sizeof(gpu::ShadowFace) * shadowFaceCapacity,
                                                       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, BufferMemory::HostWrite));
     }
-    shadowFaceCapacity = lightCount * 6 + 6;
     moverBounds.clear();
     if (bundle.movers) {
         for (const ubundle::MoverShape& mover : *bundle.movers) {
@@ -1624,6 +1646,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
             moverBounds.push_back(box);
         }
     }
+    sunShadowPlanner.reset(bundle, moverBounds);
+    UTA_CHECK(createSunShadowAtlas());
     previousModels.clear();
     plannedModels.clear();
     return writeDescriptors();
@@ -1645,10 +1669,10 @@ Result<void> Renderer::Impl::writeDescriptors() {
         // each post set, and one source per bloom step; then UTA-0015's fog
         // volume and UTA-0356's fog history.
         // UTA-0273: the refract set's two. UTA-0053: the FXAA set's two.
-        // The textures, atlas, its depths, fog volume and fog history are each
-        // slot's.
+        // The textures, atlas, its depths, UTA-0339's atlas, fog volume and fog
+        // history are each slot's.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                             (textureCount + 5) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
+                             (textureCount + 6) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
                                  (1 + 1) * perSlot + 2 + 2},
         // UTA-0015: the fog set's two images; UTA-0333's haze shadow.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * perSlot},
@@ -1730,6 +1754,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     const VkDescriptorImageInfo atlasInfo{shadowSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     // UTA-0296: the same image without the compare.
     const VkDescriptorImageInfo depthsInfo{nearestSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo sunAtlasInfo{shadowSampler, sunShadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
     // and clamped as the bloom chain is; the fog stages write both images.
     const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
@@ -1787,6 +1812,11 @@ Result<void> Renderer::Impl::writeDescriptors() {
     depthsWrite.dstBinding = gpu::SHADOW_DEPTHS;
     depthsWrite.pImageInfo = &depthsInfo;
     writes.push_back(depthsWrite);
+
+    VkWriteDescriptorSet sunAtlasWrite = atlasWrite;
+    sunAtlasWrite.dstBinding = gpu::SUN_SHADOW_ATLAS;
+    sunAtlasWrite.pImageInfo = &sunAtlasInfo;
+    writes.push_back(sunAtlasWrite);
 
     VkWriteDescriptorSet fogVolumeWrite = atlasWrite;
     fogVolumeWrite.dstBinding = gpu::FOG_VOLUME;
@@ -1902,7 +1932,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     return {};
 }
 
-void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows,
+void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& shadows, const SunShadowPlan& sunShadows,
                                  std::span<const gpu::Mat4> models, VkExtent2D region, const gpu::FogConstants& fog) {
     // UTA-0351: a timestamp at the frame's start and at each step's end, once
     // everything before it is done. Query k + 1 is step k's end.
@@ -1920,6 +1950,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     stampPassEnd(commands, GpuPass::Fires);
 
     recordShadowTiles(commands, shadows, models);
+    recordSunShadowTiles(commands, sunShadows, models);
     stampPassEnd(commands, GpuPass::Shadows);
 
     recordClusterCulling(commands); // 0.
@@ -1966,22 +1997,22 @@ void Renderer::Impl::stampPassEnd(VkCommandBuffer commands, GpuPass pass) {
                              firstPassTime() + static_cast<std::uint32_t>(pass) + 1);
 }
 
-/// Shadow tiles: only those this frame's plan says to draw (SS 4.8). Run for
-/// a level with no geometry too: the plan counts its tiles as drawn, so each
+/// `tiles` of `atlas`, each cleared and then drawn, the rest of it kept. Run
+/// for a level with no geometry too: a plan counts its tiles as drawn, so each
 /// is at least cleared, and nothing it says is drawn is left stale.
-void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows,
-                                       std::span<const gpu::Mat4> models) {
-    if (shadows.draws.empty()) return;
-    shadowAtlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
+void Renderer::Impl::recordTiles(VkCommandBuffer commands, Image& atlas, std::span<const TileDraw> tiles,
+                                 std::span<const gpu::Mat4> models) {
+    if (tiles.empty()) return;
+    atlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
     VkRenderingAttachmentInfo atlasAttachment{};
     atlasAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    atlasAttachment.imageView = shadowAtlas.view();
+    atlasAttachment.imageView = atlas.view();
     atlasAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     atlasAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD; // the kept tiles stay
     atlasAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     VkRenderingInfo shadowPass{};
     shadowPass.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    shadowPass.renderArea = {{0, 0}, {shadowPlanner.detail().atlasSize, shadowPlanner.detail().atlasSize}};
+    shadowPass.renderArea = {{0, 0}, {atlas.desc().width, atlas.desc().height}};
     shadowPass.layerCount = 1;
     shadowPass.pDepthAttachment = &atlasAttachment;
     vkCmdBeginRendering(commands, &shadowPass);
@@ -2014,8 +2045,8 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
         casters[(flags & gpu::PF_MASKED) != 0 ? 1 : 0].push_back(k);
     }
     const std::array<VkPipeline, 2> casterPipelines{pipelines->shadowSolid(), pipelines->shadow()};
-    for (const ShadowDraw& draw : shadows.draws) {
-        const gpu::Mat4& viewProj = shadows.faces[draw.face].viewProj;
+    for (const TileDraw& draw : tiles) {
+        const gpu::Mat4& viewProj = draw.viewProj;
         const Box faceBounds = shadowFaceBounds(viewProj);
         const VkRect2D tile{{static_cast<std::int32_t>(draw.tile.x), static_cast<std::int32_t>(draw.tile.y)},
                             {draw.tile.size, draw.tile.size}};
@@ -2031,6 +2062,7 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
         for (std::size_t group = 0; group < casters.size(); ++group) {
             for (const std::size_t k : casters[group]) {
                 const DrawItem& item = geometry->draws[k];
+                if (draw.object != gpu::NONE && item.objectIndex != draw.object) continue;
                 const Box& box = boxes[k];
                 bool apart = false; // the cheap test first
                 for (int axis = 0; axis < 3; ++axis)
@@ -2050,7 +2082,27 @@ void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPla
         }
     }
     vkCmdEndRendering(commands);
-    shadowAtlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
+    atlas.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
+}
+
+/// UTA-0339: the movers' tiles, which only fragment shaders read.
+void Renderer::Impl::recordSunShadowTiles(VkCommandBuffer commands, const SunShadowPlan& shadows,
+                                          std::span<const gpu::Mat4> models) {
+    std::vector<TileDraw> tiles;
+    for (const SunShadowDraw& draw : shadows.draws)
+        tiles.push_back({shadows.faces[draw.face].viewProj, draw.tile, draw.object});
+    recordTiles(commands, sunShadowAtlas, tiles, models);
+}
+
+/// The lights' tiles: only those this frame's plan says to draw (SS 4.8).
+void Renderer::Impl::recordShadowTiles(VkCommandBuffer commands, const ShadowPlan& shadows,
+                                       std::span<const gpu::Mat4> models) {
+    if (shadows.draws.empty()) return;
+    std::vector<TileDraw> tiles;
+    tiles.reserve(shadows.draws.size());
+    for (const ShadowDraw& draw : shadows.draws)
+        tiles.push_back({shadows.faces[draw.face].viewProj, draw.tile, gpu::NONE});
+    recordTiles(commands, shadowAtlas, tiles, models);
     // The transition's scope ends at the fragment stage; the fog's scatter
     // pass samples the atlas from compute.
     memoryBarrier(commands, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
@@ -2922,12 +2974,15 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     std::vector<gpu::Mat4> models = placeObjects(bundle);
     refractionCopy = refractionCopyOf(models, matrices, camera, region);
     const ShadowPlan plan = planShadows(bundle, models);
+    // UTA-0339: the sky room takes its sun whole, unshadowed.
+    const SunShadowPlan sunShadows =
+        skyFace ? SunShadowPlan{} : planSunShadows(bundle, models, matrices.viewProj, seenFrom);
     placeLights(frame, frameLights, plan, camera);
     const std::uint8_t cameraZone = placeViewZone(frame, bundle, camera);
     placeSkyLayers(frame, bundle, camera, region, skyFace.has_value());
     placeOpenSea(frame, bundle, skyFace.has_value(), mirrorView);
     const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
-    UTA_CHECK(uploadFrame(frame, frameLights, plan));
+    UTA_CHECK(uploadFrame(frame, frameLights, plan, sunShadows));
     UTA_CHECK(placeShapes(frame, camera, region, aside));
     UTA_CHECK(placeCoronas(bundle, camera, seconds, aside));
     UTA_CHECK(placeBlasts(camera, aside));
@@ -2959,7 +3014,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                       VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                       VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
-        recordFrame(commands, plan, models, region, fog.constants);
+        recordFrame(commands, plan, sunShadows, models, region, fog.constants);
         // SS 6's counts are read on the host once this finishes; the fence
         // alone does not make the compute pass's writes visible to it.
         memoryBarrier(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
@@ -2987,7 +3042,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         ++frameIndex;
         return {};
     }
-    readStats(plan, fog.droppedVolumeLights, scale, times, skyFace.has_value());
+    readStats(plan, sunShadows, fog.droppedVolumeLights, scale, times, skyFace.has_value());
     drawnScale = scale;
 
     previousViewProj = matrices.viewProj;
@@ -3113,6 +3168,16 @@ ShadowPlan Renderer::Impl::planShadows(const ubundle::Bundle& bundle, std::span<
     }
     plannedModels.assign(models.begin(), models.end());
     return shadowPlanner.plan(directLights(bundle), moved, nearLights);
+}
+
+/// UTA-0339: the movers this view's sunlight is shaded by, and which of their
+/// tiles must be drawn.
+SunShadowPlan Renderer::Impl::planSunShadows(const ubundle::Bundle& bundle, std::span<const gpu::Mat4> models,
+                                             const gpu::Mat4& viewProj, const Camera& camera) {
+    if (!sunShadowPlanner.any() || !bundle.lights || !enabled(Feature::MoverSunShadows, tier)) return {};
+    const auto sun = std::ranges::find(*bundle.lights, ubundle::SUN_EFFECT, &ubundle::Light::effect);
+    if (sun == bundle.lights->end()) return {};
+    return sunShadowPlanner.plan(*sun, models, viewProj, camera.location);
 }
 
 /// Each light's shadow faces from the plan, then the flashlight, last so it
@@ -3262,10 +3327,11 @@ FogSetup Renderer::Impl::fogSetupOf(const ubundle::Bundle& bundle, const Camera&
 /// The lights and shadow faces are the only per-frame writes sized by upload
 /// to what the bundle held then; the cluster, object and volume-light writes
 /// have sizes fixed at creation or by the geometry. The sky's six faces
-/// follow the lights', so they count against the room.
+/// follow the lights', and UTA-0339's movers' faces those, so they count
+/// against the room.
 Result<void> Renderer::Impl::uploadFrame(gpu::FrameData& frame, std::span<const gpu::Light> frameLights,
-                                         const ShadowPlan& plan) {
-    if (frameLights.size() > lightCapacity || plan.faces.size() + 6 > shadowFaceCapacity)
+                                         const ShadowPlan& plan, const SunShadowPlan& sunShadows) {
+    if (frameLights.size() > lightCapacity || plan.faces.size() + 6 + sunShadows.faces.size() > shadowFaceCapacity)
         return fail(ErrorCode::InvalidArgument, "the bundle's drawn lights outgrew the buffers its upload sized; "
                                                 "it changed in place without a reload");
     if (!frameLights.empty()) std::memcpy(slot().lights.mapped(), frameLights.data(), frameLights.size() * sizeof(gpu::Light));
@@ -3280,6 +3346,12 @@ Result<void> Renderer::Impl::uploadFrame(gpu::FrameData& frame, std::span<const 
             std::memcpy(slot().shadowFaces.mapped() + (frame.skyFirstFace + face) * sizeof(gpu::ShadowFace), &sample,
                         sizeof(sample));
         }
+    // UTA-0339: and the movers' faces the sky's.
+    frame.sunFirstFace = frame.skyFirstFace + 6;
+    frame.sunFaceCount = static_cast<std::uint32_t>(sunShadows.faces.size());
+    if (!sunShadows.faces.empty())
+        std::memcpy(slot().shadowFaces.mapped() + frame.sunFirstFace * sizeof(gpu::ShadowFace), sunShadows.faces.data(),
+                    sunShadows.faces.size() * sizeof(gpu::ShadowFace));
     std::memcpy(slot().frameData.mapped(), &frame, sizeof(frame));
     return {};
 }
@@ -3324,12 +3396,12 @@ void Renderer::Impl::recordMirrorCopy(VkCommandBuffer commands, VkExtent2D regio
 }
 
 /// SS 6's stats of the frame just finished, and UTA-0351's GPU step times.
-void Renderer::Impl::readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale,
-                               const FrameTimes& times, bool skyFace) {
+void Renderer::Impl::readStats(const ShadowPlan& plan, const SunShadowPlan& sunShadows,
+                               std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times, bool skyFace) {
     // UTA-0653 SS 4.4: the host's figures, this frame's. The GPU's are the
     // newest finished frame's, which finishSlot writes.
     stats.unshadowedLights = plan.unshadowed;
-    stats.renderedShadowTiles = static_cast<std::uint32_t>(plan.draws.size());
+    stats.renderedShadowTiles = static_cast<std::uint32_t>(plan.draws.size() + sunShadows.draws.size());
     stats.droppedVolumeLights = droppedVolumeLights;
     stats.tier = tier;
     stats.renderScale = scale;

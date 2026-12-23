@@ -71,10 +71,10 @@ vec3 shadowStep(ShadowFace shadow, vec4 clip, vec3 d, vec2 atlasSize) {
 // is read off the atlas. An explicit level, so no derivatives are needed: the
 // atlas has one level. UTA-0333: the fog pass reads its own quarter-size copy
 // instead (fog_scatter.comp's hazeShadowOf).
-float shadowTap(vec4 rect, vec2 uv, float depth) {
-    vec2 halfTexel = 0.5 / vec2(textureSize(shadowAtlas, 0));
+float shadowTap(sampler2DShadow atlas, vec4 rect, vec2 uv, float depth) {
+    vec2 halfTexel = 0.5 / vec2(textureSize(atlas, 0));
     uv = clamp(uv, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
-    return textureLod(shadowAtlas, vec3(uv, depth), 0.0);
+    return textureLod(atlas, vec3(uv, depth), 0.0);
 }
 
 // UTA-0307: nine reads, for a surface, whose edges are seen up close. Each is
@@ -170,36 +170,24 @@ float penumbraOf(ShadowFace shadow, float here, vec2 uv, float depth, vec2 slope
     return clamp(texels * (here - blocker) / blocker, 0.0, WIDEST_DISC);
 }
 
-float softShadowOf(Light light, vec3 x, vec3 normal, float lamp) {
-    ShadowFace shadow;
-    vec4 clip;
-    vec2 uv;
-    float depth;
-    if (!shadowLookup(light, x, shadow, clip, uv, depth)) return 1.0;
-    vec2 atlasSize = vec2(textureSize(shadowAtlas, 0));
+// The depth a surface facing `normal` gains per atlas texel along u and v.
+// False where it is edge-on to the face: the two directions in its plane land
+// on the tile nearly parallel.
+bool depthSlope(ShadowFace shadow, vec4 clip, vec3 normal, vec2 atlasSize, out vec2 slope) {
     vec3 along = cross(normal, abs(normal.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0));
     vec3 sx = shadowStep(shadow, clip, along, atlasSize);
     vec3 sy = shadowStep(shadow, clip, cross(normal, along), atlasSize);
-    // Edge-on: the two directions land on the tile nearly parallel.
+    slope = vec2(0.0);
     float det = sx.x * sy.y - sx.y * sy.x;
-    if (abs(det) < 1e-3 * length(sx.xy) * length(sy.xy)) return shadowTap(shadow.atlasRect, uv, depth);
-    // Depth per atlas texel along u and v: the solution of
-    // dot(slope, sx.xy) = sx.z and dot(slope, sy.xy) = sy.z.
-    vec2 slope = vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / det;
+    if (abs(det) < 1e-3 * length(sx.xy) * length(sy.xy)) return false;
+    // The solution of dot(slope, sx.xy) = sx.z and dot(slope, sy.xy) = sy.z.
+    slope = vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / det;
+    return true;
+}
 
-    if (softLamps && lamp > 0.0) {
-        float reach = penumbraOf(shadow, clip.w, uv, depth, slope, atlasSize, lamp);
-        if (reach < 0.0) return reach == ALL_LIT ? 1.0 : 0.0;
-        if (reach > NINE_READS_REACH) {
-            float seen = 0.0;
-            for (int k = 0; k < 16; ++k) {
-                vec2 o = turned(DISC[k]) * reach;
-                seen += shadowTap(shadow.atlasRect, uv + o / atlasSize, min(depth + dot(slope, o), 1.0));
-            }
-            return seen / 16.0;
-        }
-    }
-
+// The nine reads above, of the tile `rect` of `atlas`.
+float nineReads(sampler2DShadow atlas, vec4 rect, vec2 uv, float depth, vec2 slope) {
+    vec2 atlasSize = vec2(textureSize(atlas, 0));
     // Where the reads sit and what each weighs, from where `uv` falls within
     // its texel: Castano's 5x5 weights, which sum to 12 along each axis.
     vec2 texel = uv * atlasSize;
@@ -219,9 +207,35 @@ float softShadowOf(Light light, vec3 x, vec3 normal, float lamp) {
             // tile, its slope carried on into the empty texels beyond, came out
             // farther than far, and the wall shadowed itself.
             float d = min(depth + dot(slope, o), 1.0);
-            lit += wu[i] * wv[j] * shadowTap(shadow.atlasRect, uv + o / atlasSize, d);
+            lit += wu[i] * wv[j] * shadowTap(atlas, rect, uv + o / atlasSize, d);
         }
     return lit / 144.0;
+}
+
+float softShadowOf(Light light, vec3 x, vec3 normal, float lamp) {
+    ShadowFace shadow;
+    vec4 clip;
+    vec2 uv;
+    float depth;
+    if (!shadowLookup(light, x, shadow, clip, uv, depth)) return 1.0;
+    vec2 atlasSize = vec2(textureSize(shadowAtlas, 0));
+    vec2 slope;
+    if (!depthSlope(shadow, clip, normal, atlasSize, slope)) return shadowTap(shadowAtlas, shadow.atlasRect, uv, depth);
+
+    if (softLamps && lamp > 0.0) {
+        float reach = penumbraOf(shadow, clip.w, uv, depth, slope, atlasSize, lamp);
+        if (reach < 0.0) return reach == ALL_LIT ? 1.0 : 0.0;
+        if (reach > NINE_READS_REACH) {
+            float seen = 0.0;
+            for (int k = 0; k < 16; ++k) {
+                vec2 o = turned(DISC[k]) * reach;
+                seen += shadowTap(shadowAtlas, shadow.atlasRect, uv + o / atlasSize, min(depth + dot(slope, o), 1.0));
+            }
+            return seen / 16.0;
+        }
+    }
+
+    return nineReads(shadowAtlas, shadow.atlasRect, uv, depth, slope);
 }
 
 #endif

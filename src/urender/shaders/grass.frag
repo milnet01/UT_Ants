@@ -67,7 +67,8 @@ void main() {
     vec3 probePoint = worldPosition + UP * (0.5 * float(frame.probeSpacing));
     vec3 indirect = indirectAt(lattice, probePoint, n);
     // UTA-0338 SS 4.5, as scene.frag: off a chart, the sun through the probes.
-    if (!charted && frame.sun != NONE) direct += lightAt(lights[frame.sun], worldPosition, n) * sunSeenAt(lattice, probePoint);
+    if (!charted && frame.sun != NONE)
+        direct += lightAt(lights[frame.sun], worldPosition, n) * (sunSeenAt(lattice, probePoint) * moverSunShadow(worldPosition, UP));
     vec3 colour = reflectance * (directAsShown(direct) + indirectAsShown(indirect, 1.0));
 
     // UTA-0015 SS 4.3: the fog between the eye and the blade, as scene.frag.

@@ -52,9 +52,9 @@ sky. A map whose recipe declares no sun bakes and draws exactly as today.
   2026-10-09, on the session's recommendation. The recipe already carries per-map additions (UTA-0256), and § 2
   item 3 means a guess needs a sky picture the baker lacks. Telling cloudy
   from clear stays with UTA-0337.
-- **Movers cast no sun shadow, and players and movers are sun-shadowed by
-  the probes' baked visibility, not by a shadow map** — the user,
-  2026-10-09; mover sun shadows come after 0.1.0 (UTA-0339).
+- **Players and movers take the level's sun shadows from the probes' baked
+  visibility, not from a shadow map** — the user, 2026-10-09. Movers' own
+  sun shadows came after 0.1.0, on the user's word that day (UTA-0339, § 4.5).
 - **No setting turns the sun off** — the user, 2026-10-09.
 
 ## 4. Design
@@ -150,9 +150,16 @@ lit from it.
 - **Level fragments** take the sun from their SMSK pairs, as any light.
 - **Other fragments** — movers, actors, flames lit by lights — take the
   sun's `lightAt` times `sunSeen` interpolated from the probe lattice at the
-  point the probes are sampled. The sun is in no cluster and gets no shadow
-  map. **The sky room** takes it whole, as it takes its lights without
+  point the probes are sampled. The sun is in no cluster, and the level gets no
+  shadow map of it. **The sky room** takes it whole, as it takes its lights without
   shadow (UTA-0345): a closed one hides the sun from its probes (UTA-0382).
+- **Movers' shadows (UTA-0339).** From Medium up, each mover that is not
+  still, has a probe beside it that sees the sun and may shade the view gets
+  a tile looking down the sun, fitted to its box: the nearest to the camera
+  first, up to `SUN_SHADOW_CASTERS`. The level is never drawn in one. A tile
+  is redrawn when its mover moves. A fragment the bake or the probes say the
+  sun reaches is shaded by every tile it falls in, however far past the mover
+  it lies.
 - **Probes' view.** Each probe's `sunSeen` rides in its first face's spare
   fourth float, and `shapeOf` samples it.
 - **The disc.** The frame block gains the sun's index into the light list,
@@ -235,9 +242,9 @@ daylight against the map's lamps; § 7 measures it.
   catch it for the shipped recipe.
 - **A sun low enough that its rays graze the far walls** lights long strips;
   the recipe's `pitch` is the remedy.
-- **A mover under open sky** casts no sun shadow (§ 3); a player beside it is
-  lit by the probe's visibility, which is soft and coarse at the lattice's
-  spacing.
+- **A mover under open sky** casts no sun shadow at Low, nor where no probe
+  beside it sees the sun (§ 4.5). A player is lit by the probes' visibility,
+  which is soft and coarse at the lattice's spacing.
 - **The painted sky may already show a sun** in a different place. The
   recipe's `yaw` and `pitch` are chosen to stand on it where it does.
 
@@ -269,9 +276,9 @@ UTA-0338's body.
   picture anyway to tell cloudy from clear.
 - **Put the sun in LITE.** LITE is ascending by `exportIndex` and every
   light is an actor (UTA-0110 INV-7, INV-9); the sun has neither.
-- **A shadow map for the sun.** Cascaded or not, it is the costly real
-  thing for what a baked per-probe visibility emulates cheaply; movers would
-  need it to cast sun shadows, which § 3 leaves out.
+- **A shadow map of the level for the sun.** Cascaded or not, it is the
+  costly real thing for what a baked per-probe visibility emulates cheaply.
+  Movers alone have one (§ 4.5).
 - **Treat the sun as sky light.** The probes already take the sky's glow
   (UTA-0112 § 4.12), but a sun through probes alone gives no sharp shadow
   on the level.
@@ -280,7 +287,6 @@ UTA-0338's body.
 
 - Telling cloudy from clear, moving clouds, distance haze — UTA-0337.
 - Suns for any map but § 4.6's — chosen as UTA-0334's maps are baked.
-- Movers casting sun shadows, and a sun shadow map — UTA-0339.
 - Sun shafts in volumetric fog (UTA-0015's `lightThrough`) — deferred; not
   yet queued.
 - A setting to turn the sun off.
@@ -294,6 +300,7 @@ UTA-0338's body.
 | INV-4 | `tests/unit/BakeLightModelTest.cpp`, `tests/device/shaders/light_parity.comp` |
 | INV-5, INV-6 | `tests/unit/BakeSunTest.cpp` |
 | INV-8 | `tests/device/RenderSunTest.cpp` |
+| § 4.5's movers' shadows | `tests/unit/RenderSunShadowsTest.cpp`, `tests/device/RenderSunTest.cpp` |
 | The first sun keeps the renderer near exact light | **nothing** — § 7's measurement, run by hand |
 | The disc stands where the painted sky's sun is | **nothing** — chosen by hand per map |
 

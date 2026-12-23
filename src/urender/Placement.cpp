@@ -111,6 +111,20 @@ gpu::Mat4 moverModel(const ubundle::MoverShape& mover) noexcept {
     return toArray(m);
 }
 
+Bounds worldBox(const Bounds& local, const gpu::Mat4& model) noexcept {
+    Bounds out{{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}}};
+    for (int corner = 0; corner < 8; ++corner) {
+        const std::array<float, 3> p{local[corner & 1][0], local[(corner >> 1) & 1][1], local[(corner >> 2) & 1][2]};
+        for (int row = 0; row < 3; ++row) {
+            const float v = model[0 * 4 + row] * p[0] + model[1 * 4 + row] * p[1] + model[2 * 4 + row] * p[2]
+                            + model[3 * 4 + row];
+            out[0][row] = std::min(out[0][row], v);
+            out[1][row] = std::max(out[1][row], v);
+        }
+    }
+    return out;
+}
+
 gpu::Mat4 normalMatrixOf(const gpu::Mat4& model) noexcept {
     const glm::dmat3 upper(toGlm(model));
     const double det = glm::determinant(upper);
