@@ -223,6 +223,7 @@ TEST_CASE("UTA-0422: the launcher's viewer inherits every option it is given", "
     given.addedLamps = false;
     given.landingMarker = false; // UTA-0021
     given.takeOffPitch = false;
+    given.eyeAdaptation = false; // UTA-0300
     given.coyoteTime = true; // UTA-0022
     given.mantle = true;
     given.highStep = true;
@@ -243,6 +244,7 @@ TEST_CASE("UTA-0422: the launcher's viewer inherits every option it is given", "
     CHECK_FALSE(parsed.options->addedLamps);
     CHECK_FALSE(parsed.options->landingMarker);
     CHECK_FALSE(parsed.options->takeOffPitch);
+    CHECK_FALSE(parsed.options->eyeAdaptation);
     CHECK(parsed.options->coyoteTime);
     CHECK(parsed.options->mantle);
     CHECK(parsed.options->highStep);

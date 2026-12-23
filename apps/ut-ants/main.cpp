@@ -405,6 +405,7 @@ std::expected<std::filesystem::path, std::string> Viewer::writeCaptureFolder() {
         .renderWidth = config.width,
         .renderHeight = config.height,
         .renderScale = stats.renderScale,
+        .exposureScale = stats.exposureScale,
         .windowWidth = static_cast<std::uint32_t>(std::max(windowWidth, 0)),
         .windowHeight = static_cast<std::uint32_t>(std::max(windowHeight, 0)),
         .lightSeconds = renderer.lightSeconds(),
@@ -717,6 +718,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
     config.validation = options.validation;
     config.showMissingMaterials = options.showMissing;
     config.tier = options.tier;
+    config.eyeAdaptation = options.eyeAdaptation;
     config.dynamicResolution = true; // UTA-0051 SS 4.5 always asks; SS 4.4 says what it does
 
     auto created = uta::urender::Renderer::create(config);

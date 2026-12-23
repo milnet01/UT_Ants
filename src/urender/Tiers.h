@@ -57,6 +57,7 @@ enum class Feature : std::uint8_t {
     Embers,            ///< UTA-0291's sparks and smoke above camera-facing flames
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
+    EyeAdaptation,     ///< UTA-0300's exposure that follows the scene's brightness with a delay
 };
 
 /// The lowest tier that switches `feature` on: one case per enumerator, and no
@@ -117,6 +118,8 @@ enum class Feature : std::uint8_t {
     case Feature::AntiAliasing: return Tier::Low;
     // UTA-0053: a few sums a pixel inside the output pass, so every tier.
     case Feature::ColourGrading: return Tier::Low;
+    // UTA-0300: one small blit and a copy a frame, whatever the target's size.
+    case Feature::EyeAdaptation: return Tier::Low;
     }
     return Tier::Low; // unreachable
 }

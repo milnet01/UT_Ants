@@ -69,12 +69,13 @@ std::string captureDetails(const CaptureInfo& info) {
                        "tier: {}\n"
                        "render-size: {}x{}\n"
                        "render-scale: {:.3f}\n"
+                       "exposure-scale: {:.3f}\n"
                        "window-size: {}x{}\n"
                        "light-seconds: {:.3f}\n",
                        info.map, info.cameraLine, info.bundleHash, info.formatVersion,
                        info.bakerVersion.empty() ? "unknown" : info.bakerVersion, info.commit,
                        info.tier, info.renderWidth, info.renderHeight, info.renderScale,
-                       info.windowWidth, info.windowHeight, info.lightSeconds);
+                       info.exposureScale, info.windowWidth, info.windowHeight, info.lightSeconds);
 }
 
 Result<std::filesystem::path> writeCapture(const std::filesystem::path& captures,

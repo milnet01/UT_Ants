@@ -19,6 +19,7 @@
 //      with the flames;
 //   3. UTA-0053's emissive bloom: the emission down a chain of half-size
 //      levels and back up it;
+//   3.5. UTA-0300's meter: the scene shrunk and copied for the host to read;
 //   4. the output stage: the bloom added, then exposure and the tone map into
 //      the _SRGB target;
 //   5. the UI composite seam, after the output stage (SS 4.11 provision 3).
@@ -31,6 +32,7 @@
 
 #include "urender/Renderer.h"
 
+#include "urender/Adaptation.h"
 #include "urender/BlastLights.h"
 #include "urender/Clusters.h"
 #include "urender/Device.h"
@@ -603,6 +605,9 @@ struct FrameSlot {
     /// SS 6's overflow counts, which the GPU writes and the host reads back
     /// once the frame finishes (UTA-0209: host-cached).
     Buffer clusterCounts;
+    /// UTA-0300: the frame's scene, METER_WIDTH by METER_HEIGHT half-float
+    /// texels, read back as clusterCounts is.
+    Buffer meter;
     /// Grown, never shrunk: UTA-0321's coronas, UTA-0019's shapes and UTA-0470's blasts.
     Buffer coronas, shapeInstances, blastInstances;
     /// UTA-0452: overlayPixelsHeld black texels, then as many white.
@@ -612,6 +617,7 @@ struct FrameSlot {
     struct Pending {
         std::uint64_t frame = 0;
         bool steers = false; ///< the controller reads its time (UTA-0051 SS 4.4)
+        bool metered = false; ///< `meter` holds its scene (UTA-0300)
         std::chrono::steady_clock::time_point submitted;
     };
     std::optional<Pending> pending;
@@ -683,6 +689,20 @@ struct Renderer::Impl {
     /// UTA-0053: the forward pass's emission, and the bloom chain built from it.
     Image emission;
     std::array<Image, BLOOM_LEVELS> bloom;
+    /// UTA-0300: hdr shrunk, each slot's `meter` copied from it; the eye that
+    /// follows it; and when the last frame it saw was submitted.
+    Image meterImage;
+    EyeAdaptation eye;
+    std::optional<std::chrono::steady_clock::time_point> eyeSaw;
+    /// Whether this frame's exposure follows the eye, and so is metered.
+    [[nodiscard]] bool adapts() const noexcept {
+        return config.eyeAdaptation && enabled(Feature::EyeAdaptation, tier) && !config.linearOutput &&
+               !config.lightTerms && !pinnedLightSeconds && !skyCapturing;
+    }
+    void forgetScene() noexcept {
+        eye.reset();
+        eyeSaw.reset();
+    }
 
     Buffer clusterIndices;
     Buffer probeCells, probes;
@@ -938,6 +958,7 @@ struct Renderer::Impl {
     [[nodiscard]] bool skyCaptureLeavesOut(const DrawItem& item, ScenePass pass) const;
     void recordBatches(VkCommandBuffer commands, ScenePass pass, VkExtent2D region);
     void recordBloom(VkCommandBuffer commands, VkExtent2D region);
+    void recordMeter(VkCommandBuffer commands, VkExtent2D region);
     void recordBloomLevel(VkCommandBuffer commands, Image& target, VkPipeline pipeline, VkDescriptorSet sourceSet,
                           const Image& source, std::uint32_t mode, std::array<float, 2> drawnShare);
     void recordOutput(VkCommandBuffer commands, VkExtent2D region);
@@ -975,6 +996,12 @@ Result<void> Renderer::Impl::createTargets() {
     // from half that down.
     const VkImageUsageFlags bloomUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     UTA_TRY(emission, Image::create(*gpu, {HDR_FORMAT, w, h, 1, bloomUsage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}));
+    if (config.eyeAdaptation) {
+        // Sampled by nothing: Image makes a view, which some such use must allow.
+        UTA_TRY(meterImage, Image::create(*gpu, {HDR_FORMAT, METER_WIDTH, METER_HEIGHT, 1,
+                                                 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                                                     VK_IMAGE_USAGE_SAMPLED_BIT}));
+    }
     for (std::size_t k = 0; k < BLOOM_LEVELS; ++k) {
         UTA_TRY(bloom[k], Image::create(*gpu, {HDR_FORMAT, std::max<std::uint32_t>(1, w >> (k + 1)),
                                                std::max<std::uint32_t>(1, h >> (k + 1)), 1, bloomUsage}));
@@ -1152,6 +1179,15 @@ Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
                                                          : averagedMilliseconds * 0.8 + finished.milliseconds * 0.2;
         renderScale = nextRenderScale(renderScale, averagedMilliseconds, settingsOf(tier));
     }
+    if (pending.metered) { // UTA-0300: seen a frame or two late, which no eye notices
+        std::vector<std::uint16_t> texels(std::size_t{METER_WIDTH} * METER_HEIGHT * 4);
+        std::memcpy(texels.data(), frameSlot.meter.mapped(), texels.size() * sizeof(std::uint16_t));
+        if (const std::optional<double> level = sceneLevel(texels)) {
+            const auto since = eyeSaw ? pending.submitted - *eyeSaw : std::chrono::steady_clock::duration{};
+            eye.see(*level, std::chrono::duration<double>(since).count());
+            eyeSaw = pending.submitted;
+        }
+    }
     finishedFrames.push_back(finished);
     return {};
 }
@@ -1176,6 +1212,11 @@ Result<void> Renderer::Impl::createStandIns() {
         UTA_TRY(frameSlot.frameData, Buffer::create(*gpu, sizeof(gpu::FrameData), storage, BufferMemory::HostWrite));
         UTA_TRY(frameSlot.clusterCounts,
                 Buffer::create(*gpu, sizeof(std::uint32_t) * gpu::CLUSTER_COUNT, storage, BufferMemory::HostRead));
+        if (config.eyeAdaptation) {
+            constexpr VkDeviceSize METER_BYTES = VkDeviceSize{METER_WIDTH} * METER_HEIGHT * 4 * sizeof(std::uint16_t);
+            UTA_TRY(frameSlot.meter,
+                    Buffer::create(*gpu, METER_BYTES, VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::HostRead));
+        }
         UTA_TRY(frameSlot.clusterBounds, Buffer::create(*gpu, sizeof(gpu::ClusterBounds) * gpu::CLUSTER_COUNT,
                                                         storage, BufferMemory::HostWrite));
         // UTA-0015 SS 4.4: VOLUME_LIGHTS, sized for its capacity.
@@ -1281,6 +1322,7 @@ Result<void> Renderer::Impl::uploadShadowMask(const ubundle::Bundle& bundle) {
 
 /// What this reads from the bundle, shapeOf samples too.
 Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
+    forgetScene(); // UTA-0300
     geometry.reset();
     materials.reset();
     UTA_TRY(MaterialSet uploadedMaterials, MaterialSet::upload(*gpu, bundle, config.showMissingMaterials));
@@ -1734,6 +1776,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     recordBloom(commands, region); // 3.
     stampPassEnd(commands, GpuPass::Bloom);
 
+    recordMeter(commands, region);  // 3.5, timed with the output stage.
     recordOutput(commands, region); // 4.
     stampPassEnd(commands, GpuPass::Post);
     static_assert(GPU_PASS_COUNT == static_cast<std::size_t>(GpuPass::Post) + 1, "each GpuPass ends at one stamp above");
@@ -2353,6 +2396,29 @@ void Renderer::Impl::recordBloomLevel(VkCommandBuffer commands, Image& target, V
     target.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
+/// 3.5. UTA-0300: the drawn region shrunk to the meter's size, whose texels
+/// each average four of its own, and copied where the host reads it.
+void Renderer::Impl::recordMeter(VkCommandBuffer commands, VkExtent2D region) {
+    if (!adapts()) return;
+    VkImageBlit blit{};
+    blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.srcOffsets[1] = {static_cast<std::int32_t>(region.width), static_cast<std::int32_t>(region.height), 1};
+    blit.dstSubresource = blit.srcSubresource;
+    blit.dstOffsets[1] = {static_cast<std::int32_t>(METER_WIDTH), static_cast<std::int32_t>(METER_HEIGHT), 1};
+    hdr.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    meterImage.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vkCmdBlitImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, meterImage.handle(),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+    meterImage.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = blit.srcSubresource;
+    copy.imageExtent = {METER_WIDTH, METER_HEIGHT, 1};
+    vkCmdCopyImageToBuffer(commands, meterImage.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, slot().meter.handle(),
+                           1, &copy);
+    memoryBarrier(commands, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_HOST_BIT,
+                  VK_ACCESS_2_HOST_READ_BIT);
+}
+
 /// 4. The output stage: the bloom added, then exposure and the tone map. A
 /// frame drawn at full size is tone mapped straight into `output`. A smaller
 /// region is tone mapped into FSR 1's input, which EASU upscales and RCAS
@@ -2417,7 +2483,10 @@ void Renderer::Impl::recordFullTargetPass(VkCommandBuffer commands, Image& targe
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->postLayout(), 0, 1, &set, 0, nullptr);
     const bool bloomOn = enabled(Feature::Bloom, tier);
-    const gpu::PostConstants constants{EXPOSURE, config.linearOutput ? 1u : 0u, {region.width, region.height},
+    // UTA-0300: the whole picture's exposure moves, the shapes and water that
+    // undid EXPOSURE with it.
+    const float exposure = adapts() ? static_cast<float>(EXPOSURE * eye.exposureScale()) : EXPOSURE;
+    const gpu::PostConstants constants{exposure, config.linearOutput ? 1u : 0u, {region.width, region.height},
                                        writesFsrInput ? 1u : 0u,
                                        // UTA-0292: the emission target holds light terms, not glow.
                                        bloomOn && !config.lightTerms ? BLOOM_STRENGTH : 0.0f,
@@ -2676,7 +2745,8 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     if (!ran) return ran;
     // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
     const bool steers = !skyFace && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
-    frameSlot.pending = FrameSlot::Pending{frameIndex, steers, times.started};
+    stats.exposureScale = adapts() ? eye.exposureScale() : 1;
+    frameSlot.pending = FrameSlot::Pending{frameIndex, steers, adapts(), times.started};
     if (image) UTA_CHECK(swapchain->present(gpu->queue(), *image));
     // UTA-0653 SS 4.4: one frame in flight waits for it here, as before.
     if (framesInFlight == 1) UTA_CHECK(finishSlot(slotIndex));
@@ -3053,6 +3123,7 @@ void Renderer::cut() noexcept {
     impl_->previousViewProj.reset();
     impl_->previousFlameSeconds.reset();
     impl_->fogFrames = 0;
+    impl_->forgetScene(); // UTA-0300
 }
 
 void Renderer::setLinearOutput(bool enabled) noexcept { impl_->config.linearOutput = enabled; }

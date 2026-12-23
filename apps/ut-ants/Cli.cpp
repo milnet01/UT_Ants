@@ -19,13 +19,13 @@ void usage(std::ostream& err) {
            "               [--show-missing] [--no-added-lamps] [--fov <degrees>] [--notes <file>]\n"
            "               [--no-landing-marker] [--no-take-off-pitch]\n"
            "               [--coyote-time] [--mantle] [--high-step] [--no-gamepad]\n"
-           "               [--no-landing-damage]\n"
+           "               [--no-landing-damage] [--no-eye-adaptation]\n"
            "               [--baker-version <text>] [--sounds <bundle>] [--commands <file|->]\n"
            "               <install> <bundle>\n"
            "       ut-ants [--tier <low|medium|high|ultra>] [--validation] [--windowed] [--show-missing]\n"
            "               [--no-added-lamps] [--fov <degrees>] [--no-landing-marker]\n"
            "               [--no-take-off-pitch] [--coyote-time] [--mantle] [--high-step]\n"
-           "               [--no-gamepad] [--no-landing-damage] <install>\n"
+           "               [--no-gamepad] [--no-landing-damage] [--no-eye-adaptation] <install>\n"
            "       ut-ants --help\n"
            "\n"
            "Given only <install>, opens the map launcher: every playable map in the\n"
@@ -96,6 +96,8 @@ void usage(std::ostream& err) {
            "--no-landing-marker hides the ring that shows, in the air, where you\n"
            "will land.\n"
            "--no-take-off-pitch keeps the view from tipping down to show it.\n"
+           "--no-eye-adaptation keeps the picture's brightness steady; otherwise a\n"
+           "bright place dazzles for a moment when you come out of a dark one.\n"
            "Three assists change how the body moves, so each is off unless turned\n"
            "on: --coyote-time lets a jump start just after walking off a ledge;\n"
            "--mantle climbs onto a ledge in reach while you hold jump and push into\n"
@@ -153,6 +155,8 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
             options.landingMarker = false;
         } else if (arg == "--no-take-off-pitch") {
             options.takeOffPitch = false;
+        } else if (arg == "--no-eye-adaptation") {
+            options.eyeAdaptation = false;
         } else if (arg == "--coyote-time") {
             options.coyoteTime = true;
         } else if (arg == "--mantle") {
@@ -264,6 +268,7 @@ std::vector<std::string> inheritedArguments(const Options& options) {
     if (!options.addedLamps) args.emplace_back("--no-added-lamps");
     if (!options.landingMarker) args.emplace_back("--no-landing-marker");
     if (!options.takeOffPitch) args.emplace_back("--no-take-off-pitch");
+    if (!options.eyeAdaptation) args.emplace_back("--no-eye-adaptation");
     if (options.coyoteTime) args.emplace_back("--coyote-time");
     if (options.mantle) args.emplace_back("--mantle");
     if (options.highStep) args.emplace_back("--high-step");

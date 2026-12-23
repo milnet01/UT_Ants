@@ -904,7 +904,7 @@ the sampler and the store alone, so INV-10 measures those and reaches a fixed
 answer. `Config::linearOutput` (§ 4.3) lists all it changes.
 
 **Exposure and tone mapping**, which UTA-0112 § 4.9 assigns here: a fixed
-exposure with no automatic adaptation, then the tone map.
+exposure that eye adaptation moves for a moment (below), then the tone map.
 
 **The exposure is `urender/Frame.cpp`'s `EXPOSURE`, and this document does not
 restate its value.** It is measured against the original game's frames -- the
@@ -918,8 +918,18 @@ without that comparison, and drew the map about eight times too dark together
 with the light model UTA-0156 also replaced. (This paragraph named a figure
 until UTA-0192, and by then it had been wrong through four refits.)
 
-Fixed rather than adaptive because a UT99 deathmatch map's brightness swings as
-the camera turns and an auto-exposure that chases it makes aiming harder.
+A UT99 deathmatch map's brightness swings as the camera turns, and an
+auto-exposure that chases it makes aiming harder. So the exposure a view settles
+at is always `EXPOSURE`, however bright or dark the view is.
+
+**Eye adaptation** (`UTA-0300`, `urender/Adaptation.h`), with
+`Config::eyeAdaptation`: the eye follows the scene's mean log brightness with a
+delay, and the exposure moves by a share of the gap between the two, by a factor
+of 1.25 at most. Coming out of the dark dazzles and then settles. Each frame's
+scene is shrunk to a small image, and the host reads it once the frame has
+finished. The viewer asks for it unless `--no-eye-adaptation`. Off by default,
+and at a pinned light time, so tests, captures and comparisons draw at
+`EXPOSURE`; `FrameStats::exposureScale` says what a frame drew at.
 
 **The tone map is the Khronos PBR Neutral curve's shoulder WITHOUT its toe**
 (UTA-0192). PBR Neutral rather than ACES because ACES shifts saturated hues and

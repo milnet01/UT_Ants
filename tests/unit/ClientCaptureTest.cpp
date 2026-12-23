@@ -98,6 +98,7 @@ CaptureInfo sampleInfo() {
         .renderWidth = 4,
         .renderHeight = 3,
         .renderScale = 0.75,
+        .exposureScale = 1.125,
         .windowWidth = 1280,
         .windowHeight = 720,
         .lightSeconds = 12.5,
@@ -168,6 +169,7 @@ TEST_CASE("captureDetails carries every field the item asks for", "[client][capt
     CHECK(text.find("tier: high\n") != std::string::npos);
     CHECK(text.find("render-size: 4x3\n") != std::string::npos);
     CHECK(text.find("render-scale: 0.750\n") != std::string::npos);
+    CHECK(text.find("exposure-scale: 1.125\n") != std::string::npos); // UTA-0300
     CHECK(text.find("window-size: 1280x720\n") != std::string::npos);
     CHECK(text.find("light-seconds: 12.500\n") != std::string::npos);
 }

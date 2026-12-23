@@ -52,6 +52,8 @@ struct Options {
     bool coyoteTime = false;
     bool mantle = false;
     bool highStep = false;
+    /// UTA-0300: the view adapts to brightness as eyes do, unless turned off.
+    bool eyeAdaptation = true;
     /// UTA-0108: a hard landing hurts, as in UT99, unless turned off.
     bool landingDamage = true;
     /// UTA-0153: a resizable window. Unset: borderless fullscreen at the desktop's size.

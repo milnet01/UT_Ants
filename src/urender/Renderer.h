@@ -102,6 +102,11 @@ struct Config {
     /// UTA-0298, UTA-0297: specular highlights' own switch. Set, they are
     /// drawn from the tier that has them (Feature::Specular); unset, at none.
     bool specular = true;
+    /// UTA-0300, UTA-0297: the view adapts to brightness as eyes do. Off unless
+    /// asked for, so tests, captures and comparisons draw at the calibrated
+    /// exposure; the viewer asks. No effect on a frame drawn at a pinned light
+    /// time, under linearOutput or lightTerms.
+    bool eyeAdaptation = false;
     /// UTA-0352: keep each pipeline's compiler statistics, for
     /// Renderer::shaderStatistics, where the device offers
     /// VK_KHR_pipeline_executable_properties. For ut-bench; unset in normal
@@ -173,6 +178,7 @@ struct FrameStats {
     std::uint32_t renderedShadowTiles = 0;
     Tier tier = Tier::Low;        ///< UTA-0051: the tier in use
     double renderScale = 1;       ///< the scale this frame was drawn at
+    double exposureScale = 1;     ///< UTA-0300: what this frame multiplied the calibrated exposure by
     /// UTA-0653 SS 4.4: the GPU's own time for frame `gpuFrame`, the newest
     /// finished frame, from its first timestamp to its last -- what UTA-0051
     /// SS 4.4's controller steers on. On a queue that keeps no timestamps, the
@@ -270,8 +276,8 @@ public:
     void setJitter(bool enabled) noexcept;
 
     /// The next frame follows no earlier one: it shows no camera motion, and
-    /// UTA-0356's fog keeps no history from before it, so it draws as a single
-    /// frame does. Call it where the camera jumps to an unrelated view.
+    /// UTA-0356's fog keeps no history from before it, and UTA-0300's eye is
+    /// adapted to nothing, so it draws as a single frame does. Call it where the camera jumps to an unrelated view.
     void cut() noexcept;
 
     /// Skip exposure, the tone map, the grade and FXAA from the next frame, as

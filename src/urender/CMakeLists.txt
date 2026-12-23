@@ -13,6 +13,7 @@
 find_package(Vulkan 1.3 REQUIRED COMPONENTS glslc GLOBAL)
 
 add_library(uta_urender STATIC
+    Adaptation.cpp
     Device.cpp
     Resources.cpp
     Placement.cpp

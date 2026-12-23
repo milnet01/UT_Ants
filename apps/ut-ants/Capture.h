@@ -47,6 +47,7 @@ struct CaptureInfo {
     /// because the image's size does not show it, so a frame that drew at half
     /// scale and one that drew at full scale are otherwise indistinguishable.
     double renderScale = 1.0;
+    double exposureScale = 1.0; ///< UTA-0300: what eye adaptation multiplied the shown frame's exposure by
     std::uint32_t windowWidth = 0;    ///< the window's size in window units
     std::uint32_t windowHeight = 0;
     double lightSeconds = 0.0;        ///< the light time the frame was drawn at
