@@ -65,7 +65,7 @@ layout(constant_id = 6) const bool LIGHT_TERMS = false;
 // UTA-0451: on only in the pipelines glossy materials draw with
 // (Pipelines::sceneFor), as compiling it in costs every fragment registers.
 layout(constant_id = 7) const bool SPECULAR = false;
-// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
+// UTA-0014 SS 4.11 provision 2: Config::writesVelocity. Off, the velocity
 // written is zero, the target's clear.
 layout(constant_id = 8) const bool WRITES_VELOCITY = false;
 // UTA-0296: Feature::SoftShadows, from Medium.

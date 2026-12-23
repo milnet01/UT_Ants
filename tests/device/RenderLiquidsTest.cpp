@@ -208,9 +208,9 @@ namespace {
 
 /// A square wearing "ice": a 16x4 picture of four BC7 blocks, red then three
 /// blue, so a shift either way puts the red block somewhere else; with
-/// `glass`, a one-level BC4 glass of that grey throughout.
+/// `glass`, a one-level BC4 glass of that grey, its first block `firstGlass`.
 uta::ubundle::Bundle icePicture(std::optional<LiquidLook> look, std::optional<std::uint8_t> glass,
-                                int redBlock = 0) {
+                                int redBlock = 0, std::optional<std::uint8_t> firstGlass = std::nullopt) {
     uta::ubundle::Geometry geometry;
     addSquare(geometry, 100, 0, 0, HALF, "ice", PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
@@ -235,8 +235,9 @@ uta::ubundle::Bundle icePicture(std::optional<LiquidLook> look, std::optional<st
         g.mipCount = 1;
         for (int b = 0; b < 4; ++b) {
             // Both endpoints the grey and every index 0: each texel is it exactly.
-            g.blocks.push_back(std::byte{*glass});
-            g.blocks.push_back(std::byte{*glass});
+            const std::byte grey{b == 0 ? firstGlass.value_or(*glass) : *glass};
+            g.blocks.push_back(grey);
+            g.blocks.push_back(grey);
             for (int i = 0; i < 6; ++i) g.blocks.push_back(std::byte{0});
         }
         textures.push_back(std::move(g));
@@ -285,5 +286,13 @@ TEST_CASE("UTA-0270: with MoveIce the source stays and only the glass slides", "
     // A uniform glass sliding changes nothing.
     const auto bundle = icePicture(iceLook(138, true), 46);
     CHECK(changed(frameAt(bundle, PINNED), frameAt(bundle, PINNED + 0.3)) * 100 <= std::size_t{WIDTH} * HEIGHT);
+
+    // A glass of 46 in its first block and 50 in the rest shows two red blocks
+    // still: the first, read where it is, and the last, read 4 texels on.
+    // Slid 4 texels, the 46 is over the second, so only the last is red.
+    const auto uneven = frameAt(icePicture(iceLook(138, true), 50, 0, 46), 4.0 / 9.0);
+    const std::size_t off = changed(uneven, frameAt(icePicture(std::nullopt, std::nullopt, 3), PINNED));
+    INFO("pixels unlike the moved glass " << off);
+    CHECK(off * 100 <= std::size_t{WIDTH} * HEIGHT);
 }
 

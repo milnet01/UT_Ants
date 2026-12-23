@@ -66,27 +66,3 @@ TEST_CASE("INV-10: a base colour sampled and written straight out comes back as 
     CHECK(pixelAt(*pixels, WIDTH, columnOf(0), HEIGHT / 2) == COLOURS[1]);
     CHECK(pixelAt(*pixels, WIDTH, columnOf(100), HEIGHT / 2) == COLOURS[2]);
 }
-
-TEST_CASE("the output stage applies to unlit surfaces too", "[device]") {
-    // SS 4.10: PF_Unlit means no light is applied, not no output stage. So the
-    // same frame without linearOutput must NOT come back as stored -- at the
-    // shipped EXPOSURE all three land in the tone map's shoulder, exposed peaks
-    // 0.99, 2.64 and 4.52 against a knee at 0.76.
-    //
-    // This asserts only that something changed. What it changed TO is
-    // RenderOutputStageTest's question.
-    removeDisplay();
-    Config config;
-    config.width = WIDTH;
-    config.height = HEIGHT;
-    auto renderer = requireRenderer(config);
-
-    const uta::ubundle::Bundle bundle = threeColours();
-    requireOk(renderer.draw(bundle, Camera{}));
-    const auto pixels = renderer.readback();
-    if (!pixels.has_value()) FAIL(pixels.error().message());
-
-    CHECK(pixelAt(*pixels, WIDTH, columnOf(-100), HEIGHT / 2) != COLOURS[0]);
-    CHECK(pixelAt(*pixels, WIDTH, columnOf(0), HEIGHT / 2) != COLOURS[1]);
-    CHECK(pixelAt(*pixels, WIDTH, columnOf(100), HEIGHT / 2) != COLOURS[2]);
-}

@@ -565,5 +565,16 @@ TEST_CASE("SS 6: lights the shadow atlas cannot hold are lit unshadowed and coun
     CHECK(renderer.lastFrameStats().unshadowedLights == 3u);
     const auto pixels = renderer.readback();
     if (!pixels.has_value()) FAIL(pixels.error().message());
-    CHECK(pixelAt(*pixels, WIDTH, 80, 32).r > 0); // lit all the same
+
+    // Lit all the same: brighter than by the lights that fit alone.
+    lights.resize(fit);
+    bundle.lights = lights;
+    requireOk(renderer.draw(bundle, Camera{}));
+    CHECK(renderer.lastFrameStats().unshadowedLights == 0u);
+    const auto fitted = renderer.readback();
+    if (!fitted.has_value()) FAIL(fitted.error().message());
+    const int with = pixelAt(*pixels, WIDTH, 80, 32).r, without = pixelAt(*fitted, WIDTH, 80, 32).r;
+    CAPTURE(with, without);
+    REQUIRE(without < 250); // room to be brighter
+    CHECK(with > without + 3);
 }

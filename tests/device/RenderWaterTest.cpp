@@ -534,7 +534,9 @@ TEST_CASE("UTA-0313: mist hides a sky window at the horizon and not high above i
         camera.rotation = {static_cast<std::int32_t>(std::lround(degreesUp / 360.0 * 65536.0)), 0, 0};
         return centreOf(frameOf(bundle, camera));
     };
-    CHECK(pixel(clear, 2) != pixel(misty, 2));
+    const Rgba bare = pixel(clear, 2), hidden = pixel(misty, 2);
+    CAPTURE(bare, hidden);
+    CHECK(hidden.g + 4 < bare.g);
     CHECK(pixel(clear, 70) == pixel(misty, 70));
 }
 

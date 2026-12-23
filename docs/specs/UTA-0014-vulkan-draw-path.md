@@ -991,7 +991,7 @@ upscaler:
    to 32-bit floats. `PF_Translucent` batches write none, per § 4.5: a blended surface has no
    single depth, so its velocity would be whatever drew last. **The writes are
    off until a consumer reads them**, the temporal upscaler `UTA-0076` or a
-   TAA pass (`Renderer::WRITES_VELOCITY`); off, the target holds its clear,
+   TAA pass (`Config::writesVelocity`); off, the target holds its clear,
    zero.
 3. **A composite seam after the post stage**, so a UI pass can draw at output
    resolution into the presented image rather than into the image an upscaler

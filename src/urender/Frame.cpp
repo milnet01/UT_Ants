@@ -11,7 +11,7 @@
 //      the tier that draws it; the forward pass reads it;
 //   1. the forward pass: UTA-0260's depth-only pre-pass of the opaque
 //      surfaces, then every opaque, masked and sky batch, writing colour,
-//      velocity (zero while WRITES_VELOCITY is off), emission and depth;
+//      velocity (zero while Config::writesVelocity is off), emission and depth;
 //   1.5. UTA-0293's grass, from the tier that draws it;
 //   2. the translucent pass: colour only, depth-tested and not written;
 //   2.5. UTA-0263's camera-facing flames, UTA-0291's smoke and sparks above
@@ -1344,6 +1344,7 @@ Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
     if (pending.steers) {
         averagedMilliseconds = averagedMilliseconds == 0 ? finished.milliseconds
                                                          : averagedMilliseconds * 0.8 + finished.milliseconds * 0.2;
+        stats.steeringMilliseconds = averagedMilliseconds;
         renderScale = nextRenderScale(renderScale, averagedMilliseconds, settingsOf(tier));
     }
     if (pending.metered && pending.frame >= eyeFrom) { // UTA-0300: seen a frame or two late, which no eye notices
@@ -2241,7 +2242,7 @@ void Renderer::Impl::recordDepthPrePass(VkCommandBuffer commands, SceneTargets& 
 }
 
 /// Every opaque, masked and sky batch, writing colour, velocity (zero while
-/// Renderer::WRITES_VELOCITY is off), emission and depth.
+/// Config::writesVelocity is off), emission and depth.
 void Renderer::Impl::recordOpaque(VkCommandBuffer commands, const SceneTargets& targets, VkExtent2D region) {
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
@@ -2820,7 +2821,7 @@ Result<Renderer> Renderer::create(const Config& config) {
     }
     UTA_TRY(impl->pipelines,
             Pipelines::create(*impl->gpu, {HDR_FORMAT, VELOCITY_FORMAT, DEPTH_FORMAT, OUTPUT_FORMAT, HDR_FORMAT, DISPLAY_FORMAT},
-                              impl->tier, config.lightTerms, config.specular));
+                              impl->tier, config.lightTerms, config.specular, config.writesVelocity));
     if (presenting) {
         UTA_TRY(impl->swapchain, Swapchain::create(*impl->gpu, config.width, config.height));
         impl->adoptSwapchainExtent();

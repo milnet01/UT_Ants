@@ -262,23 +262,23 @@ TEST_CASE("UTA-0273 INV-5: nothing in front of the water shows through it", "[de
     const std::vector<std::byte> without = frameOf(pillarBeforePool(false), Tier::Ultra);
     // The pillar spans PILLAR_HALF / PILLAR_AT of the half-view either side of
     // the centre (a 90-degree view); its edges' neighbours are within 16 pixels.
+    // It is told by where it is, a pixel of edge allowed, and never by its
+    // colour: red showing through the water is the fault looked for.
     const int half = int(float(SIZE) / 2 * PILLAR_HALF / PILLAR_AT);
     int pillarPixels = 0, beside = 0;
     for (std::uint32_t y = 0; y < SIZE; ++y)
         for (std::uint32_t x = 0; x < SIZE; ++x) {
             const Rgba p = pixelAt(with, SIZE, x, y);
-            if (p.r > 128 && p.b < 64) { // the pillar itself
-                ++pillarPixels;
-                continue;
-            }
             const int dx = std::abs(int(x) - int(SIZE / 2)), dy = std::abs(int(y) - int(SIZE / 2));
-            if (std::max(dx, dy) > half + 16) continue;
+            const int out = std::max(dx, dy);
+            if (out < half && p.r > 128 && p.b < 64) ++pillarPixels;
+            if (out <= half + 1 || out > half + 16) continue;
             ++beside;
             const Rgba bare = pixelAt(without, SIZE, x, y);
             CAPTURE(x, y, p, bare);
             CHECK(int(p.r) <= int(bare.r) + 4);
         }
-    CHECK(pillarPixels > 0);
+    CHECK(pillarPixels > 2 * half * half); // the pillar is there, most of it at least
     CHECK(beside > 0);
 }
 

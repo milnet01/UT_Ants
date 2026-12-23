@@ -197,6 +197,7 @@ TEST_CASE("UTA-0215 INV-5: under water the view wobbles and out of it it does no
     const int wetEarly = edgeAt(true, 0.0);
     const int wetLate = edgeAt(true, 1.0);
     CAPTURE(dryEarly, dryLate, wetEarly, wetLate);
+    for (const int edge : {dryEarly, dryLate, wetEarly, wetLate}) REQUIRE(edge > 0); // -1: no edge in view
     CHECK(dryEarly == dryLate);
     CHECK(wetEarly != wetLate);
 }
