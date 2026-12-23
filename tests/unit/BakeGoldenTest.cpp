@@ -217,10 +217,12 @@ namespace {
 // 95: UTA-0684 gave each ZONE entry its gravity, current, frictions and top
 // falling speed, format 42, so ZONE and BAKR moved.
 // 96: UTA-0296 bakes each lamp as a ball and the sun as a disc, so a shadow's
-// edge in the mask softens with distance.
+// edge in the mask softens with distance. Then UTA-0313's MIST bumped the
+// format to 43 under the same revision, before either was on main; the
+// fixture has no mist, so only the header moved.
 constexpr std::uint32_t RECORDED_UNDER = 96;
 constexpr std::string_view GOLDEN =
-    "1fec578ea030f326b30a377250f2b45ba79165c8e1e14a922bc2b5129901a3d9";
+    "8266a258415e010456ff4663b1522d3a43a73d1b1343bc9499275ff1154ce321";
 
 } // namespace
 
