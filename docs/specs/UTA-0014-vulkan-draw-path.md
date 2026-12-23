@@ -835,6 +835,16 @@ itself where its slope ran on into empty texels. The fog's reads stay single
 one read and 4.2 with nine at 1920x1080 on High, and 12.7 and 16.9 at
 3840x2160 on Ultra; four reads cost nearly as much as nine.
 
+**Amended by `UTA-0296`: from Medium the edge softens with distance.** The
+atlas is bound a second time without its compare. Five gathers about the
+point, as far out as the lamp could blur, find the mean distance of what is
+nearer the light. The blur's radius is the lamp's (`LAMP_SIZE`, the baked
+mask's) times how far the surface lies behind that, over that distance, and at
+most 24 texels. Where it is wider than the nine reads reach, sixteen over a
+disc replace them, turned pixel by pixel, so what is left of the steps is a
+faint grain. Where the five find nothing, the nine stand. The flashlight has
+no lamp size.
+
 `Light::actorShadows` is carried verbatim by the bundle and is **not**
 interpreted by this item, and § 9 records it. A `specialLit` light has no
 shadow map (UTA-0438 § 4.4).
