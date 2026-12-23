@@ -44,9 +44,10 @@ A weapon run (UTA-0019 section 4.7; weapons.txt) adds, before its first key line
     incoming <class>     the pawn launches one at the player on the first tick
 
     turn <units>         what a held turn key turns the view a second; 8192 if unset
-    water <dry|wet|air>  the run may swim, and logs an S line a tick (UTA-0090;
+    water <dry|wet|air|moving>  the run may swim, and logs an S line a tick (UTA-0090;
                          water.txt); a wet one starts swimming, still, at its
-                         pose, and an air one falling from rest there
+                         pose, an air one falling from rest there, and a
+                         moving one put there however it then moves
 
 and the keys P (fire), A (alt fire), N (switch weapon), and < > ^ _, which
 turn the view left, right, up and down (UTA-0465).
@@ -161,8 +162,8 @@ def read_runs(path):
                 fail(f"{where}: one {fields[0]} <value> a run")
             if fields[0] in ("aim", "target", "side", "turn"):
                 as_number(where, fields[1])
-            if fields[0] == "water" and fields[1] not in ("dry", "wet", "air"):
-                fail(f"{where}: water is dry, wet or air")
+            if fields[0] == "water" and fields[1] not in ("dry", "wet", "air", "moving"):
+                fail(f"{where}: water is dry, wet, air or moving")
             run.directives[fields[0]] = fields[1]
         elif fields[0] == "end":
             if len(fields) != 2:

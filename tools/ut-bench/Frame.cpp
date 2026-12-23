@@ -43,6 +43,7 @@ struct Arguments {
     unsigned still = 60;
     unsigned steps = 120;
     unsigned framesInFlight = urender::FRAMES_IN_FLIGHT; ///< UTA-0653's A/B
+    bool eyeAdaptation = false; ///< UTA-0300: off unless asked, so figures compare with older ones
     std::vector<urender::Blast> blasts; ///< UTA-0470: drawn in every frame, never ageing
     std::optional<std::string_view> cameras;
     std::optional<std::string_view> bundle;
@@ -92,6 +93,8 @@ std::optional<Arguments> parse(std::span<const std::string_view> args, std::ostr
                 err << "ut-bench: --frames-in-flight takes 1 or " << urender::FRAMES_IN_FLIGHT << "\n";
                 return std::nullopt;
             }
+        } else if (arg == "--eye-adaptation") {
+            parsed.eyeAdaptation = true;
         } else if (arg == "--blast") {
             const auto text = values.take(i, true);
             if (!text) return std::nullopt;
@@ -340,6 +343,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     config.fixedRenderScale = parsed->renderScale; // a frame's time at a scale that moves says nothing
     config.shaderStatistics = true; // UTA-0352: what each pipeline costs in registers
     config.framesInFlight = parsed->framesInFlight;
+    config.eyeAdaptation = parsed->eyeAdaptation;
     auto created = urender::Renderer::create(config);
     if (!created) {
         err << "ut-bench: the renderer did not start: " << uta::sanitised(created.error().message()) << "\n";

@@ -17,6 +17,8 @@
 #include "ubundle/Bundle.h"
 #include "upkg/Package.h"
 
+#include "ubake/Liquids.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>

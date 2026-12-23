@@ -82,6 +82,10 @@ struct MoveRules {
     double groundFriction = 8;   ///< braking takes 2 * friction * dt of the speed a tick
     double stopSpeed = 10;       ///< braking below this stops dead
     Vec3 gravity{0, 0, -950};
+    /// UTA-0684: the zone's current or wind, units a second; and the fastest a
+    /// body falls in it.
+    Vec3 current{};
+    double terminalVelocity = 2500;
     double jumpZ = 357.5;
     double airControl = 0.35;    ///< of accelRate, in the air
     double maxStepHeight = 25;

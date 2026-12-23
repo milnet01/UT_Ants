@@ -298,7 +298,8 @@ state where a script decides.
 - **Keys.** Forward pushes along the view, pitch included; strafe pushes
   sideways; jump pushes straight up and duck straight down. Walking or
   ducking caps the push at walking's 614.4.
-- **No key held:** `v *= (1 − f·dt)²`.
+- **No key held:** `v *= (1 − f·dt)²`, then gravity and the cut to
+  `waterSpeed` as below.
 - **A key held:** `v` turns towards the push as walking's does, by `f`; then
   `v = v·(1 − f·dt) + push·dt`.
 - **Then** gravity adds `gravity·(1 − buoyancy)·dt`, and speed is cut to
@@ -324,6 +325,21 @@ state where a script decides.
 - **Breath.** A head under water for 20 seconds costs 5 health, and 5 more
   every 2 seconds (`Pawn.PainTimer`; `swim-drown` shows both). `ugame` owns
   this, on a clock of its own beside a pain zone's.
+
+### 4.10 A zone's own motion
+
+`rulesAt` gives a body the values of the zone its centre is in (UTA-0156
+§ 4.1): `gravity`, `groundFriction`, `fluidFriction` and `current`, the
+zone's velocity. Fitted on 2026-12-23 to `tools/ut-record/zones.txt`'s
+recordings (UTA-0684).
+
+- **Gravity** takes the place of § 4.4's and § 4.9's, all three parts of it.
+- **Walking,** a body gains `25·current·dt`, level, after § 4.4's braking and
+  cap. So a conveyor carries a standing body at `25/16` of its current.
+- **Swimming,** it gains the same, vertical part too, after the cut to
+  `waterSpeed`, so a strong current carries it faster than it can swim.
+- **Falling,** the body moves by `current·dt` beside its own velocity, which
+  the current leaves alone.
 
 ## 5. Invariants
 
@@ -399,6 +415,11 @@ state where a script decides.
   *Breaks when:* friction acts once with no key held, or the surface is found
   by any other rule.
 
+- **INV-9** — A zone moves a body as the original's does (§ 4.10). Replayed
+  as INV-8 is, every compared row of the zone recordings is within 0.15 in
+  place and 1 in speed. *Test:* `RealZoneMotionTest`, and `ZoneMotionTest`'s
+  copies of recorded rows.
+
 ## 6. Failure modes
 
 - A recording or the install missing: the real case fails and names
@@ -451,6 +472,7 @@ body (UTA-0458).
 | INV-2 | `RealMovementTest`, run by hand: nothing runs the real tier automatically |
 | INV-3, INV-4, INV-5 | `MovementTest` |
 | INV-8 | `RealSwimmingTest`, run by hand, and `SwimmingTest` |
+| INV-9 | `RealZoneMotionTest`, run by hand, and `ZoneMotionTest` |
 | INV-6 | `BakeLightModelTest` |
 | INV-7 | `MovementTest` on GitHub's matrix |
 | § 4.8, the walking mode feels like UT99 | The user, playing it |

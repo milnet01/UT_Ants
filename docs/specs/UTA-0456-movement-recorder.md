@@ -153,7 +153,7 @@ jump in place; running jump; forward and side dodges; a jump pressed during a
 dodge; strafing in the air; running into a wall at an angle; up a stair; off
 a ledge. Poses are chosen on stock maps while building. Ladders,
 movers as floors and weapons are out (§ 9). `water.txt` is the water set
-(UTA-0090): a run's `water dry|wet|air` line lets it swim and logs its `S`
+(UTA-0090): a run's `water dry|wet|air|moving` line lets it swim and logs its `S`
 lines. A `wet` run starts swimming, still, at its pose, and an `air` one falling
 from rest there.
 

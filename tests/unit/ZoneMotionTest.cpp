@@ -114,3 +114,38 @@ TEST_CASE("UTA-0684: a swimmer is slowed by its zone's fluid friction and sinks 
     CHECK(s.velocity.x == Approx(100 * (1 - 4 * DT) * (1 - 4 * DT)));
     CHECK(s.velocity.z == Approx(-200 * 0.01 * DT));
 }
+
+TEST_CASE("UTA-0684: a current carries a walking body and friction settles its speed", "[uworld][zone]") {
+    Zone belt;
+    belt.velocity = {53, 0, -9}; // the level part alone moves a walker
+    const Place place(belt);
+    const MoveState s = place.run(at(STANDING, Physics::Walking));
+    CHECK(s.velocity.x == Approx(53 * 25 * DT));
+    CHECK(s.velocity.z == 0);
+    // Braking takes 16 of the speed a second against the current's 25.
+    const MoveState carried = place.run(at(STANDING, Physics::Walking), {}, DT, 200);
+    CHECK(carried.physics == Physics::Walking);
+    CHECK(carried.velocity.x == Approx(53 * 25.0 / 16).margin(1));
+}
+
+TEST_CASE("UTA-0684: wind carries a falling body beside its own velocity (wind-jump, row 11)", "[uworld][zone]") {
+    Zone wind;
+    wind.velocity = {-200, 0, 0};
+    const MoveState s = Place(wind).run(at(1000, Physics::Falling, {560, 0, 0}));
+    CHECK(s.velocity.x == Approx(560).margin(0.1));
+    CHECK(s.location.x == Approx(360 * DT).margin(0.01));
+}
+
+TEST_CASE("UTA-0684: a current carries a swimmer past its own top speed (current-strong)", "[uworld][zone]") {
+    Zone strong;
+    strong.water = 1;
+    strong.velocity = {0, 200, 0};
+    const Place place(strong);
+    // Row 33: 378.4 before, 0.037393 s, 386.96 after, no key held.
+    const MoveState drift = place.run(at(1000, Physics::Swimming, {0, 378.397, 0}), {}, 0.037393);
+    CHECK(drift.velocity.y == Approx(386.96).margin(0.05));
+    MoveCommand up;
+    up.jump = true;
+    const MoveState swum = place.run(at(1000, Physics::Swimming, {0, 378.397, 0}), up, 0.037393);
+    CHECK(swum.velocity.y > 380);
+}

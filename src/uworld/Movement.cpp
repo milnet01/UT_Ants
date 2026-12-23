@@ -95,6 +95,12 @@ void land(const MoveRules& rules, MoveState& s) {
     }
 }
 
+/// UTA-0684: the share of a zone's current a walking or swimming body gains a
+/// second (wind-jump at 60 fps, row 27; current-side). It is added after the
+/// body's speed is held to its most, so a strong current carries it faster
+/// than it can go by itself, and friction then wears it down again.
+constexpr double CURRENT_PUSH = 25;
+
 /// UTA-0090: a body coming into water, however it moved before. A dodge ends
 /// there, and an air jump comes back, as on a floor.
 void startSwimming(MoveState& s) {
@@ -210,7 +216,9 @@ Vec3 swimVelocity(const MoveRules& rules, const Vec3& old, const Vec3& accelerat
     const double push = length(acceleration);
     Vec3 v = old;
     if (push == 0) {
-        return v * ((1 - friction) * (1 - friction)) + sink;
+        v = v * ((1 - friction) * (1 - friction)) + sink;
+        const double drift = length(v);
+        return drift > rules.waterSpeed ? v * (rules.waterSpeed / drift) : v; // current-strong
     }
     v = v - (v - acceleration * (length(v) / push)) * friction;
     v = v * (1 - friction) + acceleration * dt + sink;
@@ -264,7 +272,7 @@ MoveState swim(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     left = 0;
     const bool slow = command.walk || command.duck;
     const Vec3 acceleration = swimAcceleration(rules, command, slow);
-    Vec3 v = swimVelocity(rules, s.velocity, acceleration, slow, dt);
+    Vec3 v = swimVelocity(rules, s.velocity, acceleration, slow, dt) + rules.current * (CURRENT_PUSH * dt);
     const Vec3 start = s.location, delta = v * dt;
     const BodyMove move = world.slide(size, start, delta);
     s.velocity = v;
@@ -310,7 +318,8 @@ MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     Vec3 v = airVelocity(rules, old, push, dt);
     v.z = old.z;
     v = v + rules.gravity * dt;
-    const BodyMove move = world.slide(size, s.location, (old + v) * (0.5 * dt));
+    // UTA-0684: wind carries a falling body beside its own velocity.
+    const BodyMove move = world.slide(size, s.location, (old + v) * (0.5 * dt) + rules.current * dt);
     if (!move.hits.empty() && move.hits.front().startsInside) {
         s.velocity = v;
         return s;
@@ -348,7 +357,7 @@ MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& ru
 /// down to the floor; no floor in reach starts a fall with the velocity kept.
 MoveState walk(const BodyWorld& world, const BodySize& size, const MoveRules& rules, MoveState s,
                const Vec3& push, bool slow, double dt) {
-    const Vec3 v = walkingVelocity(rules, s.velocity, push, slow, dt);
+    const Vec3 v = walkingVelocity(rules, s.velocity, push, slow, dt) + flat(rules.current) * (CURRENT_PUSH * dt);
     const Vec3 start = s.location;
     const Vec3 delta = v * dt;
     const BodyMove plain = world.slide(size, start, delta);
@@ -403,6 +412,8 @@ MoveRules rulesAt(const MoveRules& rules, const ZoneWorld* zones, const Vec3& at
         here.gravity = {zone->gravity[0], zone->gravity[1], zone->gravity[2]};
         here.groundFriction = zone->groundFriction;
         here.fluidFriction = zone->fluidFriction;
+        here.current = {zone->velocity[0], zone->velocity[1], zone->velocity[2]};
+        here.terminalVelocity = zone->terminalVelocity;
     }
     return here;
 }

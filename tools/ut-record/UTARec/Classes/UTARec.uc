@@ -73,7 +73,7 @@ var UTARecTarget Target;
 var float TargetSide;     // the target this far right of the line ahead
 var string GiveClass;     // a second copy picked up after the first; "" for none
 var string IncomingClass; // a projectile the target launches at the player on tick 0; "" for none
-var string Water;         // "dry", "wet" or "air" in a water run, else "" (UTA-0090)
+var string Water;         // "dry", "wet", "air" or "moving" in a water run, else "" (UTA-0090)
 var float TurnYaw, TurnPitch; // the turn keys' turn so far this run, 65536 to a turn
 var float TurnRate;           // units a second a held turn key turns the view (UTA-0465)
 
@@ -344,6 +344,8 @@ function bool Ready(UTARecPawn P)
 		return P.Physics == PHYS_Swimming && P.IsInState('PlayerSwimming');
 	if (Water == "air")
 		return P.Physics == PHYS_Falling;
+	if (Water == "moving") // a zone's current carries it (UTA-0684)
+		return true;
 	if (P.Physics != PHYS_Walking || VSize(P.Velocity) >= 1 || P.DodgeDir != DODGE_None)
 		return false;
 	Off = P.Location - Pose;
@@ -551,7 +553,7 @@ function string Settle(UTARecPawn P, float DeltaTime)
 	if (Still >= SettleSeconds)
 	{
 		// Whatever it drifted while settling: these start at rest at the pose.
-		if (Water == "wet" || Water == "air")
+		if (Water == "wet" || Water == "air" || Water == "moving")
 		{
 			P.SetLocation(Pose);
 			P.Velocity = vect(0,0,0);
