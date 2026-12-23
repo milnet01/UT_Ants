@@ -558,8 +558,10 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   and 35000; elsewhere 45 and 30000. Alt zooms (§ 3 item 7).
 
 **Explosions** (Engine `Actor.HurtRadius`): damage and momentum fall off
-linearly from the victim's edge, not its centre, as `Fire.cpp`'s
-`splash` already does.
+linearly from the victim's edge, not its centre. A blast meets a victim
+whose own radius comes within the blast's, and only in sight of its centre
+(`VisibleCollidingActors`, its `bAddOtherRadius` set): never through a
+wall.
 
 ### 4.10 The Translocator (UTA-0466)
 

@@ -545,6 +545,28 @@ TEST_CASE("SS 4.9: a blast's push rises at most its splash-up-max - unnormalised
     CHECK(std::abs(t.owed[0].momentum.z / t.owed[0].momentum.x - 0.8 / 0.6) < 1e-12);
 }
 
+TEST_CASE("UTA-0690: a blast never hurts through a wall - and reaches a body's edge", "[ugame][game]") {
+    const BodyWorld world = arena();
+    const WeaponSet& set = stock();
+    const auto owed = [&](const Vec3& body, const Vec3& at, double radius) {
+        Game game;
+        game.bodies.push_back(bodyAt(set, body, 0));
+        detail::Tick t{world, set, RULES, game, DT, {}, {}, {}};
+        detail::splash(t, at, 100, 1000, radius, -1);
+        return t.owed.empty() ? 0.0 : t.owed[0].damage;
+    };
+    // The wall at x = 2000 stands between the first pair, 200 apart.
+    CHECK(owed({2100, 0, STANDING}, {1900, 0, STANDING}, 400) == 0);
+    CHECK(owed({1700, 0, STANDING}, {1900, 0, STANDING}, 400) > 0);
+    // A blast on the wall itself, or on the floor, is seen.
+    CHECK(owed({1900, 0, STANDING}, {2000, 0, STANDING}, 400) > 0);
+    CHECK(owed({1900, 0, STANDING}, {1800, 0, 0}, 400) > 0);
+    // Its centre outside the blast and its edge inside; then all of it outside.
+    const double own = bodyAt(set, {0, 0, STANDING}, 0).size.radius;
+    CHECK(owed({100 + own / 2, 0, STANDING}, {0, 0, STANDING}, 100) > 0);
+    CHECK(owed({100 + own + 1, 0, STANDING}, {0, 0, STANDING}, 100) == 0);
+}
+
 TEST_CASE("SS 4.9: a charged glob's blast widens by its charge - up to splash-radius-max", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
