@@ -26831,7 +26831,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ugame.
 
-- 📋 [UTA-0704] **ut-ants: the --weapons option UTA-0019 promises, and a broken weapon set at start.**
+- 🚧 [UTA-0704] **ut-ants: the --weapons option UTA-0019 promises, and a broken weapon set at start.**
   L10-03, L10-09. Decided by this session, 2026-12-23: build --weapons,
   and refuse the walking mode when the set does not load, naming file and
   line, as UTA-0019 § 6 says.
@@ -26842,7 +26842,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-ants.
 
-- 📋 [UTA-0705] **Does a second trigger pressed during the refire wind up, as a press at idle does?**
+- 🚧 [UTA-0705] **Does a second trigger pressed during the refire wind up, as a press at idle does?**
   L10-01, src/ugame/Game.cpp. The refire branch fires at once with no
   wind-up and no press ammo; UTA-0019 § 4.9 speaks only of a press at
   idle. Read the original's scripts, then a paired recording if they do
