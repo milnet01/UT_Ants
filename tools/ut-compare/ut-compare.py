@@ -82,6 +82,7 @@ def capture_original(copy, system, install, map_name, cameras, width, height, vo
         f"[{MUTATOR}.{MUTATOR}]\n" + "".join(f"Cameras[{i}]={c}\n" for i, c in enumerate(cameras)))
 
     log = out / "original.log"
+    log.unlink(missing_ok=True)  # an earlier run's would say this one is done
     stamp = time.time()
     time.sleep(1)  # so a shot's mtime is after the stamp
     url = f"{map_name}.unr?Game=Botpack.DeathMatchPlus?Mutator={MUTATOR}.{MUTATOR}?SpectatorOnly=1"

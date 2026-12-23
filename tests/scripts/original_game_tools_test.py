@@ -6,6 +6,7 @@ Run: python3 -I -B tests/scripts/original_game_tools_test.py"""
 import contextlib
 import importlib.util
 import io
+import shutil
 import sys
 import tempfile
 import types
@@ -184,6 +185,45 @@ class Calibrate(Case):
                                                   self.root, self.root, self.root, self.root))
         self.assertTrue(argv0)
         self.assertEqual(set(argv0), {found})
+
+
+class WorkFolder(Case):
+    def test_a_work_folder_made_from_another_install_is_made_again(self):
+        old = self.install()
+        (old / "System64" / "Botpack.u").write_text("old")
+        (old / "Extra").mkdir()
+        new = self.root / "second"
+        shutil.copytree(old, new)
+        shutil.rmtree(new / "Extra")
+        (new / "System64" / "Botpack.u").write_text("new")
+        (new / "System64" / "User.ini").write_text("new")
+        work = self.root / "work"
+        ut_original.prepare_copy(old, work)
+        system = ut_original.prepare_copy(new, work)
+        self.assertEqual((system / "Botpack.u").read_text(), "new")
+        self.assertEqual((system / "User.ini").read_text(), "new")
+        self.assertFalse((work / "Extra").is_symlink())
+
+        (system / "User.ini").write_text("the client's own")
+        ut_original.prepare_copy(new, work)
+        self.assertEqual((system / "User.ini").read_text(), "the client's own")
+        self.assertEqual((old / "System64" / "Botpack.u").read_text(), "old")
+
+    def test_the_game_ends_with_bwrap(self):
+        self.assertIn("--die-with-parent", ut_original.read_only(self.root))
+
+
+class StaleLog(Case):
+    def test_an_earlier_runs_log_is_gone_before_the_client_starts(self):
+        system, log = self.root / "System64", self.root / "original.log"
+        system.mkdir()
+        (system / "UnrealTournament.ini").write_text("")
+        log.write_text("UTACAM DONE\n")
+        seen = []
+        with mock.patch.object(compare, "run_client", lambda *a: seen.append(log.exists())), \
+                mock.patch.object(compare.time, "sleep"):
+            compare.capture_original(self.root, system, self.root, "DM-X", [], 64, 48, 0, self.root)
+        self.assertEqual(seen, [False])
 
 
 if __name__ == "__main__":

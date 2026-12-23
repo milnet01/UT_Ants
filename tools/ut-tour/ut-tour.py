@@ -123,12 +123,16 @@ def _start_weston(weston, socket, err):
     except OSError as exc:
         return None, f"weston did not start: {exc}"
     deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if (Path(runtime) / socket).exists():
-            return proc, None
-        if proc.poll() is not None:
-            return None, f"weston exited with {proc.returncode} before its socket appeared"
-        time.sleep(0.1)
+    try:
+        while time.monotonic() < deadline:
+            if (Path(runtime) / socket).exists():
+                return proc, None
+            if proc.poll() is not None:
+                return None, f"weston exited with {proc.returncode} before its socket appeared"
+            time.sleep(0.1)
+    except BaseException:  # a signal lands here, before the caller holds proc
+        _stop(proc)
+        raise
     _stop(proc)
     return None, "weston's socket did not appear within 10 seconds"
 

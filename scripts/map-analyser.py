@@ -362,8 +362,8 @@ def main(argv):
     for report_path in argv[3:]:
         try:
             row = analyse(install, out, report_path, shoot)
-        except ValueError as error:  # a malformed bundle section: one map, not the batch
-            row = {"map": pathlib.Path(report_path).stem, "error": str(error)}
+        except (ValueError, LookupError, struct.error, OSError) as error:  # a damaged file: one map, not the batch
+            row = {"map": pathlib.Path(report_path).stem, "error": f"{type(error).__name__}: {error}"}
         print(json.dumps(row), flush=True)
         if "error" in row:
             errors += 1

@@ -203,5 +203,16 @@ class UtTourTest(unittest.TestCase):
         self.assertEqual(env["HOME"], "/h")
 
 
+class WestonStart(unittest.TestCase):
+    def test_a_signal_while_waiting_for_the_socket_stops_weston(self):
+        proc = mock.Mock(returncode=None)
+        proc.poll.return_value = None
+        with mock.patch.object(ut_tour.subprocess, "Popen", return_value=proc), \
+                mock.patch.object(ut_tour.time, "sleep", side_effect=ut_tour.Terminated), \
+                self.assertRaises(ut_tour.Terminated):
+            ut_tour._start_weston("weston", "no-such-socket", None)
+        proc.terminate.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
