@@ -68,63 +68,114 @@ private:
     std::uint8_t zone_;
 };
 
-/// One beam from `from` to `to`, both in the world. `yaw` turns an upright
-/// beam's sides with its build; any other beam's sides follow its direction.
-void drawBeam(const urecipe::Beam& beam, const Vec& from, const Vec& to, std::uint32_t yaw, Drawer& drawer) {
-    const Vec span = sum(to, scaled(from, -1));
-    const double length = std::sqrt(span[0] * span[0] + span[1] * span[1] + span[2] * span[2]);
-    const Vec along = scaled(span, 1 / length);
-    // The first side faces `right`: level, or for an upright beam the build's
-    // own +X.
-    const bool upright = std::abs(along[2]) > 0.9999;
-    const auto turn = static_cast<std::int32_t>(yaw);
-    const Vec facing = upright ? Vec{core::cosineOf(turn), core::sineOf(turn), 0} : Vec{-along[1], along[0], 0};
-    const Vec up = unit(cross(along, facing));
-    const Vec right = cross(up, along);
+/// One beam's shape, its ends placed in the world: what is drawn and what is
+/// solid are both read from here.
+struct Prism {
+    std::uint32_t sides = 0;
+    std::array<Vec, 2> ends{};
+    std::array<double, 2> widths{};
+    double length = 0;
+    Vec along{}, right{}, up{}; ///< the first side faces `right`
+    double toCorner = 0;        ///< a width is across the flat sides; a corner stands further out
+    double lean = 0;            ///< how far a side leans toward the far end, from its narrowing
 
-    const auto angleOf = [&beam](std::uint32_t halfSides) {
-        return static_cast<std::int32_t>(65536ull * halfSides / (2ull * beam.sides));
-    };
-    const auto outward = [&](std::uint32_t halfSides) {
+    /// `halfSides` half turns of a side round from `right`.
+    [[nodiscard]] std::int32_t angleOf(std::uint32_t halfSides) const {
+        return static_cast<std::int32_t>(65536ull * halfSides / (2ull * sides));
+    }
+    [[nodiscard]] Vec outward(std::uint32_t halfSides) const {
         const std::int32_t angle = angleOf(halfSides);
         return sum(scaled(right, core::cosineOf(angle)), scaled(up, core::sineOf(angle)));
-    };
-    // A width is across the flat sides; a corner stands further out.
-    const double toCorner = 0.5 / core::cosineOf(angleOf(1));
-    const auto cornerAt = [&](std::uint32_t side, const Vec& middle, float width) {
-        return sum(middle, scaled(outward(2 * side + 1), toCorner * static_cast<double>(width)));
-    };
-    // How far a side leans toward the far end, from its narrowing.
-    const double lean = (static_cast<double>(beam.width) - static_cast<double>(beam.endWidth)) / (2 * length);
-    const bool round = beam.sides >= ROUND_SIDES;
-    const double sideWidth = 2 * toCorner * static_cast<double>(std::max(beam.width, beam.endWidth))
-                             * core::sineOf(angleOf(1));
-
-    for (std::uint32_t side = 0; side < beam.sides; ++side) {
-        const auto normalAt = [&](std::uint32_t halfSides) {
-            return unit(sum(outward(round ? halfSides : 2 * side + 2), scaled(along, lean)));
-        };
-        const double u0 = side * sideWidth, u1 = (side + 1) * sideWidth;
-        const Vec n0 = normalAt(2 * side + 1), n1 = normalAt(2 * side + 3);
-        drawer.polygon({{cornerAt(side, from, beam.width), n0, u0, 0},
-                        {cornerAt(side + 1, from, beam.width), n1, u1, 0},
-                        {cornerAt(side + 1, to, beam.endWidth), n1, u1, length},
-                        {cornerAt(side, to, beam.endWidth), n0, u0, length}});
     }
-    const auto cap = [&](const Vec& middle, float width, bool far) {
+    [[nodiscard]] Vec cornerAt(std::uint32_t side, std::size_t end) const {
+        return sum(ends[end], scaled(outward(2 * side + 1), toCorner * widths[end]));
+    }
+    [[nodiscard]] Vec normalAt(std::uint32_t halfSides) const {
+        return unit(sum(outward(halfSides), scaled(along, lean)));
+    }
+};
+
+/// `yaw` turns an upright beam's sides with its build; any other beam's sides
+/// follow its direction.
+Prism prismOf(const urecipe::Beam& beam, const urecipe::BuildPlace& place) {
+    Prism prism{.sides = beam.sides, .ends = {placed(beam.from, place), placed(beam.to, place)},
+                .widths = {beam.width, beam.endWidth}};
+    const Vec span = sum(prism.ends[1], scaled(prism.ends[0], -1));
+    prism.length = std::sqrt(span[0] * span[0] + span[1] * span[1] + span[2] * span[2]);
+    prism.along = scaled(span, 1 / prism.length);
+    // The first side is level, or for an upright beam the build's own +X.
+    const bool upright = std::abs(prism.along[2]) > 0.9999;
+    const auto turn = static_cast<std::int32_t>(place.yaw);
+    const Vec facing = upright ? Vec{core::cosineOf(turn), core::sineOf(turn), 0}
+                               : Vec{-prism.along[1], prism.along[0], 0};
+    prism.up = unit(cross(prism.along, facing));
+    prism.right = cross(prism.up, prism.along);
+    prism.toCorner = 0.5 / core::cosineOf(prism.angleOf(1));
+    prism.lean = (prism.widths[0] - prism.widths[1]) / (2 * prism.length);
+    return prism;
+}
+
+void drawPrism(const Prism& prism, Drawer& drawer) {
+    const bool round = prism.sides >= ROUND_SIDES;
+    const double sideWidth =
+        2 * prism.toCorner * std::max(prism.widths[0], prism.widths[1]) * core::sineOf(prism.angleOf(1));
+
+    for (std::uint32_t side = 0; side < prism.sides; ++side) {
+        const double u0 = side * sideWidth, u1 = (side + 1) * sideWidth;
+        const Vec n0 = prism.normalAt(2 * side + (round ? 1 : 2)), n1 = prism.normalAt(2 * side + (round ? 3 : 2));
+        drawer.polygon({{prism.cornerAt(side, 0), n0, u0, 0},
+                        {prism.cornerAt(side + 1, 0), n1, u1, 0},
+                        {prism.cornerAt(side + 1, 1), n1, u1, prism.length},
+                        {prism.cornerAt(side, 1), n0, u0, prism.length}});
+    }
+    for (const std::size_t end : {std::size_t{0}, std::size_t{1}}) {
         std::vector<Corner> corners;
-        for (std::uint32_t k = 0; k < beam.sides; ++k) {
-            const std::uint32_t side = far ? k : beam.sides - 1 - k;
-            const Vec position = cornerAt(side, middle, width);
-            const std::int32_t angle = angleOf(2 * side + 1);
-            const double reach = toCorner * static_cast<double>(width);
-            corners.push_back({position, scaled(along, far ? 1 : -1), reach * core::cosineOf(angle),
-                               reach * core::sineOf(angle)});
+        for (std::uint32_t k = 0; k < prism.sides; ++k) {
+            const std::uint32_t side = end == 1 ? k : prism.sides - 1 - k;
+            const std::int32_t angle = prism.angleOf(2 * side + 1);
+            const double reach = prism.toCorner * prism.widths[end];
+            corners.push_back({prism.cornerAt(side, end), scaled(prism.along, end == 1 ? 1 : -1),
+                               reach * core::cosineOf(angle), reach * core::sineOf(angle)});
         }
         drawer.polygon(corners);
+    }
+}
+
+/// The prism as UT99 would hold a solid brush of its own: each face a node
+/// whose front is empty and whose back is the next face, so what is behind
+/// them all is solid (UTA-0111 SS 4.5).
+ubundle::CollisionTree solidOf(const Prism& prism) {
+    ubundle::CollisionTree tree;
+    tree.outside = true;
+    for (const std::size_t end : {std::size_t{0}, std::size_t{1}})
+        for (std::uint32_t side = 0; side < prism.sides; ++side) {
+            const Vec at = prism.cornerAt(side, end);
+            tree.points.push_back(
+                {static_cast<float>(at[0]), static_cast<float>(at[1]), static_cast<float>(at[2])});
+        }
+    const auto face = [&tree](const Vec& normal, const std::vector<std::uint32_t>& ring) {
+        ubundle::CollisionNode node;
+        for (std::size_t k = 0; k < 3; ++k) {
+            node.normal[k] = static_cast<float>(normal[k]);
+            node.distance += node.normal[k] * tree.points[ring[0]][k];
+        }
+        node.firstOutline = static_cast<std::uint32_t>(tree.outline.size());
+        node.outlineCount = static_cast<std::uint32_t>(ring.size());
+        tree.outline.insert(tree.outline.end(), ring.begin(), ring.end());
+        tree.nodes.push_back(node);
     };
-    cap(from, beam.width, false);
-    cap(to, beam.endWidth, true);
+    const std::uint32_t n = prism.sides;
+    std::vector<std::uint32_t> nearRing, farRing;
+    for (std::uint32_t side = 0; side < n; ++side) {
+        const std::uint32_t next = (side + 1) % n;
+        face(prism.normalAt(2 * side + 2), {side, next, n + next, n + side});
+        nearRing.push_back(n - 1 - side);
+        farRing.push_back(n + side);
+    }
+    face(scaled(prism.along, -1), nearRing);
+    face(prism.along, farRing);
+    for (std::size_t k = 0; k + 1 < tree.nodes.size(); ++k) tree.nodes[k].back = static_cast<std::int32_t>(k + 1);
+    return tree;
 }
 
 } // namespace
@@ -141,12 +192,12 @@ Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
             ubundle::Geometry shape;
             for (const urecipe::BuildPlace& place : build.places)
                 for (const urecipe::Beam& beam : part.beams) {
-                    const Vec from = placed(beam.from, place), to = placed(beam.to, place);
-                    const std::array<float, 3> middle = {static_cast<float>((from[0] + to[0]) / 2),
-                                                         static_cast<float>((from[1] + to[1]) / 2),
-                                                         static_cast<float>((from[2] + to[2]) / 2)};
+                    const Prism prism = prismOf(beam, place);
+                    std::array<float, 3> middle{};
+                    for (std::size_t k = 0; k < 3; ++k)
+                        middle[k] = static_cast<float>((prism.ends[0][k] + prism.ends[1][k]) / 2);
                     Drawer drawer(shape, *found.material, ubundle::zoneAt(rooms, middle, zoneCount));
-                    drawBeam(beam, from, to, place.yaw, drawer);
+                    drawPrism(prism, drawer);
                 }
             shape.batches.push_back({.material = found.material->id,
                                      .polyFlags = found.masked ? PF_MASKED : 0,
@@ -157,6 +208,15 @@ Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
     std::vector<const ubundle::Geometry*> pointers;
     for (const ubundle::Geometry& part : parts) pointers.push_back(&part);
     return mergeGeometry(pointers);
+}
+
+std::vector<ubundle::CollisionTree> solidShapes(const std::vector<urecipe::Build>& builds) {
+    std::vector<ubundle::CollisionTree> solids;
+    for (const urecipe::Build& build : builds)
+        for (const urecipe::BuildPart& part : build.parts)
+            for (const urecipe::BuildPlace& place : build.places)
+                for (const urecipe::Beam& beam : part.beams) solids.push_back(solidOf(prismOf(beam, place)));
+    return solids;
 }
 
 } // namespace uta::ubake

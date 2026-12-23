@@ -109,7 +109,7 @@ Bytes smskPayload(const ShadowMask& mask) {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(43); // formatVersion -- 43 since UTA-0313 added the edge mist
+    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
     out.u8(1);   // origin: Authored
     out.u8(0);   // kind: Map
     out.u16(0);  // reserved

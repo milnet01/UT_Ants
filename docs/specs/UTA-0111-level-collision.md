@@ -163,8 +163,8 @@ fields in the order declared above, with `bool` as `u8`:
 | `CollisionTree` | four vectors, `u8` | 17 |
 | `MoverCollision` | `u32`, `CollisionTree` | 21 |
 
-A `Collision` whose level tree is empty and which has no movers encodes to
-21 bytes.
+Before format 44, a `Collision` whose level tree is empty and which has no
+movers encoded to 21 bytes; *Built solids* below has today's figure.
 
 **Validation**, `MalformedData` on `read` and `InvalidArgument` on `write`,
 for each tree:
@@ -186,6 +186,13 @@ not validated, as `GEOM`'s are not. `ubundle` does not check that a tree's
 
 **`write` emits it last**: `ROOM`, `NAVG`, `WIRG`, `TEXS`, `MATS`, `GEOM`,
 `PLAC`, `LITE`, `MOVR`, `COLL`. **`FORMAT_VERSION` becomes `7`.**
+
+**Built solids (UTA-0688, format 44).** `Collision` ends with `builds`, a
+`vector<CollisionTree>` after `movers`: one convex tree, in the world, for
+each beam the map's recipe builds. Each passes the tree rules above, and an
+empty `Collision` encodes to 25 bytes. Its `outside` is true, each node is a
+face whose front is empty, and its points bound all of it that is solid.
+`level` stays UT99's own tree.
 
 ### 4.3 The level's tree
 
@@ -313,8 +320,8 @@ recorded again under it.
   level tree holds a node whose `front` child is stored before it, a node
   no walk from node 0 reaches, an outline, a hull of two planes one flipped,
   and `outside` false; one mover's tree holds a `-0.0` point. `read` decodes
-  it and `write` reproduces it. An empty level tree with no movers encodes
-  to exactly 21 bytes.
+  it and `write` reproduces it. An empty level tree with no movers and no
+  builds encodes to exactly 25 bytes.
   *Breaks when:* a field is encoded at another's width, a child stored
   before its parent or an unreached node is refused, or `COLL` is emitted
   before `MOVR`.

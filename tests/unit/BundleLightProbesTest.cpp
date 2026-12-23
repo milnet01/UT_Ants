@@ -75,12 +75,13 @@ Bytes lprbPayload(const LightProbes& probes) {
     return out;
 }
 
-/// A COLL payload holding an empty level tree and no mover: four empty
-/// vectors, the outside byte, and an empty mover vector.
+/// A COLL payload holding an empty level tree, no mover and no build: four
+/// empty vectors, the outside byte, and two empty vectors.
 Bytes emptyColl() {
     Bytes out;
     for (int vector = 0; vector < 4; ++vector) out.u32(0);
     out.u8(0);
+    out.u32(0);
     out.u32(0);
     return out;
 }
@@ -89,7 +90,7 @@ Bytes emptyColl() {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(43); // formatVersion -- 43 since UTA-0313 added the edge mist
+    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -168,7 +169,7 @@ void refusedBothWays(const LightProbes& probes, std::string_view says) {
 TEST_CASE("the LPRB golden bytes decode to the probes they encode", "[ubundle][lprb]") {
     const auto result = read(fileWith({{"COLL", emptyColl()}, {"LPRB", lprbPayload(golden())}}));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 43);
+    CHECK(result->header.formatVersion == 44);
     REQUIRE(result->collision.has_value());
     REQUIRE(result->lightProbes.has_value());
     sameProbes(*result->lightProbes, golden());

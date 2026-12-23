@@ -10,6 +10,8 @@
 #include "ubundle/Bundle.h"
 #include "umap/Rooms.h"
 #include "urecipe/Recipe.h"
+#include "uworld/BodyCollision.h"
+#include "uworld/CollisionQuery.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -24,6 +26,7 @@
 
 using Catch::Approx;
 using uta::ubake::buildShapes;
+using uta::ubake::solidShapes;
 using uta::ubake::SurfaceMaterial;
 using uta::ubake::WornTexture;
 using uta::urecipe::Beam;
@@ -162,4 +165,59 @@ TEST_CASE("UTA-0331: a build wearing what the map does not is refused naming it"
     CHECK(built.error().code() == uta::ErrorCode::MalformedData);
     CHECK(built.error().message().find("build post") != std::string::npos);
     CHECK(built.error().message().find("p.absent") != std::string::npos);
+}
+
+TEST_CASE("UTA-0688: a beam is solid exactly inside its drawn sides", "[ubake][build][solid]") {
+    const std::vector<Beam> beams = {
+        {.from = {0, 0, 0}, .to = {64, 0, 0}, .width = 8, .sides = 4, .endWidth = 8},
+        {.from = {0, 0, 0}, .to = {0, 0, -50}, .width = 8, .sides = 3, .endWidth = 8},
+        {.from = {0, 0, 0}, .to = {30, 40, 120}, .width = 8, .sides = 4, .endWidth = 3},
+        {.from = {0, 0, 0}, .to = {0, 60, 0}, .width = 20, .sides = 12, .endWidth = 20},
+    };
+    for (const Beam& beam : beams)
+        for (const std::uint32_t yaw : {0u, 5000u}) {
+            CAPTURE(beam.sides, beam.to[2], yaw);
+            const std::vector<Build> builds = {one(beam, yaw)};
+            const auto solids = solidShapes(builds);
+            REQUIRE(solids.size() == 1);
+            const ubundle::Geometry drawn = shapesOf(builds);
+            // Just inside and outside the middle of every triangle drawn.
+            for (std::size_t i = 0; i < drawn.indices.size(); i += 3) {
+                uta::uworld::Vec3 middle{}, corner[3];
+                for (std::size_t k = 0; k < 3; ++k) {
+                    const auto& p = drawn.vertices[drawn.indices[i + k]].position;
+                    corner[k] = {p[0], p[1], p[2]};
+                    middle = middle + corner[k] * (1.0 / 3);
+                }
+                const auto e = corner[1] - corner[0], f = corner[2] - corner[0];
+                uta::uworld::Vec3 out{e.y * f.z - e.z * f.y, e.z * f.x - e.x * f.z, e.x * f.y - e.y * f.x};
+                out = out * (0.05 / uta::uworld::length(out));
+                CHECK(uta::uworld::isEmpty(solids[0], middle + out));
+                CHECK_FALSE(uta::uworld::isEmpty(solids[0], middle - out));
+            }
+        }
+}
+
+TEST_CASE("UTA-0688: a built post stops a body and a shot and leaves the way round open", "[ubake][build][solid]") {
+    const Beam post{.from = {0, 0, -100}, .to = {0, 0, 100}, .width = 16, .sides = 4, .endWidth = 16};
+    uta::ubundle::Collision collision;
+    collision.level.outside = true; // no level at all: open space
+    collision.builds = solidShapes({one(post), one({.from = {500, 0, 0}, .to = {500, 0, 9}, .width = 4, .sides = 8, .endWidth = 4})});
+    const auto world = uta::uworld::BodyWorld::build(collision, {});
+    REQUIRE(world.has_value());
+    const uta::uworld::BodySize body{};
+
+    // `one` stands the post at 100 200 300, its near side at x = 92.
+    const auto met = world->sweep(body, {0, 200, 300}, {200, 200, 300});
+    CHECK(met.fraction * 200 == Approx(92 - body.radius).margin(2 * uta::uworld::SKIN));
+    CHECK(met.normal.x == Approx(-1).margin(1e-3));
+    CHECK(world->sweep(body, {0, 230, 300}, {200, 230, 300}).fraction == 1);
+    CHECK_FALSE(world->fits(body, {100, 200, 300}));
+    CHECK(world->fits(body, {100, 230, 300}));
+
+    const auto shot = world->trace({0, 200, 300}, {200, 200, 300});
+    CHECK(shot.fraction * 200 == Approx(92));
+    CHECK(shot.normal.x == Approx(-1));
+    CHECK(world->trace({0, 210, 300}, {200, 210, 300}).fraction == 1);
+    CHECK(world->trace({100, 200, 300}, {200, 200, 300}).startsInside);
 }

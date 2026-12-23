@@ -90,7 +90,7 @@ void putTree(Bytes& out, const CollisionTree& tree, std::uint8_t outsideByte = A
     out.u8(boolByte(tree.outside, outsideByte));
 }
 
-/// A COLL payload in SS 4.2's order: the level's tree, then the movers'.
+/// A COLL payload in SS 4.2's order: the level's tree, the movers', the builds'.
 Bytes collPayload(const Collision& collision, std::uint8_t outsideByte = AS_GIVEN,
                   std::uint8_t flippedByte = AS_GIVEN) {
     Bytes out;
@@ -100,6 +100,8 @@ Bytes collPayload(const Collision& collision, std::uint8_t outsideByte = AS_GIVE
         out.u32(mover.exportIndex);
         putTree(out, mover.tree);
     }
+    out.u32(static_cast<std::uint32_t>(collision.builds.size()));
+    for (const CollisionTree& built : collision.builds) putTree(out, built);
     return out;
 }
 
@@ -114,7 +116,7 @@ Bytes emptyMovr() {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(43); // formatVersion -- 43 since UTA-0313 added the edge mist
+    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -138,7 +140,8 @@ std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, By
 /// Every field distinct. The level's node 2 names node 1, stored before it, as
 /// its front; node 3 is reached by no walk from node 0; node 1 has an outline;
 /// the one hull has two planes, one flipped; `outside` is false. Mover 7's
-/// tree holds a -0.0 point, and mover 9's one node.
+/// tree holds a -0.0 point, and mover 9's one node. The first of two built
+/// trees holds a node and two points, the second nothing.
 Collision golden() {
     CollisionNode root;
     root.normal = {0.25F, -0.5F, 0.75F};
@@ -196,6 +199,13 @@ Collision golden() {
     lift.tree.outside = true;
 
     collision.movers = {door, lift};
+
+    CollisionTree beam;
+    plate.distance = 5.0F;
+    beam.nodes = {plate};
+    beam.points = {{3.0F, 4.0F, 5.0F}, {6.0F, 7.0F, 8.0F}};
+    beam.outside = true;
+    collision.builds = {beam, CollisionTree{}};
     return collision;
 }
 
@@ -245,6 +255,8 @@ void sameCollision(const Collision& actual, const Collision& expected) {
         CHECK(actual.movers[m].exportIndex == expected.movers[m].exportIndex);
         sameTree(actual.movers[m].tree, expected.movers[m].tree);
     }
+    REQUIRE(actual.builds.size() == expected.builds.size());
+    for (std::size_t b = 0; b < expected.builds.size(); ++b) sameTree(actual.builds[b], expected.builds[b]);
 }
 
 /// `read` refuses it with MalformedData, and `write` with InvalidArgument --
@@ -277,7 +289,7 @@ void readRefuses(const std::vector<std::byte>& bytes, std::string_view says) {
 TEST_CASE("the COLL golden bytes decode to the collision they encode", "[ubundle][coll]") {
     const auto result = read(fileWith({{"MOVR", emptyMovr()}, {"COLL", collPayload(golden())}}));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 43);
+    CHECK(result->header.formatVersion == 44);
     REQUIRE(result->movers.has_value());
     REQUIRE(result->collision.has_value());
     sameCollision(*result->collision, golden());
@@ -293,14 +305,14 @@ TEST_CASE("write emits COLL after MOVR as the golden bytes", "[ubundle][coll]") 
     CHECK(*written == fileWith({{"MOVR", emptyMovr()}, {"COLL", collPayload(golden())}}));
 }
 
-TEST_CASE("an empty collision encodes to exactly 21 bytes", "[ubundle][coll]") {
+TEST_CASE("an empty collision encodes to exactly 25 bytes", "[ubundle][coll]") {
     Bundle bundle;
     bundle.header.origin = Origin::Authored;
     bundle.collision = Collision{};
     const auto written = write(bundle);
     REQUIRE(written.has_value());
     // The header, one descriptor, and the payload.
-    CHECK(written->size() == 16 + 24 + 21);
+    CHECK(written->size() == 16 + 24 + 25);
     CHECK(*written == fileWith({{"COLL", collPayload(Collision{})}}));
 }
 
@@ -322,6 +334,12 @@ TEST_CASE("a mover tree's front link naming no node is refused", "[ubundle][coll
     Collision collision = golden();
     collision.movers[1].tree.nodes[0].front = 1;
     refusedBothWays(collision, "mover tree 1: node 0's front names node 1");
+}
+
+TEST_CASE("UTA-0688: a built tree's back link naming no node is refused", "[ubundle][coll]") {
+    Collision collision = golden();
+    collision.builds[0].nodes[0].back = 1;
+    refusedBothWays(collision, "built tree 0: node 0's back names node 1 of 1");
 }
 
 TEST_CASE("a link back to node 0 is refused as reaching it twice", "[ubundle][coll]") {

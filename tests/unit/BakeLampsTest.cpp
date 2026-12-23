@@ -595,7 +595,7 @@ TEST_CASE("UTA-0256 INV-12: on keeps the switched-off light out and the lamp in"
     CHECK(with.bundle.lightProbes->switched.empty());
 }
 
-TEST_CASE("UTA-0331: a recipe's build joins the level's drawn surfaces and is no wall", "[ubake][build]") {
+TEST_CASE("UTA-0331: a recipe's build joins the level's drawn surfaces and is solid beside its tree", "[ubake][build]") {
     const Room fixture = room();
     const BakeResult without = bakedOk(fixture, nullptr);
     const auto& batches = without.bundle.geometry->batches;
@@ -610,6 +610,9 @@ TEST_CASE("UTA-0331: a recipe's build joins the level's drawn surfaces and is no
     // Four sides of two triangles and two ends of two.
     CHECK(with.bundle.geometry->indices.size() == without.bundle.geometry->indices.size() + 36);
     CHECK(with.bundle.collision->level.nodes.size() == without.bundle.collision->level.nodes.size());
+    CHECK(without.bundle.collision->builds.empty());
+    REQUIRE(with.bundle.collision->builds.size() == 1);
+    CHECK(with.bundle.collision->builds[0].nodes.size() == 6);
     REQUIRE(with.bundle.occlusion.has_value());
     CHECK(with.bundle.occlusion->uv.size() == with.bundle.geometry->vertices.size());
 

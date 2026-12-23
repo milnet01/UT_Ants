@@ -1724,6 +1724,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                 withMapContext(buildMoverCollision(movers[i], moverModels[i], actors.placements), mapName));
         collision.movers.push_back(std::move(tree));
     }
+    if (recipe != nullptr) collision.builds = solidShapes(recipe->builds);
 
     // 11. LPRB -- UTA-0112 SS 4.8: one bounce of the static lights, gathered at
     // lattice points near the level's surfaces. A batch with no material

@@ -289,18 +289,59 @@ struct PlacedBlocker {
     JPH::AABox bounds; ///< boundsOf(shape, place)
 };
 
+/// UTA-0688: a beam the map's recipe builds, and the box round its corners,
+/// which holds all of it that is solid.
+struct BuiltSolid {
+    ubundle::CollisionTree tree;
+    Vec3 low, high;
+
+    /// Whether the box from `a` to `b` meets this one's.
+    [[nodiscard]] bool near(const Vec3& a, const Vec3& b) const {
+        return a.x <= high.x && a.y <= high.y && a.z <= high.z && b.x >= low.x && b.y >= low.y && b.z >= low.z;
+    }
+};
+
 struct BodyWorld::State {
     ubundle::CollisionTree levelTree;
     JPH::RefConst<JPH::Shape> level; ///< null where the level has no surface
+    std::vector<BuiltSolid> built;
+    JPH::RefConst<JPH::Shape> builtShape; ///< every built solid's surface, as one; null for none
+    JPH::AABox builtBounds;
     std::vector<Mover> movers;
     std::vector<PlacedBlocker> blockers;
 
-    /// Whether `p` is in solid, in the level or a mover. A body whose centre
+    /// Takes in every solid a recipe builds. One whose mesh is empty stops
+    /// nothing, as a mover's does.
+    [[nodiscard]] Result<void> addBuilds(std::span<const ubundle::CollisionTree> trees) {
+        CollisionMesh all;
+        for (const ubundle::CollisionTree& tree : trees) {
+            const CollisionMesh mesh = collisionMesh(tree);
+            if (mesh.triangles.empty()) continue;
+            const auto first = static_cast<std::uint32_t>(all.points.size());
+            BuiltSolid solid{tree, mesh.points[0], mesh.points[0]};
+            for (const Vec3& p : mesh.points) {
+                all.points.push_back(p);
+                solid.low = {std::min(solid.low.x, p.x), std::min(solid.low.y, p.y), std::min(solid.low.z, p.z)};
+                solid.high = {std::max(solid.high.x, p.x), std::max(solid.high.y, p.y), std::max(solid.high.z, p.z)};
+            }
+            for (const auto& t : mesh.triangles) all.triangles.push_back({first + t[0], first + t[1], first + t[2]});
+            built.push_back(std::move(solid));
+        }
+        if (all.triangles.empty()) return {};
+        UTA_TRY(auto shape, meshShape(all, false, [](const Vec3& p) { return p; }, "the recipe's builds"));
+        builtShape = shape;
+        builtBounds = boundsOf(shape, JPH::Mat44::sIdentity());
+        return {};
+    }
+
+    /// Whether `p` is in solid, in the level, a built solid or a mover. A body whose centre
     /// is deep in solid touches no surface, so the mesh alone cannot see it.
     /// A mover with no surface is skipped: its tree may read solid
     /// everywhere, and it blocks nothing.
     [[nodiscard]] bool inSolid(const Vec3& p) const {
         if (!isEmpty(levelTree, p)) return true;
+        if (std::ranges::any_of(built, [&](const BuiltSolid& b) { return b.near(p, p) && !isEmpty(b.tree, p); }))
+            return true;
         return std::ranges::any_of(movers, [&](const Mover& m) {
             if (m.shape == nullptr) return false;
             const auto q = intoPivot(m, p);
@@ -325,11 +366,12 @@ struct BodyWorld::State {
     }
 
     /// Each shape a body within `reach` may collide with, with its
-    /// placement: the level, and each mover and blocking actor whose box
-    /// meets `reach` (UTA-0589).
+    /// placement: the level, and the built solids, each mover and each
+    /// blocking actor whose box meets `reach` (UTA-0589).
     template <typename Visit>
     void eachTarget(const JPH::AABox& reach, Visit visit) const {
         if (level != nullptr) visit(*level, JPH::Mat44::sIdentity());
+        if (builtShape != nullptr && builtBounds.Overlaps(reach)) visit(*builtShape, JPH::Mat44::sIdentity());
         for (const Mover& m : movers)
             if (m.shape != nullptr && m.bounds.Overlaps(reach)) visit(*m.shape, m.place);
         for (const PlacedBlocker& b : blockers)
@@ -354,6 +396,8 @@ Result<BodyWorld> BodyWorld::build(const ubundle::Collision& collision,
         UTA_TRY(auto shape, meshShape(level, false, [](const Vec3& p) { return p; }, "the level"));
         state->level = shape;
     }
+
+    UTA_CHECK(state->addBuilds(collision.builds));
 
     for (const ubundle::MoverCollision& tree : collision.movers) {
         const auto shape = std::ranges::find(movers, tree.exportIndex, &ubundle::MoverShape::exportIndex);
@@ -542,6 +586,13 @@ BodyMove BodyWorld::slide(const BodySize& size, const Vec3& from, const Vec3& de
 BodyHit BodyWorld::trace(const Vec3& from, const Vec3& to) const {
     if (state_->inSolid(from)) return BodyHit{0, {}, true};
     Hit first = uworld::trace(state_->levelTree, from, to);
+    const Vec3 low{std::min(from.x, to.x), std::min(from.y, to.y), std::min(from.z, to.z)};
+    const Vec3 high{std::max(from.x, to.x), std::max(from.y, to.y), std::max(from.z, to.z)};
+    for (const BuiltSolid& solid : state_->built) {
+        if (!solid.near(low, high)) continue;
+        const Hit hit = uworld::trace(solid.tree, from, to);
+        if (hit.fraction < first.fraction) first = hit;
+    }
     for (const Mover& mover : state_->movers) {
         if (mover.shape == nullptr) continue;
         const auto a = intoPivot(mover, from);

@@ -313,7 +313,8 @@ Each is seen failing before the code it locks exists.
   map's sky windows.
 - Added shapes — version 12's `[build NAME]` is UTA-0331's, and needs the
   map's `sha256`. It is made of straight beams, and it is drawn, lit and
-  shadowed as the level's own surfaces are, but nothing collides with it.
+  shadowed as the level's own surfaces are. Each beam is solid (UTA-0688),
+  so a recipe must keep it clear of the ways the map's own paths take.
   Its three keys may each repeat:
   - `place = X Y Z [YAW]`: where a copy stands. At least one.
   - `texture = PACKAGE.TEXTURE`: what the beams after it wear. The map must
