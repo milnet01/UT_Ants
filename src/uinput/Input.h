@@ -246,6 +246,7 @@ private:
     Settings settings_;
     Frame pending_; ///< what the events since the last frame added
     std::bitset<4> mouseHeld_; ///< by MouseButton's number
+    std::bitset<ACTION_COUNT> tapped_; ///< held actions pressed since the last frame, let go again or not
 };
 
 } // namespace uta::uinput

@@ -96,14 +96,15 @@ std::array<double, 3> clearOf(const uworld::BodyWorld& world, std::array<double,
 
 std::vector<Walker::Spawn> standable(const uworld::BodyWorld& world, const uworld::ZoneWorld* zones,
                                      const std::vector<Walker::Spawn>& starts) {
-    std::vector<Walker::Spawn> out;
+    std::vector<Walker::Spawn> out, stuck;
     for (const Walker::Spawn& start : starts) {
         const std::array<double, 3> centre = clearOf(world, start.location);
         if (zones != nullptr && zones->at({centre[0], centre[1], centre[2]}).kind == umap::ZoneHit::Kind::Outside)
             continue;
-        out.push_back({centre, start.yaw});
+        const bool fits = world.fits(uworld::BodySize{}, {centre[0], centre[1], centre[2]});
+        (fits ? out : stuck).push_back({centre, start.yaw});
     }
-    return out;
+    return out.empty() ? stuck : out; // a start a body sticks at beats none
 }
 
 Walker::Walker(std::array<double, 3> location, double pitch, double yaw, uworld::Teleporters teleporters,
@@ -275,6 +276,7 @@ void Walker::touchTeleporters(uworld::MoveCommand& command, const uworld::BodyWo
     }
     state.location = arrival->location;
     state.velocity = arrival->velocity;
+    if (state.physics == uworld::Physics::Mantling) state.physics = uworld::Physics::Falling; // its ledge is left behind
     yaw_ = arrival->yaw;
     command.yaw = units(yaw_);
     previous_ = state; // the view jumps, rather than sweeping across the map
@@ -319,12 +321,17 @@ void Walker::update(const uinput::Frame& input, double seconds, const uworld::Bo
     command.strafe = input.right;
     command.yaw = units(yaw_);
     command.pitch = units(pitch_);
-    command.jump = input.up > 0;
+    const bool jump = input.up > 0;
+    jumpAsked_ = jumpAsked_ || jump;
+    command.jump = jump;
     command.duck = input.up < 0;
     command.walk = input.walk;
     command.wheelOpen = wheelOpen;
     const uworld::DirectionKeys keys{input.forward > TAP_PRESS, input.forward < -TAP_PRESS, input.right < -TAP_PRESS,
                                      input.right > TAP_PRESS};
+
+    keysAsked_ = {keysAsked_.forward || keys.forward, keysAsked_.back || keys.back, keysAsked_.left || keys.left,
+                  keysAsked_.right || keys.right};
 
     // The scale the last tick set (UTA-0020 SS 4.4): the frame that opens
     // the wheel still runs at full speed, and the slow starts with the next.
@@ -333,7 +340,10 @@ void Walker::update(const uinput::Frame& input, double seconds, const uworld::Bo
     const int due = clock_.advance(seconds, scale);
     for (int t = 0; t < due; ++t) {
         const bool dodgeReady = uworld::dodgeReady(game_.bodies[0].move);
-        command.dodge = tap_.update(keys, clock_.dt(), dodgeReady);
+        command.dodge = tap_.update(t == 0 ? keysAsked_ : keys, clock_.dt(), dodgeReady);
+        keysAsked_ = {};
+        command.jump = jump || jumpAsked_;
+        jumpAsked_ = false;
         if (dodgeAsked_ != uworld::DodgeDir::None) {
             if (command.dodge == uworld::DodgeDir::None && dodgeReady) command.dodge = dodgeAsked_;
             dodgeAsked_ = uworld::DodgeDir::None;
