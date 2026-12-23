@@ -79,10 +79,13 @@ Result<double> decimalOf(const Format& format, std::string_view value, double mi
 }
 
 Result<std::string_view> headingOf(const Format& format, std::string_view text, std::size_t line) {
-    const std::size_t close = text.find(']');
+    // The last ] before any comment closes it: a texture's name may hold one
+    // (UTA-0699).
+    const std::string_view heading = trimmed(text.substr(0, text.find('#')));
+    const std::size_t close = heading.rfind(']');
     if (close == std::string_view::npos) return refuse(format, line, "a [section] heading with no ]");
-    if (!onlyComment(text.substr(close + 1))) return refuse(format, line, "text after a [section] heading");
-    return trimmed(text.substr(1, close - 1));
+    if (close + 1 != heading.size()) return refuse(format, line, "text after a [section] heading");
+    return trimmed(heading.substr(1, close - 1));
 }
 
 std::optional<std::string_view> nameAfter(std::string_view heading, std::string_view keyword) {
