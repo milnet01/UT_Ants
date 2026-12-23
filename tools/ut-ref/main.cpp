@@ -182,7 +182,7 @@ int score(const std::vector<std::string_view>& args) {
     }
     std::printf("%5s %6s %8s %8s %7s %7s %7s %8s %6s %6s\n", "view", "blocks", "ref", "ren", "total", "stops",
                 "direct", "indirect", "sky", "later");
-    ref::Score mean;
+    std::vector<ref::Score> scores;
     for (int n = 0; n < views; ++n) {
         const auto reference = readFloats(std::string(args[0]) + "-" + std::to_string(n) + ".f32",
                                           std::size_t{width} * height * ref::CHANNELS);
@@ -194,15 +194,13 @@ int score(const std::vector<std::string_view>& args) {
         const ref::Score s = ref::scoreView(reference, terms, width, height);
         std::printf("%5d %6zu %8.4f %8.4f %7.3f %7.3f %7.3f %8.3f %6.3f %6.3f\n", n, s.blocks, s.reference,
                     s.renderer, s.total, s.stops, s.direct, s.indirect, s.sky, s.later);
-        mean.reference += s.reference / views;
-        mean.renderer += s.renderer / views;
-        mean.total += s.total / views;
-        mean.stops += s.stops / views;
-        mean.direct += s.direct / views;
-        mean.indirect += s.indirect / views;
-        mean.sky += s.sky / views;
-        mean.later += s.later / views;
+        scores.push_back(s);
     }
+    const auto [mean, scored] = ref::meanOf(scores);
+    if (scored != scores.size())
+        std::cerr << "ut-ref: " << scores.size() - scored << " of " << scores.size()
+                  << " views hold nothing to compare, so the mean leaves them out\n";
+    if (scored == 0) return 1;
     std::printf("%5s %6s %8.4f %8.4f %7.3f %7.3f %7.3f %8.3f %6.3f %6.3f\n", "mean", "", mean.reference,
                 mean.renderer, mean.total, mean.stops, mean.direct, mean.indirect, mean.sky, mean.later);
     return 0;

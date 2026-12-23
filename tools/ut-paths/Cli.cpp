@@ -222,7 +222,7 @@ struct Entry {
 };
 
 Entry refusal(std::string map, std::string why, std::ostream& err) {
-    err << "ut-paths: " << map << ": " << why << "\n";
+    err << "ut-paths: " << uta::sanitised(map) << ": " << uta::sanitised(why) << "\n";
     return Entry{std::move(map), "refused", std::move(why)};
 }
 
@@ -357,7 +357,7 @@ Entry runMap(const stdfs::path& install, std::optional<ubake::Install>& installe
     if (!stdfs::is_regular_file(file, ec))
         if (const auto folded = foldedMap(install, row.map)) file = *folded;
     if (!stdfs::is_regular_file(file, ec)) {
-        err << "ut-paths: " << row.map << ": skipped, no file in Maps/\n";
+        err << "ut-paths: " << uta::sanitised(row.map) << ": skipped, no file in Maps/\n";
         Entry skipped{row.map, "skipped", "no file in Maps/"};
         lookElsewhere(install, row, skipped);
         return skipped;
@@ -412,7 +412,7 @@ SpotsEntry runSuspects(const stdfs::path& install, std::optional<ubake::Install>
                        const stdfs::path& outDir, const stdfs::path& file, std::ostream& err) {
     SpotsEntry entry{ubake::detail::utf8(file.stem()), {}, {}};
     const auto refuse = [&](std::string why) {
-        err << "ut-paths: " << entry.map << ": " << why << "\n";
+        err << "ut-paths: " << uta::sanitised(entry.map) << ": " << uta::sanitised(why) << "\n";
         entry.why = std::move(why);
         return entry;
     };
@@ -493,7 +493,7 @@ int runSuspectsCli(const Arguments& parsed, std::ostream& out, std::ostream& err
         } catch (const std::exception& thrown) {
             // walkGraph rethrows a worker's exception; one map must not end the run.
             const std::string why = std::string("threw: ") + thrown.what();
-            err << "ut-paths: " << ubake::detail::utf8(file.stem()) << ": " << why << "\n";
+            err << "ut-paths: " << uta::sanitised(ubake::detail::utf8(file.stem())) << ": " << uta::sanitised(why) << "\n";
             entries.push_back(SpotsEntry{ubake::detail::utf8(file.stem()), why, {}});
         }
     }

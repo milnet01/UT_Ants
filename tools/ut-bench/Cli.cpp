@@ -8,6 +8,7 @@
 #include "common/Options.h"
 #include "core/FileSystem.h"
 #include "core/Jobs.h"
+#include "core/Log.h"
 #include "core/Sha256.h"
 #include "ubake/Bake.h"
 #include "ubake/Name.h"
@@ -364,7 +365,8 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             out << ", \"error\": ";
             writeJsonString(out, report.error);
             out << '}';
-            err << "ut-bench: " << report.map << ": " << report.error << "\n";
+            err << "ut-bench: " << uta::sanitised(report.map) << ": " << uta::sanitised(report.error)
+                << "\n";
             continue;
         }
         const detail::MapSummary summary = detail::summarise(report.runs);

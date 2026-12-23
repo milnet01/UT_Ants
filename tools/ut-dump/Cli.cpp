@@ -262,15 +262,6 @@ int usage(std::ostream& err) {
     return 2;
 }
 
-/// 0 once everything reached `out`, else 1 after saying so on `err`: a
-/// closed pipe or a full disk must not pass as a whole dump (UTA-0553).
-int written(std::ostream& out, std::ostream& err) {
-    out.flush();
-    if (out) return 0;
-    err << "ut-dump: could not write the output\n";
-    return 1;
-}
-
 } // namespace
 
 LightingCounts countLighting(const upkg::Model& model) {
@@ -458,7 +449,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             dumpPackage(package, file, resolver, meshBottoms, sections, true);
             out << oneLine(package.str()) << '\n' << std::flush;
         }
-        return written(out, err);
+        return tools::written(out, err, "ut-dump");
     }
 
     out << "{\n \"schema\": " << SCHEMA << ",\n \"packages\": [\n";
@@ -468,7 +459,7 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
         first = false;
     }
     out << "\n ]\n}\n";
-    return written(out, err);
+    return tools::written(out, err, "ut-dump");
 }
 
 } // namespace uta::dump

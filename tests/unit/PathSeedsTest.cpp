@@ -982,3 +982,16 @@ TEST_CASE("UTA-0495: --map-file needs a group of the two - and takes no census o
               .code == 2);
     CHECK(run({"--install", install, "--out", out, "--map-file", file, "--group", "PARTITIONED", "MH-Y"}).code == 2);
 }
+
+TEST_CASE("UTA-0710: a census map's name is escaped before it reaches the terminal", "[paths][seeds]") {
+    const uta::test::bake::TempDir dir;
+    const fs::path install = dir.path() / "install";
+    fs::create_directories(install / "Maps");
+    const fs::path census = dir.path() / "census.tsv";
+    uta::test::bake::writeFile(census, bytesOf("map\tgroup\nMH-\x1b[2JX\tPARTITIONED\n"));
+    const Run result = run({"--install", install.string(), "--census", census.string(), "--out",
+                            (dir.path() / "out").string()});
+    INFO(result.err);
+    CHECK(result.err.find("MH-\\x1b[2JX") != std::string::npos);
+    CHECK(result.err.find('\x1b') == std::string::npos);
+}

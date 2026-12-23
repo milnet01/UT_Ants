@@ -907,8 +907,8 @@ int main(int argc, char** argv) {
     }
     auto bundle = uta::ubundle::read(*bytes);
     if (!bundle) {
-        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " did not read: " << bundle.error().message()
-                  << "\n";
+        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " did not read: "
+                  << uta::sanitised(bundle.error().message()) << "\n";
         return EXIT_FAILED;
     }
     // Before anything is applied to it, or loaded for it.

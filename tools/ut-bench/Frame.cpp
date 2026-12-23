@@ -418,7 +418,7 @@ int runFrame(std::span<const std::string_view> args, std::ostream& out, std::ost
     }
     if (failure.empty()) finish();
     if (!failure.empty()) {
-        err << "ut-bench: a frame did not draw: " << failure << "\n";
+        err << "ut-bench: a frame did not draw: " << uta::sanitised(failure) << "\n";
         return EXIT_FAILED;
     }
 

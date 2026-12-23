@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -330,4 +331,32 @@ TEST_CASE("UTA-0673: --polygons wants a whole number from 1", "[ut-bound-scan][u
     const auto good = run({"--polygons", "3", "no-such-dir/DM-Missing.unr"});
     CHECK(good.code == 1);
     CHECK(good.out.starts_with(R"({"kind":"refused","map":"DM-Missing.unr","reason":)"));
+}
+
+TEST_CASE("UTA-0710: a drawn corner that is not finite is left out and counted", "[ut-bound-scan]") {
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    for (const float bad : {std::numeric_limits<float>::quiet_NaN(), inf, -inf}) {
+        INFO("the first corner is " << bad);
+        uta::upkg::Model model = rootOverSquare(Link::Front, boxTo(50));
+        model.points[0].x = bad; // the first corner added, which a NaN would then hold for good
+        const auto scan = scanModel(model, 2);
+        CHECK(scan.badCorners == 1);
+        REQUIRE(scan.findings.size() == 1);
+        CHECK(scan.findings[0].kind == Kind::Miss);
+        CHECK(scan.findings[0].excess == 150);
+    }
+}
+
+TEST_CASE("UTA-0710: ut-bound-scan exits 1 when its output cannot be written", "[ut-bound-scan]") {
+    const auto folder = std::filesystem::temp_directory_path() / "uta-0710-empty-folder";
+    std::filesystem::create_directories(folder);
+    const std::string name = folder.string();
+    const std::vector<std::string_view> args{name};
+    std::ostringstream out;
+    std::ostringstream err;
+    CHECK(uta::boundscan::runCli(args, out, err) == 0); // no map in it, so nothing refused
+    out.setstate(std::ios::badbit);
+    CHECK(uta::boundscan::runCli(args, out, err) == 1);
+    CHECK_THAT(err.str(), Catch::Matchers::ContainsSubstring("ut-bound-scan: could not write the output"));
+    std::filesystem::remove(folder);
 }
