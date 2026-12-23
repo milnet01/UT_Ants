@@ -686,6 +686,11 @@ TEST_CASE("UTA-0466: a Translocator's keys parse and read back; its refusals nam
          "has no `bounce-off`"},
         {"a kind that does not settle with no lifetime", hop("strike = settle\nbounce-keep = 0.3\nbounce-off = 0.3\nmass = 50\ndisrupt = 65", "strike = explode"),
          "[projectile disc]", "has no `lifetime`"},
+        {"a throw that spends ammo", hop("refire = 0.1\nammo = 0\nprojectile = disc", "refire = 0.1\nammo = 1\nprojectile = disc"),
+         "archetype = throw", "spends no ammo"},
+        {"a throw that winds up",
+         hop("refire = 0.1\nammo = 0\nprojectile = disc", "refire = 0.1\nwind-up = 1\nammo = 0\nprojectile = disc"),
+         "archetype = throw", "wind-up is for a shot or a melee"},
         {"both-back neither yes nor no", hop("both-back = yes", "both-back = maybe"), "both-back",
          "is not one of: no, yes"},
     };

@@ -327,6 +327,14 @@ Result<void> readFire(FireMode& mode, Keys& keys) {
         mode.doubleSpreadMax = max.value_or(std::max(mode.spreadMax, mode.doubleSpread));
     }
     UTA_CHECK(readCharge(mode, keys));
+    // What the tick has no rule for is refused here, not half done there.
+    const bool hops = mode.archetype == Archetype::Throw || mode.archetype == Archetype::Teleport;
+    const bool shoots = !hops && mode.archetype != Archetype::Beam && mode.archetype != Archetype::Guide;
+    if (mode.windUp > 0 && (mode.charge || !shoots))
+        return refuse(archetype->line, "wind-up is for a shot or a melee without a charge");
+    if (mode.charge && !shoots) return refuse(archetype->line, "only a shot or a melee charges");
+    if (hops && (mode.ammo > 0 || mode.pressAmmo > 0))
+        return refuse(archetype->line, "a throw or a teleport spends no ammo");
     UTA_TRY(const std::optional<Entry> rule, keys.take("rule", false));
     if (rule) {
         UTA_TRY(const std::size_t named, choiceOf(RULE_NAMES, *rule));

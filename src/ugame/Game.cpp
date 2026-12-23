@@ -466,9 +466,10 @@ bool chargeTick(Tick& tick, int index, const FireMode& mode, bool held) {
             if (count) ++body.loaded, body.stepHeld -= step;
             else body.charged += body.stepHeld, body.stepHeld = 0;
             keepLock(tick, index, mode);
-            // The launcher fires once its last rocket is in or its ammo is out.
-            full = count && (body.loaded >= mode.count || carried.ammo < mode.ammo);
         }
+        // The launcher fires once its last rocket is in or its ammo is out,
+        // which the press's own round may have used up.
+        full = count && (body.loaded >= mode.count || carried.ammo < mode.ammo);
     } else {
         body.charged += tick.dt;
         full = count && body.charged >= charge.time;
@@ -572,7 +573,11 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
         // past its end counts toward the refire.
         const FireMode& mode = *weapon.fireMode(body.winding);
         body.windLeft -= tick.dt;
-        if (body.windLeft <= 0) {
+        if (body.windLeft <= 0 && carried.ammo < mode.ammo) {
+            // INV-7: a second gun may have spent the round while this one turned.
+            body.winding = body.holding = -1;
+            body.windLeft = 0;
+        } else if (body.windLeft <= 0) {
             detail::fire(tick, index, mode, 1);
             cueFire(tick, index, body.winding);
             ++body.burst;
@@ -1261,6 +1266,15 @@ void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::Mo
         const Weapon& weapon = set.weapons[static_cast<std::size_t>(body.weapon)];
         body.guide = Body::Guide::Recovering;
         body.guideClock = guidingOf(weapon).recover;
+    }
+    land(tick);
+    // SS 4.11: a steerer this tick's damage killed takes its shell with it now,
+    // before a respawn makes the body live again.
+    tick.owed.clear();
+    for (std::size_t i = 0; i < game.shots.size(); ++i) {
+        const Shot& shot = game.shots[i];
+        if (!tick.shotGone[i] && shot.guided && !game.bodies[static_cast<std::size_t>(shot.owner)].alive())
+            explode(tick, i, -1, Vec3{0, 0, 1}, shot.location);
     }
     land(tick);
 

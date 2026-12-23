@@ -466,7 +466,11 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   Enforcer's alt turns the gun first (`Enforcer.AltFiring`; recorded
   0.185 s at 30, 85 and 120 fps, a tap too). The Minigun's press uses a
   round and its first bullet follows a 0.13 s sleep (`Minigun2.Fire`,
-  `NormalFire`, `AltFiring`; recorded).
+  `NormalFire`, `AltFiring`; recorded). A round the second gun spends
+  meanwhile is gone: the wind-up then ends with no shot. Only an
+  instant-hit, projectile or melee mode without a charge may have one;
+  a charge is refused on a throw, a teleport and a guided mode, and any
+  ammo on a throw or a teleport.
 - **Hammer:** charge grows 0.75 a second, capped at 1.5. On release it
   traces 120: a body within 90 takes 60 × charge and 66000 × charge;
   the level costs the firer 36 and pushes back 69000 × charge, with

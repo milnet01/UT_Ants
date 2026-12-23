@@ -3220,3 +3220,46 @@ TEST_CASE("UTA-0548: a body moved onto a tall shot is met where the shot's own h
     const double z = previous.z - 25 * (back - 0.001) - body.hitInset * body.size.radius;
     CHECK(std::abs(blast->from.z - z) < 1e-3); // 7 off with the shot's radius in its height's place
 }
+
+TEST_CASE("UTA-0703: a press that loads the last rocket fires it while still held", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "rocket-launcher", 1900);
+    game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)].ammo = 1;
+    hold(world, stock(), game, 3);
+    CHECK(game.shots.size() == 1);
+    CHECK(game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)].ammo == 0);
+}
+
+TEST_CASE("UTA-0703: a wind-up whose round is spent meanwhile fires nothing", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "enforcer", 400);
+    Carried& carried = game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)];
+    carried.ammo = 1;
+    hold(world, stock(), game, 1, true);
+    REQUIRE(game.bodies[0].winding == 1);
+    carried.ammo = 0; // as the second gun's shot leaves it
+    const double health = game.bodies[1].health;
+    hold(world, stock(), game, 100, true);
+    CHECK(carried.ammo == 0);
+    CHECK(game.bodies[1].health == health);
+    CHECK(game.bodies[0].winding == -1);
+}
+
+TEST_CASE("UTA-0703: a steerer killed by a shot blows up its shell in the same tick", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = redeemer();
+    step(world, game, firing(false, true));
+    idleFor(world, game, 0.5);
+    REQUIRE(steered(game) != nullptr);
+    game.bodies[0].health = 1;
+    const Vec3 at = game.bodies[0].move.location;
+    const Projectile& rocket = *stock().projectile("rocket");
+    const Vec3 from{at.x, at.y + 22, at.z};
+    game.shots.push_back(Shot{.kind = static_cast<std::uint32_t>(&rocket - stock().projectiles.data()),
+                              .owner = 1, .location = from, .velocity = {0, -900, 0}, .previous = from,
+                              .lifetime = rocket.lifetime, .age = DT});
+    step(world, game, MoveCommand{});
+    CHECK(game.bodies[0].health <= 0);
+    CHECK(game.shots.empty());
+    CHECK(game.waves.size() == 1);
+}
