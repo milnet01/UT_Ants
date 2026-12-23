@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=712 -->
+<!-- ants-roadmap-id-high-water: UTA=715 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26937,6 +26937,51 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-23.
   Priority: 3.
   Lanes: scripts.
+
+- 📋 [UTA-0713] **Bundle and package tests that pass without the check they name.**
+  Partial review, 6 of 26 areas; every finding is in
+  docs/reviews/local/review-tests-2026-12-23-findings.md (kept out of git).
+  Worst first: BundleBakerTest's too-many-sections case is refused by
+  another rule; BundleActorsTest matches a message two rules give;
+  PackageAncestryTest's merged set has one entry; CompactIndexTest sees
+  the five-byte cap only under the sanitizer. Then the medium ones in
+  BundleFormat, BundleTexture, BundleMalformed, BundleGeometry,
+  BundleLamps and PackageClass. No test was run: prove each with a mutant
+  first. BundleLampsTest's 547 gap is only the second flame.
+  **Layman:** Some of our automatic checks could pass even if the thing they guard were broken.
+  Kind: test.
+  Source: review-tests-2026-12-23.
+  Priority: 3.
+  Lanes: tests.
+
+- 📋 [UTA-0714] **Renderer tests that pass without the check they name.**
+  Same review and record. Worst first: RenderFramesInFlightTest never has
+  two frames in flight, as moving a light drains the renderer;
+  RenderRefractionTest's filter may skip the leaked pixels it should
+  catch; RenderSurfaceFlagsTest and RenderMoverTest check motion vectors
+  that are compiled off. Then the medium ones in RenderAdaptation,
+  ColourTransfer, Liquids, Tiers, Occlusion, SurfaceFlags, Shadow and
+  Water. Prove each with a mutant first. RenderGrassTest 206 and
+  RenderShadowTest 242 were settled on 2026-12-04.
+  **Layman:** Some of our automatic drawing checks could pass even if the picture were wrong.
+  Kind: test.
+  Source: review-tests-2026-12-23.
+  Priority: 3.
+  Lanes: tests, urender.
+
+- 📋 [UTA-0715] **Finish the full reviews begun on 2026-12-23: 20 test areas, readability, and the small code findings.**
+  Stopped at the user's word, relayed 2026-12-23. The 20 test areas and
+  the order to take them are in
+  docs/reviews/local/review-tests-2026-12-23.md; their briefs are in the
+  scratch folder it names. review-readability was not started. The code
+  review's 96 LOW findings are neither checked nor filed; 13 of its
+  findings are faults in documents. Records:
+  docs/reviews/local/review-code-2026-12-23*.md.
+  **Layman:** The night's big check of the project stopped part-way to save allowance; this finishes it.
+  Kind: chore.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: tests, docs.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
