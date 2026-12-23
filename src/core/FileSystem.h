@@ -118,6 +118,16 @@ namespace detail {
 /// A path from UTF-8 text, such as SDL_GetBasePath's or a JSON string's.
 [[nodiscard]] std::filesystem::path pathFromUtf8(std::string_view text);
 
+/// The directory the running program's own file is in, symlinks to it
+/// followed. Empty when the system will not say.
+[[nodiscard]] std::filesystem::path programDirectory();
+
+/// Where the files shipped with the game under `name` are: `<program>/<name>`
+/// when that directory exists, as in a release archive, else `sourceCopy`,
+/// the source tree's own, as in a build (UTA-0454). `program` may be empty.
+[[nodiscard]] std::filesystem::path shippedDirectory(const std::filesystem::path& program, std::string_view name,
+                                                     const std::filesystem::path& sourceCopy);
+
 /// Join `relative` under `root` and refuse anything that escapes it.
 ///
 /// Absolute inputs, empty inputs, and paths resolving outside `root` --

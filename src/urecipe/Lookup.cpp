@@ -44,7 +44,7 @@ bool isPresent(const std::filesystem::path& path) {
 } // namespace
 
 std::filesystem::path shippedDirectory() {
-    return fs::pathFromUtf8(UTA_SHIPPED_RECIPES_DIR);
+    return fs::shippedDirectory(fs::programDirectory(), "recipes", fs::pathFromUtf8(UTA_SHIPPED_RECIPES_DIR));
 }
 
 Sources standardSources(std::optional<std::filesystem::path> named) {

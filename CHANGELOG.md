@@ -18,20 +18,19 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Where the original has a polished floor or a mirror, it shows the room
   again, with the surface's own pattern over it. When several mirrors are in
   view at once, the one that fills most of the screen reflects. Movers,
-  flames and lights show in it; shots, sparks and grass do not yet. Maps
-  need no new bake.
+  flames and lights show in it; shots, sparks and grass do not yet.
 
 - **Skies with real-looking clouds** (UTA-0282)
   Where a map's sky has clouds that move, they are now drawn as detailed
   clouds with ragged, shaded edges, in place of the original's stretched
-  picture that repeats across the sky. Each map keeps its own cloud colours, moon, stars and
-  skyline. Skies with no moving clouds look as they did. Maps need no new
-  bake. The Low quality setting leaves it out.
+  picture that repeats across the sky. Each map keeps its own cloud
+  colours, moon, stars and skyline. Skies with no moving clouds look as
+  they did. The Low quality setting leaves it out.
 
 - **Conveyor belts, wind and currents push you** (UTA-0684)
   A conveyor belt carries you along, wind blows you while you jump, and a
   current in the water pulls you with it, as in the original. Low gravity
-  and slippery floors work too. A map has to be baked again to gain these.
+  and slippery floors work too. Every map must be baked again.
 
 - **Your eyes adjust to the light** (UTA-0300)
   Step from a dark tunnel into daylight and it dazzles for a moment before
@@ -42,15 +41,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Acid, slime, lava and waste now bubble, pop, splash and steam all over
   their surface, so you can tell them from water that is safe to swim in.
   Lava's bubbles glow. Acid is now a clear green liquid you can see the
-  bottom through, in place of its painted texture. Maps need no new bake. The Low quality setting
-  leaves it out.
+  bottom through, in place of its painted texture. The Low quality setting
+  leaves the bubbles and steam out.
 
 - **Water looks like water** (UTA-0279)
   Pools and rivers give up the original's painted water picture. You see
   the bottom through a tint of the map's own water colour, with ripples and
   reflections on top. Slime, blood and other coloured pools keep their
-  look. A few maps draw water as a still picture; those ripple too once
-  the map is baked again.
+  look. A few maps draw water as a still picture; those ripple too.
 
 - **Swimming** (UTA-0090)
   Water is now water: you swim where you look, slower than you walk, rise
@@ -58,11 +56,16 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   ledge. It follows UT99's own swimming, measured against recordings of
   the original game. Falling into water does not hurt.
 
+- **Ready-made downloads for Linux and Windows** (UTA-0454)
+  Each release now comes with an archive for Linux and one for Windows,
+  with the game, the baker and everything they need. Unpack it and point
+  `ut-ants` at your Unreal Tournament folder; on Windows you can drag the
+  folder onto it.
+
 - **Torches throw sparks and smoke** (UTA-0291)
   Glowing sparks drift up from torches and fires, in the fire's own colour,
   and thin smoke curls off the top. Candle-sized flames and flames under
-  water give off neither. Maps need no new bake. The Low quality setting
-  leaves them out.
+  water give off neither. The Low quality setting leaves them out.
 
 - **Explosions look like explosions** (UTA-0470)
   A rocket, grenade or flak shell now goes off as a rolling fireball with

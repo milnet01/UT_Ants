@@ -381,6 +381,7 @@ endif()
 
 if(UTA_BUILD_CLIENT)
     add_subdirectory(apps)
+    include(cmake/Install.cmake)
 endif()
 
 if(UTA_BUILD_TESTS)
