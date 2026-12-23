@@ -363,3 +363,28 @@ TEST_CASE("UTA-0478 SS 4.4: bakeSoundSet writes a Sounds bundle and serves it ag
     REQUIRE(forced.has_value());
     CHECK(forced->verdict == uta::ubake::Verdict::Written);
 }
+
+TEST_CASE("UTA-0693: a sound past the limit of bytes is left out and reported", "[ubake]") {
+    Fixture fixture = floorOnly();
+    MapBuilder& map = fixture.map;
+    const std::int32_t first = map.addSound(SoundSpec{"A", "", {1, 2, 3}});
+    const std::int32_t second = map.addSound(SoundSpec{"B", "", {4, 5, 6}});
+    const std::int32_t third = map.addSound(SoundSpec{"C", "", {7, 8, 9}});
+    map.addActor("Speaker0", map.addClass("Speaker"),
+                 {objectProperty("X", first), objectProperty("Y", second), objectProperty("Z", third)});
+    MemoryPackages packages;
+    packages.add("core", tinyPackage("Object"));
+    const BakeResult result = bake(fixture, packages);
+    REQUIRE(result.bundle.placements.has_value());
+
+    const std::vector<std::byte> bytes = asByteVector(fixture.map.build());
+    const auto opened = uta::upkg::Package::open(bytes);
+    REQUIRE(opened.has_value());
+    const auto found = uta::ubake::mapSounds(*result.bundle.placements, *opened, MAP_NAME, packages.resolver(), 6);
+    REQUIRE(found.has_value());
+    REQUIRE(found->sounds.size() == 2);
+    CHECK(found->sounds[1].path == "dm-fixture.b");
+    REQUIRE(found->skipped.size() == 1);
+    CHECK(found->skipped[0].path == "dm-fixture.c");
+    CHECK(found->skipped[0].reason.find("limit of 6 bytes") != std::string::npos);
+}

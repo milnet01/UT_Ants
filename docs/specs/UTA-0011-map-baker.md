@@ -375,6 +375,9 @@ export:
   `UTA-0176` after the build: by name alone a FireTexture import found its
   Palette of the same name first.
 
+A texture whose outer chain loops, or is deeper than UTA-0110 § 4.3's
+`MAX_OUTER_DEPTH`, does not resolve and is skipped (UTA-0692).
+
 **Which variants.** A surface is masked where its own `PF_MASKED` is set or
 its texture's own `bMasked` property is true (UTA-0314). The bake sets
 `PF_MASKED` on the second kind before any step reads a surface's flags, so

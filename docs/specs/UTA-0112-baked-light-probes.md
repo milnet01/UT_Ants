@@ -331,7 +331,8 @@ The spacing `S` is `128`.
    Model marks invalid, or one not finite, gives no reach. Every box is also
    clipped to `262144` from the origin on each axis, so the walk stays
    finite at any coordinate the baker accepts. A triangle with a coordinate
-   that is not finite seeds nothing.
+   that is not finite seeds nothing. More than `PROBE_CELL_LIMIT` different
+   candidates refuse the bake with `MalformedData` (UTA-0694).
 3. **A candidate is a probe when `isEmpty` accepts it** against `COLL`'s level
    tree.
 4. **The probes are ordered by `k`, then `j`, then `i`**, each once.

@@ -114,7 +114,9 @@ commit, under `docs/standards/dependency-acquisition.md` § 2 question 4,
 which routes `stb_image_write.h`. It is compiled into `uta_umat` in one
 translation unit with `STBI_ONLY_PNG` and `STBI_NO_STDIO`. Every PNG colour
 type and bit depth decodes to 8-bit RGBA. The pixels are taken as sRGB, as
-the original textures are; a `gAMA` or `iCCP` chunk is ignored.
+the original textures are; a `gAMA` or `iCCP` chunk is ignored. Data that
+unpacks to more than about twice what the header's size needs is
+`MalformedData`, and a block that cannot be had is `OutOfMemory` (UTA-0695).
 
 ### 4.4 Into the material
 
@@ -156,7 +158,8 @@ and `BakeResult` gains `std::vector<SkippedReplacement> skippedReplacements`
 (file path and reason), which `ut-bake` reports as it reports
 `skippedSounds`:
 
-- `decodePng` refuses the bytes;
+- `decodePng` refuses the bytes, or memory runs out while the picture is read
+  and sized (UTA-0695);
 - two files fold to one key, as `Wall.png` and `wall.png` can on Linux:
   neither is used, both are reported, both enter the name;
 - the file cannot be read, when the name lists it or when the bake opens it.

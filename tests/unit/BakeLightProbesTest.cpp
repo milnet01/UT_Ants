@@ -420,6 +420,24 @@ TEST_CASE("placement", "[ubake][probes]") {
         CHECK(cellsOf(*baked) == expected);
     }
 
+    SECTION("UTA-0694: more cells than the limit are refused and repeats are counted once") {
+        // The section above's sane triangle, a hundred times: 18 cells.
+        const std::vector<Triangle> triangles(
+            100, Triangle{{Vec3{16, 16, 16}, Vec3{200, 16, 16}, Vec3{16, 200, 16}}, {0, 0, 1}, "wall"});
+        const auto tree = worldOf({box({-1000, -1000, -1000}, {1000, 1000, 1000})}, {-1000, -1000, -1000},
+                                  {1000, 1000, 1000});
+        const auto bakedWithin = [&](std::size_t cells) {
+            return bakeLightProbes(geometryOf(triangles), tree, {}, grey, jobs, std::nullopt, {}, std::nullopt,
+                                   std::nullopt, cells);
+        };
+        const auto fits = bakedWithin(18);
+        REQUIRE(fits.has_value());
+        CHECK(fits->probes.size() == 18);
+        const auto past = bakedWithin(17);
+        REQUIRE_FALSE(past.has_value());
+        CHECK(past.error().code() == uta::ErrorCode::MalformedData);
+    }
+
     SECTION("a level with no triangle") {
         const auto baked = bakeLightProbes({}, {}, {}, grey, jobs);
         REQUIRE(baked.has_value());

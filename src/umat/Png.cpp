@@ -8,10 +8,39 @@
 
 #include "ubundle/Bundle.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <memory>
+#include <new>
 #include <string>
+#include <string_view>
+
+namespace {
+
+/// UTA-0695: the largest block stb may grow to on this thread, and whether it
+/// asked for more. stb doubles its buffer for as long as the file's data
+/// unpacks, whatever size the header gives, so a tiny picture could ask for
+/// gigabytes.
+thread_local std::size_t growthLimit = std::numeric_limits<std::size_t>::max();
+thread_local bool askedPastLimit = false;
+
+/// realloc, or null -- which stb reports as a failure -- past growthLimit.
+void* reallocWithinLimit(void* block, std::size_t size) {
+    if (size > growthLimit) {
+        askedPastLimit = true;
+        return nullptr;
+    }
+    return std::realloc(block, size);
+}
+
+} // namespace
+
+#define STBI_MALLOC(size) std::malloc(size)
+#define STBI_REALLOC(block, size) reallocWithinLimit(block, size)
+#define STBI_FREE(block) std::free(block)
 
 // PNG only: nothing else is read, and every other decoder is attack surface.
 #define STBI_ONLY_PNG
@@ -40,6 +69,18 @@ Error malformed(const std::string& what) {
                  "PNG: " + what + (reason != nullptr ? std::string(": ") + reason : std::string()));
 }
 
+Error outOfMemory() { return Error(ErrorCode::OutOfMemory, "PNG: not enough memory to decode it"); }
+
+/// The most one buffer may grow to while a file of `fileBytes` decodes to
+/// `rowBytes` x `height`. stb only ever doubles, so a buffer needing N bytes
+/// is given less than 2 N: N is the file itself for the packed data, and for
+/// the unpacked data the pixels with a filter byte a row. The floor is stb's
+/// first block, which also covers a small interlaced picture's extra rows.
+std::size_t growthLimitFor(std::size_t fileBytes, std::size_t rowBytes, std::size_t height) {
+    constexpr std::size_t FIRST_BLOCK = 4096;
+    return std::max({FIRST_BLOCK, 2 * fileBytes, 2 * (rowBytes + 1) * height});
+}
+
 } // namespace
 
 Result<Image> decodePng(std::span<const std::byte> bytes) {
@@ -57,15 +98,33 @@ Result<Image> decodePng(std::span<const std::byte> bytes) {
                                      "PNG: " + std::to_string(width) + "x" + std::to_string(height) +
                                          " is outside 1 to " + std::to_string(LIMIT) + " a side"));
 
+    const std::size_t channelBytes = stbi_is_16_bit_from_memory(data, length) != 0 ? 2 : 1;
+    growthLimit = growthLimitFor(bytes.size(),
+                                 static_cast<std::size_t>(width) * static_cast<std::size_t>(channels) * channelBytes,
+                                 static_cast<std::size_t>(height));
+    askedPastLimit = false;
     constexpr int RGBA = 4;
     const std::unique_ptr<stbi_uc, void (*)(void*)> pixels(
         stbi_load_from_memory(data, length, &width, &height, &channels, RGBA), &stbi_image_free);
-    if (pixels == nullptr) return std::unexpected(malformed("does not decode"));
+    growthLimit = std::numeric_limits<std::size_t>::max();
+    if (pixels == nullptr) {
+        if (askedPastLimit)
+            return std::unexpected(Error(ErrorCode::MalformedData, "PNG: its data unpacks to far more than its "
+                                                                       + std::to_string(width) + "x"
+                                                                       + std::to_string(height) + " pixels hold"));
+        const char* const reason = stbi_failure_reason();
+        if (reason != nullptr && std::string_view(reason) == "outofmem") return std::unexpected(outOfMemory());
+        return std::unexpected(malformed("does not decode"));
+    }
 
     Image out{static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), RGBA, {}};
     const std::size_t size = std::size_t{out.width} * out.height * RGBA;
     const auto* const first = reinterpret_cast<const std::byte*>(pixels.get());
-    out.pixels.assign(first, first + size);
+    try {
+        out.pixels.assign(first, first + size);
+    } catch (const std::bad_alloc&) {
+        return std::unexpected(outOfMemory());
+    }
     return out;
 }
 
