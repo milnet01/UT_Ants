@@ -114,6 +114,9 @@ constexpr int MIN_SCALE = 1;
 constexpr int MAX_SCALE = 12;
 constexpr int MIN_STARTING_SCALE = 2;
 
+/// How long the typing pauses before it is saved.
+constexpr Uint64 SAVE_PAUSE_MS = 500;
+
 /// `path` for a status line: the home directory as ~, so the part that says
 /// where survives the line's width.
 std::string shown(const std::filesystem::path& path) {
@@ -308,9 +311,11 @@ public:
                 handle(event);
                 while (SDL_PollEvent(&event)) handle(event);
             }
+            if (saveAt_ != 0 && SDL_GetTicks() >= saveAt_) saveEdits();
             if (busy_ != Busy::No && child_.finished()) finishChild();
             if (busy_ != Busy::Viewing) draw();
         }
+        saveEdits();
         child_.stop();
         return EXIT_OK;
     }
@@ -338,15 +343,18 @@ private:
         const MapFile* const map = selected();
         const std::string name = map != nullptr ? map->name : std::string();
         if (name == loadedMap_) return;
+        saveEdits(); // the map being left
         loadedMap_ = name;
         notes_.clear();
         notesOnDisk_.clear();
         notesReadable_ = true;
         marksReadable_ = true;
         if (map == nullptr) return;
+        loadedIndex_ = shown_[selection_];
         std::string unread; // both failures are shown, not just the last
         if (auto read = readMarks(paths_.marks, name)) {
-            marks_[shown_[selection_]] = std::move(*read);
+            marks_[loadedIndex_] = std::move(*read);
+            marksOnDisk_ = marks_[loadedIndex_];
         } else {
             marksReadable_ = false; // editing would write over marks this could not see
             unread = "The marks could not be read, so they are not editable: " +
@@ -372,52 +380,73 @@ private:
         loadSelectedMap();
     }
 
-    void editNotes(std::string text) {
-        if (loadedMap_.empty() || !notesReadable_) return;
-        // Every keystroke writes the whole text, so a second launcher -- or the
-        // viewer's P -- writing the same file would be saved over unseen.
-        // Read it again instead, and drop this keystroke.
+    // Every edit is checked against the file, and a pause in the typing saves
+    // it: a save waits for the disk, which on a busy one took half a second,
+    // and at one per letter the window stood still while a word was typed.
+
+    /// Whether the notes file still holds what this window last knew of it. If
+    /// not, a second launcher or the viewer's P wrote it, so it is read again
+    /// here, over what was typed since the last save, rather than written over.
+    bool notesAreOurs() {
         auto disk = readNotes(paths_.notes, loadedMap_);
         if (!disk) {
             // Unreadable is not empty: writing now would replace notes this
             // could not see (MapList.h, readNotes; UTA-0372).
-            status_ = "The notes could not be read again, so this keystroke was not saved: "
+            status_ = "The notes could not be read again, so nothing was saved: "
                       + uta::sanitised(disk.error().message());
-            return;
+            return false;
         }
-        if (*disk != notesOnDisk_) {
-            notes_ = std::move(*disk);
-            notesOnDisk_ = notes_;
-            status_ = "The notes were changed elsewhere, so they were read again.";
-            return;
-        }
-        notes_ = std::move(text);
-        if (const auto saved = writeNotes(paths_.notes, loadedMap_, notes_); !saved)
-            status_ = "The notes did not save: " + std::string(saved.error().message());
-        else
-            notesOnDisk_ = notes_;
+        if (*disk == notesOnDisk_) return true;
+        notes_ = std::move(*disk);
+        notesOnDisk_ = notes_;
+        status_ = "The notes were changed elsewhere, so they were read again.";
+        return false;
     }
 
-    /// UTA-0386: save the selected map's marks as `next`, as editNotes saves
-    /// notes: read again first, and drop the keystroke if they changed elsewhere.
-    void editMarks(const MapMarks& next) {
-        if (loadedMap_.empty() || !marksReadable_) return;
-        MapMarks& shownMarks = marks_[shown_[selection_]];
+    /// UTA-0386: notesAreOurs for the marks.
+    bool marksAreOurs() {
         auto disk = readMarks(paths_.marks, loadedMap_);
         if (!disk) {
-            status_ = "The marks could not be read again, so this keystroke was not saved: "
+            status_ = "The marks could not be read again, so nothing was saved: "
                       + uta::sanitised(disk.error().message());
-            return;
+            return false;
         }
-        if (*disk != shownMarks) {
-            shownMarks = std::move(*disk);
-            status_ = "The marks were changed elsewhere, so they were read again.";
-            return;
+        if (*disk == marksOnDisk_) return true;
+        marks_[loadedIndex_] = std::move(*disk);
+        marksOnDisk_ = marks_[loadedIndex_];
+        status_ = "The marks were changed elsewhere, so they were read again.";
+        return false;
+    }
+
+    void editNotes(std::string text) {
+        if (loadedMap_.empty() || !notesReadable_ || !notesAreOurs()) return;
+        notes_ = std::move(text);
+        saveAt_ = SDL_GetTicks() + SAVE_PAUSE_MS;
+    }
+
+    void editMarks(const MapMarks& next) {
+        if (loadedMap_.empty() || !marksReadable_ || !marksAreOurs()) return;
+        marks_[loadedIndex_] = next;
+        saveAt_ = SDL_GetTicks() + SAVE_PAUSE_MS;
+    }
+
+    /// Writes what was typed about the loaded map, if anything was. Called
+    /// once the typing pauses, and before anything that leaves the map.
+    void saveEdits() {
+        saveAt_ = 0;
+        if (loadedMap_.empty()) return;
+        if (notesReadable_ && notes_ != notesOnDisk_ && notesAreOurs()) {
+            if (const auto saved = writeNotes(paths_.notes, loadedMap_, notes_); !saved)
+                status_ = "The notes did not save: " + std::string(saved.error().message());
+            else
+                notesOnDisk_ = notes_;
         }
-        if (const auto saved = writeMarks(paths_.marks, loadedMap_, next); !saved)
-            status_ = "The marks did not save: " + std::string(saved.error().message());
-        else
-            shownMarks = next;
+        if (marksReadable_ && marks_[loadedIndex_] != marksOnDisk_ && marksAreOurs()) {
+            if (const auto saved = writeMarks(paths_.marks, loadedMap_, marks_[loadedIndex_]); !saved)
+                status_ = "The marks did not save: " + std::string(saved.error().message());
+            else
+                marksOnDisk_ = marks_[loadedIndex_];
+        }
     }
 
     /// UTA-0386: the mark the focus is on, or none.
@@ -455,6 +484,7 @@ private:
     void open(bool fit = false) {
         const MapFile* const map = selected();
         if (map == nullptr || busy_ != Busy::No) return;
+        saveEdits(); // the viewer writes to the same notes
         opening_ = map->name;
         // UTA-0220: the map as the baker is about to read it.
         openingStamp_ = mapStampOf(map->path);
@@ -1000,11 +1030,14 @@ private:
     std::size_t selection_ = 0;
     std::size_t listTop_ = 0;
     std::string filter_;
-    std::string loadedMap_; ///< whose notes and marks are loaded; editMarks saves under it too
+    std::string loadedMap_; ///< whose notes and marks are loaded, and are saved under
+    std::size_t loadedIndex_ = 0; ///< that map in maps_; it may since be filtered out of shown_
     std::string notes_;
     std::string notesOnDisk_; ///< what this window last read from or wrote to the notes file
     bool notesReadable_ = true; ///< false when the file is there and could not be read
     std::vector<MapMarks> marks_; ///< UTA-0386: one per map in maps_
+    MapMarks marksOnDisk_;        ///< the loaded map's, as notesOnDisk_ is
+    Uint64 saveAt_ = 0;           ///< when saveEdits is due; 0 when nothing is
     bool marksReadable_ = true;   ///< false when the selected map's marks file could not be read
     Focus focus_ = Focus::List;
     int scale_ = 2;

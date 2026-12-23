@@ -467,6 +467,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Typing in the map launcher no longer stalls** (UTA-0184)
+  Each letter of a note or a map's name waited for the disk, which on a busy
+  one took up to half a second. The launcher now saves when you pause, and
+  before you leave the map or quit.
+
 - **No more hitches where two pieces of floor meet** (UTA-0687)
   Very rarely, a player pressed hard against the ground lost an instant's
   movement on crossing the join between two floor pieces.
