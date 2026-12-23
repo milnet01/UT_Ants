@@ -216,9 +216,11 @@ namespace {
 // recipe, so only BAKR moved.
 // 95: UTA-0684 gave each ZONE entry its gravity, current, frictions and top
 // falling speed, format 42, so ZONE and BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 95;
+// 96: UTA-0296 bakes each lamp as a ball and the sun as a disc, so a shadow's
+// edge in the mask softens with distance.
+constexpr std::uint32_t RECORDED_UNDER = 96;
 constexpr std::string_view GOLDEN =
-    "d90b98a7efa82682f60f72a67940443fdcd70065995418eef205d45195b1c1fc";
+    "1fec578ea030f326b30a377250f2b45ba79165c8e1e14a922bc2b5129901a3d9";
 
 } // namespace
 

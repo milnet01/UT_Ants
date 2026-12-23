@@ -4,6 +4,7 @@
 
 #include "ubake/ShadowMask.h"
 
+#include "core/Angles.h"
 #include "ubake/Charts.h"
 #include "ubake/Geometry.h"
 #include "ubake/Install.h"
@@ -13,6 +14,7 @@
 #include "ubake/SurfaceRays.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -46,6 +48,10 @@ constexpr double MOVER_PAD = 1;
 /// SS 4.3 step 2: bakeTexels samples each texel at 2 x 2 points.
 constexpr int SAMPLES_PER_TEXEL = 4;
 
+/// SS 4.3 step 2: the lamp points one of a texel's origins looks at.
+constexpr int POINTS_PER_SAMPLE = SHADOW_MASK_LAMP_POINTS / SAMPLES_PER_TEXEL;
+static_assert(POINTS_PER_SAMPLE * SAMPLES_PER_TEXEL == SHADOW_MASK_LAMP_POINTS);
+
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
 
 struct Box {
@@ -70,6 +76,10 @@ struct Site {
     double reach = 0;        ///< lightRadius, which weighs a strip's points
     bool special = false;    ///< UTA-0438 SS 4.2: it pairs with PF_SpecialLit charts only
     std::optional<Vec3> sun; ///< UTA-0338 SS 4.4: toward the sun, for the sun's site
+    /// UTA-0296: its lamp's corners and points -- places for a light,
+    /// directions for the sun. A strip leader has none: its strip is its size.
+    std::array<Vec3, SAMPLES_PER_TEXEL> corners{};
+    std::vector<Vec3> points;
 };
 
 Vec3 toVec(const std::array<float, 3>& p) noexcept { return {p[0], p[1], p[2]}; }
@@ -89,6 +99,40 @@ Site siteOf(std::uint32_t index, const ubundle::Light& light) {
     return site;
 }
 
+/// UTA-0296: gives `site` its lamp, a ball about its light, each place in it
+/// found by `at` from an offset in the unit ball. The corners are the
+/// tetrahedron's, as far apart as four can be, so a first look that finds them
+/// all seen, or none, has found no edge. The points fill the ball on a golden
+/// spiral, by core's sines alone, so every compiler bakes the same ones.
+template <typename At>
+void giveLamp(Site& site, At&& at) {
+    const double c = std::sqrt(1.0 / 3.0);
+    site.corners = {at(Vec3{c, c, c}), at(Vec3{-c, -c, c}), at(Vec3{-c, c, -c}), at(Vec3{c, -c, -c})};
+    constexpr std::int32_t GOLDEN_TURN = 25033; // of 65536
+    for (int k = 0; k < SHADOW_MASK_LAMP_POINTS; ++k) {
+        const double z = 1 - (2.0 * k + 1) / SHADOW_MASK_LAMP_POINTS;
+        const double ring = std::sqrt(1 - z * z);
+        // 13 is prime to the count, so each depth is used once and none
+        // follows its neighbour's.
+        const double depth = std::sqrt((k * 13 % SHADOW_MASK_LAMP_POINTS + 0.5) / SHADOW_MASK_LAMP_POINTS);
+        site.points.push_back(at(Vec3{ring * core::cosineOf(k * GOLDEN_TURN), ring * core::sineOf(k * GOLDEN_TURN), z}
+                                 * depth));
+    }
+}
+
+/// UTA-0296: a light's lamp, each place pulled back to stay 1 short of the
+/// first surface on its way out, so a light close to a wall is not half
+/// inside it. The way starts 1 behind the light, for a light on a surface.
+void giveLamp(Site& site, const SurfaceRays& rays) {
+    giveLamp(site, [&](const Vec3& offset) {
+        const double far = length(offset);
+        const Vec3 way = offset * (1 / far);
+        const double reach = far * LAMP_SIZE;
+        const std::optional<SurfaceRays::Hit> hit = rays.first(site.from - way, way, reach + 2);
+        return site.from + way * (hit ? std::clamp(hit->t - 2, 0.0, reach) : reach);
+    });
+}
+
 /// SS 4.3 step 2: the point `site` is lit from at `o`. LightModel.h's litFrom
 /// is its twin on a Light, and light.glsl's on the GPU; all three must agree.
 Vec3 litFrom(const Site& site, const Vec3& o) noexcept {
@@ -97,8 +141,8 @@ Vec3 litFrom(const Site& site, const Vec3& o) noexcept {
     return site.from + site.span * std::clamp(dot(o - site.from, site.span) / ss, 0.0, 1.0);
 }
 
-/// SS 4.3 step 2: how much of `site` the origin `o` sees, 0 to 1. A point
-/// light is seen or not. A strip leader is seen in the share of
+/// SS 4.3 step 2: how much of `site`, a strip leader or a light with no lamp,
+/// the origin `o` sees, 0 to 1. A strip leader is seen in the share of
 /// SHADOW_MASK_STRIP_SAMPLES points along its segment that `o` sees, each
 /// weighed by UT99's falloff from it. The first sits (`sample` + 0.5) /
 /// SAMPLES_PER_TEXEL of a step in, `sample` being the texel's sample number,
@@ -216,34 +260,79 @@ struct Spread {
 
 /// SS 4.3 step 2: `pair`'s texels on `chart`, each the mean of four samples at
 /// a quarter and three quarters of the texel, rounded to a byte. `seen(origin,
-/// k)` is what share of the light the k-th sample's origin sees; where
+/// k, point)` is what share of the light the k-th sample's origin sees, looking
+/// at `point` of its lamp, or at the whole light where that is null; where
 /// `bothSides`, `origin` lies on the plane and `seen` lifts it toward the
 /// light's side. The one texel loop of the sun's pairs and the lights'.
 /// `origins` is each sample's, in this loop's order, or empty to work each out.
+///
+/// UTA-0296: a site with a lamp is looked at twice. First each sample sees one
+/// corner of the lamp. A texel whose samples disagree, or that differs from a
+/// neighbour, lies on a shadow's edge and is baked again from every point of
+/// the lamp; so is each neighbour of a texel that then comes out between lit
+/// and dark, until the whole soft edge is covered. The rest cost what a light
+/// with no size does.
 template <typename Seen>
 Spread bakeTexels(const Chart& chart, const charts::Outline& outline, double texelSize, bool bothSides,
-                  std::span<const Vec3> origins, std::vector<std::uint8_t>& texels, Seen&& seen) {
-    Spread spread;
-    texels.resize(std::size_t{chart.w} * chart.h);
-    std::size_t kept = 0;
-    for (std::uint32_t j = 0; j < chart.h; ++j)
-        for (std::uint32_t i = 0; i < chart.w; ++i) {
-            double visible = 0;
-            int sample = 0;
-            for (const double du : {0.25, 0.75})
-                for (const double dv : {0.25, 0.75}) {
-                    const Vec3 origin = !origins.empty()
-                                            ? origins[kept++]
-                                            : charts::originAt(chart, outline, static_cast<double>(chart.loU + i) + du,
-                                                               static_cast<double>(chart.loV + j) + dv, texelSize,
-                                                               bothSides ? 0.0 : SHADOW_MASK_LIFT);
-                    visible += seen(origin, sample++);
+                  std::span<const Vec3> origins, const Site& site, std::vector<std::uint8_t>& texels, Seen&& seen) {
+    const std::size_t w = chart.w, h = chart.h;
+    const bool soft = !site.points.empty();
+    texels.resize(w * h);
+    const auto originOf = [&](std::size_t at, int sample) {
+        if (!origins.empty()) return origins[at * SAMPLES_PER_TEXEL + static_cast<std::size_t>(sample)];
+        return charts::originAt(chart, outline, static_cast<double>(chart.loU + static_cast<std::uint32_t>(at % w)) + (sample < 2 ? 0.25 : 0.75),
+                                static_cast<double>(chart.loV + static_cast<std::uint32_t>(at / w)) + (sample % 2 == 0 ? 0.25 : 0.75), texelSize,
+                                bothSides ? 0.0 : SHADOW_MASK_LIFT);
+    };
+    const auto byteOf = [](double visible, int of) {
+        return static_cast<std::uint8_t>(std::lround(255.0 * visible / of));
+    };
+    for (std::size_t at = 0; at < w * h; ++at) {
+        double visible = 0;
+        for (int sample = 0; sample < SAMPLES_PER_TEXEL; ++sample)
+            visible += seen(originOf(at, sample), sample,
+                            soft ? &site.corners[static_cast<std::size_t>(sample)] : nullptr);
+        texels[at] = byteOf(visible, SAMPLES_PER_TEXEL);
+    }
+
+    if (soft) {
+        std::vector<bool> queued(w * h, false);
+        std::vector<std::size_t> edge;
+        const auto queue = [&](std::size_t at) {
+            if (queued[at]) return;
+            queued[at] = true;
+            edge.push_back(at);
+        };
+        const auto between = [&](std::size_t at) { return texels[at] != 0 && texels[at] != 255; };
+        for (std::size_t at = 0; at < w * h; ++at) {
+            if (between(at)) queue(at);
+            for (const std::size_t next : {at % w + 1 < w ? at + 1 : at, at + w < w * h ? at + w : at})
+                if (texels[next] != texels[at]) {
+                    queue(at);
+                    queue(next);
                 }
-            const auto value = static_cast<std::uint8_t>(std::lround(255.0 * visible / SAMPLES_PER_TEXEL));
-            texels[std::size_t{j} * chart.w + i] = value;
-            spread.allLit = spread.allLit && value == 255;
-            spread.allDark = spread.allDark && value == 0;
         }
+        for (std::size_t k = 0; k < edge.size(); ++k) {
+            const std::size_t at = edge[k];
+            double visible = 0;
+            for (int sample = 0; sample < SAMPLES_PER_TEXEL; ++sample) {
+                const Vec3 origin = originOf(at, sample);
+                for (int p = 0; p < POINTS_PER_SAMPLE; ++p)
+                    visible += seen(origin, sample,
+                                    &site.points[static_cast<std::size_t>(sample + p * SAMPLES_PER_TEXEL)]);
+            }
+            texels[at] = byteOf(visible, SHADOW_MASK_LAMP_POINTS);
+            if (!between(at)) continue;
+            if (at % w > 0) queue(at - 1);
+            if (at % w + 1 < w) queue(at + 1);
+            if (at >= w) queue(at - w);
+            if (at + w < w * h) queue(at + w);
+        }
+    }
+
+    Spread spread;
+    spread.allLit = std::ranges::all_of(texels, [](std::uint8_t v) { return v == 255; });
+    spread.allDark = std::ranges::all_of(texels, [](std::uint8_t v) { return v == 0; });
     return spread;
 }
 
@@ -259,10 +348,11 @@ std::optional<Baked> bakeSunPair(const Chart& chart, const charts::Outline& outl
     if (facing == 0) return std::nullopt; // edge-on, from either side
     Baked pair;
     pair.light = site.index;
-    const Spread spread = bakeTexels(chart, outline, texelSize, bothSides, origins, pair.texels, [&](Vec3 origin, int) {
-        if (bothSides) origin = origin + chart.n * ((facing < 0 ? -1.0 : 1.0) * SHADOW_MASK_LIFT);
-        return meetsSkyFirst(origin, s, rays, hole) ? 1.0 : 0.0;
-    });
+    const Spread spread = bakeTexels(
+        chart, outline, texelSize, bothSides, origins, site, pair.texels, [&](Vec3 origin, int, const Vec3* point) {
+            if (bothSides) origin = origin + chart.n * ((facing < 0 ? -1.0 : 1.0) * SHADOW_MASK_LIFT);
+            return meetsSkyFirst(origin, *point, rays, hole) ? 1.0 : 0.0;
+        });
     if (spread.allDark) return std::nullopt;
     if (spread.allLit) pair.texels.clear();
     return pair;
@@ -318,13 +408,15 @@ std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geomet
         Baked pair;
         pair.light = site.index;
         const Spread spread =
-            bakeTexels(chart, outline, texelSize, bothSides, originsOnce(), pair.texels, [&](Vec3 origin, int sample) {
-                if (bothSides) {
-                    const double side = dot(litFrom(site, origin) - origin, chart.n) < 0 ? -1.0 : 1.0;
-                    origin = origin + chart.n * (side * SHADOW_MASK_LIFT);
-                }
-                return seenShare(site, origin, sample, rays, hole);
-            });
+            bakeTexels(chart, outline, texelSize, bothSides, originsOnce(), site, pair.texels,
+                       [&](Vec3 origin, int sample, const Vec3* point) {
+                           if (bothSides) {
+                               const double side = dot(litFrom(site, origin) - origin, chart.n) < 0 ? -1.0 : 1.0;
+                               origin = origin + chart.n * (side * SHADOW_MASK_LIFT);
+                           }
+                           if (point != nullptr) return rays.blocked(origin, *point, hole) ? 0.0 : 1.0;
+                           return seenShare(site, origin, sample, rays, hole);
+                       });
         if (spread.allDark) continue;
         if (spread.allLit) pair.texels.clear();
         Box between = polygon;
@@ -464,6 +556,8 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
         Site site;
         site.index = static_cast<std::uint32_t>(ubundle::sunLightIndex(bundle));
         site.sun = towardSun(ubundle::lightOfSun(*bundle.sun));
+        // UTA-0296: SUN_RADIUS is an angle, small enough to be its own tangent.
+        giveLamp(site, [&](const Vec3& offset) { return *site.sun + offset * SUN_RADIUS; });
         sites.push_back(site);
         sunRays.emplace(geometry);
     }
@@ -471,6 +565,8 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
     // SS 4.3: the occluders are what the shadow pass draws, so PF_FakeBackdrop
     // lets light through as well as LIGHT_PASSES_FLAGS.
     const SurfaceRays rays(geometry, LIGHT_PASSES_FLAGS | PF_FAKE_BACKDROP);
+    for (Site& site : sites)
+        if (!site.sun && dot(site.span, site.span) == 0) giveLamp(site, rays);
     const Holes holes(geometry, cutouts);
 
     std::vector<Chart> all = charts::chartsOf(geometry);

@@ -160,6 +160,9 @@ inline constexpr float SHADOW_MASK_TEXEL_SIZE = 8;
 /// How far above the surface a ray starts, in UT units.
 inline constexpr double SHADOW_MASK_LIFT = 0.5;
 
+/// A lamp's radius as its shadows see it, in UT units (UTA-0296).
+inline constexpr double LAMP_SIZE = 12;
+
 [[nodiscard]] Result<ubundle::ShadowMask> bakeShadowMask(
     const ubundle::Bundle& bundle, JobSystem& jobs);
 
@@ -207,8 +210,17 @@ DM-Crane's sky clouds, lit only from below, went dark. Tested in
 
 1. Four points at `(i + 0.25 or 0.75, j + 0.25 or 0.75)` each go through
    UTA-0164 § 4.3's steps 1 to 3, with `SHADOW_MASK_LIFT` as the lift.
-2. From each origin `o`, a segment runs to the light's location. The point
-   is visible when no occluder meets the segment short of its end. **A strip
+2. From each origin `o`, a segment runs to a point of the light's lamp, a
+   ball of `LAMP_SIZE` about its location (UTA-0296). The point
+   is visible when no occluder meets the segment short of its end. The four
+   origins look at the lamp's four corners, a tetrahedron's. A texel whose
+   origins disagree, or that differs from a neighbour, is baked again from
+   `SHADOW_MASK_LAMP_POINTS` points filling the ball, shared out among its
+   origins, and so is each neighbour of a texel that comes out between lit
+   and dark. Each place in the lamp is pulled back to 1 unit short of the
+   first surface on its way out, so a light close to a wall is not dimmed.
+   The sun's lamp is a disc of `SUN_RADIUS`, the one the sky draws. So a
+   shadow is sharp near what casts it and softens with distance. **A strip
    leader is seen in shares** (`UTA-0381`): segments run to
    `SHADOW_MASK_STRIP_SAMPLES` points along its strip, each weighed by
    `falloff` from it, and `o` sees the weighted share whose segments are
@@ -217,8 +229,7 @@ DM-Crane's sky clouds, lit only from below, went dark. Tested in
    decides alone. Looking at the nearest point alone, that point slid along
    the strip as `o` moved, so a straight edge cast a curved shadow with a
    stepped edge.
-3. The texel stores `round(255 * visible / 4)`, `visible` being the sum of
-   the four origins' shares.
+3. The texel stores 255 times the mean of what its segments saw, rounded.
 
 **A pair whose every texel is 255 carries no texels**: its `x` and `y` are
 `MASK_ALL_LIT`. **A pair whose every texel is 0 is dropped**: the light
