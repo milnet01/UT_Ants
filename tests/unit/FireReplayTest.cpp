@@ -71,6 +71,62 @@ TEST_CASE("UTA-0286 INV-4: a wheel's twirl walks away from its spark only when m
     CHECK(!std::ranges::equal(modelled.heat(), scattered.heat()));
 }
 
+TEST_CASE("UTA-0290: straight lightning reaches the end of its span only when modelled", "[ufire]") {
+    // From (8, 60), 40 right and 24 down: past the bottom, so the bolt comes
+    // in again at the top and ends at row 20. A byteD of 255 strikes on all
+    // but one step in 256, and the sequence is fixed.
+    for (const std::uint8_t type : {std::uint8_t{23}, std::uint8_t{24}}) {
+        INFO("spark type " << int(type));
+        const std::vector<Spark> bolt{
+            {.type = type, .heat = 200, .x = 8, .y = 60, .byteA = 40, .byteB = 24, .byteC = 0, .byteD = 255}};
+        Fire modelled(SIZE, SIZE, bolt, STILL_AIR, Turning::Model);
+        Fire scattered(SIZE, SIZE, bolt, STILL_AIR, Turning::Scatter);
+        modelled.step();
+        scattered.step();
+        const auto near = [](const Fire& fire, std::uint32_t x, std::uint32_t y) {
+            int hottest = 0;
+            for (std::uint32_t row = y - 1; row <= y + 1; ++row)
+                for (std::uint32_t column = x - 1; column <= x + 1; ++column)
+                    hottest = std::max(hottest, int(fire.heat()[row * SIZE + column]));
+            return hottest;
+        };
+        CHECK(near(modelled, 8, 60) > 0);
+        CHECK(near(modelled, 48, 20) > 0);
+        CHECK(std::ranges::count_if(modelled.heat(), [](std::uint8_t heat) { return heat > 0; }) >= 64);
+        CHECK(std::ranges::count_if(scattered.heat(), [](std::uint8_t heat) { return heat > 0; }) <= 4);
+        // LineLightning ends as hot as it began; RampLightning a quarter so.
+        if (type == 24) CHECK(near(modelled, 48, 20) * 2 < near(modelled, 8, 60));
+        else CHECK(near(modelled, 48, 20) * 2 > near(modelled, 8, 60));
+    }
+}
+
+TEST_CASE("UTA-0290: a bolt strikes as often as its frequency byte says", "[ufire]") {
+    const auto struck = [](std::uint8_t frequency) {
+        Fire fire(SIZE, SIZE, {{.type = 23, .heat = 255, .x = 8, .y = 8, .byteA = 40, .byteB = 40, .byteD = frequency}},
+                  {.renderHeat = 0, .sparksLimit = 16}, Turning::Model); // cools at once, so heat means a strike
+        int count = 0;
+        for (int step = 0; step < 256; ++step) {
+            fire.step();
+            count += std::ranges::any_of(fire.heat(), [](std::uint8_t heat) { return heat > 0; });
+        }
+        return count;
+    };
+    CHECK(struck(0) == 0);
+    const int seldom = struck(16);
+    CHECK(seldom > 0);
+    CHECK(seldom < 128);
+    CHECK(struck(240) > 192);
+}
+
+TEST_CASE("UTA-0290: only the three lightnings glow", "[ufire]") {
+    for (int type = 0; type <= 28; ++type) {
+        INFO("spark type " << type);
+        const std::vector<Spark> sparks{{.type = 1}, {.type = static_cast<std::uint8_t>(type)}};
+        CHECK(uta::ufire::electric(sparks) == (type >= 23 && type <= 25));
+    }
+    CHECK_FALSE(uta::ufire::electric({}));
+}
+
 TEST_CASE("UTA-0286 INV-5: a texel takes its heat's palette entry and only masked heat 0 is see-through", "[ufire]") {
     std::array<std::array<std::uint8_t, 3>, 256> palette{};
     for (int i = 0; i < 256; ++i)

@@ -14,6 +14,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Lightning, shields and energy effects look modern** (UTA-0290)
+  Close up, the original's moving pictures no longer show as blurred squares
+  that jump: their edges are sharp and they glide between steps. Lightning
+  is drawn as forked bolts instead of scattered dots, and it glows.
+
 - **Drifting mist at a map's edge** (UTA-0313)
   A map that hangs in an empty sky can have heavy, uneven mist round and
   below it, in the sky's own colours. DM-Pyramid has it. A `[mist]` line in

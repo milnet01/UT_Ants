@@ -21,6 +21,8 @@ constexpr std::uint8_t CONE = 6;
 constexpr std::uint8_t BLAZE_RIGHT = 7;
 constexpr std::uint8_t BLAZE_LEFT = 8;
 constexpr std::uint8_t EMIT = 13;
+constexpr std::uint8_t LINE_LIGHTNING = 23;   // Model only
+constexpr std::uint8_t RAMP_LIGHTNING = 24;   // Model only
 constexpr std::uint8_t SPHERE_LIGHTNING = 25; // Model only
 constexpr std::uint8_t WHEEL = 26;            // Model only
 
@@ -66,6 +68,30 @@ void Fire::scatter(const Spark& spark, int heat) {
     const int x = (spark.x + (randomByte() * spark.byteA + 128) / 256) % int(width_);
     const int y = (spark.y + (randomByte() * spark.byteB + 128) / 256) % int(height_);
     set(x, y, heat);
+}
+
+/// UTA-0290: a bolt from the spark to byteA right and byteB down of it, both
+/// 0 to 255, so a bolt drawn leftwards or upwards crosses the field's edge. It
+/// wanders as it goes and is pulled back to end where it should. LineLightning
+/// keeps its heat, RampLightning cools along it to a quarter, as
+/// SphereLightning does. How UT99 bends a bolt is not known; that the bytes
+/// are a span and not an end point was read from the stock textures that use
+/// them, whose upright bolts all store a byteA near 0 wherever they stand.
+void Fire::bolt(const Spark& spark) {
+    const float spanX = spark.byteA, spanY = spark.byteB;
+    const int steps = std::max(1, static_cast<int>(2.0f * std::max(spanX, spanY)));
+    const float end = spark.type == RAMP_LIGHTNING ? 0.25f : 1.0f;
+    float bendX = 0, bendY = 0;
+    for (int i = 0; i <= steps; ++i) {
+        const float along = static_cast<float>(i) / static_cast<float>(steps);
+        const int x = static_cast<int>(std::floor(spark.x + 0.5f + spanX * along + bendX));
+        const int y = static_cast<int>(std::floor(spark.y + 0.5f + spanY * along + bendY));
+        const int w = int(width_), h = int(height_);
+        set((x % w + w) % w, (y % h + h) % h, static_cast<int>(spark.heat * (1.0f + (end - 1.0f) * along) + 0.5f));
+        const float kept = i < steps ? 1.0f - 1.0f / static_cast<float>(steps - i) : 0.0f;
+        bendX = (bendX + byteFraction() * 2.0f - 1.0f) * kept;
+        bendY = (bendY + byteFraction() * 2.0f - 1.0f) * kept;
+    }
 }
 
 /// Blur and cool the field, moving it up a row when it rises. A texel's left
@@ -169,6 +195,14 @@ void Fire::step() {
             }
             spark.byteA = static_cast<std::uint8_t>(spark.byteA + spark.byteC);
             break;
+        case LINE_LIGHTNING:
+        case RAMP_LIGHTNING:
+            if (!model) {
+                scatter(spark, spark.heat);
+                break;
+            }
+            if (randomByte() < spark.byteD) bolt(spark);
+            break;
         case SPHERE_LIGHTNING:
             if (!model) {
                 scatter(spark, spark.heat);
@@ -251,6 +285,12 @@ void colour(std::span<const std::uint8_t> heat, const std::array<std::array<std:
         rgba[i * 4 + 2] = std::byte{entry[2]};
         rgba[i * 4 + 3] = masked && heat[i] == 0 ? std::byte{0} : std::byte{255};
     }
+}
+
+bool electric(std::span<const Spark> sparks) noexcept {
+    return std::ranges::any_of(sparks, [](const Spark& spark) {
+        return spark.type == LINE_LIGHTNING || spark.type == RAMP_LIGHTNING || spark.type == SPHERE_LIGHTNING;
+    });
 }
 
 double stepsPerSecond(float maxFrameRate) noexcept {

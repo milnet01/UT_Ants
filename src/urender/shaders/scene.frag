@@ -15,6 +15,7 @@
 
 #include "scene_bindings.glsl"
 #include "clusters.glsl"
+#include "fire.glsl"
 #include "flame.glsl"
 #include "fog.glsl"
 #include "light.glsl"
@@ -527,6 +528,7 @@ void main() {
     vec4 base = wetPicture ? waterPicture(material.base, uv, shadingUv, duv1, duv2, draw.materialIndex)
                            : textureGrad(textures[nonuniformEXT(material.base)], shadingUv + (shuffled ? tile.offsetA : vec2(0.0)),
                                          duv1, duv2);
+    if (material.fireHeat != NONE) base = smoothFire(material, base, uv, duv1, duv2, frame.flameSeconds);
     float tileMix = 0.0;
     if (shuffled) {
         vec4 second = textureGrad(textures[nonuniformEXT(material.base)], shadingUv + tile.offsetB, duv1, duv2);
@@ -794,6 +796,9 @@ void main() {
         vec2 mirrorUv = min(gl_FragCoord.xy / frame.viewportSize * frame.mirrorShare, frame.mirrorLimit);
         colour += textureLod(textures[nonuniformEXT(frame.mirrorTexture)], mirrorUv, 0.0).rgb * (1.0 - min(colour, vec3(1.0)));
     }
+    // UTA-0290: lightning glows past its own edges. The surface is drawn
+    // already, so only the glow is fed.
+    if ((material.fireBits & FIRE_ELECTRIC) != 0u) emitted += base.rgb * ELECTRIC_GLOW;
     outEmission = LIGHT_TERMS ? vec4(lightTerms, 0.0, 1.0) : vec4(emitted, 1.0);
 
     // UTA-0015 SS 4.3: the fog between the eye and this surface.

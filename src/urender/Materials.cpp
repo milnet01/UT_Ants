@@ -12,6 +12,7 @@
 #include <cstring>
 #include <format>
 #include <map>
+#include <numeric>
 #include <span>
 #include <string_view>
 
@@ -146,28 +147,69 @@ LookTable<gpu::Liquid> liquidLooks(const ubundle::Bundle& bundle,
     return liquids;
 }
 
-/// UTA-0286 SS 4.4: a fire look's simulation, run PRIME_STEPS before its
-/// first picture is taken.
-ufire::Fire primedFire(const ubundle::FireLook& look) {
+/// A fire look's sparks as ufire takes them.
+std::vector<ufire::Spark> sparksOf(const ubundle::FireLook& look) {
     std::vector<ufire::Spark> sparks;
     for (const ubundle::FireSpark& spark : look.sparks)
         sparks.push_back(
             {spark.type, spark.heat, spark.x, spark.y, spark.byteA, spark.byteB, spark.byteC, spark.byteD});
-    ufire::Fire fire(look.size[0], look.size[1], std::move(sparks),
+    return sparks;
+}
+
+/// UTA-0286 SS 4.4: a fire look's simulation, run PRIME_STEPS before its
+/// first picture is taken.
+ufire::Fire primedFire(const ubundle::FireLook& look) {
+    ufire::Fire fire(look.size[0], look.size[1], sparksOf(look),
                      {.renderHeat = look.renderHeat, .rising = look.rising == 1, .sparksLimit = look.sparksLimit},
                      ufire::Turning::Model);
     for (int step = 0; step < ufire::PRIME_STEPS; ++step) fire.step();
     return fire;
 }
 
-/// A fire look's picture as a texture to upload: one level, sRGB.
-Source fireSource(const ubundle::FireLook& look, std::span<const std::byte> picture) {
+/// A picture of one level as a texture to upload.
+Source plainSource(VkFormat format, std::uint32_t width, std::uint32_t height, std::span<const std::byte> picture) {
     Source source;
-    source.desc = {VK_FORMAT_R8G8B8A8_SRGB, look.size[0], look.size[1], 1, SAMPLED};
+    source.desc = {format, width, height, 1, SAMPLED};
     source.bytes = picture;
     source.levelSizes = {picture.size()};
     return source;
 }
+
+/// UTA-0290: two steps' heat as fire.glsl reads them, this step's in red and
+/// the one before's in green.
+void heatPair(std::span<const std::uint8_t> now, std::span<const std::uint8_t> before, std::span<std::byte> pair) {
+    for (std::size_t i = 0; i < now.size(); ++i) {
+        pair[i * 2] = std::byte{now[i]};
+        pair[i * 2 + 1] = std::byte{before[i]};
+    }
+}
+
+/// A fire's three textures, in the order everything that finds them by index
+/// counts on: its picture, its heat pair, its palette. fire.glsl draws from the
+/// last two (UTA-0290); the picture stays for a far view, a shadow's holes and
+/// whatever else reads a material's base. `pictures` holds their bytes.
+void addFireSources(const ubundle::FireLook& look, const ufire::Fire& fire, std::vector<Source>& sources,
+                    std::vector<std::vector<std::byte>>& pictures) {
+    const std::span<const std::uint8_t> heat = fire.heat();
+    const auto add = [&](VkFormat format, std::uint32_t width, std::uint32_t height, std::vector<std::byte> bytes) {
+        sources.push_back(plainSource(format, width, height, pictures.emplace_back(std::move(bytes))));
+    };
+    std::vector<std::byte> picture(heat.size() * 4);
+    ufire::colour(heat, look.palette, look.masked == 1, picture);
+    add(VK_FORMAT_R8G8B8A8_SRGB, look.size[0], look.size[1], std::move(picture));
+    std::vector<std::byte> pair(heat.size() * 2);
+    heatPair(heat, heat, pair);
+    add(VK_FORMAT_R8G8_UNORM, look.size[0], look.size[1], std::move(pair));
+    std::array<std::uint8_t, 256> everyHeat{};
+    std::iota(everyHeat.begin(), everyHeat.end(), std::uint8_t{0});
+    std::vector<std::byte> palette(everyHeat.size() * 4);
+    ufire::colour(everyHeat, look.palette, false, palette);
+    add(VK_FORMAT_R8G8B8A8_SRGB, 256, 1, std::move(palette));
+}
+
+/// The bytes one step of a fire of `texels` takes in its staging buffer: its
+/// picture, then its heat pair, rounded up to a copy's alignment.
+VkDeviceSize fireStagingShare(VkDeviceSize texels) noexcept { return texels * 4 + (texels * 2 + 3) / 4 * 4; }
 
 /// The maps one MATS record has of its own, as indices into the texture
 /// array; gpu::NONE where it has none.
@@ -213,6 +255,12 @@ gpu::Material materialOf(const gpu::Material& defaults, const OwnMaps& maps, con
         material.tileKind = static_cast<std::uint32_t>(record.tileKind);
         material.pane = record.pane ? 1u : 0u;
         material.detile = detile ? 1u : 0u;
+    } else {
+        material.fireHeat = maps.base + 1; // addFireSources' order
+        material.fireRate = static_cast<float>(ufire::stepsPerSecond(record.fire->maxFrameRate));
+        material.fireBits = (record.fire->rising == 1 ? gpu::FIRE_RISING : 0u)
+                            | (record.fire->masked == 1 ? gpu::FIRE_MASKED : 0u)
+                            | (ufire::electric(sparksOf(*record.fire)) ? gpu::FIRE_ELECTRIC : 0u);
     }
     return material;
 }
@@ -273,7 +321,8 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
     const gpu::Material defaults{.base = 0, .normal = 1, .rough = 2, .height = 3, .emit = gpu::NONE,
                                  .metallic = 0, .parallaxDepth = 0, .flame = gpu::NONE, .liquid = gpu::NONE,
                                  .glass = gpu::NONE, .detail = gpu::NONE, .detailRepeats = {0, 0},
-                                 .tileKind = 0, .pane = 0, .detile = 0};
+                                 .tileKind = 0, .pane = 0, .detile = 0, .fireHeat = gpu::NONE, .fireRate = 0,
+                                 .fireBits = 0};
     const std::unordered_set<std::string> wide = widelyRepeated(bundle);
 
     std::unordered_map<std::string_view, const ubundle::CompressedTexture*> byName;
@@ -338,15 +387,13 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
                                     std::format("MATS record '{}' has a fire look {}x{}, not 1 to {} a side",
                                                 record.id, look.size[0], look.size[1], ubundle::FIRE_SIZE_MAX));
                 const ufire::Fire fire = primedFire(look);
-                std::vector<std::byte>& picture = firePictures.emplace_back(fire.heat().size() * 4);
-                ufire::colour(fire.heat(), look.palette, look.masked == 1, picture);
                 maps.base = static_cast<std::uint32_t>(sources.size());
-                sources.push_back(fireSource(look, picture));
+                addFireSources(look, fire, sources, firePictures);
                 set.fires_.push_back({.texture = maps.base, .primed = fire, .fire = fire, .palette = look.palette,
                                       .masked = look.masked == 1,
                                       .stepsPerSecond = ufire::stepsPerSecond(look.maxFrameRate),
                                       .stagingOffset = fireStagingBytes});
-                fireStagingBytes += picture.size();
+                fireStagingBytes += fireStagingShare(fire.heat().size());
             } else if (maps.base == gpu::NONE && maps.normal == gpu::NONE && maps.rough == gpu::NONE
                        && maps.height == gpu::NONE && maps.emit == gpu::NONE && maps.glass == gpu::NONE
                        && maps.detail == gpu::NONE) {
@@ -549,15 +596,22 @@ void MaterialSet::advanceFires(double seconds, bool pinned, std::size_t slot) {
         if (target == replay.stepsRun) continue;
         if (target < replay.stepsRun) {
             replay.fire = replay.primed;
+            replay.before.assign(replay.fire.heat().begin(), replay.fire.heat().end());
             replay.stepsRun = 0;
         }
         std::uint64_t due = target - replay.stepsRun;
         if (!pinned) due = std::min(due, FIRE_CATCH_UP_STEPS);
-        for (; due > 0; --due) replay.fire.step();
+        for (; due > 0; --due) {
+            // UTA-0290: the last step's start is what its picture moves from.
+            if (due == 1) replay.before.assign(replay.fire.heat().begin(), replay.fire.heat().end());
+            replay.fire.step();
+        }
         replay.stepsRun = target; // what the cap left unrun counts as run
         const std::size_t bytes = replay.fire.heat().size() * 4;
         ufire::colour(replay.fire.heat(), replay.palette, replay.masked,
                       std::span(fireStaging_[slot].mapped() + replay.stagingOffset, bytes));
+        heatPair(replay.fire.heat(), replay.before,
+                 std::span(fireStaging_[slot].mapped() + replay.stagingOffset + bytes, bytes / 2));
         replay.changed = true;
     }
 }
@@ -565,15 +619,19 @@ void MaterialSet::advanceFires(double seconds, bool pinned, std::size_t slot) {
 void MaterialSet::recordFireUploads(VkCommandBuffer commands, std::size_t slot) {
     for (FireReplay& replay : fires_) {
         if (!replay.changed) continue;
-        Image& image = textures_[replay.texture];
-        image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        VkBufferImageCopy copy{};
-        copy.bufferOffset = replay.stagingOffset;
-        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        copy.imageExtent = {replay.fire.width(), replay.fire.height(), 1};
-        vkCmdCopyBufferToImage(commands, fireStaging_[slot].handle(), image.handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                               1, &copy);
-        image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        const auto copyTo = [&](Image& image, VkDeviceSize offset) {
+            image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            VkBufferImageCopy copy{};
+            copy.bufferOffset = offset;
+            copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            copy.imageExtent = {replay.fire.width(), replay.fire.height(), 1};
+            vkCmdCopyBufferToImage(commands, fireStaging_[slot].handle(), image.handle(),
+                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+            image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        };
+        // addFireSources' order: the picture, then its heat pair.
+        copyTo(textures_[replay.texture], replay.stagingOffset);
+        copyTo(textures_[replay.texture + 1], replay.stagingOffset + replay.fire.heat().size() * 4);
         replay.changed = false;
     }
 }
