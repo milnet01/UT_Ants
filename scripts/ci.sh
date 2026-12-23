@@ -100,8 +100,23 @@ skipped=()
 timings=()
 current_step=
 step_start=$SECONDS
+# The user watches a long job as "5 of 12 tasks done" (`quiet-machine queue`),
+# so each step reports itself where that tool exists; elsewhere this does
+# nothing. ci-matrix.sh sets the total for its legs and UTA_CI_TASKS_COUNTED.
+count_tasks() {
+    if command -v quiet-machine >/dev/null; then quiet-machine tasks "$1" || true; fi
+}
+if [[ -z ${UTA_CI_TASKS_COUNTED:-} ]]; then
+    if [[ $MODE == docs ]]; then
+        # The steps above the compiler legs, and the closing one.
+        count_tasks "$(sed '/^step "configure/,$d' "$SELF" | grep -cE '^ *step "')"
+    else
+        count_tasks "$(grep -c '^step "' "$SELF")"
+    fi
+fi
 end_step() {
     [[ -z $current_step ]] && return 0
+    count_tasks +1
     local took=$((SECONDS - step_start))
     printf '   (%ds)\n' "$took"
     timings+=("$(printf '%6ds  %s' "$took" "$current_step")")

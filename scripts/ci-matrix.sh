@@ -222,6 +222,15 @@ if command -v ccache >/dev/null; then
     export CCACHE_SLOPPINESS=pch_defines,time_macros
 fi
 
+# The legs' progress, one task a ci.sh step, for `quiet-machine queue`; ci.sh
+# counts them off. The last task is the wait for the Windows leg.
+count_tasks() {
+    if command -v quiet-machine >/dev/null; then quiet-machine tasks "$1" || true; fi
+}
+export UTA_CI_TASKS_COUNTED=true
+legs=$(grep -c '^run_leg "' "$SELF")
+count_tasks "$((legs * $(grep -c '^step "' scripts/ci.sh) + 1))"
+
 results=()
 linux_failed=false
 run_leg() {
@@ -277,6 +286,7 @@ else
     results+=("Windows (MSVC): NOT RUN (unreachable)")
 fi
 
+count_tasks +1
 printf '\n\033[1m== matrix\033[0m\n'
 printf '   %s\n' "${results[@]}"
 if $linux_failed || $win_failed; then
