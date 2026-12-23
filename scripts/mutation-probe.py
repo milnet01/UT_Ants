@@ -32,6 +32,8 @@ HOW TO READ THE RESULT.
                .claude/rules/testing.md -- or the rule is genuinely
                redundant, in which case declare it in the subject's
                expected_survivors with the reason.
+  TIMED-OUT    the tests ran far past the unmutated tree's time. The mutant
+               probably hangs, but no test said so. It does not fail the run.
   NOT-APPLIED  the search text no longer matches. The mutation is stale and
                is telling you nothing; fix it or drop it.
   NOT-UNIQUE   the search text matches more than once, so which one to
@@ -66,6 +68,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -134,7 +137,7 @@ def run(cmd, timeout=900, env=None):
                           text=True, errors="replace", timeout=timeout, env=env)
 
 
-def probe(build_dir, subject, label, rel, old, new, test_cmd, env):
+def probe(build_dir, subject, label, rel, old, new, test_cmd, env, limit):
     path = ROOT / rel
     # Bytes, not text: read_text/write_text translate line endings and
     # re-encode, so the "restored" file need not be the original (UTA-0222).
@@ -152,9 +155,9 @@ def probe(build_dir, subject, label, rel, old, new, test_cmd, env):
         if run(["cmake", "--build", build_dir, "--target", subject["target"]]).returncode != 0:
             return "COMPILE-FAIL"
         try:
-            return "KILLED" if run(test_cmd, timeout=300, env=env).returncode != 0 else "SURVIVED"
+            return "KILLED" if run(test_cmd, timeout=limit, env=env).returncode != 0 else "SURVIVED"
         except subprocess.TimeoutExpired:
-            return "KILLED"
+            return "TIMED-OUT"
     finally:
         # Write aside, then rename over: a signal during the restore leaves the
         # mutant or the original, never a truncated file (UTA-0371).
@@ -229,7 +232,11 @@ def main():
 
     if run(["cmake", "--build", build_dir, "--target", subject["target"]]).returncode != 0:
         sys.exit("the unmutated tree does not build")
+    began = time.monotonic()
     base = run(test_cmd, env=env)
+    # Far past the unmutated tests' own time, so only a mutant that hangs, or
+    # nearly, runs into it.
+    limit = max(60, 10 * (time.monotonic() - began))
     if base.returncode != 0:
         sys.exit("the unmutated tree is already red -- fix that before probing")
     # A filter matching NO tests exits non-zero, under which every mutation
@@ -246,7 +253,7 @@ def main():
         for _, label, rel, old, new in subject["mutations"]:
             if args.only and args.only not in label:
                 continue
-            state = probe(build_dir, subject, label, rel, old, new, test_cmd, env)
+            state = probe(build_dir, subject, label, rel, old, new, test_cmd, env, limit)
             results.append((state, label))
             print(f"{state:>13}  {label}", flush=True)
     finally:
@@ -255,11 +262,17 @@ def main():
         if run(["cmake", "--build", build_dir, "--target", subject["target"]]).returncode != 0:
             print(f"WARNING: rebuilding the restored tree failed; {build_dir}/ holds a mutant")
 
+    if not results:
+        sys.exit(f"--only {args.only} matched no mutation -- nothing was probed")
+
     expected, survived, broken, unexplained, stale = reconcile(subject, results, args.asan)
 
     per_invariant(subject, dict((label, state) for state, label in results))
     print(f"\n=== {args.subject} in {build_dir}/ ===")
     print(f"killed {sum(1 for s, _ in results if s == 'KILLED')} of {len(results)}")
+    for state, label in results:
+        if state == "TIMED-OUT":
+            print(f"  timed out after {limit:.0f} s, so no test's word that it is graded: {label}")
     for label in survived:
         note = expected.get(label, "NOT DECLARED -- no test grades this rule")
         print(f"  survived: {label}\n            {note}")
