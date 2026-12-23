@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=683 -->
+<!-- ants-roadmap-id-high-water: UTA=684 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -20080,7 +20080,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-08.
   Lanes: urender.
 
-- 📋 [UTA-0090] **uworld: water volumes that behave like water.**
+- 🚧 [UTA-0090] **uworld: water volumes that behave like water.**
   The user's requirement (2026-09-10): water sections must behave like
   water, not only look like it. Nothing on the roadmap covered the
   behaviour: UTA-0017's movement model does not mention water, and the
@@ -20111,6 +20111,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Linked (2026-09-10): UT_MonsterHunt GAME-0078 carries the six water
   numbers asked for and will measure them in the running game, reporting
   which its probe pattern cannot reach reliably rather than guessing.
+  2026-12-23: built on branch uta-0090. Swimming, the leap out, stairs and
+  drowning are fitted to recordings of the original (UTA-0017 § 4.9).
+  Bundles already carry each zone's water flag, so nothing is re-baked.
+  Currents and per-zone friction are a separate item, since bundles do
+  not carry them.
   **Layman:** Jumping into water should mean swimming, slower movement and a way to climb back out, the way the original game does it.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -20614,7 +20619,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: ubake, urender.
 
-- 📋 [UTA-0300] **urender: the view adapts to brightness, as eyes do, when moving between dark and bright places.**
+- 🚧 [UTA-0300] **urender: the view adapts to brightness, as eyes do, when moving between dark and bright places.**
   Proposed 2026-10-06 and accepted by the user as part of the realism
   work (UTA-0292). Cheap method: measure the frame's average brightness
   from a small downsampled copy, and move the exposure slowly toward the
@@ -20623,6 +20628,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   it never becomes a brightness gain that hides a room's real light
   (UTA-0274's calibration stays the anchor). Its own switch (UTA-0297),
   and off in any capture or comparison run so frames stay comparable.
+  2026-12-23: built on branch uta-0090, on by default in the viewer,
+  --no-eye-adaptation turns it off. The exposure always settles at the
+  calibrated one: the eye lags the scene, rather than steering every view
+  to one target, which would have brightened a dark map for good.
+  To do: its GPU cost, and a look in a real map.
   **Layman:** Stepping from a dark tunnel into a bright hall dazzles for a moment, then settles, the way your eyes adjust.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -21355,7 +21365,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-11-08.
   Lanes: ubake, tests.
 
-- 📋 [UTA-0454] **Release downloads: attach Linux and Windows builds to a GitHub release.**
+- 🚧 [UTA-0454] **Release downloads: attach Linux and Windows builds to a GitHub release.**
   The user's rule (2026-11-09): as soon as there is something for
   users to use, a release includes a download, and every release after it
   does too. v0.1.0 (2026-11-04) has none; the user kept it source-only
@@ -26471,6 +26481,26 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: perf.
   Source: in-session-2026-12-15.
   Lanes: uworld.
+
+- 📋 [UTA-0684] **uworld and ubundle: each zone's own gravity, current, friction and top falling speed.**
+  Split from UTA-0090. A zone may set ZoneVelocity (a current, a wind or a
+  conveyor), ZoneFluidFriction and ZoneTerminalVelocity. A bundle's zone
+  record carries none of them, so swimming uses the defaults everywhere.
+
+  Measured 2026-12-23: 114 of the 1378 maps in the install's Maps folder
+  name ZoneVelocity, stock ones among them (AS-HiSpeed, CTF-LavaGiant,
+  CTF-HallOfGiants, DM-ArcaneTemple, DM-Conveyor, DM-KGalleon).
+  Needs a new bundle format, so it is best taken with the next change that
+  re-bakes every map. Record the original in one such zone first, as
+  tools/ut-record/water.txt did for still water.
+  Widened 2026-12-23: gravity is missing too, and matters most. Maps in the
+  install that name each: ZoneGravity 240, stock DM-Morpheus among them;
+  ZoneVelocity 114; ZoneGroundFriction 91; ZoneFluidFriction 54;
+  ZoneTerminalVelocity 42. Shots that fall read gravity as well.
+  **Layman:** Rivers and wind tunnels push the player along, as they do in the original.
+  Kind: feature.
+  Source: in-session-2026-12-23.
+  Lanes: uworld, ubundle, ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 

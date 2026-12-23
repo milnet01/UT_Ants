@@ -1008,7 +1008,9 @@ std::vector<std::string> soundPaths(const WeaponSet& set) {
     return paths;
 }
 
-std::filesystem::path shippedDirectory() { return fs::pathFromUtf8(UTA_SHIPPED_WEAPONS_DIR); }
+std::filesystem::path shippedDirectory() {
+    return fs::shippedDirectory(fs::programDirectory(), "weapons", fs::pathFromUtf8(UTA_SHIPPED_WEAPONS_DIR));
+}
 
 Result<WeaponSet> load(const std::filesystem::path& file) {
     const std::string shown = fs::utf8(file);

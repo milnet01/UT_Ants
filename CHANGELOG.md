@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Ready-made downloads for Linux and Windows** (UTA-0454)
+  Each release now comes with an archive for Linux and one for Windows,
+  with the game, the baker and everything they need. Unpack it and point
+  `ut-ants` at your Unreal Tournament folder; on Windows you can drag the
+  folder onto it.
+
 - **Torches throw sparks and smoke** (UTA-0291)
   Glowing sparks drift up from torches and fires, in the fire's own colour,
   and thin smoke curls off the top. Candle-sized flames and flames under

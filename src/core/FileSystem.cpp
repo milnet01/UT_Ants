@@ -650,4 +650,33 @@ std::filesystem::path pathFromUtf8(std::string_view text) {
 #endif
 }
 
+std::filesystem::path programDirectory() {
+#ifdef _WIN32
+    // A result that fills the buffer was cut short, so ask again with more.
+    std::wstring file(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = GetModuleFileNameW(nullptr, file.data(), static_cast<DWORD>(file.size()));
+        if (length == 0) return {};
+        if (length < file.size()) {
+            file.resize(length);
+            return std::filesystem::path(file).parent_path();
+        }
+        file.resize(file.size() * 2);
+    }
+#else
+    std::error_code ec;
+    return std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
+#endif
+}
+
+std::filesystem::path shippedDirectory(const std::filesystem::path& program, std::string_view name,
+                                       const std::filesystem::path& sourceCopy) {
+    if (!program.empty()) {
+        std::filesystem::path beside = program / pathFromUtf8(name);
+        std::error_code ec;
+        if (std::filesystem::is_directory(beside, ec)) return beside;
+    }
+    return sourceCopy;
+}
+
 }  // namespace uta::fs

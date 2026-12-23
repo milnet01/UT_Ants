@@ -30,8 +30,8 @@ struct Found {
     std::filesystem::path path;
 };
 
-/// The recipes shipped with the game: the repository's `recipes/`. No install
-/// step exists yet, so this is the source tree's copy.
+/// The recipes shipped with the game: `recipes/` beside the program, else the
+/// source tree's copy (fs::shippedDirectory).
 [[nodiscard]] std::filesystem::path shippedDirectory();
 
 /// SS 4.3's three places. The player's is left empty where the platform names

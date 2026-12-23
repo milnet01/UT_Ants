@@ -150,8 +150,8 @@ combo = shock-combo          # an instant hit on it sets this off
 - **`class`** maps a placed or custom UT99 weapon to a definition. A
   custom class resolves by ancestry to the nearest class a set names,
   as ADR-0004 does for monsters.
-- The game reads `weapons/` from `ugame::shippedDirectory()`, compiled in
-  as `urecipe::shippedDirectory()` is (UTA-0113 § 4.3). `ut-ants
+- The game reads `weapons/` from `ugame::shippedDirectory()`, found as
+  `urecipe::shippedDirectory()` is (UTA-0113 § 4.3). `ut-ants
   --weapons <file>` loads another set; a missing file is refused, not
   passed over. Choosing a set per map is UTA-0029's.
 

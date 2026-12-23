@@ -9,8 +9,8 @@ add_library(uta_ugame STATIC
     WeaponSet.cpp)
 target_link_libraries(uta_ugame PUBLIC uta_core uta_uworld)
 
-# SS 4.2's shipped sets. There is no install step yet, so this is the
-# repository's own weapons/ directory, as urecipe does for recipes/.
+# SS 4.2's shipped sets, for a build: the repository's own weapons/ directory,
+# found as urecipe finds recipes/.
 target_compile_definitions(uta_ugame PRIVATE
     UTA_SHIPPED_WEAPONS_DIR="${PROJECT_SOURCE_DIR}/weapons")
 

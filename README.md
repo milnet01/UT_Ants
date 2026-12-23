@@ -11,8 +11,9 @@ It is for anyone who still has their own copy of the game and wants to see
 its maps in a new light. It is unfinished: today you can explore a map and
 try the weapons, but there is nobody to play against yet.
 
-**Getting it.** There is no ready-made download yet, so for now you build it
-yourself, which takes some programming tools: see [Building it](#building-it).
+**Getting it.** Ready-made downloads for Linux and Windows start with the next
+release, 0.2.0. Until then you build it yourself, which takes some programming
+tools: see [Building it](#building-it).
 This page describes the newest source code. The latest release, 0.1.0
 (4 November 2026), can bake a map and fly you through it; walking, weapons,
 sound and your own replacement textures are newer than that release.

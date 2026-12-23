@@ -270,10 +270,25 @@ jobs:
           # checks that read only the tree (UTA-0392). Linux legs ignore it.
           UTA_CI_TREE_CHECKED_ON_LINUX: true
         run: |
+          # A tag names the version its archive carries, a candidate's suffix
+          # included; package.sh refuses one the build does not match.
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            export UTA_PACKAGE_VERSION=${GITHUB_REF_NAME#v}
+          fi
           # The directory is handed over only when its restore step ran; the
           # tilde is expanded here, by the shell, not by ci.sh.
           if [[ $DEPS_RESTORED == success ]]; then export UTA_CI_DEPS_DIR=~/.cache/uta-deps; fi
           if [[ $MODE == docs ]]; then ./scripts/ci.sh --docs; else ./scripts/ci.sh; fi
+
+      # UTA-0454: the archives the gate above made and checked, handed to the
+      # release job. GCC's is the Linux one; Clang's is made and dropped.
+      - name: Keep the release archive
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.cxx != 'clang++-19'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-${{ runner.os }}
+          path: build-ci/package/ut-ants-*
+          if-no-files-found: error
 
       - name: Show the compiler cache's hit rate
         if: always() && steps.mode.outputs.mode == 'full'
@@ -370,3 +385,28 @@ jobs:
           # named, so a generator change does not silently upload nothing.
           path: build-real/tests/**/uta_real_asset_tests.exe
           if-no-files-found: error
+
+  # UTA-0454: a version's tag publishes its release, with the Linux and Windows
+  # archives attached, once every leg above has passed.
+  release:
+    name: Publish the release
+    needs: gate
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/publish-release.sh "$GITHUB_REF_NAME" dist

@@ -396,6 +396,11 @@ export VK_VALIDATION_VALIDATE_SYNC=true
 ctest --test-dir "$BUILD_DIR" -C "$CONFIG" --output-on-failure --no-tests=error -L "$labels" \
     -j "$TEST_JOBS" --timeout "$TEST_TIMEOUT"
 
+step "package"
+# UTA-0454: the archive a player downloads, made and checked on every full run
+# so that a release is not the first to try it.
+./scripts/package.sh "$BUILD_DIR" "$CONFIG"
+
 step "race detector"
 # The job system is the first threaded code here, and an ordinary test run
 # does not see data races -- a racy suite passes green. This is what INV-13 of

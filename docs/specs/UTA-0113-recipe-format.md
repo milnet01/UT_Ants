@@ -170,9 +170,9 @@ The bake takes at most one recipe. In order, the first that exists:
 player named it, and a bake that ignored it would change nothing in silence
 (§ 4.2's reason). Steps 2 and 3 are skipped where the file is absent.
 
-**Step 3's directory is the repository's own `recipes/`**, compiled into
-`urecipe::shippedDirectory()`, because no install step exists yet;
-packaging moves it beside the game.
+**Step 3's directory is `recipes/` beside the running program**, as a
+release archive holds it, else the repository's own `recipes/`, compiled
+into `urecipe::shippedDirectory()`, as in a build (UTA-0454).
 
 None is "no recipe". A recipe whose `file` is not the map's folded stem, or
 whose `sha256` is set and differs from the map's, is refused, so a recipe

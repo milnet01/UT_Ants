@@ -10,8 +10,8 @@ add_library(uta_urecipe STATIC
     Lookup.cpp)
 target_link_libraries(uta_urecipe PUBLIC uta_core)
 
-# SS 4.3's shipped recipes. There is no install step yet, so this is the
-# repository's own recipes/ directory; packaging moves it beside the game.
+# SS 4.3's shipped recipes, for a build: the repository's own recipes/. A
+# release archive holds them beside the program, which looks there first.
 target_compile_definitions(uta_urecipe PRIVATE
     UTA_SHIPPED_RECIPES_DIR="${PROJECT_SOURCE_DIR}/recipes")
 

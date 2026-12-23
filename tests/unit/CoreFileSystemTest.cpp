@@ -702,6 +702,32 @@ TEST_CASE("UTA-0229: a device error at sync refuses the save and an unsupported 
     CHECK_FALSE(uta::fs::detail::syncErrorRefuses(ENOTSUP));
 }
 
+TEST_CASE("UTA-0454: shipped files are found beside the program, else in the source tree", "[core][fs]") {
+    TempDir dir;
+    const fs::path program = dir.path() / "program";
+    const fs::path source = dir.path() / "source";
+    fs::create_directories(program);
+
+    CHECK(uta::fs::shippedDirectory(program, "recipes", source) == source);
+    writeText(program / "recipes", "a file of that name is not the directory");
+    CHECK(uta::fs::shippedDirectory(program, "recipes", source) == source);
+    fs::remove(program / "recipes");
+    fs::create_directories(program / "recipes");
+    CHECK(uta::fs::shippedDirectory(program, "recipes", source) == program / "recipes");
+    CHECK(uta::fs::shippedDirectory(program, "weapons", source) == source);
+    // An unknown program directory must not turn into the current one.
+    CHECK(uta::fs::shippedDirectory({}, ".", source) == source);
+}
+
+TEST_CASE("UTA-0454: the program directory holds the running program", "[core][fs]") {
+#ifdef _WIN32
+    const char* const self = "uta_unit_tests.exe";
+#else
+    const char* const self = "uta_unit_tests";
+#endif
+    CHECK(fs::exists(uta::fs::programDirectory() / self));
+}
+
 #ifdef _WIN32
 // UTA-0547, INV-3: MSVC's own path conversions throw on ill-formed text. Bad
 // UTF-8 in, or a lone surrogate out, becomes U+FFFD instead.
