@@ -165,7 +165,7 @@ Result<std::optional<Line>> Reader::next() {
         if (equals == std::string_view::npos) return refuse(format_, line_, "expected `key = value`");
         const std::string_view key = trimmed(content.substr(0, equals));
         if (!inSection_) return refuse(format_, line_, "a key before any [section]");
-        if (!keysSeen_.insert(std::string(key)).second)
+        if (!keysSeen_.insert(std::string(key)).second && !std::ranges::contains(format_.repeatable, key))
             return refuse(format_, line_, std::format("'{}' is given twice in one section", key));
         UTA_TRY(std::string value, valueOf(format_, content.substr(equals + 1), line_));
         return Line{.kind = Line::Kind::Key, .number = line_, .key = key, .value = std::move(value)};

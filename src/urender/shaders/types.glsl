@@ -141,7 +141,15 @@ struct Material {
     uint tileKind;       // UTA-0277: ubundle's TileKind; only TILE_SHUFFLE moves its repeats
     uint pane;           // UTA-0272: 1 for a glass pane, which reflects where drawn translucent
     uint detile;         // UTA-0315: 1 where its repeats' large patches are flattened
+    uint fireHeat;       // UTA-0290: its replayed fire's heat picture, its palette's the next, or NONE
+    float fireRate;      // UTA-0290: the fire's steps a second
+    uint fireBits;       // UTA-0290: the FIRE_ bits below
 };
+
+// UTA-0290: ShaderTypes.h's.
+const uint FIRE_RISING = 1u;
+const uint FIRE_MASKED = 2u;
+const uint FIRE_ELECTRIC = 4u;
 
 // UTA-0277 SS 4.1: the tile kind whose repeats are drawn at hashed offsets.
 // Fixed (0) and Unsure (2) both draw as UT99 tiles.

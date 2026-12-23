@@ -14,6 +14,18 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **TheBoat's floating things are held up, and its cannons are whole** (UTA-0331)
+  The sand platforms beside the ship stand on piles in the sea, the boxes in
+  the hold hang on chains or stand on blocks, and every gun port has a cannon
+  on a wheeled carriage instead of a bare barrel. A `[build]` section in a
+  map's recipe can add such shapes to any map. They are for looking at:
+  nothing bumps into them. Bake TheBoat again to see them.
+
+- **Lightning, shields and energy effects look modern** (UTA-0290)
+  Close up, the original's moving pictures no longer show as blurred squares
+  that jump: their edges are sharp and they glide between steps. Lightning
+  is drawn as forked bolts instead of scattered dots, and it glows.
+
 - **Drifting mist at a map's edge** (UTA-0313)
   A map that hangs in an empty sky can have heavy, uneven mist round and
   below it, in the sky's own colours. DM-Pyramid has it. A `[mist]` line in

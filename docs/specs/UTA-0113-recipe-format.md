@@ -311,6 +311,19 @@ Each is seen failing before the code it locks exists.
   `sha256`, with `strength` (1 to 100, 100 when left out). The bake stores
   it in the bundle's `MIST`, and the renderer draws drifting mist over that
   map's sky windows.
+- Added shapes — version 12's `[build NAME]` is UTA-0331's, and needs the
+  map's `sha256`. It is made of straight beams, and it is drawn, lit and
+  shadowed as the level's own surfaces are, but nothing collides with it.
+  Its three keys may each repeat:
+  - `place = X Y Z [YAW]`: where a copy stands. At least one.
+  - `texture = PACKAGE.TEXTURE`: what the beams after it wear. The map must
+    already wear it, or the bake is refused.
+  - `beam = X Y Z X Y Z WIDTH [SIDES [END-WIDTH]]`: a closed prism between
+    two points about the build's place. `SIDES` is 3 to 16, 4 when left out;
+    8 or more draw round. `END-WIDTH` narrows or widens the far end.
+
+  `src/urecipe/Recipe.h` holds the limits and `bakeDigest`'s byte order;
+  `src/ubake/Builds.h` holds how a beam is drawn.
 - Per-map atmosphere such as the haze scale — deferred; not yet queued
   (§ 14 question 3).
 - Replacement textures — `docs/specs/UTA-0181-replacement-folder.md`.

@@ -1,0 +1,52 @@
+// ubake: the shapes a map's recipe builds -- UTA-0331.
+//
+// A build is straight beams, each a closed prism between two points: a post, a
+// rope, a cannon's barrel or its wheel. The bake merges them into GEOM, so
+// they are lit, shadow and are shadowed as the level's own surfaces are.
+//
+// NOTHING COLLIDES WITH ONE. COLL is UT99's own tree transcribed (UTA-0111
+// SS 3 decision 3), and the map's routes were built without these shapes.
+//
+// THE SAME BYTES ON EVERY COMPILER: in double, through core/Angles.h's
+// portable sine and a square root.
+
+#pragma once
+
+#include "core/Error.h"
+#include "ubake/Geometry.h"
+#include "ubundle/Bundle.h"
+#include "umap/Rooms.h"
+#include "urecipe/Recipe.h"
+
+#include <cstddef>
+#include <functional>
+#include <string_view>
+#include <vector>
+
+namespace uta::ubake {
+
+/// Beams of this many sides or more are drawn round: their sides share
+/// smoothed normals. Fewer, and each side is flat.
+inline constexpr std::uint32_t ROUND_SIDES = 8;
+
+/// What a surface wearing `texture` -- a recipe's name for one, folded --
+/// wears, and whether that is its masked variant; nullptr where the map wears
+/// it nowhere.
+struct WornTexture {
+    const SurfaceMaterial* material = nullptr;
+    bool masked = false;
+};
+using WornTextureLookup = std::function<WornTexture(std::string_view texture)>;
+
+/// Every copy of every build, in the world. Each beam takes the zone at its
+/// middle. A texture runs along a beam by its V and round it by its U, one
+/// texel to a unit.
+///
+/// Refuses MalformedData naming the build when a texture is one the map wears
+/// nowhere. urecipe's BUILD_REACH already keeps every corner inside
+/// MAX_COORDINATE.
+[[nodiscard]] Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
+                                                    const WornTextureLookup& worn, const umap::RoomMap& rooms,
+                                                    std::size_t zoneCount);
+
+} // namespace uta::ubake

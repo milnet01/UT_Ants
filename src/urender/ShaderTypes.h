@@ -290,8 +290,14 @@ struct Material {
     std::uint32_t tileKind;      ///< UTA-0277 SS 4.1: ubundle::TileKind's value; only 1 moves its repeats
     std::uint32_t pane;          ///< UTA-0272: 1 for a glass pane, which reflects where drawn translucent
     std::uint32_t detile;        ///< UTA-0315: 1 where its repeats' large patches are flattened (widelyRepeated)
+    std::uint32_t fireHeat;      ///< UTA-0290: its replayed fire's heat picture, its palette's the next, or NONE
+    float fireRate;              ///< UTA-0290: the fire's steps a second
+    std::uint32_t fireBits;      ///< UTA-0290: FIRE_RISING, FIRE_MASKED and FIRE_ELECTRIC
 };
-static_assert(sizeof(Material) == 64);
+inline constexpr std::uint32_t FIRE_RISING = 1;   ///< each step moves the picture up a row
+inline constexpr std::uint32_t FIRE_MASKED = 2;   ///< its cold texels are see-through
+inline constexpr std::uint32_t FIRE_ELECTRIC = 4; ///< lightning: its light blooms
+static_assert(sizeof(Material) == 76);
 static_assert(offsetof(Material, base) == 0);
 static_assert(offsetof(Material, normal) == 4);
 static_assert(offsetof(Material, rough) == 8);
@@ -307,6 +313,9 @@ static_assert(offsetof(Material, detailRepeats) == 44);
 static_assert(offsetof(Material, tileKind) == 52);
 static_assert(offsetof(Material, pane) == 56);
 static_assert(offsetof(Material, detile) == 60);
+static_assert(offsetof(Material, fireHeat) == 64);
+static_assert(offsetof(Material, fireRate) == 68);
+static_assert(offsetof(Material, fireBits) == 72);
 
 /// One light, as UT99's own numbers -- the shader turns them into light
 /// (SS 3 decision 5), so no part of UTA-0112 SS 4.3's model is computed here.

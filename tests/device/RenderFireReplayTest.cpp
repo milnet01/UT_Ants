@@ -18,6 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <vector>
@@ -112,8 +113,9 @@ TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of it
         return set->textures().size();
     };
     // The plain material uploads its base map; the fire material draws its
-    // picture instead, so its still's base map is not uploaded beside it.
-    CHECK(texturesOf(fireSquare(sparkling())) == texturesOf(fireSquare(std::nullopt)));
+    // picture instead, so its still's base map is not uploaded beside it. Its
+    // heat and its palette are the two more (UTA-0290).
+    CHECK(texturesOf(fireSquare(sparkling())) == texturesOf(fireSquare(std::nullopt)) + 2);
 
     // And the texture in the still's place is the replay's picture: the fire
     // look's size, in fireSource's format. A count alone passes with the
@@ -128,6 +130,66 @@ TEST_CASE("UTA-0401: a fire material uploads its replayed picture in place of it
     };
     CHECK(picturesOf(fireSquare(sparkling())) == 1);
     CHECK(picturesOf(fireSquare(std::nullopt)) == 0);
+}
+
+TEST_CASE("UTA-0290: a fire moves between two steps of its animation", "[device][fire]") {
+    removeDisplay();
+    // 30 steps a second: both times lie within one step, whose own picture is
+    // one and the same, so any change is the drawing's.
+    const uta::ubundle::Bundle fire = fireSquare(sparkling());
+    CHECK(changed(frameAt(fire, PINNED + 0.25 / 30), frameAt(fire, PINNED + 0.75 / 30)) * 100
+          >= std::size_t{WIDTH} * HEIGHT);
+}
+
+TEST_CASE("UTA-0290: a fire near the eye keeps its palette's edges sharp", "[device][fire]") {
+    removeDisplay();
+    // Black below a heat of 30, white from it, so each spark is a white spot. The square's texels are four
+    // pixels wide, so a coloured picture stretched over it is grey for much of
+    // each edge; heat smoothed first and coloured after is hardly ever grey.
+    FireLook look = sparkling();
+    look.renderHeat = 212;
+    for (std::size_t i = 0; i < look.palette.size(); ++i) {
+        const std::uint8_t v = i < 30 ? 0 : 255;
+        look.palette[i] = {v, v, v};
+    }
+    const std::vector<std::byte> frame = frameAt(fireSquare(look), PINNED);
+    std::size_t grey = 0, white = 0;
+    for (std::size_t i = 0; i < frame.size(); i += 4) {
+        const int value = std::to_integer<int>(frame[i]);
+        grey += value > 25 && value < 230;
+        white += value >= 230;
+    }
+    INFO("grey " << grey << " white " << white);
+    CHECK(white >= 15);
+    CHECK(grey < white);
+}
+
+TEST_CASE("UTA-0290: lightning feeds the glow and a sparkle does not", "[device][fire]") {
+    removeDisplay();
+    const auto fedToGlow = [](std::uint8_t type) {
+        FireLook look = sparkling();
+        look.sparks[0].type = type;
+        look.sparks[0].byteD = 0; // a bolt on every step
+        Config config;
+        config.width = WIDTH;
+        config.height = HEIGHT;
+        config.tier = Tier::Low;
+        config.hazeScale = 0;
+        Renderer renderer = requireRenderer(config);
+        renderer.pinLightSeconds(PINNED);
+        requireOk(renderer.draw(fireSquare(look), Camera{}));
+        const auto emission = renderer.readback(Renderer::Target::Emission);
+        if (!emission.has_value()) FAIL(emission.error().message());
+        std::size_t lit = 0;
+        for (std::size_t at = 0; at + 16 <= emission->size(); at += 16) {
+            float red = 0;
+            std::memcpy(&red, emission->data() + at, sizeof red);
+            lit += red > 0.01f;
+        }
+        return lit;
+    };
+    CHECK(fedToGlow(23) > 100); // LineLightning
+    CHECK(fedToGlow(SPARKLE) == 0);
 }
 
 TEST_CASE("UTA-0545: a fire look with a side of 0 or past the format's limit is refused at upload", "[device][fire]") {

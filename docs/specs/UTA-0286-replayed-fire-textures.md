@@ -171,8 +171,9 @@ size with one mip level, appended to the bindless texture array. The
 material's `base` names that image; its `normal`, `rough` and `height` are
 the defaults and its `emit` is none, since the bake made them from the still.
 A texel's colour is the palette entry its heat names; its alpha is 0 where
-the look is masked and the heat is 0, and 255 otherwise. `scene.frag` is
-unchanged: it samples `base` and discards masked texels as it does today.
+the look is masked and the heat is 0, and 255 otherwise.
+`scene.frag` samples `base` and discards masked texels as for any material;
+§ 4.6 says what it draws instead close up.
 
 **The clock.** Steps run at `stepsPerSecond`: the look's `maxFrameRate` when
 it is above 0, capped at 60; 30 when it is 0. UT99 steps a FireTexture whose
@@ -197,8 +198,31 @@ own staging buffer, written only once that slot's last frame has finished
 
 ### 4.5 What does not change
 
-The bake's still and its maps; flames; liquids; `scene.frag`; a FireTexture
+The bake's still and its maps; flames; liquids; a FireTexture
 drawn by an actor, which `urender` does not draw yet.
+
+### 4.6 Drawn smoothly — UTA-0290
+
+UTA-0290 keeps § 4.1's simulation and changes how it is drawn, so every
+FireTexture gains, whatever its family.
+
+- **Beside its picture, each look uploads its heat and its palette.** The heat
+  is one texture of two channels: this step's field and the one before's.
+  `Material` gains `fireHeat`, `fireRate` and `fireBits`.
+- **`fire.glsl` colours at the pixel.** It smooths the heat across texels (a
+  cubic B-spline) and between the two steps, then reads the palette. A rising
+  fire's two fields are read a moving part of a row apart, so it glides up.
+  Where a pixel spans more than about a texel, § 4.4's picture is drawn as
+  before.
+- **`LineLightning` (23) and `RampLightning` (24) are modelled** under
+  `Turning::Model`: on a step where a random byte is not below `byteD`, a bolt
+  runs from the spark to `byteA` right and `byteB` down of it, wrapping, bent
+  by a random walk that ends where the span does. A `RampLightning` cools to a
+  quarter along it. `byteD`'s sense was checked against the original: MH-Bluff's
+  four bars store 16 and were lit in all 20 frames captured (2026-12-23). The
+  bolt's bending is this project's reading, not checked.
+- **A look with any of the three lightnings glows**: a share of its colour goes
+  to the emission target, which only the glow reads (`UTA-0053`).
 
 ## 5. Invariants
 
@@ -296,11 +320,12 @@ drawn by an actor, which `urender` does not draw yet.
 
 ## 9. Out of scope
 
-- Modern replacements for these effects — UTA-0290.
+- Hand-made replacements for single families of these effects. UTA-0290 draws
+  them all better from the same simulation (§ 4.6).
 - Sparks, embers and smoke above flames — UTA-0291.
 - The spark types `fireStill` does not model besides Wheel and
   SphereLightning (Cylinder, Lissajous, Jugglers, Fountain, Flocks, Eels,
-  Organic, the clouds, Stars, the two other lightnings, Gametes, Sprinkler)
+  Organic, the clouds, Stars, Gametes, Sprinkler)
   keep scatter's rule. Deferred; not yet queued.
 - `DrawMode`'s lathe modes and `PrimeCount` — not read. Deferred; not yet
   queued.
@@ -315,6 +340,7 @@ drawn by an actor, which `urender` does not draw yet.
 | INV-3 | `tests/unit/BakeFireStillTest.cpp` |
 | INV-4, INV-5, INV-6 | `tests/unit/FireReplayTest.cpp` |
 | INV-7 | `tests/device/RenderFireReplayTest.cpp` |
+| § 4.6 | `tests/unit/FireReplayTest.cpp` and `tests/device/RenderFireReplayTest.cpp`; **nothing** checks the glow's strength |
 | § 4.4's catch-up cap when unpinned | **nothing** — every test pins the light time |
 | `shapeOf` samples the fire look | **Partial:** a stale upload shows only on a re-bake in a running viewer; no test re-bakes under a live renderer |
 | The replay looks like the original | **nothing** — no paired capture of the original is taken |

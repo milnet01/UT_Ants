@@ -16,6 +16,8 @@
 // - its random bytes come from the C library's rand(); these from a fixed
 //   xorshift sequence, so one texture gives one picture on any machine
 //   (docs/design.md, the numeric contract);
+// - LineLightning and RampLightning, which it does not model, draw bolts
+//   under Turning::Model (UTA-0290);
 // - under Turning::Scatter, Wheel and SphereLightning, which turn angles with
 //   sine and cosine -- a platform maths call the contract keeps out of the
 //   baker -- heat as the types it does not model do, a scattered point a step;
@@ -62,7 +64,7 @@ struct Settings {
     std::int32_t sparksLimit = 0; ///< sparks and live particles together
 };
 
-/// Wheel and SphereLightning: heat a scattered point, as the baker must
+/// Wheel and the three lightnings: heat a scattered point, as the baker must
 /// (Scatter), or turn and draw lines as UT99 does (Model).
 enum class Turning { Scatter, Model };
 
@@ -95,6 +97,7 @@ private:
     void set(int x, int y, int value) noexcept;
     void setWrapped(float fx, float fy, int value) noexcept;
     void scatter(const Spark& spark, int heat);
+    void bolt(const Spark& spark);
     void spread();
 
     std::uint32_t width_, height_;
@@ -113,6 +116,10 @@ private:
 /// 0, else 255. `rgba` holds four bytes per heat value.
 void colour(std::span<const std::uint8_t> heat, const std::array<std::array<std::uint8_t, 3>, 256>& palette,
             bool masked, std::span<std::byte> rgba) noexcept;
+
+/// UTA-0290: whether any spark is one of the three lightnings, whose light
+/// blooms where a waterfall's or a smoke's does not.
+[[nodiscard]] bool electric(std::span<const Spark> sparks) noexcept;
 
 /// UTA-0286 SS 4.4: the steps a second a fire runs at -- `maxFrameRate` when it
 /// is above 0, capped at 60; 30 when it is 0 or not a number.

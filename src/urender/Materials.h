@@ -166,6 +166,7 @@ private:
         std::uint32_t texture = 0;
         ufire::Fire primed;
         ufire::Fire fire;
+        std::vector<std::uint8_t> before; ///< UTA-0290: the heat its last step started from
         std::array<std::array<std::uint8_t, 3>, 256> palette{};
         bool masked = false;
         double stepsPerSecond = 0;
