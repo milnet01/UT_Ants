@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace uta::urender {
@@ -71,6 +72,35 @@ bool sameMapping(const std::array<float, 4>& a, const std::array<float, 4>& b, c
     return std::abs(at - std::round(at)) < 1e-3;
 }
 
+/// UTA-0330: the box a sheet's corners span, seen from above.
+struct Extent {
+    std::array<double, 2> low{std::numeric_limits<double>::max(), std::numeric_limits<double>::max()};
+    std::array<double, 2> high{std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()};
+
+    void take(const Vec3& at) {
+        for (std::size_t axis = 0; axis < 2; ++axis) {
+            low[axis] = std::min(low[axis], at[axis]);
+            high[axis] = std::max(high[axis], at[axis]);
+        }
+    }
+};
+
+/// The farthest a sea shows, in heights of the eye above it: some two degrees
+/// below the horizon. A sheet much wider than the eye is high ended so close to
+/// the horizon that a fade by its width alone was too thin to see.
+constexpr double SEA_REACH_HEIGHTS = 24;
+
+/// SkyLayer::reach.
+float reachBelow(const SkyLayer& sheet, const Extent& extent, const Vec3& eye) {
+    constexpr float LEVEL = 0.999f; // its normal's rise
+    const double height = static_cast<double>(sheet.plane[3]) / static_cast<double>(sheet.plane[2]);
+    if (std::abs(sheet.plane[2]) < LEVEL || height >= eye[2]) return 0;
+    double reach = std::numeric_limits<double>::max();
+    for (std::size_t axis = 0; axis < 2; ++axis)
+        reach = std::min({reach, eye[axis] - extent.low[axis], extent.high[axis] - eye[axis]});
+    return static_cast<float>(std::clamp(reach, 0.0, SEA_REACH_HEIGHTS * (eye[2] - height)));
+}
+
 } // namespace
 
 bool cloudPictureNamed(std::string_view material) {
@@ -88,6 +118,7 @@ SkyLayers skyLayersOf(const ubundle::Bundle& bundle) {
     // zoneAt's 0 is also where it found no room, so the sky zone is unknown.
     if (result.zone == 0) return result;
     const ubundle::Geometry& geometry = *bundle.geometry;
+    const Vec3 eye{view->location[0], view->location[1], view->location[2]};
     for (const ubundle::GeometryBatch& batch : geometry.batches) {
         if (batch.panRate == std::array<float, 2>{} || batch.material.empty()) continue;
         if ((batch.polyFlags & (gpu::PF_MODULATED | gpu::PF_FAKE_BACKDROP | gpu::PF_INVISIBLE)) != 0) continue;
@@ -98,6 +129,7 @@ SkyLayers skyLayersOf(const ubundle::Bundle& bundle) {
         const std::size_t end = std::size_t{batch.firstIndex} + batch.indexCount;
         if (end > geometry.indices.size()) continue;
         std::vector<SkyLayer> sheets;
+        std::vector<Extent> extents; // UTA-0330: one a sheet
         for (std::size_t i = batch.firstIndex; i + 2 < end; i += 3) {
             if (std::max({geometry.indices[i], geometry.indices[i + 1], geometry.indices[i + 2]})
                 >= geometry.vertices.size())
@@ -127,27 +159,32 @@ SkyLayers skyLayersOf(const ubundle::Bundle& bundle) {
                        static_cast<float>(a.u - dot(gu, p0))};
             sheet.v = {static_cast<float>(gv[0]), static_cast<float>(gv[1]), static_cast<float>(gv[2]),
                        static_cast<float>(a.v - dot(gv, p0))};
-            const bool known = std::ranges::any_of(sheets, [&](const SkyLayer& other) {
+            const auto known = std::ranges::find_if(sheets, [&](const SkyLayer& other) {
                 const bool coplanar = other.plane[0] * sheet.plane[0] + other.plane[1] * sheet.plane[1]
                                               + other.plane[2] * sheet.plane[2]
                                           > 0.9999f
                                       && std::abs(other.plane[3] - sheet.plane[3]) < 0.5f;
                 return coplanar && sameMapping(other.u, sheet.u, p0) && sameMapping(other.v, sheet.v, p0);
             });
-            if (!known) sheets.push_back(sheet);
+            const auto index = static_cast<std::size_t>(known - sheets.begin());
+            if (index == sheets.size()) {
+                sheets.push_back(sheet);
+                extents.emplace_back();
+            }
+            for (const Vec3& corner : {p0, positionOf(c1), positionOf(c2)}) extents[index].take(corner);
             // Already too many: the batch is dropped below, so stop scanning.
             if (result.layers.size() + sheets.size() > gpu::SKY_LAYER_CAPACITY) break;
         }
         if (result.layers.size() + sheets.size() > gpu::SKY_LAYER_CAPACITY) continue;
+        for (std::size_t i = 0; i < sheets.size(); ++i) sheets[i].reach = reachBelow(sheets[i], extents[i], eye);
         result.layers.insert(result.layers.end(), sheets.begin(), sheets.end());
     }
     // Drawn in this order, each over the last: the farthest from the sky's
     // eye first, as the faces would have layered them looking straight at it.
-    const Vec3 eye{view->location[0], view->location[1], view->location[2]};
-    const auto reach = [&eye](const SkyLayer& layer) {
+    const auto away = [&eye](const SkyLayer& layer) {
         return std::abs(layer.plane[3] - dot({layer.plane[0], layer.plane[1], layer.plane[2]}, eye));
     };
-    std::ranges::stable_sort(result.layers, [&](const SkyLayer& a, const SkyLayer& b) { return reach(a) > reach(b); });
+    std::ranges::stable_sort(result.layers, [&](const SkyLayer& a, const SkyLayer& b) { return away(a) > away(b); });
     return result;
 }
 

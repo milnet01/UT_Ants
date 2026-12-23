@@ -101,7 +101,8 @@ struct SkyLayer {
     std::uint32_t light;        ///< its captured light: an index into the texture array
     std::uint32_t kind;         ///< SKY_LAYER_*
     std::uint32_t clouds;       ///< UTA-0282: 1 to draw it as clouds (clouds.glsl)
-    std::array<std::uint32_t, 2> pad;
+    float reach;                ///< UTA-0330: SkyLayer::reach of Sky.h
+    std::uint32_t pad;
 };
 static_assert(sizeof(SkyLayer) == 80);
 
@@ -184,9 +185,19 @@ struct FrameData {
     /// coordinate inside that part.
     std::array<float, 2> mirrorShare;
     std::array<float, 2> mirrorLimit;
-    std::array<float, 2> pad; ///< to the struct's 16-byte alignment
+    /// UTA-0330: the open sea's material, or NONE, and its height. `seaU`
+    /// gives u at (x, y) as x * [0] + y * [1] + [2], pan included, and `seaV`
+    /// v; their last are 1 where it is drawn opaque, and 1 where unlit.
+    std::uint32_t seaMaterial;
+    float seaHeight;
+    std::array<float, 4> seaU;
+    std::array<float, 4> seaV;
 };
-static_assert(sizeof(FrameData) == 832);
+static_assert(sizeof(FrameData) == 864);
+static_assert(offsetof(FrameData, seaMaterial) == 824); // UTA-0330
+static_assert(offsetof(FrameData, seaHeight) == 828);
+static_assert(offsetof(FrameData, seaU) == 832);
+static_assert(offsetof(FrameData, seaV) == 848);
 static_assert(offsetof(FrameData, mirrorTexture) == 800); // UTA-0299
 static_assert(offsetof(FrameData, mirrorView) == 804);
 static_assert(offsetof(FrameData, mirrorShare) == 808);
@@ -245,7 +256,8 @@ static_assert(offsetof(SkyLayer, material) == 56);
 static_assert(offsetof(SkyLayer, light) == 60);
 static_assert(offsetof(SkyLayer, kind) == 64);
 static_assert(offsetof(SkyLayer, clouds) == 68);
-static_assert(offsetof(SkyLayer, pad) == 72);
+static_assert(offsetof(SkyLayer, reach) == 72);
+static_assert(offsetof(SkyLayer, pad) == 76);
 
 /// Where one drawn thing is: the level (identity) or a mover.
 struct Object {

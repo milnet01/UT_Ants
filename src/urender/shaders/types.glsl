@@ -47,8 +47,8 @@ struct SkyLayer {
     uint light;    // its light, captured with the sheet painted white
     uint kind;     // SKY_LAYER_*
     uint clouds;   // UTA-0282: 1 to draw it as clouds
-    uint pad0;
-    uint pad1;
+    float reach;   // UTA-0330: how far out a sheet below the eye runs, or 0
+    uint pad;
 };
 
 struct FrameData {
@@ -108,7 +108,10 @@ struct FrameData {
     uint mirrorView;            // UTA-0299: nonzero while that view is drawn
     vec2 mirrorShare;           // UTA-0299: what its drawn part spans of the texture
     vec2 mirrorLimit;           // UTA-0299: the last coordinate inside that part
-    vec2 pad;
+    uint seaMaterial;           // UTA-0330: the open sea's, or NONE
+    float seaHeight;
+    vec4 seaU;                  // UTA-0330: u at (x, y) is dot(xy, p) + z; w is 1 where drawn opaque
+    vec4 seaV;                  // and v; w is 1 where unlit
 };
 
 struct Object {

@@ -160,6 +160,7 @@ add_executable(uta_unit_tests
     unit/RenderBlastLightsTest.cpp
     unit/RenderTiersTest.cpp
     unit/AdaptationTest.cpp
+    unit/OpenSeaTest.cpp
     unit/ReactionsTest.cpp
     unit/MirrorsTest.cpp
     unit/RenderVolumeLightsTest.cpp

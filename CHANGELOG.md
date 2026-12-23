@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **The open sea reaches the horizon** (UTA-0330)
+  On a map surrounded by sea, such as TheBoat, the water used to stop in a
+  straight line against the sky. It now runs on and fades into the distance.
+  A sea of lava painted into the sky, as on ValleyOfHell, sinks into dark
+  haze before its edge.
+
 - **A new look for the map launcher** (UTA-0184)
   Clear, smooth letters in a typeface made for readers with low vision, no
   smaller than before; a search box; and an outline round whatever the keys

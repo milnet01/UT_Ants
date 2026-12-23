@@ -259,6 +259,14 @@ vec4 skyFacesAt(uint texture, vec3 d) {
     return textureLod(textures[nonuniformEXT(texture)], sky.atlasRect.xy + cell * sky.atlasRect.zw, 0.0);
 }
 
+vec3 farSeaSkyAt(vec3 d); // below, with the outdoor haze
+
+// UTA-0330: from which share of its reach a sea in the sky zone starts to fade
+// into the sky, and by which it is gone: before its edge, which drew a straight
+// line across a sky with no land to end it.
+const float SKY_SEA_FADE_START = 0.35;
+const float SKY_SEA_FADE_END = 0.95;
+
 // UTA-0337: `sky` with the sky zone's panned sheets laid over it, farthest
 // first. Each sheet's texture is found where direction `d` from the sky's eye
 // meets its plane, panned to this frame, and multiplied by the light captured
@@ -296,6 +304,9 @@ vec3 skyLayersOver(vec3 sky, vec3 d) {
             float cover = light.a * (layer.kind == SKY_LAYER_MASKED ? step(MASK_THRESHOLD, picture.a) : 1.0);
             sky = mix(sky, lit, cover);
         }
+        float lost = layer.reach > 0.0 && d.z < 0.0
+            ? smoothstep(SKY_SEA_FADE_START, SKY_SEA_FADE_END, t * length(d.xy) / layer.reach) : 0.0;
+        if (lost > 0.0) sky = mix(sky, farSeaSkyAt(d), lost);
     }
     return sky;
 }
@@ -348,6 +359,20 @@ vec3 horizonSkyAt(vec3 d) {
     return sky * 0.5;
 }
 
+// UTA-0330: horizonSkyAt for a sea in the sky zone, held to SEA_SKY_LIMIT times
+// the ring's geometric mean: a bright thing standing in that sea -- one of
+// MH-()mG-ValleyOfHellV13's red spikes -- filled a ring direction and coloured
+// the fade for an eighth of the way round. Several of them raised the plain
+// mean as well.
+const float SEA_SKY_LIMIT = 2.0;
+
+vec3 farSeaSkyAt(vec3 d) {
+    vec3 sum = vec3(0.0);
+    for (int step = 0; step < HAZE_RING_STEPS; ++step)
+        for (int i = 0; i < 2; ++i) sum += log(max(hazeRingAt(step, HAZE_RING_HEIGHTS[i]), vec3(1e-4)));
+    return min(horizonSkyAt(d), SEA_SKY_LIMIT * exp(sum / float(2 * HAZE_RING_STEPS)));
+}
+
 // UTA-0275: a detail texture's weight falls linearly from whole at the eye to
 // nothing at DETAIL_FAR, in UT units; and its texels are DETAIL_SCALE times
 // finer than the two pictures' size ratio alone gives. Fitted on UT_MonsterHunt's
@@ -383,6 +408,58 @@ vec3 detailOver(vec3 colour, Material material, vec2 uv, vec2 duv1, vec2 duv2, f
 // often not probes at all. Such a wall got no indirect light in stepped patches.
 vec3 probePointOn(vec3 side) {
     return worldPosition + side * (0.5 * float(frame.probeSpacing));
+}
+
+// UTA-0330: how far short of the sky's wall a view may meet the sea's level and
+// still be past the sheet: room for float error a long way off.
+const float SEA_WALL_SLACK = 8.0;
+// Past this much haze the sea is the haze's colour, and is not worked out.
+const float SEA_LOST = 0.995;
+
+// UTA-0330: `sky`, seen through a window in direction `d`, with the open sea
+// (OpenSea.h) carried on past the window to the horizon: the sheet's own look,
+// lit by the sun and by the probes at the foot of the window, under the outdoor
+// haze, so it meets the level's sheet at the wall and is lost in the haze where
+// the horizon would be.
+vec3 overOpenSea(vec3 sky, vec3 d) {
+    float above = frame.eye.z - frame.seaHeight;
+    if (frame.seaMaterial == NONE || frame.cameraUnderwater != 0u || above <= 0.0 || d.z >= 0.0) return sky;
+    float t = above / -d.z;
+    if (t < distance(frame.eye, worldPosition) - SEA_WALL_SLACK) return sky;
+    float haze = outdoorHaze(t);
+    vec3 farOff = horizonSkyAt(d);
+    if (haze > SEA_LOST) return farOff;
+
+    vec2 p = frame.eye.xy + t * d.xy;
+    vec2 seaUv = vec2(dot(frame.seaU.xy, p) + frame.seaU.z, dot(frame.seaV.xy, p) + frame.seaV.z);
+    Material material = materials[frame.seaMaterial];
+    LiquidSample wet = liquidAt(liquids[material.liquid], seaUv, frame.flameSeconds, frame.seaMaterial, material.glass);
+    // The mip a pixel's footprint asks for, as skyLayersOver finds it.
+    vec2 size = vec2(textureSize(textures[nonuniformEXT(material.base)], 0));
+    float texels = max(size.x * length(frame.seaU.xy), size.y * length(frame.seaV.xy)) * t / -d.z * frame.skyPixelAngle;
+    vec4 base = waterPictureAtLod(material.base, seaUv, seaUv + wet.offset, log2(max(texels, 1.0)), frame.seaMaterial);
+    uint body = liquidBody(material.liquid, material.base, 1.0, frame.seaU.w != 0.0, base);
+    if (body == LIQUID_WATER) wet.tilt *= WATER_CALM;
+    if (TILE_VARIATION && body == LIQUID_PAINTED && material.detile != 0u) base.rgb *= patchFlattening(material.base, seaUv);
+
+    const vec3 UP = vec3(0.0, 0.0, 1.0);
+    float scale = inversesqrt(max(max(dot(frame.seaU.xy, frame.seaU.xy), dot(frame.seaV.xy, frame.seaV.xy)), 1e-20));
+    vec3 n = perturbed(UP, TextureAxes(vec3(frame.seaU.xy, 0.0) * scale, vec3(frame.seaV.xy, 0.0) * scale),
+                       vec3(wet.tilt, sqrt(max(0.0, 1.0 - dot(wet.tilt, wet.tilt)))));
+    vec3 colour = base.rgb;
+    if (frame.seaV.w == 0.0) {
+        // Half a probe step in from the wall, where the level still has probes.
+        float inside = 0.5 * float(frame.probeSpacing);
+        vec3 edge = vec3(worldPosition.xy - normalize(d.xy + vec2(1e-6, 0.0)) * inside, frame.seaHeight + inside);
+        vec3 direct = frame.sun != NONE ? lightAt(lights[frame.sun], edge, n) : vec3(0.0);
+        vec3 indirect = indirectAt(frameProbeLattice(), edge, n);
+        colour *= directAsShown(direct) + indirectAsShown(indirect, 1.0);
+    }
+    if (WATER_LOOK && waterReflects(material.liquid)) {
+        vec3 r = reflect(d, n);
+        colour = mix(colour, r.z > 0.0 ? skyAt(r) : farOff, waterShare(n, -d));
+    }
+    return mix(colour, farOff, haze);
 }
 
 // UTA-0438 SS 4.4: the direct light at a PF_SpecialLit fragment no chart
@@ -567,7 +644,8 @@ void main() {
     } else if ((draw.polyFlags & PF_FAKE_BACKDROP) != 0u && (frame.skyTexture != NONE || frame.paintedSky != 0u)) {
         // UTA-0163: a window onto the sky zone, already lit when it was drawn;
         // or UTA-0350's painted sky.
-        colour = skyAt(normalize(worldPosition - frame.eye));
+        vec3 d = normalize(worldPosition - frame.eye);
+        colour = overOpenSea(skyAt(d), d);
     } else if ((draw.polyFlags & (PF_UNLIT | PF_FAKE_BACKDROP)) != 0u) {
         // No light applied -- but the output stage still applies (SS 4.10).
         colour = base.rgb;
