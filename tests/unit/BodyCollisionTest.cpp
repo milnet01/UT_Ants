@@ -305,7 +305,7 @@ TEST_CASE("UTA-0457 INV-8: a fixed sequence of sweeps hashes to one constant") {
         }
     }
     INFO("hash " << hash);
-    CHECK(hash == 6334859207609988200ULL);
+    CHECK(hash == 5692540303714234666ULL);
 }
 
 TEST_CASE("UTA-0019 SS 4.1: a segment stops at the level and at a mover where it is placed", "[uworld][trace]") {
@@ -465,4 +465,34 @@ TEST_CASE("UTA-0646: a body gliding past a pillar's edge a hair off it makes the
         CHECK_FALSE(hit.startsInside);
         CHECK(world.fits(BODY, at + delta));
     }
+}
+
+TEST_CASE("UTA-0687: a body pressed onto a floor of many pieces meets a floor, not a seam", "[uworld][seam]") {
+    // One flat floor in pieces, as a map's is. Over a seam Jolt can give the
+    // piece whose edge the body meets with a normal leaning any way; backed
+    // off by that, the body stopped up to 4 short of the floor, or lost most
+    // of its way along it.
+    std::vector<Block> pieces;
+    for (int x = -4; x < 4; ++x)
+        for (int y = -4; y < 4; ++y) pieces.push_back(box({x * 50.0, y * 50.0, -64}, {x * 50.0 + 50, y * 50.0 + 50, 0}));
+    const auto world = worldOf(pieces);
+    std::uint32_t seed = 1;
+    const auto next = [&seed] { // 0 to 1, the same on every compiler
+        seed = seed * 1664525U + 1013904223U;
+        return (seed >> 8) / 16777216.0;
+    };
+    int leaning = 0, shortOf = 0;
+    for (int k = 0; k < 20000; ++k) {
+        const double x = next() * 200 - 100, y = next() * 200 - 100, up = next() * 5;
+        const auto down = world.sweep(BODY, {x, y, 39 + SKIN + up}, {x, y, 39 + SKIN + up - 25});
+        leaning += down.normal.z < 0.999 ? 1 : 0;
+        const double turn = next();
+        const Vec3 along{21.8 * (1 - 2 * turn * turn), 21.8 * turn, 0};
+        const Vec3 from{x, y, 39 + SKIN};
+        const auto move = world.slide(BODY, from, along + Vec3{0, 0, -119.7});
+        const Vec3 went = move.end - from;
+        shortOf += dot(went, along) < 0.99 * dot(along, along) || std::abs(went.z) > 0.01 ? 1 : 0;
+    }
+    CHECK(leaning == 0);
+    CHECK(shortOf == 0);
 }

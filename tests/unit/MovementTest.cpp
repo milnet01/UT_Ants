@@ -474,7 +474,7 @@ TEST_CASE("UTA-0017 INV-7: a fixed script over a level with a turning mover hash
     // Moved 2026-12-15 with UTA-0683: only a glancing hit casts again; floor
     // hits part by 1e-8, and at tick 523, in the air, a 1e-4 drift turns one
     // path's speed up by 10 and not the other's; they end 7.8 units apart.
-    CHECK(hash == 11381875583067319296ULL);
+    CHECK(hash == 16961997695829757723ULL);
 }
 
 TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity - on the landing tick only") {

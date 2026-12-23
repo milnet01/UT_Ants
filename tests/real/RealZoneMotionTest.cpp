@@ -107,14 +107,7 @@ Physics physicsOf(const std::string& recorded) {
 double setDown(const BodyWorld& world, const BodySize& body, Vec3& at) {
     constexpr double MAX_HOVER = 10;
     const Vec3 reach{0, 0, -MAX_HOVER};
-    BodyHit floor = world.sweep(body, at, at + reach);
-    // At a seam of a flat floor the hit's normal can lie on its side, and it
-    // then stops short: look again from beside it, as walking does.
-    if (!floor.startsInside && floor.fraction < 1 && floor.normal.z < 0.7) {
-        const Vec3 beside = at + Vec3{floor.normal.x, floor.normal.y, 0} * SKIN;
-        const BodyHit again = world.sweep(body, beside, beside + reach);
-        if (!again.startsInside && again.normal.z >= 0.7) floor = again;
-    }
+    const BodyHit floor = world.sweep(body, at, at + reach);
     if (floor.startsInside || floor.fraction >= 1) return 0;
     at = at + reach * floor.fraction;
     return MAX_HOVER * floor.fraction;

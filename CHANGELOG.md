@@ -456,6 +456,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **No more hitches where two pieces of floor meet** (UTA-0687)
+  Very rarely, a player pressed hard against the ground lost an instant's
+  movement on crossing the join between two floor pieces.
+
 - **Decorations from older custom packages appear in baked maps** (UTA-0667)
   Some custom models failed to load, so
   maps with Jurassic dinosaurs, spinners, city props and other custom
