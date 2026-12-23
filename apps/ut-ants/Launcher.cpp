@@ -24,7 +24,6 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
-#include <future>
 #include <iostream>
 #include <iterator>
 #include <mutex>
@@ -248,21 +247,20 @@ std::vector<MapFile> offeredMaps(const std::filesystem::path& install, std::stri
     return playableMaps(std::move(maps), *prefixes);
 }
 
-/// UTA-0478 SS 4.6 item 4: runs ut-bake to the end for the weapon set's sound
-/// bundle, baked into `bakes` or found already there, for the viewer's
-/// --sounds. Blocks for the whole run, so call it off the UI thread. Empty,
-/// having said why on standard error, when ut-bake gives none: a map then
-/// opens with its own sounds alone.
-std::filesystem::path bakeWeaponSounds(const std::filesystem::path& install, const std::filesystem::path& bakes) {
-    const std::string baker = besideThisProgram("ut-bake");
-    const std::string installText = fs::utf8(install);
-    const std::string bakesText = fs::utf8(bakes);
-    const std::string weapons = fs::utf8(uta::ugame::shippedDirectory() / "stock.weapons");
-    const char* const argv[] = {baker.c_str(), "--install", installText.c_str(), "--out", bakesText.c_str(),
-                                "--weapon-sounds", weapons.c_str(), nullptr};
-    BakeAnswer answer;
-    answer.failure = "could not run ut-bake";
-    if (const auto ran = runToEnd(argv)) answer = readBakeAnswer(ran->output, ran->exitCode);
+/// UTA-0478 SS 4.6 item 4: the ut-bake run for the weapon set's sound bundle,
+/// baked into `bakes` or found already there, for the viewer's --sounds.
+std::vector<std::string> weaponSoundsRun(const std::filesystem::path& install, const std::filesystem::path& bakes) {
+    return {besideThisProgram("ut-bake"), "--install", fs::utf8(install), "--out", fs::utf8(bakes),
+            "--weapon-sounds", fs::utf8(uta::ugame::shippedDirectory() / "stock.weapons")};
+}
+
+/// The bundle a finished weaponSoundsRun gave. Empty, having said why on
+/// standard error, when it gave none: a map then opens with its own sounds
+/// alone.
+std::filesystem::path weaponSoundsOf(Child& ran) {
+    const auto [output, exitCode] = ran.collect();
+    BakeAnswer answer = readBakeAnswer(output, exitCode);
+    if (const std::string error = ran.startError(); !error.empty()) answer.failure = error;
     if (answer.baked) return answer.path;
     std::cerr << "ut-ants: the weapon sounds did not bake: " << uta::sanitised(answer.failure) << "\n";
     return {};
@@ -289,7 +287,7 @@ public:
         if (removed != 0) note += "Baked maps from an older baker removed: " + std::to_string(removed) + ". ";
         // UTA-0590: on a worker, so the list draws while it runs. Started
         // after the removals above, which work in the same directory.
-        soundsBaking_ = std::async(std::launch::async, bakeWeaponSounds, options.install, paths_.bakes);
+        sounds_.start(weaponSoundsRun(options.install, paths_.bakes), true);
         results_.reserve(maps_.size());
         for (const MapFile& map : maps_) results_.push_back(readResult(paths_.results, map.name));
         // UTA-0386: every map's marks, so the list can show them. One that
@@ -312,10 +310,25 @@ public:
                 while (SDL_PollEvent(&event)) handle(event);
             }
             if (saveAt_ != 0 && SDL_GetTicks() >= saveAt_) saveEdits();
-            if (busy_ != Busy::No && child_.finished()) finishChild();
+            if (sounds_.finished()) {
+                soundsBundle_ = weaponSoundsOf(sounds_);
+                soundsBaking_ = false;
+            }
+            if (bakeWaits_) {
+                if (!soundsBaking_) startBake();
+            } else if (busy_ != Busy::No && child_.finished()) {
+                finishChild();
+            }
+            if (quit_ && !saveEdits() && !quitWarned_) {
+                // The first try to leave shows why; a second one leaves.
+                std::cerr << "ut-ants: " << uta::sanitised(status_) << "\n";
+                status_ += " Quit again to leave without saving.";
+                quitWarned_ = true;
+                quit_ = false;
+            }
             if (busy_ != Busy::Viewing) draw();
         }
-        saveEdits();
+        sounds_.stop();
         child_.stop();
         return EXIT_OK;
     }
@@ -343,7 +356,10 @@ private:
         const MapFile* const map = selected();
         const std::string name = map != nullptr ? map->name : std::string();
         if (name == loadedMap_) return;
-        saveEdits(); // the map being left
+        if (!saveEdits()) { // the map being left: stay, with what was typed
+            keepLoadedMap();
+            return;
+        }
         loadedMap_ = name;
         notes_.clear();
         notesOnDisk_.clear();
@@ -371,6 +387,15 @@ private:
                       std::string(read.error().message());
         }
         if (!unread.empty()) status_ = std::move(unread);
+    }
+
+    /// Selects the loaded map again, dropping a filter that hides it.
+    void keepLoadedMap() {
+        if (std::ranges::find(shown_, loadedIndex_) == shown_.end()) {
+            filter_.clear();
+            shown_ = filterMaps(maps_, filter_);
+        }
+        selection_ = static_cast<std::size_t>(std::ranges::find(shown_, loadedIndex_) - shown_.begin());
     }
 
     void move(long by) {
@@ -431,10 +456,11 @@ private:
     }
 
     /// Writes what was typed about the loaded map, if anything was. Called
-    /// once the typing pauses, and before anything that leaves the map.
-    void saveEdits() {
+    /// once the typing pauses, and before anything that leaves the map. False,
+    /// with `status_` saying why, while something typed is not on the disk.
+    bool saveEdits() {
         saveAt_ = 0;
-        if (loadedMap_.empty()) return;
+        if (loadedMap_.empty()) return true;
         if (notesReadable_ && notes_ != notesOnDisk_ && notesAreOurs()) {
             if (const auto saved = writeNotes(paths_.notes, loadedMap_, notes_); !saved)
                 status_ = "The notes did not save: " + std::string(saved.error().message());
@@ -447,6 +473,10 @@ private:
             else
                 marksOnDisk_ = marks_[loadedIndex_];
         }
+        const bool saved = (!notesReadable_ || notes_ == notesOnDisk_) &&
+                           (!marksReadable_ || marks_[loadedIndex_] == marksOnDisk_);
+        if (saved) quitWarned_ = false;
+        return saved;
     }
 
     /// UTA-0386: the mark the focus is on, or none.
@@ -474,28 +504,31 @@ private:
 
     // --- opening a map ---
 
-    /// UTA-0478's --sounds, once the constructor's bake has ended.
-    const std::filesystem::path& soundsBundle() {
-        if (soundsBaking_.valid()) soundsBundle_ = soundsBaking_.get();
-        return soundsBundle_;
-    }
-
-    /// `fit`: UTA-0245's --fit-budget, only ever on the player's request.
+    /// `fit`: UTA-0245's --fit-budget, only ever on the player's request, which
+    /// a map opened that way keeps for its next opening.
     void open(bool fit = false) {
         const MapFile* const map = selected();
         if (map == nullptr || busy_ != Busy::No) return;
-        saveEdits(); // the viewer writes to the same notes
+        if (!saveEdits()) return; // the viewer writes to the same notes
+        const std::optional<MapResult>& before = results_[shown_[selection_]];
         opening_ = map->name;
-        // UTA-0220: the map as the baker is about to read it.
-        openingStamp_ = mapStampOf(map->path);
-        openingRecipeStamp_ = recipeStampOf(map->path); // UTA-0287: what ut-bake will take
-        (void)soundsBundle(); // one ut-bake at a time, as before UTA-0590
+        openingPath_ = map->path;
+        openingFit_ = fit || (before && before->fitted);
         busy_ = Busy::Baking;
         started_ = SDL_GetTicks();
+        bakeWaits_ = true; // run() starts it: one ut-bake at a time, and the sounds' may be running
+    }
+
+    /// The bake open() asked for.
+    void startBake() {
+        bakeWaits_ = false;
+        // UTA-0220: the map as the baker is about to read it.
+        openingStamp_ = mapStampOf(openingPath_);
+        openingRecipeStamp_ = recipeStampOf(openingPath_); // UTA-0287: what ut-bake will take
         std::vector<std::string> args{besideThisProgram("ut-bake"), "--install", fs::utf8(options_.install), "--out",
                                       fs::utf8(paths_.bakes)};
-        if (fit) args.emplace_back("--fit-budget");
-        args.push_back(fs::utf8(map->path));
+        if (openingFit_) args.emplace_back("--fit-budget");
+        args.push_back(fs::utf8(openingPath_));
         child_.start(std::move(args), true);
     }
 
@@ -516,7 +549,8 @@ private:
             record(opening_, {.bakerVersion = answer.bakerVersion,
                               .bundle = answer.path,
                               .mapStamp = openingStamp_,
-                              .recipeStamp = openingRecipeStamp_});
+                              .recipeStamp = openingRecipeStamp_,
+                              .fitted = openingFit_});
             std::vector<std::string> args{besideThisProgram("ut-ants")};
             std::ranges::move(inheritedArguments(options_), std::back_inserter(args)); // UTA-0422, Cli.h
             args.emplace_back("--notes"); // UTA-0190: P writes the camera there
@@ -529,9 +563,9 @@ private:
                 args.emplace_back("--baker-version");
                 args.push_back(answer.bakerVersion);
             }
-            if (!soundsBundle().empty()) {
+            if (!soundsBundle_.empty()) {
                 args.emplace_back("--sounds"); // UTA-0478
-                args.push_back(fs::utf8(soundsBundle()));
+                args.push_back(fs::utf8(soundsBundle_));
             }
             args.push_back(fs::utf8(options_.install));
             args.push_back(fs::utf8(answer.path));
@@ -1023,7 +1057,10 @@ private:
 
     std::vector<MapFile> maps_; // set once, by the constructor
     std::vector<std::optional<MapResult>> results_;
-    std::future<std::filesystem::path> soundsBaking_; ///< UTA-0590: soundsBundle_, until it is read
+    Child sounds_;                 ///< UTA-0590: the bake of soundsBundle_
+    bool soundsBaking_ = true;     ///< until sounds_ ends and soundsBundle_ is read
+    bool bakeWaits_ = false;       ///< open() asked for a bake not yet started
+    bool quitWarned_ = false;      ///< a quit was held back once for unsaved edits
     std::filesystem::path soundsBundle_; ///< UTA-0478: the viewer's --sounds; empty when it did not bake
     std::string bakerVersion_; ///< UTA-0208: today's baker; empty when ut-bake gave none
     std::vector<std::size_t> shown_;
@@ -1046,6 +1083,8 @@ private:
 
     Busy busy_ = Busy::No;
     std::string opening_;
+    std::filesystem::path openingPath_;
+    bool openingFit_ = false;
     std::string openingStamp_; ///< UTA-0220: mapStampOf the map when its bake began
     std::string openingRecipeStamp_; ///< UTA-0287: recipeStampOf the map when its bake began
     Uint64 started_ = 0;
