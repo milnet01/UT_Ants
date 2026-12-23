@@ -594,3 +594,27 @@ TEST_CASE("UTA-0256 INV-12: on keeps the switched-off light out and the lamp in"
             CHECK(with.bundle.lightProbes->probes[p].cube[face][0] == switched[p][face][0] + added[p][face][0]);
     CHECK(with.bundle.lightProbes->switched.empty());
 }
+
+TEST_CASE("UTA-0331: a recipe's build joins the level's drawn surfaces and is no wall", "[ubake][build]") {
+    const Room fixture = room();
+    const BakeResult without = bakedOk(fixture, nullptr);
+    const auto& batches = without.bundle.geometry->batches;
+    REQUIRE_FALSE(batches.empty());
+    Recipe recipe = recipeWith({});
+    recipe.builds = {{.name = "post",
+                      .places = {{.at = {32, 32, 0}, .yaw = 0}},
+                      .parts = {{.texture = batches[0].material,
+                                 .beams = {{.from = {0, 0, 0}, .to = {0, 0, 48}, .width = 8, .sides = 4, .endWidth = 8}}}}}};
+    const BakeResult with = bakedOk(fixture, &recipe);
+
+    // Four sides of two triangles and two ends of two.
+    CHECK(with.bundle.geometry->indices.size() == without.bundle.geometry->indices.size() + 36);
+    CHECK(with.bundle.collision->level.nodes.size() == without.bundle.collision->level.nodes.size());
+    REQUIRE(with.bundle.occlusion.has_value());
+    CHECK(with.bundle.occlusion->uv.size() == with.bundle.geometry->vertices.size());
+
+    recipe.builds[0].parts[0].texture = "no.such";
+    const auto refused = baked(fixture, &recipe);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message().find("recipe build post") != std::string::npos);
+}

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,7 @@ struct Format {
     std::string_view noun;   ///< "recipe", "weapon set": each refusal opens "<noun> line N: "
     std::string_view header; ///< the first line up to its version, "ut-ants recipe "
     std::uint32_t version;   ///< the newest version this game reads
+    std::span<const std::string_view> repeatable{}; ///< keys one section may give more than once (UTA-0331)
 };
 
 [[nodiscard]] bool isBlank(char character);

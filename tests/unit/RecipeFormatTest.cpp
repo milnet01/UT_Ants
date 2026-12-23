@@ -1093,3 +1093,99 @@ TEST_CASE("UTA-0313: mist round-trips as version 11 - needs no digest and moves 
         CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
     }
 }
+
+namespace {
+
+const std::string V12_HEAD = "ut-ants recipe 12\n[map]\nfile = dm-x\nsha256 = " + std::string(64, 'a') + "\n\n";
+
+} // namespace
+
+TEST_CASE("UTA-0331: a build round-trips as version 12 and each part of it moves the digest", "[urecipe][format][build]") {
+    // Two copies, the second turned; two textures; a beam of each length of line.
+    const std::string body = "[build cannon]\nplace = 10 -20 30.5\nplace = 1 2 3 16384\n"
+                             "texture = pkg.iron\nbeam = 0 0 0 64 0 0 16 12 12\nbeam = 0 0 0 0 0 8 4 6\n"
+                             "texture = pkg.wood\nbeam = -8 0 0 8 0 0 4\n";
+    const Recipe recipe = parsed(V12_HEAD + body);
+    REQUIRE(recipe.builds.size() == 1);
+    const uta::urecipe::Build& build = recipe.builds[0];
+    CHECK(build.name == "cannon");
+    REQUIRE(build.places.size() == 2);
+    CHECK(build.places[0] == uta::urecipe::BuildPlace{.at = {10, -20, 30.5F}, .yaw = 0});
+    CHECK(build.places[1] == uta::urecipe::BuildPlace{.at = {1, 2, 3}, .yaw = 16384});
+    REQUIRE(build.parts.size() == 2);
+    CHECK(build.parts[0].texture == "pkg.iron");
+    REQUIRE(build.parts[0].beams.size() == 2);
+    CHECK(build.parts[0].beams[0]
+          == uta::urecipe::Beam{.from = {0, 0, 0}, .to = {64, 0, 0}, .width = 16, .sides = 12, .endWidth = 12});
+    CHECK(build.parts[0].beams[1].endWidth == 4);
+    REQUIRE(build.parts[1].beams.size() == 1);
+    CHECK(build.parts[1].beams[0].sides == uta::urecipe::BEAM_SIDES_DEFAULT);
+
+    const std::string text = urecipe::write(recipe);
+    CHECK(text.starts_with("ut-ants recipe 12\n"));
+    CHECK(text.ends_with("\n" + body));
+    CHECK(parsed(text) == recipe);
+
+    const auto digest = urecipe::bakeDigest(recipe);
+    const std::vector<std::pair<std::string, std::string>> changes = {
+        {"build cannon", "build gun"}, {"30.5", "30"},           {"16384", "16385"},      {"pkg.wood", "pkg.oak"},
+        {"-8 0 0", "-9 0 0"},          {"64 0 0", "65 0 0"},     {"16 12 12", "17 12 12"}, {"16 12 12", "16 11 12"},
+        {"16 12 12", "16 12 11"},
+    };
+    for (const auto& [from, to] : changes) {
+        CAPTURE(from, to);
+        std::string changed = body;
+        REQUIRE(changed.find(from) != std::string::npos);
+        changed.replace(changed.find(from), from.size(), to);
+        CHECK(urecipe::bakeDigest(parsed(V12_HEAD + changed)) != digest);
+    }
+}
+
+TEST_CASE("UTA-0331: every [build] refusal names its line", "[urecipe][format][build]") {
+    const std::string full = "[build a]\nplace = 0 0 0\ntexture = p.t\nbeam = 0 0 0 9 0 0 1\n";
+    std::string many = V12_HEAD; // one beam more than all the copies may draw
+    for (std::size_t b = 0; b < 17; ++b) {
+        many += std::format("[build b{}]\ntexture = p.t\nbeam = 0 0 0 9 0 0 1\n", b);
+        for (std::size_t p = 0; p < uta::urecipe::BUILD_KEY_LIMIT; ++p) many += "place = 0 0 0\n";
+    }
+    std::string places = V12_HEAD + "[build a]\n";
+    for (std::size_t p = 0; p <= uta::urecipe::BUILD_KEY_LIMIT; ++p) places += "place = 0 0 0\n";
+    std::string beams = V12_HEAD + "[build a]\ntexture = p.t\n";
+    for (std::size_t p = 0; p <= uta::urecipe::BUILD_KEY_LIMIT; ++p) beams += "beam = 0 0 0 9 0 0 1\n";
+    // Lines 1 to 5; a [build] opens on line 6 and its first key is line 7.
+    std::string old = V12_HEAD, noDigest = "ut-ants recipe 12\n[map]\nfile = dm-x\n\n";
+    old.replace(old.find("12"), 2, "11");
+    const std::vector<std::pair<std::string, std::size_t>> refusals = {
+        {old + full, 6},
+        {noDigest + full, 5},
+        {V12_HEAD + full + full, 10},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 1\n", 6}, // no place
+        {V12_HEAD + "[build a]\nplace = 0 0 0\ntexture = p.t\n", 6},        // no beam
+        {V12_HEAD + "[build a]\nbeam = 0 0 0 9 0 0 1\n", 7},                 // no texture yet
+        {V12_HEAD + "[build a]\nplace = 0 0\n", 7},
+        {V12_HEAD + "[build a]\nplace = 0 0 0 65536\n", 7},
+        {V12_HEAD + "[build a]\nplace = 0 0 70000\n", 7},
+        {V12_HEAD + "[build a]\nplace = 0 0 nan\n", 7},
+        {V12_HEAD + "[build a]\ntexture = plain\n", 7},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 0\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 5000\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 1 2\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 1 17\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 9 0 0 1 4 0\n", 8},
+        {V12_HEAD + "[build a]\ntexture = p.t\nbeam = 0 0 0 0.5 0 0 1\n", 8},
+        {V12_HEAD + "[build a]\nsolid = true\n", 7},
+        {places, 7 + uta::urecipe::BUILD_KEY_LIMIT},
+        {beams, 8 + uta::urecipe::BUILD_KEY_LIMIT},
+        {many, 6},
+        // A lamp's place is still one: only a build's keys repeat.
+        {V12_HEAD + "[lamp a]\nat = 0 0 0\nat = 1 1 1\n", 8},
+    };
+    for (const auto& [refused, line] : refusals) {
+        CAPTURE(refused.substr(0, 200));
+        const auto result = urecipe::parse(refused);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == ErrorCode::MalformedData);
+        CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
+    }
+}

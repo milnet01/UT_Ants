@@ -1,0 +1,165 @@
+// UTA-0331: the shapes a recipe builds, as triangles, and in a bake.
+//
+// NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator, so
+// a name carrying one silently matches nothing when run by name.
+
+#include "BakeFixture.h"
+
+#include "ubake/Builds.h"
+#include "ubake/Geometry.h"
+#include "ubundle/Bundle.h"
+#include "umap/Rooms.h"
+#include "urecipe/Recipe.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using Catch::Approx;
+using uta::ubake::buildShapes;
+using uta::ubake::SurfaceMaterial;
+using uta::ubake::WornTexture;
+using uta::urecipe::Beam;
+using uta::urecipe::Build;
+namespace ubundle = uta::ubundle;
+
+namespace {
+
+using Vec = std::array<double, 3>;
+
+const SurfaceMaterial WOOD{.id = "p.wood", .uSize = 64, .vSize = 128};
+const SurfaceMaterial NET{.id = "p.net#masked", .uSize = 64, .vSize = 64};
+
+WornTexture worn(std::string_view texture) {
+    if (texture == "p.wood") return {.material = &WOOD, .masked = false};
+    if (texture == "p.net") return {.material = &NET, .masked = true};
+    return {};
+}
+
+ubundle::Geometry shapesOf(const std::vector<Build>& builds) {
+    auto built = buildShapes(builds, worn, {}, 1);
+    REQUIRE(built.has_value());
+    return *std::move(built);
+}
+
+Vec at(const ubundle::Geometry& geometry, std::uint32_t index) {
+    const auto& p = geometry.vertices[index].position;
+    return {p[0], p[1], p[2]};
+}
+
+/// Six times the volume the triangles close, positive when they face outward;
+/// and the sum of their area vectors, zero when nothing is open.
+struct Closed {
+    double volume = 0;
+    Vec open{};
+};
+Closed closedOf(const ubundle::Geometry& geometry) {
+    Closed out;
+    for (std::size_t i = 0; i < geometry.indices.size(); i += 3) {
+        const Vec a = at(geometry, geometry.indices[i]), b = at(geometry, geometry.indices[i + 1]),
+                  c = at(geometry, geometry.indices[i + 2]);
+        const Vec e{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, f{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        const Vec n{e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]};
+        for (std::size_t k = 0; k < 3; ++k) out.open[k] += n[k], out.volume += n[k] * a[k];
+        // Each corner's normal lies on the drawn side of its triangle.
+        for (std::size_t k = 0; k < 3; ++k) {
+            const auto& stored = geometry.vertices[geometry.indices[i + k]].normal;
+            CHECK(n[0] * stored[0] + n[1] * stored[1] + n[2] * stored[2] > 0);
+            CHECK(std::hypot(double{stored[0]}, double{stored[1]}, double{stored[2]}) == Approx(1).margin(1e-5));
+        }
+    }
+    return out;
+}
+
+Build one(const Beam& beam, std::uint32_t yaw = 0) {
+    return {.name = "post", .places = {{.at = {100, 200, 300}, .yaw = yaw}}, .parts = {{.texture = "p.wood", .beams = {beam}}}};
+}
+
+} // namespace
+
+TEST_CASE("UTA-0331: a beam is a closed prism of its own width facing outward", "[ubake][build]") {
+    struct Shape {
+        const char* what;
+        Beam beam;
+        double volume;
+    };
+    // A square of width w and length L holds w * w * L; one narrowing from w to
+    // e holds (w*w + w*e + e*e) * L / 3.
+    const std::vector<Shape> shapes = {
+        {"a level beam", {.from = {0, 0, 0}, .to = {64, 0, 0}, .width = 8, .sides = 4, .endWidth = 8}, 8.0 * 8 * 64},
+        {"a post", {.from = {0, 0, 0}, .to = {0, 0, 50}, .width = 8, .sides = 4, .endWidth = 8}, 8.0 * 8 * 50},
+        {"a post hanging down", {.from = {0, 0, 0}, .to = {0, 0, -50}, .width = 8, .sides = 4, .endWidth = 8}, 8.0 * 8 * 50},
+        {"a slanted one", {.from = {0, 0, 0}, .to = {30, 40, 120}, .width = 8, .sides = 4, .endWidth = 8}, 8.0 * 8 * 130},
+        {"a narrowing one", {.from = {0, 0, 0}, .to = {0, 60, 0}, .width = 8, .sides = 4, .endWidth = 4},
+         (64.0 + 32 + 16) * 60 / 3},
+        // n sides of width w across: n * tan(pi/n) * w * w / 4.
+        {"a round one", {.from = {0, 0, 0}, .to = {0, 60, 0}, .width = 8, .sides = 12, .endWidth = 8},
+         12 * std::tan(3.14159265358979 / 12) * 64 / 4 * 60},
+    };
+    for (const Shape& shape : shapes)
+        for (const std::uint32_t yaw : {0u, 5000u, 16384u}) {
+            CAPTURE(shape.what, yaw);
+            const ubundle::Geometry geometry = shapesOf({one(shape.beam, yaw)});
+            const Closed closed = closedOf(geometry);
+            CHECK(closed.volume / 6 == Approx(shape.volume).epsilon(1e-3));
+            for (const double open : closed.open) CHECK(open == Approx(0).margin(0.05));
+        }
+}
+
+TEST_CASE("UTA-0331: each copy stands at its place turned by its yaw", "[ubake][build]") {
+    Build build = one({.from = {0, 0, 0}, .to = {64, 0, 0}, .width = 8, .sides = 4, .endWidth = 8});
+    build.places.push_back({.at = {-1000, 0, 0}, .yaw = 16384}); // +X becomes +Y
+    const ubundle::Geometry geometry = shapesOf({build});
+    std::array<float, 3> low{1e9F, 1e9F, 1e9F}, high{-1e9F, -1e9F, -1e9F};
+    std::size_t second = 0;
+    for (const ubundle::GeometryVertex& vertex : geometry.vertices) {
+        if (vertex.position[0] > -500) continue;
+        ++second;
+        for (std::size_t k = 0; k < 3; ++k) {
+            low[k] = std::min(low[k], vertex.position[k]);
+            high[k] = std::max(high[k], vertex.position[k]);
+        }
+    }
+    CHECK(second * 2 == geometry.vertices.size());
+    const std::array<float, 3> wantLow{-1004, 0, -4}, wantHigh{-996, 64, 4};
+    for (std::size_t k = 0; k < 3; ++k) {
+        CHECK(low[k] == Approx(wantLow[k]).margin(0.001));
+        CHECK(high[k] == Approx(wantHigh[k]).margin(0.001));
+    }
+}
+
+TEST_CASE("UTA-0331: a build wears its textures one texel to a unit", "[ubake][build]") {
+    Build build = one({.from = {0, 0, 0}, .to = {256, 0, 0}, .width = 16, .sides = 4, .endWidth = 16});
+    build.parts.push_back({.texture = "p.net", .beams = build.parts[0].beams});
+    const ubundle::Geometry geometry = shapesOf({build});
+    REQUIRE(geometry.batches.size() == 2); // ascending by id
+    CHECK(geometry.batches[0].material == "p.net#masked");
+    CHECK(geometry.batches[0].polyFlags == uta::ubake::PF_MASKED);
+    CHECK(geometry.batches[1].material == "p.wood");
+    CHECK(geometry.batches[1].polyFlags == 0);
+    float u = 0, v = 0;
+    for (std::uint32_t i = 0; i < geometry.batches[1].indexCount; ++i) {
+        const auto& vertex = geometry.vertices[geometry.indices[geometry.batches[1].firstIndex + i]];
+        u = std::max(u, vertex.u);
+        v = std::max(v, vertex.v);
+    }
+    CHECK(v == Approx(256.0 / 128));    // the beam's length
+    CHECK(u == Approx(4 * 16.0 / 64)); // once round it
+}
+
+TEST_CASE("UTA-0331: a build wearing what the map does not is refused naming it", "[ubake][build]") {
+    Build build = one({.from = {0, 0, 0}, .to = {64, 0, 0}, .width = 8, .sides = 4, .endWidth = 8});
+    build.parts[0].texture = "p.absent";
+    const auto built = buildShapes({build}, worn, {}, 1);
+    REQUIRE_FALSE(built.has_value());
+    CHECK(built.error().code() == uta::ErrorCode::MalformedData);
+    CHECK(built.error().message().find("build post") != std::string::npos);
+    CHECK(built.error().message().find("p.absent") != std::string::npos);
+}

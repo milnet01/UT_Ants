@@ -5,6 +5,7 @@
 #include "core/FileSystem.h"
 #include "core/Sha256.h"
 #include "ubake/Actors.h"
+#include "ubake/Builds.h"
 #include "ubake/Collision.h"
 #include "ubake/FireStill.h"
 #include "ubake/Flames.h"
@@ -1626,6 +1627,22 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     UTA_TRY(ubundle::Geometry geometry, withMapContext(buildGeometry(model, lookup, zones.size(), omitted, &sway,
                                                              &rooms.map, hiding.covers),
                                                mapName));
+    // UTA-0331: the shapes the recipe builds join GEOM here, so every later
+    // step sees them as the level's own surfaces.
+    if (recipe != nullptr && !recipe->builds.empty()) {
+        std::map<std::string, const SurfaceMaterial*, std::less<>> wornById;
+        for (const auto& [surface, material] : materials.bySurface) wornById.emplace(material.id, &material);
+        const WornTextureLookup worn = [&wornById](std::string_view texture) -> WornTexture {
+            for (const bool masked : {false, true})
+                if (const auto found = wornById.find(std::string(texture) + (masked ? "#masked" : ""));
+                    found != wornById.end())
+                    return {.material = found->second, .masked = masked};
+            return {};
+        };
+        UTA_TRY(const ubundle::Geometry built,
+                withMapContext(buildShapes(recipe->builds, worn, rooms.map, zones.size()), mapName));
+        geometry = mergeGeometry({&geometry, &built});
+    }
     std::vector<TileQuestion> tileQuestions = judgeTileKinds(materials, tileSurfaces(model, lookup, omitted, hiding.covers), tileLimits);
 
     // Two steps ask the drawn surfaces what blocks a ray, so they share one

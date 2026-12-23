@@ -5,7 +5,8 @@
 // docs/specs/UTA-0350-painted-skies.md SS 4.1, with its haze (UTA-0391), its
 // hidden brushes, docs/specs/UTA-0109-map-geometry.md SS 4.6 (UTA-0396), its
 // colour grade (UTA-0053), and a material's replacement picture turned off,
-// docs/specs/UTA-0181-replacement-folder.md SS 4.6, and its mist (UTA-0313).
+// docs/specs/UTA-0181-replacement-folder.md SS 4.6, its mist (UTA-0313), and
+// the shapes it builds (UTA-0331).
 
 #include "urecipe/Recipe.h"
 
@@ -28,7 +29,12 @@
 namespace uta::urecipe {
 namespace {
 
-constexpr ini::Format FORMAT{.noun = "recipe", .header = "ut-ants recipe ", .version = RECIPE_VERSION};
+/// UTA-0331: the keys a [build] gives once a copy, a change of texture and a
+/// beam. A name here must be no other section's key, since the reader does not
+/// know which section it is in.
+constexpr std::array<std::string_view, 3> REPEATABLE{"place", "texture", "beam"};
+constexpr ini::Format FORMAT{
+    .noun = "recipe", .header = "ut-ants recipe ", .version = RECIPE_VERSION, .repeatable = REPEATABLE};
 constexpr std::string_view HEADER = FORMAT.header;
 
 /// The same fold umat::materialId lowers a texture's id with, so a recipe's
@@ -283,7 +289,86 @@ Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string&
     return {};
 }
 
-/// The lowest version that holds `recipe`: 11 with mist (UTA-0313), 10 with a
+/// Every number of `value`, or nullopt when a word of it is no finite number.
+std::optional<std::vector<float>> numbersOf(std::string_view value) {
+    std::vector<float> numbers;
+    for (const std::string_view word : wordsOf(value)) {
+        float number = 0;
+        const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), number);
+        if (error != std::errc{} || end != word.data() + word.size() || !std::isfinite(number)) return std::nullopt;
+        numbers.push_back(number);
+    }
+    return numbers;
+}
+
+/// UTA-0331: `place`, where a copy stands and an optional yaw; `texture`, what
+/// the beams after it wear; `beam`, its two ends, its width, and optionally its
+/// sides and its width at the far end.
+Result<void> setBuildKey(Recipe& recipe, std::string_view key, const std::string& value, std::uint32_t /*version*/,
+                         std::size_t line) {
+    Build& build = recipe.builds.back();
+    const auto inReach = [](std::span<const float> coordinates) {
+        return std::ranges::all_of(coordinates, [](float c) { return std::abs(c) <= BUILD_REACH; });
+    };
+    const std::vector<std::string_view> words = wordsOf(value);
+    if (key == "texture") {
+        UTA_TRY(std::string texture, textureOf(value, line));
+        if (build.parts.size() == BUILD_KEY_LIMIT)
+            return refuse(line, std::format("a [build] changes texture at most {} times", BUILD_KEY_LIMIT));
+        build.parts.push_back({.texture = std::move(texture), .beams = {}});
+    } else if (key == "place") {
+        const auto numbers = numbersOf(value);
+        if (!numbers || numbers->size() < 3 || numbers->size() > 4 || !inReach(std::span(*numbers).first(3)))
+            return refuse(line, std::format("'{}' is not a place: x y z, each within {} of 0, and an optional yaw",
+                                            value, BUILD_REACH));
+        BuildPlace place{.at = {(*numbers)[0], (*numbers)[1], (*numbers)[2]}, .yaw = 0};
+        if (words.size() == 4) {
+            UTA_TRY(place.yaw, numberOf(words[3], 65535, line));
+        }
+        if (build.places.size() == BUILD_KEY_LIMIT)
+            return refuse(line, std::format("a [build] stands in at most {} places", BUILD_KEY_LIMIT));
+        build.places.push_back(place);
+    } else if (key == "beam") {
+        const auto numbers = numbersOf(value);
+        if (!numbers || numbers->size() < 7 || numbers->size() > 9 || !inReach(std::span(*numbers).first(6)))
+            return refuse(line, std::format("'{}' is not a beam: x y z, x y z, a width, and optionally its sides and "
+                                            "its width at the far end",
+                                            value));
+        const std::vector<float>& n = *numbers;
+        Beam beam{.from = {n[0], n[1], n[2]}, .to = {n[3], n[4], n[5]}, .width = n[6]};
+        if (words.size() >= 8) {
+            UTA_TRY(beam.sides, numberOf(words[7], BEAM_SIDES_MAX, line));
+            if (beam.sides < BEAM_SIDES_MIN)
+                return refuse(line, std::format("a beam has {} to {} sides", BEAM_SIDES_MIN, BEAM_SIDES_MAX));
+        }
+        beam.endWidth = n.size() == 9 ? n[8] : beam.width;
+        for (const float width : {beam.width, beam.endWidth})
+            if (width <= 0 || width > BEAM_WIDTH_MAX)
+                return refuse(line, std::format("a beam's width is above 0 and at most {}", BEAM_WIDTH_MAX));
+        const auto apart = [&beam](std::size_t axis) { return double{beam.to[axis]} - double{beam.from[axis]}; };
+        if (apart(0) * apart(0) + apart(1) * apart(1) + apart(2) * apart(2) < 1)
+            return refuse(line, "a beam's ends are at least a unit apart");
+        if (build.parts.empty()) return refuse(line, "a `texture` must come before the first `beam`");
+        std::size_t beams = 0;
+        for (const BuildPart& part : build.parts) beams += part.beams.size();
+        if (beams == BUILD_KEY_LIMIT)
+            return refuse(line, std::format("a [build] holds at most {} beams", BUILD_KEY_LIMIT));
+        build.parts.back().beams.push_back(beam);
+    } else {
+        return refuse(line, std::format("[build] has no key '{}'", key));
+    }
+    return {};
+}
+
+/// The beams `recipe` draws, each copy counted.
+std::size_t builtBeams(const Recipe& recipe) {
+    std::size_t total = 0;
+    for (const Build& build : recipe.builds)
+        for (const BuildPart& part : build.parts) total += part.beams.size() * build.places.size();
+    return total;
+}
+
+/// The lowest version that holds `recipe`: 12 with a build (UTA-0331), 11 with mist (UTA-0313), 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade (UTA-0053), 8 with
 /// a hidden brush (UTA-0109
 /// SS 4.6), 7 with a sky's haze other than the
@@ -292,6 +377,7 @@ Result<void> setHideKey(Recipe& recipe, std::string_view key, const std::string&
 /// 4 with a switched-off light or a lamp with no fitting (UTA-0256 SS 4.6),
 /// 3 with a sun, 2 with a lamp, else 1.
 std::uint32_t versionOf(const Recipe& recipe) {
+    if (!recipe.builds.empty()) return 12;
     if (recipe.mist) return 11;
     if (std::ranges::any_of(recipe.materials,
                             [](const MaterialAssignment& material) { return material.replacement.has_value(); }))
@@ -423,6 +509,11 @@ Result<std::string> openHide(Recipe& recipe, std::string_view name, std::span<co
     return openNamed(recipe.hidden, "hide", HIDE_LIMIT, "[hide] sections", name, lines, line);
 }
 
+Result<std::string> openBuild(Recipe& recipe, std::string_view name, std::span<const std::size_t> lines,
+                              std::size_t line) {
+    return openNamed(recipe.builds, "build", BUILD_LIMIT, "[build] sections", name, lines, line);
+}
+
 /// A key a section must give, checked when the section closes. It is
 /// required only in recipes below version `below`.
 struct RequiredKey {
@@ -449,13 +540,14 @@ constexpr RequiredKey SUN_KEYS[] = {{"yaw"}, {"pitch"}, {"hue"}, {"saturation"},
 constexpr RequiredKey SWITCH_OFF_KEYS[] = {{"lights"}};
 constexpr RequiredKey SKY_KEYS[] = {{"textures"}};
 constexpr RequiredKey HIDE_KEYS[] = {{"brush"}, {"cover"}};
+constexpr RequiredKey BUILD_KEYS[] = {{"place"}, {"texture"}, {"beam"}};
 
 // A new kind of section is a row here, its member in Recipe.h, and its
 // lines in versionOf, write and bakeDigest, and in Recipe.h's version lists
 // at its header, parse and write. Rows needing the map's digest are refused
 // in this order when it is missing. [map]'s `file` is not a required key:
 // it is checked once the whole recipe is read.
-constexpr std::array<Kind, 9> KINDS{{
+constexpr std::array<Kind, 10> KINDS{{
     {"map", 1, false, {}, {}, openNothing, setMapKey},
     {"material", 1, true, {}, {}, openMaterial, setMaterialKey},
     {"lamp", 2, true, LAMP_KEYS, "actor names and places mean", openLamp, setLampKey},
@@ -466,11 +558,14 @@ constexpr std::array<Kind, 9> KINDS{{
     // UTA-0053: a look means the same in any file, so it needs no digest.
     {"grade", 9, false, {}, {}, openGrade, setGradeKey},
     {"mist", 11, false, {}, {}, openMist, setMistKey},
+    {"build", 12, true, BUILD_KEYS, "places mean", openBuild, setBuildKey},
 }};
 constexpr std::size_t MAP = 0;
 static_assert(KINDS[MAP].keyword == "map");
 constexpr std::size_t MATERIAL = 1;
 static_assert(KINDS[MATERIAL].keyword == "material");
+constexpr std::size_t BUILD = 9;
+static_assert(KINDS[BUILD].keyword == "build");
 
 /// The first [material NAME] in the file that repeats an earlier one: sorted
 /// once rather than scanned per section. `lines` is where each opened, in the
@@ -563,6 +658,9 @@ Result<Recipe> parse(std::string_view text) {
                           std::format("a recipe with a [{}] must give the map's sha256 in [map]: {} "
                                       "nothing in another file",
                                       KINDS[kind].keyword, KINDS[kind].meaningless));
+    if (builtBeams(recipe) > BUILT_BEAM_LIMIT)
+        return refuse(opened[BUILD].front(), std::format("the recipe's [build]s draw over {} beams, every copy counted",
+                                                         BUILT_BEAM_LIMIT));
     std::ranges::sort(recipe.materials, {}, &MaterialAssignment::texture);
     return recipe;
 }
@@ -627,6 +725,25 @@ std::string write(const Recipe& recipe) {
         out += std::format("\n[grade]\ncontrast = {}\nsaturation = {}\nwarmth = {}\n", recipe.grade->contrast,
                            recipe.grade->saturation, recipe.grade->warmth);
     if (recipe.mist) out += std::format("\n[mist]\nstrength = {}\n", recipe.mist->strength);
+    const auto point = [](const std::array<float, 3>& at) { return std::format("{} {} {}", at[0], at[1], at[2]); };
+    for (const Build& build : recipe.builds) {
+        out += std::format("\n[build {}]\n", build.name);
+        for (const BuildPlace& place : build.places) {
+            out += std::format("place = {}", point(place.at));
+            if (place.yaw != 0) out += std::format(" {}", place.yaw);
+            out += '\n';
+        }
+        for (const BuildPart& part : build.parts) {
+            out += std::format("texture = {}\n", part.texture);
+            for (const Beam& beam : part.beams) {
+                out += std::format("beam = {} {} {}", point(beam.from), point(beam.to), beam.width);
+                if (beam.sides != BEAM_SIDES_DEFAULT || beam.endWidth != beam.width)
+                    out += std::format(" {}", beam.sides);
+                if (beam.endWidth != beam.width) out += std::format(" {}", beam.endWidth);
+                out += '\n';
+            }
+        }
+    }
     return out;
 }
 
@@ -740,6 +857,31 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
     if (recipe.mist) {
         addText("mist\n");
         addByte(recipe.mist->strength);
+    }
+    // UTA-0331: the builds, in file order.
+    const auto addNumber = [&addWord](float number) { addWord(std::bit_cast<std::uint32_t>(number)); };
+    for (const Build& build : recipe.builds) {
+        addText("build\n");
+        addText(build.name);
+        addText("\n");
+        addWord(static_cast<std::uint32_t>(build.places.size()));
+        for (const BuildPlace& place : build.places) {
+            for (const float coordinate : place.at) addNumber(coordinate);
+            addWord(place.yaw);
+        }
+        addWord(static_cast<std::uint32_t>(build.parts.size()));
+        for (const BuildPart& part : build.parts) {
+            addText(part.texture);
+            addText("\n");
+            addWord(static_cast<std::uint32_t>(part.beams.size()));
+            for (const Beam& beam : part.beams) {
+                for (const float coordinate : beam.from) addNumber(coordinate);
+                for (const float coordinate : beam.to) addNumber(coordinate);
+                addNumber(beam.width);
+                addWord(beam.sides);
+                addNumber(beam.endWidth);
+            }
+        }
     }
     return hasher.finish();
 }

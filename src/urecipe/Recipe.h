@@ -14,7 +14,8 @@
 // (docs/specs/UTA-0109-map-geometry.md SS 4.6, UTA-0396); version 9 the
 // map's colour grade (UTA-0053); version 10 a material's replacement picture
 // turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6); version 11
-// mist at the map's open edge (UTA-0313).
+// mist at the map's open edge (UTA-0313); version 12 shapes the map lacks,
+// built of beams (UTA-0331).
 //
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
@@ -43,7 +44,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 11;
+inline constexpr std::uint32_t RECIPE_VERSION = 12;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 
@@ -150,6 +151,55 @@ struct Mist {
     friend bool operator==(const Mist&, const Mist&) = default;
 };
 
+/// What one recipe may build -- UTA-0331: [build] sections, the `place` and
+/// `beam` keys in one, and the beams drawn in all, each copy counted.
+inline constexpr std::size_t BUILD_LIMIT = 64;
+inline constexpr std::size_t BUILD_KEY_LIMIT = 256;
+inline constexpr std::size_t BUILT_BEAM_LIMIT = 4096;
+inline constexpr float BEAM_WIDTH_MAX = 4096;
+/// The furthest a build's coordinate lies from 0: UT99's own world edge.
+inline constexpr float BUILD_REACH = 65536;
+inline constexpr std::uint32_t BEAM_SIDES_MIN = 3;
+inline constexpr std::uint32_t BEAM_SIDES_MAX = 16;
+inline constexpr std::uint32_t BEAM_SIDES_DEFAULT = 4;
+
+/// One straight piece of a build: a post, a rope, a barrel, a wheel. A prism
+/// from one end's middle to the other's, closed at both.
+struct Beam {
+    std::array<float, 3> from{}, to{}; ///< about the build's own origin; at least a unit apart
+    float width = 0;           ///< across its flat sides at `from`, above 0
+    std::uint32_t sides = BEAM_SIDES_DEFAULT;
+    float endWidth = 0;        ///< across its flat sides at `to`, above 0
+
+    friend bool operator==(const Beam&, const Beam&) = default;
+};
+
+/// Beams wearing one texture.
+struct BuildPart {
+    std::string texture; ///< as MaterialAssignment::texture; the map must wear it
+    std::vector<Beam> beams;
+
+    friend bool operator==(const BuildPart&, const BuildPart&) = default;
+};
+
+/// Where one copy of a build stands.
+struct BuildPlace {
+    std::array<float, 3> at{};
+    std::uint32_t yaw = 0; ///< as AddedLamp::yaw
+
+    friend bool operator==(const BuildPlace&, const BuildPlace&) = default;
+};
+
+/// A shape the map lacks, drawn at each of its places -- UTA-0331. Nothing
+/// collides with it.
+struct Build {
+    std::string name; ///< as AddedLamp::name
+    std::vector<BuildPlace> places; ///< in file order, at least one
+    std::vector<BuildPart> parts;   ///< in file order; at least one beam among them
+
+    friend bool operator==(const Build&, const Build&) = default;
+};
+
 struct Recipe {
     std::string map; ///< the map file's stem, lower-cased
     std::optional<std::array<std::byte, 32>> mapDigest; ///< when set, the SHA-256 the map must have
@@ -164,6 +214,7 @@ struct Recipe {
     std::vector<HiddenBrush> hidden; ///< in file order; any needs `mapDigest` -- UTA-0109 SS 4.6
     std::optional<Grade> grade; ///< at most one; needs no digest -- UTA-0053
     std::optional<Mist> mist;   ///< at most one; needs no digest -- UTA-0313
+    std::vector<Build> builds; ///< in file order; any needs `mapDigest` -- UTA-0331
 
     friend bool operator==(const Recipe&, const Recipe&) = default;
 };
@@ -175,11 +226,13 @@ struct Recipe {
 /// a `[switch-off]` or a lamp with no `fitting` version 4, a `[sky]`
 /// version 5, a lamp's `mesh` version 6, a sky's `haze` version 7, a
 /// `[hide]` version 8, a `[grade]` version 9, a material's
-/// `replacement` version 10, and a `[mist]` version 11.
+/// `replacement` version 10, a `[mist]` version 11, and a `[build]`
+/// version 12.
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
-/// header is the lowest version that holds the recipe -- 11 with mist, 10 with a
+/// header is the lowest version that holds the recipe -- 12 with a build, 11
+/// with mist, 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade, 8
 /// with a hidden brush, 7 with a sky's haze
 /// other than SKY_HAZE_DEFAULT, 6 with a lamp's mesh,
@@ -217,6 +270,11 @@ struct Recipe {
 ///   8. The grade (UTA-0053): the line `grade`, then contrast, saturation
 ///      and warmth, a byte each.
 ///   9. The mist (UTA-0313): the line `mist`, then its strength as a byte.
+///  10. Each build, in file order (UTA-0331): the line `build` and its name as
+///      a line; its places' count as a word, then each place's three
+///      coordinates and yaw as words; its parts' count as a word, then each
+///      part's texture as a line, its beams' count as a word, and each beam's
+///      from, to, width, sides and end width as words.
 [[nodiscard]] std::array<std::byte, 32> bakeDigest(const Recipe& recipe);
 
 } // namespace uta::urecipe
