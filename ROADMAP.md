@@ -26795,7 +26795,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake, ubundle.
 
-- 📋 [UTA-0701] **ubake: a texture's Format, a hidden brush's flame and a damaged cache file.**
+- 🚧 [UTA-0701] **ubake: a texture's Format, a hidden brush's flame and a damaged cache file.**
   L05-02, L05-03, L05-04. SourceTexture and DetailTexture pictures skip
   the Format test (UTA-0011 § 4.6); [hide] leaves a hidden brush's flame
   (UTA-0109 § 4.6); a cached texture is taken after length checks alone.
