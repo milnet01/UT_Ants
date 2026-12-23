@@ -52,7 +52,7 @@ unpacked=$out/check/$name
 wanted=$(
     {
         printf '%s\n' "ut-ants$exe" "ut-bake$exe" README.txt LICENSE
-        for licence in SDL3 SDL3-hidapi SDL3-yuv2rgb JoltPhysics glm LZ4 bc7enc FSR1 stb SurrealEngine; do
+        for licence in SDL3 SDL3-hidapi SDL3-yuv2rgb JoltPhysics glm LZ4 bc7enc FSR1 stb AtkinsonHyperlegible SurrealEngine; do
             printf 'licenses/%s.txt\n' "$licence"
         done
         git ls-files 'recipes/*.recipe' 'weapons/*.weapons'

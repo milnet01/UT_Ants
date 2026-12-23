@@ -13,7 +13,8 @@
 // sky's haze (UTA-0391); version 8 a brush hidden and its opening covered
 // (docs/specs/UTA-0109-map-geometry.md SS 4.6, UTA-0396); version 9 the
 // map's colour grade (UTA-0053); version 10 a material's replacement picture
-// turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6).
+// turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6); version 11
+// mist at the map's open edge (UTA-0313).
 //
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
@@ -42,7 +43,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 10;
+inline constexpr std::uint32_t RECIPE_VERSION = 11;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 
@@ -141,6 +142,14 @@ struct Grade {
     friend bool operator==(const Grade&, const Grade&) = default;
 };
 
+/// Drifting mist over the map's sky windows, thickest from the horizon down,
+/// to hide where the map stops -- UTA-0313.
+struct Mist {
+    std::uint8_t strength = 100; ///< percent of what lies behind it that its thickest banks hide, 1 to 100
+
+    friend bool operator==(const Mist&, const Mist&) = default;
+};
+
 struct Recipe {
     std::string map; ///< the map file's stem, lower-cased
     std::optional<std::array<std::byte, 32>> mapDigest; ///< when set, the SHA-256 the map must have
@@ -154,6 +163,7 @@ struct Recipe {
     std::optional<Sky> sky; ///< at most one; needs `mapDigest` -- UTA-0350 SS 4.1
     std::vector<HiddenBrush> hidden; ///< in file order; any needs `mapDigest` -- UTA-0109 SS 4.6
     std::optional<Grade> grade; ///< at most one; needs no digest -- UTA-0053
+    std::optional<Mist> mist;   ///< at most one; needs no digest -- UTA-0313
 
     friend bool operator==(const Recipe&, const Recipe&) = default;
 };
@@ -164,12 +174,12 @@ struct Recipe {
 /// file order. A `[lamp]` needs header version 2, a `[sun]` version 3,
 /// a `[switch-off]` or a lamp with no `fitting` version 4, a `[sky]`
 /// version 5, a lamp's `mesh` version 6, a sky's `haze` version 7, a
-/// `[hide]` version 8, a `[grade]` version 9, and a material's
-/// `replacement` version 10.
+/// `[hide]` version 8, a `[grade]` version 9, a material's
+/// `replacement` version 10, and a `[mist]` version 11.
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
-/// header is the lowest version that holds the recipe -- 10 with a
+/// header is the lowest version that holds the recipe -- 11 with mist, 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade, 8
 /// with a hidden brush, 7 with a sky's haze
 /// other than SKY_HAZE_DEFAULT, 6 with a lamp's mesh,
@@ -206,6 +216,7 @@ struct Recipe {
 ///      a word.
 ///   8. The grade (UTA-0053): the line `grade`, then contrast, saturation
 ///      and warmth, a byte each.
+///   9. The mist (UTA-0313): the line `mist`, then its strength as a byte.
 [[nodiscard]] std::array<std::byte, 32> bakeDigest(const Recipe& recipe);
 
 } // namespace uta::urecipe

@@ -28,6 +28,7 @@ add_library(uta_urender STATIC
     Culling.cpp
     Probes.cpp
     LiquidPlaces.cpp
+    OpenSea.cpp
     Mirrors.cpp
     Reactions.cpp
     Refraction.cpp

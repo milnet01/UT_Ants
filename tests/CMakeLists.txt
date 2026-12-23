@@ -82,6 +82,7 @@ add_executable(uta_unit_tests
     unit/BundleSunTest.cpp
     unit/BundleSkyTest.cpp
     unit/BundleGradeTest.cpp
+    unit/BundleMistTest.cpp
     unit/BundleBakerTest.cpp
     unit/BundleLightProbesTest.cpp
     unit/BundleMalformedTest.cpp
@@ -99,6 +100,7 @@ add_executable(uta_unit_tests
     unit/InputTest.cpp
     unit/ClientFrameRateTest.cpp
     unit/ClientCaptureTest.cpp
+    unit/ClientFontTest.cpp
     unit/ClientMapListTest.cpp
     unit/ClientMapSoundsTest.cpp
     unit/ClientWeaponSoundsTest.cpp
@@ -159,6 +161,7 @@ add_executable(uta_unit_tests
     unit/RenderBlastLightsTest.cpp
     unit/RenderTiersTest.cpp
     unit/AdaptationTest.cpp
+    unit/OpenSeaTest.cpp
     unit/ReactionsTest.cpp
     unit/MirrorsTest.cpp
     unit/RenderVolumeLightsTest.cpp
@@ -231,7 +234,9 @@ target_sources(uta_unit_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/Png.cpp"
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/StandIns.cpp"
     "${PROJECT_SOURCE_DIR}/apps/ut-ants/Walker.cpp"
-    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Console.cpp")
+    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Console.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/ut-ants/Font.cpp")
+target_link_libraries(uta_unit_tests PRIVATE uta_client_fonts) # Font.cpp's typeface
 # UTA-0067: the dev commands where the build has them, as the client does.
 if(UTA_DEV_CONSOLE)
     target_sources(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/apps/ut-ants/DevCommands.cpp")

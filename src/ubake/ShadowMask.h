@@ -34,6 +34,17 @@ inline constexpr double SHADOW_MASK_LIFT = 0.5;
 /// apart, so a texel sees four times as many.
 inline constexpr int SHADOW_MASK_STRIP_SAMPLES = 8;
 
+/// SS 4.3 step 2 (UTA-0296): how far a lamp reaches from its light's point, in
+/// UT units, as its shadows see it. UT99's lights have no size, so this is
+/// ours: about half a common ceiling fitting's width. A shadow's edge is
+/// blurred by this much, times how far the surface lies behind what blocks it
+/// over how far that lies from the lamp.
+inline constexpr double LAMP_SIZE = 12;
+
+/// SS 4.3 step 2 (UTA-0296): the points of a lamp a texel on a soft edge looks
+/// at, its four origins sharing them out.
+inline constexpr int SHADOW_MASK_LAMP_POINTS = 32;
+
 /// SS 4.3: the coarsest texel size packing tries before it refuses.
 inline constexpr float SHADOW_MASK_TEXEL_CEILING = 1024;
 

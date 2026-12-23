@@ -463,6 +463,81 @@ uta::ubundle::Bundle underSky(uta::ubundle::Bundle bundle, bool water, bool sky)
     return bundle;
 }
 
+// -- UTA-0330: a sea that meets the sky's walls runs on past them --
+
+/// A square of `corners` in zone 0, each a u and v of 0.
+void addFlat(uta::ubundle::Geometry& geometry, const std::array<std::array<float, 3>, 4>& corners,
+             std::array<float, 3> normal, const std::string& material, std::uint32_t polyFlags) {
+    const auto first = static_cast<std::uint32_t>(geometry.vertices.size());
+    for (const std::array<float, 3>& at : corners) {
+        uta::ubundle::GeometryVertex vertex;
+        vertex.position = at;
+        vertex.normal = normal;
+        vertex.u = at[0] / 256;
+        vertex.v = at[1] / 256;
+        geometry.vertices.push_back(vertex);
+    }
+    const auto firstIndex = static_cast<std::uint32_t>(geometry.indices.size());
+    for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) geometry.indices.push_back(first + i);
+    geometry.batches.push_back({.material = material, .polyFlags = polyFlags, .firstIndex = firstIndex, .indexCount = 6, .panRate = {}});
+}
+
+/// A red unlit sheet 20,000 units wide at z = 0, within four walls of a green
+/// painted sky, and a liquid or not.
+uta::ubundle::Bundle seaLevel(bool liquid) {
+    constexpr float HALF = 10000, TOP = 6000;
+    uta::ubundle::Geometry geometry;
+    addFlat(geometry, {{{-HALF, -HALF, 0}, {HALF, -HALF, 0}, {HALF, HALF, 0}, {-HALF, HALF, 0}}}, {0, 0, 1}, "sea",
+            PF_UNLIT | PF_TWO_SIDED);
+    for (const float x : {-HALF, HALF})
+        addFlat(geometry, {{{x, -HALF, 0}, {x, HALF, 0}, {x, HALF, TOP}, {x, -HALF, TOP}}}, {x > 0 ? -1.0f : 1.0f, 0, 0},
+                "zsky", PF_FAKE_BACKDROP | PF_TWO_SIDED);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "sea", Rgba{255, 1, 1, 255});
+    if (liquid) (*bundle.materials)[0].liquid = still(LiquidKind::Wet);
+    addSolidMaterial(bundle, "zsky", Rgba{127, 127, 127, 255});
+    bundle.zones = std::vector<uta::ubundle::Zone>(1);
+    bundle.paintedSky = uta::ubundle::PaintedSky{.top = {0.02f, 0.5f, 0.02f}, .horizon = {0.02f, 0.5f, 0.02f}, .clouds = 0};
+    return bundle;
+}
+
+TEST_CASE("UTA-0330: the open sea is drawn past the sky's wall and only below the horizon", "[device][water]") {
+    removeDisplay();
+    // The eye is 1000 above the sheet and 1000 short of the wall, so a view
+    // steeper than 45 degrees meets the sheet and any other the wall.
+    const auto pixel = [](const uta::ubundle::Bundle& bundle, double degreesDown) {
+        Camera camera;
+        camera.location = {9000, 0, 1000};
+        camera.rotation = {static_cast<std::int32_t>(std::lround(-degreesDown / 360.0 * 65536.0)), 0, 0};
+        return centreOf(frameOf(bundle, camera));
+    };
+    const Rgba sheet = pixel(seaLevel(true), 60), past = pixel(seaLevel(true), 30), over = pixel(seaLevel(true), -10);
+    const Rgba dry = pixel(seaLevel(false), 30);
+    CAPTURE(sheet, past, over, dry);
+    CHECK(sheet.r > 200);
+    CHECK(past.r > 180); // some of the sky mirrored in it, and no more
+    CHECK(past.g < 100);
+    CHECK(over.r < 80);  // the sky itself
+    CHECK(dry.r < 80);   // a sheet that is no liquid ends at the wall
+}
+
+TEST_CASE("UTA-0313: mist hides a sky window at the horizon and not high above it", "[device][water]") {
+    removeDisplay();
+    // A dark horizon under a bright green top, so the mist shows as darker.
+    uta::ubundle::Bundle clear = seaLevel(false);
+    clear.paintedSky->horizon = {0.02f, 0.02f, 0.02f};
+    uta::ubundle::Bundle misty = clear;
+    misty.mist = uta::ubundle::Mist{.strength = 1};
+    const auto pixel = [](const uta::ubundle::Bundle& bundle, double degreesUp) {
+        Camera camera;
+        camera.location = {9000, 0, 1000};
+        camera.rotation = {static_cast<std::int32_t>(std::lround(degreesUp / 360.0 * 65536.0)), 0, 0};
+        return centreOf(frameOf(bundle, camera));
+    };
+    CHECK(pixel(clear, 2) != pixel(misty, 2));
+    CHECK(pixel(clear, 70) == pixel(misty, 70));
+}
+
 TEST_CASE("UTA-0546: from under water neither water nor a glass pane mirrors the sky", "[device][pane]") {
     removeDisplay();
     Camera low = viewing(70);

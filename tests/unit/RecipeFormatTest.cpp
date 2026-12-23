@@ -1056,3 +1056,40 @@ TEST_CASE("UTA-0181: the replacement key", "[urecipe][format][replacement]") {
         CHECK(std::string(result.error().message()).starts_with("recipe line " + std::to_string(line) + ": "));
     }
 }
+
+TEST_CASE("UTA-0313: mist round-trips as version 11 - needs no digest and moves the bake's", "[urecipe][format][mist]") {
+    Recipe recipe = withGrade();
+    const auto without = urecipe::bakeDigest(recipe);
+    CHECK(urecipe::write(recipe).starts_with("ut-ants recipe 9\n"));
+    recipe.mist = uta::urecipe::Mist{.strength = 80};
+    const std::string text = urecipe::write(recipe);
+    CHECK(text.starts_with("ut-ants recipe 11\n"));
+    CHECK(text.ends_with("\n[mist]\nstrength = 80\n"));
+    CHECK(parsed(text) == recipe);
+    const auto with = urecipe::bakeDigest(recipe);
+    CHECK(with != without);
+    recipe.mist->strength = 81;
+    CHECK(urecipe::bakeDigest(recipe) != with);
+
+    // A mist is full strength unless told otherwise.
+    const std::string head = "ut-ants recipe 11\n[map]\nfile = dm-x\n\n";
+    const Recipe read = parsed(head + "[mist]\n");
+    REQUIRE(read.mist);
+    CHECK(int(read.mist->strength) == 100);
+
+    // Lines 1 to 4; a [mist] opens on line 5 and its first key is line 6.
+    const std::vector<std::pair<std::string, std::size_t>> refusals = {
+        {"ut-ants recipe 10\n[map]\nfile = dm-x\n\n[mist]\n", 5},
+        {head + "[mist]\n[mist]\n", 6},
+        {head + "[mist]\nstrength = 0\n", 6},
+        {head + "[mist]\nstrength = 101\n", 6},
+        {head + "[mist]\ncolour = 5\n", 6},
+    };
+    for (const auto& [refused, line] : refusals) {
+        CAPTURE(refused);
+        const auto result = urecipe::parse(refused);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == ErrorCode::MalformedData);
+        CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
+    }
+}

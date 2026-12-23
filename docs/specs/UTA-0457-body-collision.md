@@ -173,6 +173,9 @@ bool     BodyWorld::fits(const BodySize&, const Vec3& at) const;
   normal comes from the overlap and may face any way. Where that second
   cast meets nothing at all, nothing is in the way: the move is clear
   (UTA-0550, UTA-0646).
+- **Hits under 0.01 units apart are one moment,** and the normal is that of
+  the one met flattest, by its own face. Over a seam in a flat floor a body
+  meets one piece by its edge, whose normal may lean any way (UTA-0687).
 - **A body starting inside** returns `fraction 0`, `startsInside`, and
   as `normal` the way out of its deepest overlap. Where its centre is in
   solid, by the trees' `isEmpty`, `normal` is zero: a face knows its

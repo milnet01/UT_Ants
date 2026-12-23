@@ -188,6 +188,34 @@ TEST_CASE("UTA-0337: a panned translucent sheet in the sky zone is a layer", "[r
     }
 }
 
+TEST_CASE("UTA-0330: a level sheet below the sky's eye knows how far it runs", "[render]") {
+    // The eye stands at (0, 0, 100); each sheet spans -1000 to 1000.
+    const auto reachOf = [](const ubundle::Geometry& geometry) {
+        const urender::SkyLayers sky = urender::skyLayersOf(skyLevel(geometry));
+        REQUIRE(sky.layers.size() == 1);
+        return sky.layers[0].reach;
+    };
+    ubundle::Geometry sea;
+    addSheet(sea, -50, 2, 0, 0, {0.5F, 0});
+    CHECK(reachOf(sea) == 1000);
+    // Only 10 below the eye, its sides are lost in the horizon: 24 heights off.
+    ubundle::Geometry low;
+    addSheet(low, 90, 2, 0, 0, {0.5F, 0});
+    CHECK(reachOf(low) == 240);
+    ubundle::Geometry aside = sea; // its near side 300 from under the eye
+    for (ubundle::GeometryVertex& vertex : aside.vertices) {
+        vertex.position[0] += 700;
+        vertex.u += 700.0F / 256;
+    }
+    CHECK(reachOf(aside) == 300);
+    ubundle::Geometry overhead;
+    addSheet(overhead, 500, 2, 0, 0, {0.5F, 0});
+    CHECK(reachOf(overhead) == 0);
+    ubundle::Geometry slope = sea;
+    for (ubundle::GeometryVertex& vertex : slope.vertices) vertex.position[2] = -500 + vertex.position[0] * 0.2F;
+    CHECK(reachOf(slope) == 0);
+}
+
 TEST_CASE("UTA-0282: a sheet is clouds by its picture's own name", "[render]") {
     for (const char* name : {"skycity.skytsta", "SkyBox.CLOUD1a", "genfx.ncld", "x.gmist2", "map.wolken", "clouds"}) {
         CAPTURE(name);

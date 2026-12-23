@@ -46,7 +46,7 @@ namespace uta::ubundle {
 /// Any change to the framing or to a section's layout bumps it, and a bundle
 /// baked before the bump must be re-baked. Which change brought each version,
 /// and the line a new one adds: docs/bundle-format-history.md.
-inline constexpr std::uint32_t FORMAT_VERSION = 42;
+inline constexpr std::uint32_t FORMAT_VERSION = 43;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -675,6 +675,11 @@ struct Grade {
     float warmth = 0;     ///< in [-1, 1]: cold to warm
 };
 
+/// Drifting mist over the map's sky windows, from its recipe -- UTA-0313.
+struct Mist {
+    float strength = 1; ///< the share of what lies behind it that its thickest banks hide, in (0, 1]
+};
+
 /// The sky a map only painted on its walls, opened -- UTA-0350 SS 4.3. Each
 /// component is finite and in [0, 1].
 struct PaintedSky {
@@ -778,6 +783,8 @@ struct Bundle {
     std::optional<Grass> grass;
     /// The recipe's colour grade -- UTA-0053. Absent when it gives none.
     std::optional<Grade> grade;
+    /// The recipe's edge mist -- UTA-0313. Absent when it asks for none.
+    std::optional<Mist> mist;
     /// UTA-0341 SS 4.5: every prop the map places as a model, in world space,
     /// under GEOM's rules. Absent from a map with none.
     std::optional<Geometry> props;

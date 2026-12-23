@@ -305,14 +305,17 @@ when they recover; ultra never lowers it.
 
 ## License
 
-[GPL-3.0](LICENSE). Four pieces in this repository are someone else's work, each with its own
+[GPL-3.0](LICENSE). Five pieces in this repository are someone else's work, each with its own
 README saying which copy it is and where it came from. The texture compressor
-in [third_party/bc7enc/](third_party/bc7enc/) and the PNG writer in
+in [third_party/bc7enc/](third_party/bc7enc/) and the PNG and font code in
 [third_party/stb/](third_party/stb/) are under the MIT licence or the
 Unlicense. The upscaler in [third_party/fsr1/](third_party/fsr1/) is AMD's
 FidelityFX Super Resolution 1, under the MIT licence. The baker's still picture of a fire texture is adapted from
 SurrealEngine under the zlib licence, whose notice is in
-[third_party/surrealengine/](third_party/surrealengine/). The build also
+[third_party/surrealengine/](third_party/surrealengine/). The map launcher's
+typeface, in
+[third_party/atkinson-hyperlegible/](third_party/atkinson-hyperlegible/), is
+the Braille Institute's, under the SIL Open Font License. The build also
 downloads other projects' code, such as SDL3, Jolt Physics, glm and LZ4, each
 under its own licence.
 

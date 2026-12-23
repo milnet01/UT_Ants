@@ -14,6 +14,28 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Drifting mist at a map's edge** (UTA-0313)
+  A map that hangs in an empty sky can have heavy, uneven mist round and
+  below it, in the sky's own colours. DM-Pyramid has it. A `[mist]` line in
+  a map's recipe turns it on. Every map must be baked again.
+
+- **The open sea reaches the horizon** (UTA-0330)
+  On a map surrounded by sea, such as TheBoat, the water used to stop in a
+  straight line against the sky. It now runs on and fades into the distance.
+  A sea of lava painted into the sky, as on ValleyOfHell, sinks into dark
+  haze before its edge.
+
+- **A new look for the map launcher** (UTA-0184)
+  Clear, smooth letters in a typeface made for readers with low vision, no
+  smaller than before; a search box; and an outline round whatever the keys
+  act on. The mouse can now pick and open a map. With a controller in use
+  the hints name its buttons.
+
+- **Shadows soften with distance** (UTA-0296)
+  A shadow is crisp where a wall or pillar meets the floor and blurs
+  further away, as it does under a real lamp. Shadows of doors and lifts do
+  too, except on the Low quality setting. Every map must be baked again.
+
 - **Mirror floors and walls** (UTA-0299)
   Where the original has a polished floor or a mirror, it shows the room
   again, with the surface's own pattern over it. When several mirrors are in
@@ -455,6 +477,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   recorded on its node.
 
 ### Fixed
+
+- **Typing in the map launcher no longer stalls** (UTA-0184)
+  Each letter of a note or a map's name waited for the disk, which on a busy
+  one took up to half a second. The launcher now saves when you pause, and
+  before you leave the map or quit.
+
+- **No more hitches where two pieces of floor meet** (UTA-0687)
+  Very rarely, a player pressed hard against the ground lost an instant's
+  movement on crossing the join between two floor pieces.
 
 - **Decorations from older custom packages appear in baked maps** (UTA-0667)
   Some custom models failed to load, so

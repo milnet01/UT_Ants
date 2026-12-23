@@ -65,6 +65,7 @@ constexpr SectionId ID_SNDS = {'S', 'N', 'D', 'S'};
 constexpr SectionId ID_BAKR = {'B', 'A', 'K', 'R'};
 /// UTA-0053.
 constexpr SectionId ID_GRAD = {'G', 'R', 'A', 'D'};
+constexpr SectionId ID_MIST = {'M', 'I', 'S', 'T'};
 
 // Structural validation -- SS 4.9.
 //
@@ -227,6 +228,11 @@ void putFlame(Sink& sink, const Flame& flame);
 [[nodiscard]] Result<Grade> readGrade(Cursor& cursor);
 [[nodiscard]] Result<void> validateGrade(const Grade& grade, ErrorCode code);
 [[nodiscard]] Result<std::vector<std::byte>> encodeGrade(const Grade& grade);
+
+// MIST -- MistSection.cpp, UTA-0313.
+[[nodiscard]] Result<Mist> readMist(Cursor& cursor);
+[[nodiscard]] Result<void> validateMist(const Mist& mist, ErrorCode code);
+[[nodiscard]] Result<std::vector<std::byte>> encodeMist(const Mist& mist);
 
 // VEGE -- GrassSection.cpp, UTA-0293 SS 4.3. A clump names MATS and SMSK, so
 // validateGrass is a rule across sections and runs once every section is

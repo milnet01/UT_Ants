@@ -29,6 +29,7 @@ uta_install_licence(LZ4 "${lz4_SOURCE_DIR}/lib/LICENSE")
 uta_install_licence(bc7enc "${PROJECT_SOURCE_DIR}/third_party/bc7enc/LICENSE")
 uta_install_licence(FSR1 "${PROJECT_SOURCE_DIR}/third_party/fsr1/license.txt")
 uta_install_licence(stb "${PROJECT_SOURCE_DIR}/third_party/stb/LICENSE")
+uta_install_licence(AtkinsonHyperlegible "${PROJECT_SOURCE_DIR}/third_party/atkinson-hyperlegible/OFL.txt")
 uta_install_licence(SurrealEngine "${PROJECT_SOURCE_DIR}/third_party/surrealengine/LICENSE")
 
 # The Visual C++ runtime beside the programs, so a player installs nothing

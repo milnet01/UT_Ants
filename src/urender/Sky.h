@@ -71,6 +71,11 @@ struct SkyLayer {
     std::string material;            ///< its batch's MATS id
     std::array<float, 2> panRate{};  ///< its batch's, UTA-0269
     bool clouds = false;             ///< UTA-0282: cloudPictureNamed(material)
+    /// UTA-0330: for a level sheet the sky's eye looks down on -- a sea of
+    /// lava or water -- how far from under the eye it shows, fading into the
+    /// sky before then: to its nearest side, or less where that is all but at
+    /// the horizon. 0 for any other sheet.
+    float reach = 0;
 };
 
 /// UTA-0282: whether the picture MATS id `material` names is of clouds or

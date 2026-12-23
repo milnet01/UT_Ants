@@ -93,6 +93,17 @@ vec4 waterPicture(uint base, vec2 uv, vec2 at, vec2 duv1, vec2 duv2, uint seed) 
     return vec4(mix(picture.rgb, mean, fade), picture.a);
 }
 
+// UTA-0330: waterPicture where there are no derivatives to take, its mip `lod`
+// given.
+vec4 waterPictureAtLod(uint base, vec2 uv, vec2 at, float lod, uint seed) {
+    TileBlend blend = tileBlendAt(uv, seed);
+    vec4 a = textureLod(textures[nonuniformEXT(base)], at + blend.offsetA, lod);
+    vec4 b = textureLod(textures[nonuniformEXT(base)], at + blend.offsetB, lod);
+    vec4 picture = mix(a, b, tileWeight(blend, a.rgb, b.rgb));
+    vec3 mean = textureLod(textures[nonuniformEXT(base)], vec2(0.5), float(textureQueryLevels(textures[nonuniformEXT(base)]) - 1)).rgb;
+    return vec4(mix(picture.rgb, mean, clamp((lod - TILE_FADE_START) / (TILE_FADE_END - TILE_FADE_START), 0.0, 1.0)), picture.a);
+}
+
 // UTA-0280 and UTA-0279: a Wet liquid that is acid or water gives up its
 // painted picture for that picture's mean colour, thinned, so it keeps its own
 // hue and shows what is under it. Acid is a liquid that hurts whose picture is

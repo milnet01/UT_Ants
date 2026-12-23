@@ -46,6 +46,7 @@
 #include "urender/Placement.h"
 #include "urender/Probes.h"
 #include "urender/LiquidPlaces.h"
+#include "urender/OpenSea.h"
 #include "urender/Reactions.h"
 #include "urender/Refraction.h"
 #include "urender/Shadows.h"
@@ -782,6 +783,7 @@ struct Renderer::Impl {
     SkyLayers skyLayers;
     /// UTA-0337 part 3: outdoorExtent of the level, the outdoor haze's scale.
     float outdoorExtent = 0;
+    std::optional<OpenSea> openSea; ///< UTA-0330: the level's, found once
     std::vector<Image> skyLayerLights;
     bool skyCapturing = false;
     std::uint32_t skyLayerCapture = 0;
@@ -965,6 +967,7 @@ struct Renderer::Impl {
     void placeLights(gpu::FrameData& frame, std::vector<gpu::Light>& frameLights, const ShadowPlan& plan,
                      const Camera& camera);
     std::uint8_t placeViewZone(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera);
+    void placeOpenSea(gpu::FrameData& frame, const ubundle::Bundle& bundle, bool skyFace, bool mirrorView);
     void placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera,
                         VkExtent2D region, bool skyFace);
     [[nodiscard]] FogSetup fogSetupOf(const ubundle::Bundle& bundle, const Camera& camera, VkExtent2D region,
@@ -1473,6 +1476,7 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     // UTA-0326 SS 4.5: and one more for its shadow mask, at every tier.
     // UTA-0337: and one more for each sky layer's light.
     skyLayers = skyView ? skyLayersOf(bundle) : SkyLayers{};
+    openSea = openSeaOf(bundle);
     // Before the textures are counted: UTA-0299's mirrored view takes one more.
     UTA_TRY(SceneGeometry uploadedGeometry, SceneGeometry::upload(*gpu, bundle, *materials));
     geometry.emplace(std::move(uploadedGeometry));
@@ -1641,9 +1645,10 @@ Result<void> Renderer::Impl::writeDescriptors() {
         // each post set, and one source per bloom step; then UTA-0015's fog
         // volume and UTA-0356's fog history.
         // UTA-0273: the refract set's two. UTA-0053: the FXAA set's two.
-        // The textures, atlas, fog volume and fog history are each slot's.
+        // The textures, atlas, its depths, fog volume and fog history are each
+        // slot's.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                             (textureCount + 4) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
+                             (textureCount + 5) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
                                  (1 + 1) * perSlot + 2 + 2},
         // UTA-0015: the fog set's two images; UTA-0333's haze shadow.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * perSlot},
@@ -1723,6 +1728,8 @@ Result<void> Renderer::Impl::writeDescriptors() {
     std::array<std::array<VkDescriptorBufferInfo, gpu::GRASS + 1>, FRAMES_IN_FLIGHT> bufferInfoSets{};
     std::array<VkDescriptorBufferInfo, FRAMES_IN_FLIGHT> volumeLightInfos{};
     const VkDescriptorImageInfo atlasInfo{shadowSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
+    // UTA-0296: the same image without the compare.
+    const VkDescriptorImageInfo depthsInfo{nearestSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
     // and clamped as the bloom chain is; the fog stages write both images.
     const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
@@ -1775,6 +1782,11 @@ Result<void> Renderer::Impl::writeDescriptors() {
     atlasWrite.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     atlasWrite.pImageInfo = &atlasInfo;
     writes.push_back(atlasWrite);
+
+    VkWriteDescriptorSet depthsWrite = atlasWrite;
+    depthsWrite.dstBinding = gpu::SHADOW_DEPTHS;
+    depthsWrite.pImageInfo = &depthsInfo;
+    writes.push_back(depthsWrite);
 
     VkWriteDescriptorSet fogVolumeWrite = atlasWrite;
     fogVolumeWrite.dstBinding = gpu::FOG_VOLUME;
@@ -2913,6 +2925,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     placeLights(frame, frameLights, plan, camera);
     const std::uint8_t cameraZone = placeViewZone(frame, bundle, camera);
     placeSkyLayers(frame, bundle, camera, region, skyFace.has_value());
+    placeOpenSea(frame, bundle, skyFace.has_value(), mirrorView);
     const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
     UTA_CHECK(uploadFrame(frame, frameLights, plan));
     UTA_CHECK(placeShapes(frame, camera, region, aside));
@@ -3052,6 +3065,7 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     // UTA-0391: a painted sky's recipe may start it further out.
     const OutdoorHaze haze = outdoorHazeOf(
         outdoorExtent, bundle.paintedSky && !skyView ? bundle.paintedSky->hazeStart : OUTDOOR_HAZE_START_SHARE);
+    frame.edgeMist = bundle.mist ? bundle.mist->strength : 0.0f; // UTA-0313
     frame.outdoorHazeStart = haze.start;
     frame.outdoorHazeDepth = haze.depth;
     frame.occlusionTexture = slots.occlusion;   // UTA-0164 SS 4.5
@@ -3149,19 +3163,42 @@ std::uint8_t Renderer::Impl::placeViewZone(gpu::FrameData& frame, const ubundle:
     return cameraZone;
 }
 
+/// UTA-0330: the open sea, panned as its batch is; none in the sky's own faces,
+/// or in a mirror's view, which looks out from below the level's sheet.
+void Renderer::Impl::placeOpenSea(gpu::FrameData& frame, const ubundle::Bundle& bundle, bool skyFace, bool mirrorView) {
+    frame.seaMaterial = gpu::NONE;
+    if (!openSea || skyFace || mirrorView || frame.outdoorHazeDepth <= 0) return;
+    const std::array<float, 2> speed = bundle.zones && openSea->zone < bundle.zones->size()
+                                           ? (*bundle.zones)[openSea->zone].panSpeed
+                                           : std::array<float, 2>{1, 1};
+    const auto pan = [&](std::size_t axis) {
+        // As UTA-0269's batches pan: in double, then its fraction.
+        const double panned = std::fmod(
+            static_cast<double>(openSea->panRate[axis]) * static_cast<double>(speed[axis]) * lastLightSeconds, 1.0);
+        return std::isfinite(panned) ? static_cast<float>(panned) : 0.0F;
+    };
+    frame.seaMaterial = materials->indexOf(openSea->material);
+    frame.seaHeight = openSea->height;
+    frame.seaU = {openSea->u[0], openSea->u[1], openSea->u[2] + pan(0),
+                  (openSea->polyFlags & gpu::PF_TRANSLUCENT) == 0 ? 1.0F : 0.0F};
+    frame.seaV = {openSea->v[0], openSea->v[1], openSea->v[2] + pan(1),
+                  (openSea->polyFlags & gpu::PF_UNLIT) != 0 ? 1.0F : 0.0F};
+}
+
 /// UTA-0337: the sky's layers, panned at the sky zone's speeds as the faces
 /// would have drawn them now. Laid over the sky only once its faces and every
 /// layer's light are in; while they are captured, the planes still tell a
 /// layer's sheet from the batch's others.
 void Renderer::Impl::placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle& bundle, const Camera& camera,
                                     VkExtent2D region, bool skyFace) {
+    // UTA-0330's sea takes its mip by it too, under a painted sky as well.
+    frame.skyPixelAngle = static_cast<float>(2.0 * std::tan(camera.verticalFovDegrees * std::numbers::pi / 360.0)
+                                             / static_cast<double>(region.height));
     if (!skyView) return;
     const std::array<float, 2> speed = bundle.zones && skyLayers.zone < bundle.zones->size()
                                            ? (*bundle.zones)[skyLayers.zone].panSpeed
                                            : std::array<float, 2>{1, 1};
     frame.skyOrigin = {skyView->location[0], skyView->location[1], skyView->location[2], 0};
-    frame.skyPixelAngle = static_cast<float>(2.0 * std::tan(camera.verticalFovDegrees * std::numbers::pi / 360.0)
-                                             / static_cast<double>(region.height));
     frame.skyLayerCapture = skyFace ? skyLayerCapture : 0;
     frame.skyLayerCount = skyReady && !skyFace ? static_cast<std::uint32_t>(skyLayers.layers.size()) : 0;
     const std::uint32_t firstLight = textureSlots().firstSkyLayerLight;
@@ -3180,6 +3217,7 @@ void Renderer::Impl::placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle
         out.material = materials->indexOf(layer.material);
         out.light = firstLight + static_cast<std::uint32_t>(i);
         out.kind = layer.kind;
+        out.reach = layer.reach;
         out.clouds = layer.clouds && enabled(Feature::CloudSheets, tier) ? 1u : 0u;
     }
 }

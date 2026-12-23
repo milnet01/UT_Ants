@@ -375,6 +375,8 @@ endif()
 
 add_subdirectory(src)
 
+include(cmake/Fonts.cmake)
+
 if(UTA_BUILD_TOOLS)
     add_subdirectory(tools)
 endif()

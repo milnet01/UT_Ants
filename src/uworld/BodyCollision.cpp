@@ -153,6 +153,65 @@ public:
     JPH::Vec3 axis = JPH::Vec3::sZero();
 };
 
+/// UTA-0687: the nearest hit, and which of several met at the same moment to
+/// believe. Over a seam between two pieces of one flat floor a body meets
+/// both at once, one of them by its edge, and Jolt can give the edge a normal
+/// leaning any way. The one met flattest, by its own face, says what is there.
+class NearestCollector final : public JPH::CastShapeCollector {
+public:
+    /// `slack` is how close in the move two hits count as one moment.
+    explicit NearestCollector(float slack) : slack_(slack) {}
+
+    /// The target the next hits are on, and its placement.
+    void enter(const JPH::Shape& target, JPH::Mat44Arg place) {
+        target_ = &target;
+        place_ = place;
+    }
+
+    void AddHit(const JPH::ShapeCastResult& found) override {
+        const float at = found.GetEarlyOutFraction();
+        const bool nearer = !had_ || at < nearest_;
+        if (nearer) {
+            nearest_ = at;
+            // Touching at the start, Jolt orders hits by depth: no slack.
+            UpdateEarlyOutFraction(std::min(GetEarlyOutFraction(), at > 0 ? at + slack_ : at));
+        } else if (at > nearest_ + slack_) {
+            return;
+        }
+        const float flat = flatness(found);
+        const bool together = had_ && at > 0 && hit_.GetEarlyOutFraction() <= nearest_ + slack_;
+        if (together ? flat <= flat_ + ROUNDING : !nearer) return;
+        had_ = true;
+        hit_ = found;
+        flat_ = flat;
+    }
+
+    [[nodiscard]] bool had() const { return had_; }
+    [[nodiscard]] const JPH::ShapeCastResult& hit() const { return hit_; }
+    /// The first moment of any hit, which hit()'s is within the slack of.
+    [[nodiscard]] float fraction() const { return std::max(0.0F, nearest_); }
+
+private:
+    /// Two hits as flat as each other but for rounding stay in Jolt's order.
+    static constexpr float ROUNDING = 1e-6F;
+
+    /// How near the normal is to that of the face met: 1 where no edge gave it.
+    [[nodiscard]] float flatness(const JPH::ShapeCastResult& h) const {
+        const JPH::Vec3 local = place_.InversedRotationTranslation() * h.mContactPointOn2;
+        const JPH::Vec3 face = target_->GetSurfaceNormal(h.mSubShapeID2, local);
+        const float axis = h.mPenetrationAxis.Length();
+        return axis > 0 ? std::abs(face.Dot(h.mPenetrationAxis)) / axis : 0.0F;
+    }
+
+    JPH::ShapeCastResult hit_;
+    const JPH::Shape* target_ = nullptr;
+    JPH::Mat44 place_ = JPH::Mat44::sIdentity();
+    float slack_;
+    float nearest_ = 0;
+    bool had_ = false;
+    float flat_ = 0;
+};
+
 /// One mover in the world.
 struct Mover {
     ubundle::CollisionTree tree;      ///< in its pivot space
@@ -375,17 +434,20 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
     const JPH::ShapeCast cast(&body, JPH::Vec3::sOne(), placeAt(from), toJoltDirection(delta));
     JPH::ShapeCastSettings settings;
     settings.mActiveEdgeMovementDirection = toJoltDirection(delta);
-    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> closest;
+    // Two hits closer than OVERLAP apart are one moment.
+    const auto slackOf = [](double reached) { return reached > 0 ? static_cast<float>(OVERLAP / reached) : 0.0F; };
+    NearestCollector closest(slackOf(moveLength));
     const JPH::AABox reach = reachOf(body, from, delta);
     state_->eachTarget(reach, [&](const JPH::Shape& target, JPH::Mat44Arg place) {
+        closest.enter(target, place);
         JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, &target, JPH::Vec3::sOne(), {}, place,
                                                            JPH::SubShapeIDCreator(), JPH::SubShapeIDCreator(),
                                                            closest);
     });
-    if (!closest.HadHit()) return BodyHit{};
+    if (!closest.had()) return BodyHit{};
 
-    const JPH::ShapeCastResult* hit = &closest.mHit;
-    double contact = hit->mFraction * moveLength;
+    const JPH::ShapeCastResult* hit = &closest.hit();
+    double contact = closest.fraction() * moveLength;
     // UTA-0526: touching at the start, Jolt's normal comes from the overlap
     // of two shapes a hair apart and may face any way: a floor 0.002 below
     // came back as a wall, and stopped every move down at once. Cast again
@@ -399,8 +461,8 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
         return std::abs(dot(unit(delta), unit(fromJoltDirection(-h.mPenetrationAxis))));
     };
     const auto backOff = [&](const JPH::ShapeCastResult& h) { return SKIN / std::max(facingOf(h), GRAZE); };
-    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> again;
-    if (moveLength > 0 && (hit->mFraction <= 0 || (contact <= backOff(*hit) && facingOf(*hit) < GLANCE))) {
+    NearestCollector again(slackOf(moveLength + SKIN));
+    if (moveLength > 0 && (closest.fraction() <= 0 || (contact <= backOff(*hit) && facingOf(*hit) < GLANCE))) {
         const Vec3 back = from - delta * (SKIN / moveLength);
         if (!state_->inSolid(back) && state_->overlap(body, back).depth <= 0) {
             const JPH::ShapeCast recast(&body, JPH::Vec3::sOne(), placeAt(back),
@@ -408,17 +470,18 @@ BodyHit BodyWorld::sweep(const BodySize& size, const Vec3& from, const Vec3& to)
             // It ends where the first cast does, and starts SKIN back, inside
             // REACH_MARGIN: the first cast's reach holds it.
             state_->eachTarget(reach, [&](const JPH::Shape& target, JPH::Mat44Arg place) {
+                again.enter(target, place);
                 JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(recast, settings, &target, JPH::Vec3::sOne(), {},
                                                                    place, JPH::SubShapeIDCreator(),
                                                                    JPH::SubShapeIDCreator(), again);
             });
             // UTA-0550: meeting nothing from before the start to the end,
             // nothing is in the way; the touch only made Jolt stop at once.
-            if (!again.HadHit()) return BodyHit{};
+            if (!again.had()) return BodyHit{};
             // Met before `from`, it is behind the body, not the surface it touches.
-            if (again.HadHit() && again.mHit.mFraction * (moveLength + SKIN) >= SKIN) {
-                hit = &again.mHit;
-                contact = hit->mFraction * (moveLength + SKIN) - SKIN;
+            if (again.fraction() * (moveLength + SKIN) >= SKIN) {
+                hit = &again.hit();
+                contact = again.fraction() * (moveLength + SKIN) - SKIN;
             }
         }
     }

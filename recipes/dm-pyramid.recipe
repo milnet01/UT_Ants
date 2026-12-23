@@ -1,0 +1,10 @@
+ut-ants recipe 11
+# DM-Pyramid's edge -- UTA-0313. The arena hangs in an empty sky; heavy, uneven
+# mist fills the space round and below it.
+
+[map]
+file = dm-pyramid
+sha256 = c687266b234da4bb8e27818c4d3d60f98ecaf0a0977c4864e16be08e4589a539
+
+[mist]
+strength = 100

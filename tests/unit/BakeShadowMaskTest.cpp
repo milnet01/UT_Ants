@@ -21,9 +21,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <string>
@@ -198,6 +200,48 @@ TEST_CASE("INV-2: a floor texel in the pillar's shadow stores 0 and one in the o
             between = between || (value > 0 && value < 255);
         }
     CHECK(between);
+}
+
+TEST_CASE("UTA-0296: a shadow is sharp near what casts it and softer further off", "[ubake][shadowmask]") {
+    // A plate over a floor, 256 under a light 300 up, so its edge's shadow is
+    // cast from 16 above the floor or from 150.
+    const auto edgeOf = [](float height) {
+        Scene scene;
+        const std::uint32_t floor = addQuad(scene, {0, 0, 0}, {1024, 0, 0}, {1024, 1024, 0}, {0, 1024, 0}, {0, 0, 1});
+        addQuad(scene, {512, 0, height}, {1024, 0, height}, {1024, 1024, height}, {512, 1024, height}, {0, 0, 1});
+        const Geometry geometry = finish(std::move(scene));
+        JobSystem jobs(2);
+        const auto mask = bakeShadowMask(bundleOf(geometry, {pointLight({500, 512, 300})}), jobs);
+        REQUIRE(mask.has_value());
+        std::vector<int> row;
+        for (float x = 404; x < 620; x += 8) row.push_back(valueAt(geometry, *mask, floor, 0, {x, 516, 0}));
+        return row;
+    };
+    const auto softIn = [](const std::vector<int>& row) {
+        return std::ranges::count_if(row, [](int v) { return v > 0 && v < 255; });
+    };
+    const std::vector<int> low = edgeOf(16), high = edgeOf(150);
+    CAPTURE(low, high);
+    CHECK(softIn(low) <= 2);
+    // The lamp's 24 across, 150 behind the edge and 150 before it: 24 units.
+    CHECK(softIn(high) >= 3);
+    CHECK(softIn(high) <= 5);
+    // Lit to dark, never back again, as a straight edge's shadow is.
+    CHECK(std::ranges::is_sorted(high, std::greater{}));
+    CHECK(high.front() == 255);
+    CHECK(high.back() == 0);
+}
+
+TEST_CASE("UTA-0296: a light close to a wall is not dimmed by it", "[ubake][shadowmask]") {
+    const PillarRoom room = pillarRoom();
+    JobSystem jobs(2);
+    for (const float out : {0.5F, 4.0F}) {
+        CAPTURE(out);
+        const auto mask = bakeShadowMask(bundleOf(room.geometry, {pointLight({out, 256, 200})}), jobs);
+        REQUIRE(mask.has_value());
+        CHECK(valueAt(room.geometry, *mask, room.floor, 0, {100, 100, 0}) == 255);
+        CHECK(valueAt(room.geometry, *mask, room.floor, 0, {200, 256, 0}) == 255);
+    }
 }
 
 TEST_CASE("INV-2: a wall the pillar cannot shadow has an all-lit pair", "[ubake][shadowmask]") {

@@ -282,6 +282,7 @@ struct SceneConstants {
     VkBool32 lightTerms;    ///< UTA-0292: Config::lightTerms
     VkBool32 specular;      ///< UTA-0298
     VkBool32 writesVelocity; ///< UTA-0014 SS 4.11: Renderer::WRITES_VELOCITY
+    VkBool32 softShadows;   ///< UTA-0296
 };
 
 Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
@@ -302,6 +303,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
         VkSpecializationMapEntry{6, offsetof(SceneConstants, lightTerms), sizeof(VkBool32)},    // UTA-0292
         VkSpecializationMapEntry{7, offsetof(SceneConstants, specular), sizeof(VkBool32)},      // UTA-0298
         VkSpecializationMapEntry{8, offsetof(SceneConstants, writesVelocity), sizeof(VkBool32)},
+        VkSpecializationMapEntry{9, offsetof(SceneConstants, softShadows), sizeof(VkBool32)}, // UTA-0296
     };
     const VkSpecializationInfo specialization{static_cast<std::uint32_t>(entries.size()), entries.data(),
                                               sizeof(constants), &constants};
@@ -625,6 +627,8 @@ Result<void> Pipelines::createSceneSet() {
                                    VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     bindings[gpu::FOG_VOLUME] = {gpu::FOG_VOLUME, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                  VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    bindings[gpu::SHADOW_DEPTHS] = {gpu::SHADOW_DEPTHS, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                    VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     bindings[gpu::TEXTURES] = {gpu::TEXTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, textureCapacity_,
                                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     // descriptorBindingPartiallyBound is what lets an absent :emit slot go
@@ -686,7 +690,8 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         enabled(Feature::TileShuffle, tier) ? VK_TRUE : VK_FALSE,
                                         lightTerms ? VK_TRUE : VK_FALSE,
                                         VK_FALSE,
-                                        Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE};
+                                        Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE,
+                                        enabled(Feature::SoftShadows, tier) ? VK_TRUE : VK_FALSE};
     // UTA-0451: highlights cost every fragment of a pipeline that compiles
     // them, in registers, whether or not it shows one; so only glossy
     // materials draw with them.

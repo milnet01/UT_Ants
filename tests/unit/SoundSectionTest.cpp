@@ -81,7 +81,7 @@ Bytes bakrPayload() {
 std::vector<std::byte> fileWith(std::uint8_t kind, const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(42); // formatVersion -- 42 since UTA-0684 gave zones their motion
+    out.u32(43); // formatVersion -- 43 since UTA-0313 added the edge mist
     out.u8(1);   // origin: Authored
     out.u8(kind);
     out.u16(0);  // reserved

@@ -1,11 +1,13 @@
 #include "urender/LiquidPlaces.h"
 
 #include "umap/Rooms.h"
+#include "urender/OpenSea.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace uta::urender {
@@ -82,6 +84,7 @@ std::unordered_set<std::string> safeWaters(const ubundle::Bundle& bundle) {
             if (liquid != nullptr || namedForWater(batch.material)) safe.insert(batch.material);
         }
     }
+    if (const std::optional<OpenSea> sea = openSeaOf(bundle)) safe.insert(sea->material);
     std::erase_if(safe, [&](const std::string& id) { return harmful.contains(id); });
     return safe;
 }
