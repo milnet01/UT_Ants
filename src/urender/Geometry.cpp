@@ -54,6 +54,7 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
                                                 ? &*bundle.shadowMask
                                                 : nullptr;
     std::size_t entry = 0;
+    std::uint32_t mirrorItems = 0;
 
     const auto append = [&](const ubundle::Geometry& geometry, std::uint32_t objectIndex, bool chartedHere,
                             std::string_view what) -> Result<void> {
@@ -68,6 +69,7 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
 
         const auto firstVertex = static_cast<std::int32_t>(vertices.size());
         const auto firstIndex = static_cast<std::uint32_t>(indices.size());
+        std::vector<std::uint32_t> ordered(geometry.indices); // UTA-0299: a mirroring batch's are regrouped
         for (const ubundle::GeometryBatch& batch : geometry.batches) {
             if (static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount > geometry.indices.size())
                 return fail(ErrorCode::InvalidArgument,
@@ -86,9 +88,23 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
                     bounds[0][axis] = std::min(bounds[0][axis], v);
                     bounds[1][axis] = std::max(bounds[1][axis], v);
                 }
-            scene.draws.push_back({objectIndex, materials.indexOf(batch.material), batch.polyFlags,
-                                   firstIndex + batch.firstIndex, batch.indexCount, firstVertex, batch.panRate,
-                                   bounds});
+            const DrawItem whole{objectIndex, materials.indexOf(batch.material), batch.polyFlags,
+                                 firstIndex + batch.firstIndex, batch.indexCount, firstVertex, batch.panRate, bounds};
+            // UTA-0299: the level's mirrors, one item a plane. Water has its own reflection.
+            std::vector<MirrorRun> runs;
+            if (objectIndex == 0 && batch.indexCount % 3 == 0 && mirrorsBatch(batch.polyFlags)
+                && !materials.isWater(whole.materialIndex))
+                runs = splitByPlane(geometry.vertices,
+                                    std::span(ordered).subspan(batch.firstIndex, batch.indexCount), scene.mirrors);
+            if (runs.empty()) scene.draws.push_back(whole);
+            DrawItem part = whole;
+            for (const MirrorRun& run : runs) {
+                part.indexCount = run.indexCount;
+                part.mirror = run.plane;
+                part.mirrorQuery = mirrorItems++;
+                scene.draws.push_back(part);
+                part.firstIndex += run.indexCount;
+            }
         }
         vertices.insert(vertices.end(), geometry.vertices.begin(), geometry.vertices.end());
         for (std::size_t i = 0; i < geometry.vertices.size(); ++i) {
@@ -106,7 +122,7 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
             surfaceVertices.push_back(surface);
         }
         if (chartedHere) entry += geometry.vertices.size();
-        indices.insert(indices.end(), geometry.indices.begin(), geometry.indices.end());
+        indices.insert(indices.end(), ordered.begin(), ordered.end());
         return {};
     };
 

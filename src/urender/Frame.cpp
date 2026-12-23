@@ -89,6 +89,9 @@ constexpr VkFormat DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT;
 /// UTA-0333: atlas texels per texel of the haze's copy, on each axis --
 /// shadow_reduce.comp's HAZE_SHADOW_STEP, which every tile side is a multiple of.
 constexpr std::uint32_t HAZE_SHADOW_STEP = 4;
+/// UTA-0299: how many of a level's mirroring batches are asked whether anything
+/// hides them; the rest count as seen. No more than Pending::mirrorsAsked's bits.
+constexpr std::uint32_t MIRROR_QUERIES = 64;
 /// SS 4.10 names it, because a read-back pixel is compared against a literal
 /// and B8G8R8A8 would swap two channels of it without failing anything else.
 constexpr VkFormat OUTPUT_FORMAT = VK_FORMAT_R8G8B8A8_SRGB;
@@ -103,17 +106,19 @@ struct TextureSlots {
     std::uint32_t sky = gpu::NONE;
     std::uint32_t occlusion = gpu::NONE;
     std::uint32_t shadowMask = gpu::NONE;
+    std::uint32_t mirror = gpu::NONE; ///< UTA-0299's mirrored view
     std::uint32_t firstSkyLayerLight = 0; ///< the lights take [firstSkyLayerLight, count)
     std::uint32_t count = 0;
 };
 
-TextureSlots textureSlotsOf(std::size_t materialTextures, bool sky, bool occlusion, bool shadowMask,
+TextureSlots textureSlotsOf(std::size_t materialTextures, bool sky, bool occlusion, bool shadowMask, bool mirror,
                             std::size_t skyLayerLights) {
     TextureSlots slots;
     auto next = static_cast<std::uint32_t>(materialTextures);
     if (sky) slots.sky = next++;
     if (occlusion) slots.occlusion = next++;
     if (shadowMask) slots.shadowMask = next++;
+    if (mirror) slots.mirror = next++;
     slots.firstSkyLayerLight = next;
     slots.count = next + static_cast<std::uint32_t>(skyLayerLights);
     return slots;
@@ -622,6 +627,8 @@ struct FrameSlot {
         std::uint64_t frame = 0;
         bool steers = false; ///< the controller reads its time (UTA-0051 SS 4.4)
         bool metered = false; ///< `meter` holds its scene (UTA-0300)
+        bool mirrorView = false; ///< UTA-0299: a mirrored view, whose times the next frame's take in
+        std::uint64_t mirrorsAsked = 0; ///< UTA-0299: bit i: DrawItem::mirrorQuery i was asked
         std::chrono::steady_clock::time_point submitted;
     };
     std::optional<Pending> pending;
@@ -778,6 +785,22 @@ struct Renderer::Impl {
     std::vector<Image> skyLayerLights;
     bool skyCapturing = false;
     std::uint32_t skyLayerCapture = 0;
+    /// UTA-0299: the mirrored view, drawn before the frame that shows it. One
+    /// mirror a frame; any other draws as the plain translucent surface it is.
+    /// The image is made only for a level with a mirror.
+    Image mirrorImage;
+    bool mirrorView = false;                  ///< set while the mirrored view is drawn
+    std::optional<std::uint32_t> mirrorShown; ///< whose view mirrorImage holds for this frame
+    VkExtent2D mirrorRegion{};                ///< the part of mirrorImage drawn
+    /// Whether each mirror was seen past the walls when last asked: an
+    /// occlusion query a batch of it, a range a slot. All seen after a cut.
+    VkQueryPool mirrorQueries = VK_NULL_HANDLE;
+    std::vector<bool> mirrorSeen;
+    std::uint64_t mirrorsAsked = 0; ///< the frame being recorded's Pending::mirrorsAsked
+    std::uint64_t mirrorCut = 0;    ///< the first frame index since the last cut
+    std::optional<Camera> mirrorCamera; ///< the last frame's, to tell a cut
+    double mirrorMilliseconds = 0;  ///< the mirrored view's time, for the frame it is part of
+    std::array<double, GPU_PASS_COUNT> mirrorPassMilliseconds{};
     /// Each mover's box in its own pivot space, for SS 4.8's redraw test.
     std::vector<Box> moverBounds;
 
@@ -788,6 +811,9 @@ struct Renderer::Impl {
     std::optional<gpu::Mat4> previousViewProj;
     std::optional<float> previousFlameSeconds; // UTA-0055 SS 4.5, cleared with previousViewProj
     std::vector<gpu::Mat4> previousModels;
+    /// Each object's model when the shadows were last planned. Not
+    /// previousModels: UTA-0299's mirrored view plans them within a frame.
+    std::vector<gpu::Mat4> plannedModels;
     /// Per object, whether its model reverses winding -- SS 4.5's mirrored mover.
     std::vector<bool> mirrored;
     bool jitter = false;
@@ -870,6 +896,7 @@ struct Renderer::Impl {
         }
         if (pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, pool, nullptr);
         if (passTimes != VK_NULL_HANDLE) vkDestroyQueryPool(device, passTimes, nullptr);
+        if (mirrorQueries != VK_NULL_HANDLE) vkDestroyQueryPool(device, mirrorQueries, nullptr);
         for (VkSampler sampler : {materialSampler, nearestSampler, shadowSampler, bloomSampler})
             if (sampler != VK_NULL_HANDLE) vkDestroySampler(device, sampler, nullptr);
     }
@@ -901,6 +928,11 @@ struct Renderer::Impl {
     Result<void> finishSlot(std::uint32_t index);
     /// UTA-0653 SS 4.4: finishSlot for every slot, oldest frame first.
     Result<void> finishAll();
+    /// UTA-0299: mirrorImage at the output's size times the tier's share, where
+    /// the level has a mirror.
+    Result<void> createMirrorImage();
+    /// UTA-0299: the mirror this frame shows, if any is in view.
+    [[nodiscard]] std::optional<std::uint32_t> chooseMirror(const Camera& camera);
     Result<void> createStandIns();
     Result<void> createFogVolumes();
     Result<void> upload(const ubundle::Bundle& bundle);
@@ -912,15 +944,17 @@ struct Renderer::Impl {
     [[nodiscard]] TextureSlots textureSlots() const {
         return textureSlotsOf(materials->textures().size(), sky.view() != VK_NULL_HANDLE,
                               occlusion.view() != VK_NULL_HANDLE, shadowMask.view() != VK_NULL_HANDLE,
-                              skyLayerLights.size());
+                              mirrorImage.view() != VK_NULL_HANDLE, skyLayerLights.size());
     }
     /// UTA-0452: overlayPixels holds exactly `pixels` black texels, then `pixels` white.
     [[nodiscard]] Result<void> holdOverlayPixels(std::uint64_t pixels);
     /// One view of `bundle` from `camera`, presented to `image` when there is
     /// one. With `skyFace`, UTA-0163's capture: drawn at scale 1 with no sky, and
     /// the target's central square copied into that face of the sky texture.
+    /// With `mirror`, UTA-0299's: the room reflected in that mirror, copied to
+    /// mirrorImage.
     Result<void> drawView(const ubundle::Bundle& bundle, const Camera& camera, std::optional<std::uint32_t> image,
-                          std::optional<std::uint32_t> skyFace);
+                          std::optional<std::uint32_t> skyFace, std::optional<std::uint32_t> mirror = std::nullopt);
 
     // drawView's steps, in the order it takes them.
     [[nodiscard]] double scaleFor(bool skyFace, const TierSettings& settings) const;
@@ -940,6 +974,7 @@ struct Renderer::Impl {
     Result<void> placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds, bool skyFace);
     Result<void> placeBlasts(const Camera& camera, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
+    void recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region);
     void readStats(const ShadowPlan& plan, std::uint32_t droppedVolumeLights, double scale, const FrameTimes& times,
                    bool skyFace);
 
@@ -1117,6 +1152,64 @@ Result<void> Renderer::Impl::createPassTimes() {
     return created(vkCreateQueryPool(gpu->device(), &info, nullptr, &passTimes), passTimes, "vkCreateQueryPool");
 }
 
+Result<void> Renderer::Impl::createMirrorImage() {
+    mirrorImage = Image{};
+    mirrorShown.reset();
+    if (!geometry || geometry->mirrors.empty() || !enabled(Feature::Mirrors, tier)) return {};
+    const double share = mirrorScaleOf(tier);
+    const auto sized = [share](std::uint32_t full) {
+        return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::ceil(share * full)));
+    };
+    UTA_TRY(mirrorImage, Image::create(*gpu, {HDR_FORMAT, sized(config.width), sized(config.height), 1,
+                                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT}));
+    UTA_CHECK(gpu->run([this](VkCommandBuffer commands) {
+        mirrorImage.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }));
+    if (mirrorQueries != VK_NULL_HANDLE) return {};
+    VkQueryPoolCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    info.queryType = VK_QUERY_TYPE_OCCLUSION;
+    info.queryCount = MIRROR_QUERIES * FRAMES_IN_FLIGHT;
+    return created(vkCreateQueryPool(gpu->device(), &info, nullptr, &mirrorQueries), mirrorQueries, "vkCreateQueryPool");
+}
+
+std::optional<std::uint32_t> Renderer::Impl::chooseMirror(const Camera& camera) {
+    if (mirrorImage.view() == VK_NULL_HANDLE || config.lightTerms) return std::nullopt;
+    const gpu::Mat4 view = viewOf(camera);
+    // A cut -- a jump or a sharp turn since the last frame, or a new level --
+    // leaves the last answers about another view.
+    constexpr double JUMP = 512;
+    constexpr double SHARP_TURN = 0.8; // the cosine
+    bool cut = !mirrorCamera || mirrorSeen.size() != geometry->mirrors.size();
+    if (!cut) {
+        const gpu::Mat4 before = viewOf(*mirrorCamera);
+        double moved = 0, facing = 0;
+        for (std::size_t a = 0; a < 3; ++a) {
+            const double step = static_cast<double>(camera.location[a]) - static_cast<double>(mirrorCamera->location[a]);
+            moved += step * step;
+            facing += static_cast<double>(view[a * 4 + 2]) * static_cast<double>(before[a * 4 + 2]);
+        }
+        cut = moved > JUMP * JUMP || facing < SHARP_TURN;
+    }
+    if (cut) {
+        mirrorSeen.assign(geometry->mirrors.size(), true);
+        mirrorCut = frameIndex;
+    }
+    mirrorCamera = camera;
+
+    const gpu::Mat4 viewProj = multiply(projectionOf(camera, config.width, config.height), view);
+    std::optional<std::uint32_t> best;
+    double most = 0;
+    for (std::size_t i = 0; i < geometry->mirrors.size(); ++i) {
+        if (!mirrorSeen[i]) continue;
+        const double weight = mirrorWeight(geometry->mirrors[i], camera.location, viewProj);
+        if (weight <= most) continue;
+        most = weight;
+        best = static_cast<std::uint32_t>(i);
+    }
+    return best;
+}
+
 Result<void> Renderer::Impl::createSlots() {
     const VkDevice device = gpu->device();
     for (FrameSlot& frameSlot : slots) {
@@ -1176,6 +1269,31 @@ Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
             // UTA-0653 SS 4.4: the GPU's own time, the whole frame's work.
             finished.milliseconds = between(0, GPU_PASS_COUNT);
         }
+    }
+    // UTA-0299: a mirrored view is part of the frame after it, so what steers
+    // and what is reported is what the player waits for.
+    if (pending.mirrorView) {
+        mirrorMilliseconds = finished.milliseconds;
+        mirrorPassMilliseconds = finished.passMilliseconds;
+        return {};
+    }
+    finished.milliseconds += std::exchange(mirrorMilliseconds, 0);
+    for (std::size_t pass = 0; pass < GPU_PASS_COUNT; ++pass)
+        finished.passMilliseconds[pass] += std::exchange(mirrorPassMilliseconds[pass], 0);
+    if (pending.mirrorsAsked != 0 && pending.frame >= mirrorCut) {
+        // A mirror is seen where any batch of it is, or one was not asked.
+        std::vector<bool> seen(mirrorSeen.size(), false);
+        for (const DrawItem& item : geometry->draws) {
+            if (item.mirror >= seen.size()) continue;
+            std::uint32_t samples = 1;
+            if (item.mirrorQuery < MIRROR_QUERIES && (pending.mirrorsAsked >> item.mirrorQuery & 1u) != 0
+                && vkGetQueryPoolResults(gpu->device(), mirrorQueries, index * MIRROR_QUERIES + item.mirrorQuery, 1,
+                                         sizeof(samples), &samples, sizeof(samples), VK_QUERY_RESULT_WAIT_BIT)
+                       != VK_SUCCESS)
+                samples = 1;
+            if (samples != 0) seen[item.mirror] = true;
+        }
+        mirrorSeen = std::move(seen);
     }
 
     stats.gpuFrame = finished.frame;
@@ -1355,8 +1473,15 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     // UTA-0326 SS 4.5: and one more for its shadow mask, at every tier.
     // UTA-0337: and one more for each sky layer's light.
     skyLayers = skyView ? skyLayersOf(bundle) : SkyLayers{};
+    // Before the textures are counted: UTA-0299's mirrored view takes one more.
+    UTA_TRY(SceneGeometry uploadedGeometry, SceneGeometry::upload(*gpu, bundle, *materials));
+    geometry.emplace(std::move(uploadedGeometry));
+    mirrorSeen.clear();
+    mirrorCamera.reset();
+    UTA_CHECK(createMirrorImage());
     const std::uint32_t textureCount = textureSlotsOf(materials->textures().size(), skyView.has_value(), occluded,
-                                                      bundle.shadowMask.has_value(), skyLayers.layers.size())
+                                                      bundle.shadowMask.has_value(),
+                                                      mirrorImage.view() != VK_NULL_HANDLE, skyLayers.layers.size())
                                            .count;
     if (textureCount > pipelines->textureCapacity())
         return fail(ErrorCode::InvalidArgument,
@@ -1383,8 +1508,6 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     if (occluded)
         UTA_CHECK(uploadAtlas(occlusion, bundle.occlusion->width, bundle.occlusion->height, bundle.occlusion->texels));
     UTA_CHECK(uploadShadowMask(bundle));
-    UTA_TRY(SceneGeometry uploadedGeometry, SceneGeometry::upload(*gpu, bundle, *materials));
-    geometry.emplace(std::move(uploadedGeometry));
     const std::vector<gpu::Light> uploaded = drawnLights(bundle, 0.0);
     // UTA-0015 SS 4.5: room for the flashlight after the bundle's lights, then
     // UTA-0470's flashes.
@@ -1498,6 +1621,7 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
         }
     }
     previousModels.clear();
+    plannedModels.clear();
     return writeDescriptors();
 }
 
@@ -1617,6 +1741,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     if (slots.sky != gpu::NONE) textureInfos[slots.sky] = sampled(sky);
     if (slots.occlusion != gpu::NONE) textureInfos[slots.occlusion] = sampled(occlusion);
     if (slots.shadowMask != gpu::NONE) textureInfos[slots.shadowMask] = sampled(shadowMask);
+    if (slots.mirror != gpu::NONE) textureInfos[slots.mirror] = sampled(mirrorImage);
     for (std::size_t i = 0; i < skyLayerLights.size(); ++i)
         textureInfos[slots.firstSkyLayerLight + i] = sampled(skyLayerLights[i]);
     for (std::size_t s = 0; s < FRAMES_IN_FLIGHT; ++s) {
@@ -1774,6 +1899,10 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
         vkCmdWriteTimestamp2(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, passTimes, firstPassTime());
     }
 
+    mirrorsAsked = 0;
+    if (!mirrorView && !skyCapturing && mirrorImage.view() != VK_NULL_HANDLE)
+        vkCmdResetQueryPool(commands, mirrorQueries, slotIndex * MIRROR_QUERIES, MIRROR_QUERIES);
+
     // Fires: UTA-0286 SS 4.4's pictures, before anything samples them.
     materials->recordFireUploads(commands, slotIndex);
     stampPassEnd(commands, GpuPass::Fires);
@@ -1805,16 +1934,18 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     recordBlasts(commands, targets, region);
     stampPassEnd(commands, GpuPass::Flames);
 
-    recordBloom(commands, region); // 3.
+    if (!mirrorView) recordBloom(commands, region); // 3.
     stampPassEnd(commands, GpuPass::Bloom);
 
-    recordMeter(commands, region);  // 3.5, timed with the output stage.
-    recordOutput(commands, region); // 4.
+    if (!mirrorView) {
+        recordMeter(commands, region);  // 3.5, timed with the output stage.
+        recordOutput(commands, region); // 4.
+    }
     stampPassEnd(commands, GpuPass::Post);
     static_assert(GPU_PASS_COUNT == static_cast<std::size_t>(GpuPass::Post) + 1, "each GpuPass ends at one stamp above");
 
     // 5. The UI composite seam.
-    compositeUi(commands);
+    if (!mirrorView) compositeUi(commands);
 }
 
 void Renderer::Impl::stampPassEnd(VkCommandBuffer commands, GpuPass pass) {
@@ -1949,7 +2080,8 @@ void Renderer::Impl::recordClusterCulling(VkCommandBuffer commands) {
 /// Both images stay in GENERAL, which the forward pass samples. The second
 /// pipeline shares the layout, so the sets and the constants stay bound.
 void Renderer::Impl::recordFogVolume(VkCommandBuffer commands, const gpu::FogConstants& fog) {
-    if (!enabled(Feature::VolumetricFog, tier)) return;
+    // UTA-0299: a mirrored view leaves the volume and its history the player's.
+    if (mirrorView || !enabled(Feature::VolumetricFog, tier)) return;
     const std::array<VkDescriptorSet, 2> fogSets{slot().sceneSet, slot().fogSet};
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->fogScatter());
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines->fogLayout(), 0,
@@ -2094,7 +2226,8 @@ void Renderer::Impl::recordTranslucent(VkCommandBuffer commands, SceneTargets& t
 /// Wave liquid drawn translucent and not modulated, at a tier that refracts.
 /// A sky window is left out: it draws the sky, not what lies behind it.
 bool Renderer::Impl::refracts(const DrawItem& item) const {
-    return pipelines->refractFor(item.polyFlags) != VK_NULL_HANDLE
+    // UTA-0299: refraction turns depth into distance, which a mirrored view's is not.
+    return !mirrorView && pipelines->refractFor(item.polyFlags) != VK_NULL_HANDLE
            && (item.polyFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_FAKE_BACKDROP)) == gpu::PF_TRANSLUCENT
            && materials->isWater(item.materialIndex);
 }
@@ -2165,8 +2298,10 @@ void Renderer::Impl::recordRefraction(VkCommandBuffer commands, SceneTargets& ta
 /// order of two flames' to show. A captured sky takes none, since it would hold
 /// them still.
 void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region) {
-    const bool motes = viewZone.water != 0 && enabled(Feature::WaterMotes, tier);
-    const bool embers = flameCount != 0 && !skyCapturing && enabled(Feature::Embers, tier);
+    // UTA-0299: of these a mirror shows the flames alone; the embers read the
+    // depth as distance, and the specks are the water about the real eye.
+    const bool motes = !mirrorView && viewZone.water != 0 && enabled(Feature::WaterMotes, tier);
+    const bool embers = flameCount != 0 && !skyCapturing && !mirrorView && enabled(Feature::Embers, tier);
     const bool reacts = !reactionDraws.empty();
     const bool readsDepth = coronaCount != 0 || embers || reacts;
     // UTA-0337: a layer's light holds that layer alone.
@@ -2344,8 +2479,12 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
     };
     for (const DrawItem& item : geometry->draws) {
         if (skyCaptureLeavesOut(item, pass)) continue;
+        // UTA-0299: the mirror this frame shows is opaque, its reflection what
+        // lies behind its picture (scene.frag).
+        const bool showsMirror = !mirrorView && mirrorShown && item.mirror == *mirrorShown;
+        const std::uint32_t drawnFlags = showsMirror ? item.polyFlags & ~gpu::PF_TRANSLUCENT : item.polyFlags;
         // UTA-0271: a modulated surface blends too, so it is drawn with them.
-        const bool blended = (item.polyFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED)) != 0;
+        const bool blended = (drawnFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED)) != 0;
         const bool blendedPass = pass == ScenePass::Translucent || pass == ScenePass::Refract;
         if (blended != blendedPass) continue;
         // UTA-0273 SS 4.2: refracting water draws in the second half alone.
@@ -2354,12 +2493,13 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
         // not drawn ahead; it is tested and written in the forward pass.
         if (pass == ScenePass::Depth && (item.polyFlags & gpu::PF_MASKED) != 0) continue;
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                          pass == ScenePass::Depth     ? pipelines->depthFor(item.polyFlags)
+                          pass == ScenePass::Depth     ? pipelines->depthFor(drawnFlags)
                           : pass == ScenePass::Refract ? pipelines->refractFor(item.polyFlags)
-                                                       : pipelines->sceneFor(item.polyFlags,
+                                                       : pipelines->sceneFor(drawnFlags,
                                                                              materials->isGlossy(item.materialIndex)));
         // A mirrored mover winds the other way on screen, so its front face is the other one.
-        const VkFrontFace front = mirrored[item.objectIndex] ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+        // So does everything in UTA-0299's mirrored view.
+        const VkFrontFace front = mirrored[item.objectIndex] != mirrorView ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
         vkCmdSetFrontFace(commands, front);
         // UTA-0311: UT99 adds a mover's polygons to the level's BSP after the
         // level's own, so a coplanar level surface is drawn and the mover's is
@@ -2368,11 +2508,19 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
         // Both passes set the same bias, so a mover still meets its own depth.
         const bool mover = item.objectIndex != 0;
         vkCmdSetDepthBias(commands, mover ? 2.0f : 0.0f, 0.0f, mover ? 1.0f : 0.0f);
-        const gpu::DrawConstants constants{item.objectIndex, item.materialIndex, item.polyFlags, 0,
+        const gpu::DrawConstants constants{item.objectIndex, item.materialIndex, item.polyFlags, showsMirror ? 1u : 0u,
                                            {panned(item.panRate[0], 0), panned(item.panRate[1], 1)}};
         vkCmdPushConstants(commands, pipelines->sceneLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, sizeof(constants), &constants);
+        // UTA-0299: whether anything hides this part of a mirror.
+        const bool asks = pass != ScenePass::Depth && !mirrorView && !skyCapturing
+                          && item.mirrorQuery < MIRROR_QUERIES && mirrorImage.view() != VK_NULL_HANDLE;
+        if (asks) {
+            mirrorsAsked |= std::uint64_t{1} << item.mirrorQuery;
+            vkCmdBeginQuery(commands, mirrorQueries, slotIndex * MIRROR_QUERIES + item.mirrorQuery, 0);
+        }
         vkCmdDrawIndexed(commands, item.indexCount, 1, item.firstIndex, item.firstVertex, 0);
+        if (asks) vkCmdEndQuery(commands, mirrorQueries, slotIndex * MIRROR_QUERIES + item.mirrorQuery);
     }
 }
 
@@ -2638,6 +2786,7 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     if (impl.resized) {
         UTA_CHECK(impl.finishAll()); // UTA-0653 SS 4.4: the frames in flight draw into the old ones
         UTA_CHECK(impl.createTargets());
+        UTA_CHECK(impl.createMirrorImage());
         if (impl.materials) UTA_CHECK(impl.writeDescriptors());
         impl.resized = false;
     }
@@ -2679,6 +2828,19 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
         impl.fogFrames = 0;            // UTA-0356: nor is their fog the history
     }
 
+    // UTA-0299: the room as the mirror in view shows it, before the frame that
+    // samples it. It leaves what the next frame takes from this one alone, so a
+    // skip below still changes nothing.
+    impl.mirrorShown.reset();
+    if (const std::optional<std::uint32_t> mirror = impl.chooseMirror(camera)) {
+        UTA_CHECK(impl.beginSlot());
+        impl.mirrorView = true;
+        const Result<void> reflection = impl.drawView(bundle, camera, std::nullopt, std::nullopt, mirror);
+        impl.mirrorView = false;
+        UTA_CHECK(reflection);
+        impl.mirrorShown = mirror;
+    }
+
     // Before anything is planned: a skipped frame must change nothing (Swapchain.h).
     UTA_CHECK(impl.beginSlot());
     std::optional<std::uint32_t> image;
@@ -2694,7 +2856,8 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
 }
 
 Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camera& camera,
-                                      std::optional<std::uint32_t> image, std::optional<std::uint32_t> skyFace) {
+                                      std::optional<std::uint32_t> image, std::optional<std::uint32_t> skyFace,
+                                      std::optional<std::uint32_t> mirror) {
     // UTA-0653 INV-2: every write below goes to this slot, so its last frame
     // must be finished (beginSlot).
     if (slot().pending) return fail(ErrorCode::InvalidArgument, "a frame slot was written while its frame was pending");
@@ -2703,7 +2866,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     // UTA-0051 SS 4.4: the scale this frame draws at, and the top-left region of
     // the targets it covers.
     const TierSettings settings = settingsOf(tier);
-    const double scale = scaleFor(skyFace.has_value(), settings);
+    const double scale = scaleFor(skyFace.has_value(), settings) * (mirror ? mirrorScaleOf(tier) : 1.0);
     if (enabled(Feature::ColourGrading, tier) && !config.linearOutput && !config.lightTerms) {
         const ubundle::Grade look = bundle.grade.value_or(SHARED_GRADE);
         grade = {look.contrast, look.saturation, look.warmth, 1.0f};
@@ -2719,11 +2882,18 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     // SS 4.3: the projection is this library's, and the previous frame's view
     // is cached here rather than supplied -- so a camera that did not move
     // produces zero motion. It, the jitter and the cluster grid take the region.
-    const gpu::Mat4 view = viewOf(camera);
-    const gpu::Mat4 projection = projectionOf(camera, region.width, region.height);
+    // UTA-0299: a mirrored view is the camera's of the world reflected, which
+    // is seen from the eye's own reflection. The zone the eye is in stays its own.
+    const MirrorPlane* const plane = mirror ? &geometry->mirrors[*mirror] : nullptr;
+    Camera seenFrom = camera;
+    if (plane != nullptr) seenFrom.location = reflected(*plane, camera.location);
+    const bool aside = skyFace || mirror; // not the player's own view
+    const gpu::Mat4 view = plane != nullptr ? multiply(viewOf(camera), reflectionOf(*plane)) : viewOf(camera);
+    const gpu::Mat4 straight = projectionOf(camera, region.width, region.height);
+    const gpu::Mat4 projection = plane != nullptr ? clippedAt(straight, view, *plane) : straight;
     const ViewMatrices matrices{
         view, multiply(projection, view),
-        jitter ? jittered(projection, haltonJitter(frameIndex), region.width, region.height) : projection};
+        jitter && !mirror ? jittered(projection, haltonJitter(frameIndex), region.width, region.height) : projection};
 
     const double seconds = pinnedLightSeconds
                                ? *pinnedLightSeconds
@@ -2733,7 +2903,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     materials->advanceFires(seconds, pinnedLightSeconds.has_value(), slotIndex);
     std::vector<gpu::Light> frameLights = drawnLights(bundle, seconds);
 
-    gpu::FrameData frame = frameDataOf(bundle, camera, region, matrices, seconds, skyFace.has_value());
+    gpu::FrameData frame = frameDataOf(bundle, seenFrom, region, matrices, seconds, skyFace.has_value());
     // UTA-0438 SS 4.3: drawnLights put the special-lit lights last.
     frame.specialCount = specialLightCount(bundle);
     frame.specialFirst = static_cast<std::uint32_t>(frameLights.size()) - frame.specialCount;
@@ -2745,12 +2915,13 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     placeSkyLayers(frame, bundle, camera, region, skyFace.has_value());
     const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
     UTA_CHECK(uploadFrame(frame, frameLights, plan));
-    UTA_CHECK(placeShapes(frame, camera, region, skyFace.has_value()));
-    UTA_CHECK(placeCoronas(bundle, camera, seconds, skyFace.has_value()));
-    UTA_CHECK(placeBlasts(camera, skyFace.has_value()));
-    // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none.
-    grassDraws = skyFace ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
-    reactionDraws = skyFace ? std::vector<std::uint32_t>{}
+    UTA_CHECK(placeShapes(frame, camera, region, aside));
+    UTA_CHECK(placeCoronas(bundle, camera, seconds, aside));
+    UTA_CHECK(placeBlasts(camera, aside));
+    // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none,
+    // nor does a mirror.
+    grassDraws = aside ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
+    reactionDraws = aside ? std::vector<std::uint32_t>{}
                             : visibleReactions(reactionCells, matrices.viewProj, camera.location);
 
     // UTA-0452: the overlay goes on the presented image only.
@@ -2782,19 +2953,27 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
                       VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
         if (image) swapchain->recordBlit(commands, output, *image, overlay, slot().overlayPixels.handle());
         if (skyFace) recordSkyFaceCopy(commands, region, *skyFace);
+        if (mirror) recordMirrorCopy(commands, region);
         times.recording = std::chrono::steady_clock::now() - recordStarted;
         },
         image ? frameSlot.acquired : VK_NULL_HANDLE, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
         image ? swapchain->renderedSemaphore(*image) : VK_NULL_HANDLE);
     if (!ran) return ran;
     // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
-    const bool steers = !skyFace && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
+    const bool steers = !aside && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
     stats.exposureScale = adapts() ? eye.exposureScale() : 1;
-    frameSlot.pending = FrameSlot::Pending{frameIndex, steers, adapts(), times.started};
+    frameSlot.pending =
+        FrameSlot::Pending{frameIndex, steers, adapts() && !mirror, mirror.has_value(), mirrorsAsked, times.started};
     if (image) UTA_CHECK(swapchain->present(gpu->queue(), *image));
     // UTA-0653 SS 4.4: one frame in flight waits for it here, as before.
     if (framesInFlight == 1) UTA_CHECK(finishSlot(slotIndex));
 
+    // UTA-0299: the frame this view is part of is still to come, and keeps the
+    // last frame's cameras, movers and fog.
+    if (mirror) {
+        ++frameIndex;
+        return {};
+    }
     readStats(plan, fog.droppedVolumeLights, scale, times, skyFace.has_value());
     drawnScale = scale;
 
@@ -2877,6 +3056,16 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     frame.outdoorHazeDepth = haze.depth;
     frame.occlusionTexture = slots.occlusion;   // UTA-0164 SS 4.5
     frame.shadowMaskTexture = slots.shadowMask; // UTA-0326 SS 4.5
+    frame.mirrorView = mirrorView ? 1u : 0u;    // UTA-0299
+    frame.mirrorTexture = mirrorShown ? slots.mirror : gpu::NONE;
+    if (mirrorShown) {
+        const std::array<std::uint32_t, 2> drawnPart{mirrorRegion.width, mirrorRegion.height};
+        const std::array<std::uint32_t, 2> whole{mirrorImage.desc().width, mirrorImage.desc().height};
+        for (std::size_t axis = 0; axis < 2; ++axis) {
+            frame.mirrorShare[axis] = static_cast<float>(drawnPart[axis]) / static_cast<float>(whole[axis]);
+            frame.mirrorLimit[axis] = (static_cast<float>(drawnPart[axis]) - 0.5f) / static_cast<float>(whole[axis]);
+        }
+    }
     return frame;
 }
 
@@ -2902,11 +3091,13 @@ std::vector<gpu::Mat4> Renderer::Impl::placeObjects(const ubundle::Bundle& bundl
 /// neither the camera nor the region moves it.
 ShadowPlan Renderer::Impl::planShadows(const ubundle::Bundle& bundle, std::span<const gpu::Mat4> models) {
     std::vector<Box> moved;
+    if (plannedModels.size() != models.size()) plannedModels.assign(models.begin(), models.end());
     for (std::size_t i = 1; i < models.size(); ++i) {
-        if (models[i] == previousModels[i]) continue;
-        moved.push_back(worldBox(moverBounds[i - 1], previousModels[i]));
+        if (models[i] == plannedModels[i]) continue;
+        moved.push_back(worldBox(moverBounds[i - 1], plannedModels[i]));
         moved.push_back(worldBox(moverBounds[i - 1], models[i]));
     }
+    plannedModels.assign(models.begin(), models.end());
     return shadowPlanner.plan(directLights(bundle), moved, nearLights);
 }
 
@@ -3078,6 +3269,20 @@ void Renderer::Impl::recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D regi
     vkCmdBlitImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target.handle(),
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
     target.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
+/// UTA-0299: the mirrored view just drawn, for the frame after it to sample.
+void Renderer::Impl::recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region) {
+    VkImageCopy copy{};
+    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.dstSubresource = copy.srcSubresource;
+    copy.extent = {region.width, region.height, 1};
+    hdr.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    mirrorImage.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vkCmdCopyImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, mirrorImage.handle(),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    mirrorImage.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    mirrorRegion = region;
 }
 
 /// SS 6's stats of the frame just finished, and UTA-0351's GPU step times.

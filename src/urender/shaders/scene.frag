@@ -525,7 +525,7 @@ void main() {
 
     // UTA-0089 SS 4.2 and SS 4.3: a Wet or Wave liquid reflects the sky or the
     // probes, by Fresnel's law, about its surface tilted by the ripple alone.
-    bool reflects = WATER_LOOK && !flaming && waterReflects(material.liquid) && (draw.polyFlags & PF_FAKE_BACKDROP) == 0u;
+    bool reflects = WATER_LOOK && !flaming && draw.mirror == 0u && waterReflects(material.liquid) && (draw.polyFlags & PF_FAKE_BACKDROP) == 0u;
     vec3 reflected = vec3(0.0);
     float share = 0.0;
     vec3 ripple = vec3(0.0); // UTA-0273: how far the ripple tilts the water's normal
@@ -542,7 +542,7 @@ void main() {
             ? skyAt(r)
             : waterProbeReflection(probePointOn(surface), r);
         share = waterShare(n, v);
-    } else if (WATER_LOOK && !flaming && material.pane != 0u
+    } else if (WATER_LOOK && !flaming && draw.mirror == 0u && material.pane != 0u
                && (draw.polyFlags & (PF_TRANSLUCENT | PF_MODULATED | PF_UNLIT | PF_FAKE_BACKDROP)) == PF_TRANSLUCENT) {
         // UTA-0272: a glass pane drawn translucent reflects the sky or the
         // probes as water does, about its flat face. `surface` already faces
@@ -697,6 +697,14 @@ void main() {
         colour = (draw.polyFlags & PF_TRANSLUCENT) != 0u ? colour + reflected * share : mix(colour, reflected, share);
 
     colour += emitted;
+    // UTA-0299: a mirror's picture lies over the reflection as UT99 lays it, by
+    // the translucent pass's own blend, but opaque: nothing behind the mirror
+    // shows. A point on the plane is at the same place in both views.
+    bool translucent = (draw.polyFlags & PF_TRANSLUCENT) != 0u && draw.mirror == 0u;
+    if (draw.mirror != 0u) {
+        vec2 mirrorUv = min(gl_FragCoord.xy / frame.viewportSize * frame.mirrorShare, frame.mirrorLimit);
+        colour += textureLod(textures[nonuniformEXT(frame.mirrorTexture)], mirrorUv, 0.0).rgb * (1.0 - min(colour, vec3(1.0)));
+    }
     outEmission = LIGHT_TERMS ? vec4(lightTerms, 0.0, 1.0) : vec4(emitted, 1.0);
 
     // UTA-0015 SS 4.3: the fog between the eye and this surface.
@@ -704,13 +712,15 @@ void main() {
     // already carries the in-scattering. Below the fog's tier the volume is one
     // texel of no fog.
     float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
-    vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, viewDepth), 0.0);
+    // UTA-0299: a mirrored view has no fog volume of its own, so it reads the
+    // main view's nearest slice, which holds next to none.
+    vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, frame.mirrorView != 0u ? FOG_NEAR : viewDepth), 0.0);
     // UTA-0215 SS 4.3: under water, far things in the water fade out, and the
     // output stage's mix then shows them as the water's colour; what is seen
     // through its surface does not fade. This comes before the fog adds its
     // light, which the fog pass has faded itself.
     colour *= zones[zone].water != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0;
-    colour = (draw.polyFlags & PF_TRANSLUCENT) != 0u ? colour * fogged.a : colour * fogged.a + fogged.rgb;
+    colour = translucent ? colour * fogged.a : colour * fogged.a + fogged.rgb;
 
     // UTA-0337 part 3: in a zone open to the sky, a far surface gives way to
     // the sky's colour near the horizon, so a map's outer walls fade into the
@@ -728,7 +738,7 @@ void main() {
         // Read on the side the eye is on, as the reflection is.
         float skyOpen = skyOpenAt(frameProbeLattice(), probePointOn(surface));
         float hazed = haze * min(1.0, skyOpen / OPEN_SKY_SHARE);
-        vec3 behind = (draw.polyFlags & PF_TRANSLUCENT) != 0u ? vec3(0.0) : horizonSkyAt(normalize(worldPosition - frame.eye));
+        vec3 behind = translucent ? vec3(0.0) : horizonSkyAt(normalize(worldPosition - frame.eye));
         colour = mix(colour, behind, hazed);
     }
 

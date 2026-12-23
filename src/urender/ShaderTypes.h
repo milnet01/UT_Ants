@@ -38,6 +38,7 @@ inline constexpr std::uint32_t PF_TWO_SIDED = 0x00000100u;
 inline constexpr std::uint32_t PF_SPECIAL_LIT = 0x00100000u; ///< UTA-0438
 inline constexpr std::uint32_t PF_UNLIT = 0x00400000u;
 inline constexpr std::uint32_t PF_PORTAL = 0x04000000u;
+inline constexpr std::uint32_t PF_MIRRORED = 0x08000000u; ///< UTA-0299
 
 /// SS 4.6: the cluster grid, the most lights one cluster keeps, and the bit a
 /// cluster's count carries when it dropped some. shaders/types.glsl states the
@@ -175,8 +176,20 @@ struct FrameData {
     /// lists them, so every lit surface loops over them itself.
     std::uint32_t flashFirst;
     std::uint32_t flashCount;
+    /// UTA-0299: the mirrored view's index into the texture array, or NONE.
+    std::uint32_t mirrorTexture;
+    std::uint32_t mirrorView; ///< UTA-0299: nonzero while that view is drawn
+    /// UTA-0299: what the texture's drawn part spans of it, and the last
+    /// coordinate inside that part.
+    std::array<float, 2> mirrorShare;
+    std::array<float, 2> mirrorLimit;
+    std::array<float, 2> pad; ///< to the struct's 16-byte alignment
 };
-static_assert(sizeof(FrameData) == 800);
+static_assert(sizeof(FrameData) == 832);
+static_assert(offsetof(FrameData, mirrorTexture) == 800); // UTA-0299
+static_assert(offsetof(FrameData, mirrorView) == 804);
+static_assert(offsetof(FrameData, mirrorShare) == 808);
+static_assert(offsetof(FrameData, mirrorLimit) == 816);
 static_assert(offsetof(FrameData, viewProj) == 0);
 static_assert(offsetof(FrameData, viewProjUnjittered) == 64);
 static_assert(offsetof(FrameData, previousViewProjUnjittered) == 128);
@@ -505,14 +518,14 @@ struct DrawConstants {
     std::uint32_t objectIndex;
     std::uint32_t materialIndex;
     std::uint32_t polyFlags;
-    std::uint32_t reserved;            ///< so panOffset sits on the vec2's 8 bytes
+    std::uint32_t mirror; ///< UTA-0299: nonzero where the batch shows FrameData::mirrorTexture
     std::array<float, 2> panOffset;
 };
 static_assert(sizeof(DrawConstants) == 24);
 static_assert(offsetof(DrawConstants, objectIndex) == 0);
 static_assert(offsetof(DrawConstants, materialIndex) == 4);
 static_assert(offsetof(DrawConstants, polyFlags) == 8);
-static_assert(offsetof(DrawConstants, reserved) == 12);
+static_assert(offsetof(DrawConstants, mirror) == 12);
 static_assert(offsetof(DrawConstants, panOffset) == 16);
 // UTA-0293: grass.vert pushes GrassConstants through the scene layout's range.
 static_assert(sizeof(GrassConstants) <= sizeof(DrawConstants));

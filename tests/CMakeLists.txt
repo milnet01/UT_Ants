@@ -160,6 +160,7 @@ add_executable(uta_unit_tests
     unit/RenderTiersTest.cpp
     unit/AdaptationTest.cpp
     unit/ReactionsTest.cpp
+    unit/MirrorsTest.cpp
     unit/RenderVolumeLightsTest.cpp
     unit/ZonesSeeingSkyTest.cpp
     unit/RecipeFormatTest.cpp
@@ -341,6 +342,7 @@ add_executable(uta_device_tests
     device/RenderCoronasTest.cpp
     device/RenderFlamesTest.cpp
     device/RenderReactionsTest.cpp
+    device/RenderMirrorsTest.cpp
     device/RenderFramesInFlightTest.cpp
     device/RenderGrassTest.cpp
     device/RenderPropsTest.cpp

@@ -104,6 +104,11 @@ struct FrameData {
     uint specialCount;
     uint flashFirst;            // UTA-0470: the blasts' flashes' range
     uint flashCount;
+    uint mirrorTexture;         // UTA-0299: the mirrored view, or NONE
+    uint mirrorView;            // UTA-0299: nonzero while that view is drawn
+    vec2 mirrorShare;           // UTA-0299: what its drawn part spans of the texture
+    vec2 mirrorLimit;           // UTA-0299: the last coordinate inside that part
+    vec2 pad;
 };
 
 struct Object {

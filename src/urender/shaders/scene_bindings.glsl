@@ -69,7 +69,7 @@ layout(push_constant) uniform DrawBlock {
     uint objectIndex;
     uint materialIndex;
     uint polyFlags;
-    uint reserved;
+    uint mirror; // UTA-0299: nonzero where the batch shows frame.mirrorTexture
     vec2 panOffset; // UTA-0269: repeats panned, under 1
 } draw;
 #endif

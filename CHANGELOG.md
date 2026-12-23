@@ -14,6 +14,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Mirror floors and walls** (UTA-0299)
+  Where the original has a polished floor or a mirror, it shows the room
+  again, with the surface's own pattern over it. When several mirrors are in
+  view at once, the one that fills most of the screen reflects. Movers,
+  flames and lights show in it; shots, sparks and grass do not yet. Maps
+  need no new bake.
+
 - **Skies with real-looking clouds** (UTA-0282)
   Where a map's sky has clouds that move, they are now drawn as detailed
   clouds with ragged, shaded edges, in place of the original's stretched

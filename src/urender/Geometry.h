@@ -13,6 +13,7 @@
 #include "ubundle/Bundle.h"
 #include "urender/Device.h"
 #include "urender/Materials.h"
+#include "urender/Mirrors.h"
 #include "urender/Placement.h"
 #include "urender/Resources.h"
 
@@ -41,6 +42,9 @@ struct DrawItem {
     std::array<float, 2> panRate{}; ///< UTA-0269: repeats a second along u and v
     /// UTA-0448: the box round the batch's vertices, in its object's space.
     Bounds bounds{};
+    /// UTA-0299: the mirror it lies on, an index into SceneGeometry::mirrors, or NONE.
+    std::uint32_t mirror = gpu::NONE;
+    std::uint32_t mirrorQuery = gpu::NONE; ///< UTA-0299: counted over the items that mirror
 };
 
 struct SceneGeometry {
@@ -55,6 +59,8 @@ struct SceneGeometry {
     /// Every batch that draws, in bundle order. PF_Invisible batches are not
     /// here (SS 4.5); a PF_Portal one is, since UTA-0188.
     std::vector<DrawItem> draws;
+    /// UTA-0299: the level's mirrors. A batch that mirrors draws as one item a plane.
+    std::vector<MirrorPlane> mirrors;
     std::uint32_t objectCount = 1;
 
     /// InvalidArgument for a batch or an index that leaves its geometry --

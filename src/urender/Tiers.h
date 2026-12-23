@@ -59,6 +59,7 @@ enum class Feature : std::uint8_t {
     LiquidReactions,   ///< UTA-0280's bubbles, splashes and steam on harmful liquids
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
+    Mirrors,           ///< UTA-0299's second view of the room on a mirrored surface
     EyeAdaptation,     ///< UTA-0300's exposure that follows the scene's brightness with a delay
 };
 
@@ -124,10 +125,24 @@ enum class Feature : std::uint8_t {
     case Feature::AntiAliasing: return Tier::Low;
     // UTA-0053: a few sums a pixel inside the output pass, so every tier.
     case Feature::ColourGrading: return Tier::Low;
+    // UTA-0299: how the original looks, so every tier draws it, at a share of
+    // the resolution (mirrorScaleOf).
+    case Feature::Mirrors: return Tier::Low;
     // UTA-0300: one small blit and a copy a frame, whatever the target's size.
     case Feature::EyeAdaptation: return Tier::Low;
     }
     return Tier::Low; // unreachable
+}
+
+/// UTA-0299: how much of the frame's width and height a mirrored view is drawn at.
+[[nodiscard]] constexpr double mirrorScaleOf(Tier tier) noexcept {
+    switch (tier) {
+    case Tier::Low: return 0.25;
+    case Tier::Medium:
+    case Tier::High: return 0.5;
+    case Tier::Ultra: return 1.0;
+    }
+    return 1.0; // unreachable
 }
 
 /// UTA-0040 SS 4.4: the march's step counts, the fewest at a view straight on
