@@ -26806,7 +26806,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake.
 
-- 📋 [UTA-0702] **Four small reading faults to settle by a test or on Windows.**
+- 🚧 [UTA-0702] **Four small reading faults to settle by a test or on Windows.**
   L01-03: a 16-bit level URL string is refused. L04-01: _commit's error on
   a failing disk, on Windows. L04-02: a device name with a trailing space,
   on Windows. L08-05: whether ut-paths' floor scan can repeat for ever
