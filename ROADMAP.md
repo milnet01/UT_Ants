@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=684 -->
+<!-- ants-roadmap-id-high-water: UTA=687 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -19444,7 +19444,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-10-02 from UTA-0274.
   Lanes: urender, ubake, umat.
 
-- 📋 [UTA-0279] **urender: replace every map's painted water texture with our own realistic water material.**
+- 🚧 [UTA-0279] **urender: replace every map's painted water texture with our own realistic water material.**
   User (2026-10-03): "can you replace their water texture for water in any
   map and make it look like real water?" Today UTA-0089 keeps the map's
   own water texture and lays a faked reflection and Fresnel over it.
@@ -19465,12 +19465,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   container like this may keep a still surface, but loses its painted
   texture and looks like real water. Small containers count, not only
   pools; a trough with no water zone may need the texture-name route.
+  2026-12-23: built on branch uta-0090. To do: its GPU cost.
   **Layman:** Instead of the old game's flat painted water picture, every pool and river should be drawn as modern-looking water.
   Kind: feature.
   Source: user-request-2026-10-03.
   Lanes: urender, umat, ubake.
 
-- 📋 [UTA-0280] **urender: every harmful liquid bubbles, pops, splashes and steams, so danger reads from the surface; acid also turns clear green.**
+- 🚧 [UTA-0280] **urender: every harmful liquid bubbles, pops, splashes and steams, so danger reads from the surface; acid also turns clear green.**
   User (2026-10-03): "for the liquids that do the player harm, like acid,
   please add bubbling and splashes (like a constant chemical reaction is
   taking place). I want us to be able to see what liquid is dangerous and
@@ -19523,6 +19524,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   asked for acid only; other liquids keep their look unless the user says
   otherwise.
   Evidence: /home/ants/Pictures/Screenshots/Screenshot_20261006_092759.png
+  2026-12-23: built on branch uta-0090. The light a dangerous liquid
+  casts, and a recipe's say in which liquids are acid, are items of their
+  own.
   **Layman:** Every pool that hurts you, such as acid, slime or lava, bubbles, pops, splashes and steams, so you can tell at a glance which are safe to swim in; acid also turns into clear green liquid.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -21365,7 +21369,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-11-08.
   Lanes: ubake, tests.
 
-- 🚧 [UTA-0454] **Release downloads: attach Linux and Windows builds to a GitHub release.**
+- ✅ [UTA-0454] **Release downloads: attach Linux and Windows builds to a GitHub release.**
   The user's rule (2026-11-09): as soon as there is something for
   users to use, a release includes a download, and every release after it
   does too. v0.1.0 (2026-11-04) has none; the user kept it source-only
@@ -21380,6 +21384,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   clause asks that every download carry LZ4's copyright notice and
   licence text: ship build/_deps/lz4-src/lib/LICENSE in each archive. Not the
   repository's root LICENSE, which covers LZ4's GPL programs.
+  2026-12-23: shipped in e6b0f2e9; GitHub's matrix is green (run
+  51240589307). The first files attach when 0.2.0 is tagged; tell
+  ants-projects-hub-website then.
   **Layman:** Each release would come with ready-made files to download, so players need not build the game themselves.
   Kind: package.
   Source: user-request-2026-11-09.
@@ -26482,7 +26489,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-15.
   Lanes: uworld.
 
-- 📋 [UTA-0684] **uworld and ubundle: each zone's own gravity, current, friction and top falling speed.**
+- 🚧 [UTA-0684] **uworld and ubundle: each zone's own gravity, current, friction and top falling speed.**
   Split from UTA-0090. A zone may set ZoneVelocity (a current, a wind or a
   conveyor), ZoneFluidFriction and ZoneTerminalVelocity. A bundle's zone
   record carries none of them, so swimming uses the defaults everywhere.
@@ -26497,10 +26504,48 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   install that name each: ZoneGravity 240, stock DM-Morpheus among them;
   ZoneVelocity 114; ZoneGroundFriction 91; ZoneFluidFriction 54;
   ZoneTerminalVelocity 42. Shots that fall read gravity as well.
+  2026-12-23: built on branch uta-0090. Gravity, frictions and current
+  are fitted to recordings (UTA-0017 § 4.10). The recordings were taken on
+  a busy machine: belts, wind and thin water still need a run at full
+  speed, and a zone's top falling speed is not applied yet.
   **Layman:** Rivers and wind tunnels push the player along, as they do in the original.
   Kind: feature.
   Source: in-session-2026-12-23.
   Lanes: uworld, ubundle, ubake.
+
+- 📋 [UTA-0685] **urender: a dangerous liquid lights what is around it, except in sunlight.**
+  Split from UTA-0280, which holds the user's words (2026-10-03):
+  dangerous liquids and lava cast light on their surroundings, skipped or
+  faded out where the liquid is in sunlight.
+  Waiting-on: user (should a map that already places its own lights over
+  its lava get ours on top as well?, 2026-12-23)
+  Recommendation: no. Ours only where the map has none near the pool, so
+  no room is lit twice.
+  **Layman:** Lava and acid pools glow onto the walls and floor beside them, except where the sun is shining on them.
+  Kind: feature.
+  Source: user-request-2026-10-03.
+  Lanes: urender, ubake.
+
+- 📋 [UTA-0686] **urecipe: a recipe can say which liquids are acid.**
+  UTA-0280 decides a liquid's look from its zone and its texture. A map it
+  reads wrongly has no way to be put right. A recipe field would carry it
+  into the bundle. Best built with the editor (UTA-0034), which would set it.
+  **Layman:** When the game guesses wrongly whether a pool is acid, a map's settings file can correct it.
+  Kind: enhancement.
+  Source: in-session-2026-12-23.
+  Lanes: urecipe, ubake, urender.
+
+- 📋 [UTA-0687] **uworld: a body pressed hard over a floor's seams can lose a tick's movement.**
+  Found building UTA-0684. Swept hard down onto a flat floor made of
+  several boxes, about 1 slide in 1,500 (13 of 20,000: 21.8 along, 119.7
+  down, starting SKIN above it) gets a first hit whose normal leans, as an
+  edge's would, and loses most of the way along. 600 ticks pressed into
+  DM-KGalleon's real bed showed none. Look at how the sweep takes Jolt's
+  normal at an edge inside a flat surface.
+  **Layman:** Very rarely, a player pushed hard against the ground, as by a strong underwater current, hitches for an instant where two floor pieces meet.
+  Kind: fix.
+  Source: in-session-2026-12-23.
+  Lanes: uworld.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
