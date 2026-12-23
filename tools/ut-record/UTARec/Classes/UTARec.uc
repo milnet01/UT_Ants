@@ -16,6 +16,9 @@
 // UTA-0465 adds the turn keys < > ^ _ (yaw left and right, pitch up and
 // down), each turning the view "turn <units a second>" while held, 8192 by
 // default; the W line logs the view they leave.
+// UTA-0090 adds "water dry", "water wet" and "water air": the run may swim, and
+// logs an S line a tick. A wet one starts swimming, still, at its pose; an air
+// one starts falling from rest there.
 //
 // Log lines (format 1; docs/specs/UTA-0456-movement-recorder.md section 4.5):
 //   UTAREC 1 BEGIN run=<name> map=<map> rate=<cap> pose=<x>,<y>,<z>,<yaw>
@@ -26,6 +29,8 @@
 //   UTAREC 1 W <tick> <weapon> <state> <anim> <frame> <ammo> <pitch> <yaw> <eyeheight> <bFire> <bAltFire>
 //   UTAREC 1 P <tick> <name> <class> <x> <y> <z> <vx> <vy> <vz> <physics>   (each projectile)
 //   UTAREC 1 G <tick> <x> <y> <z> <vx> <vy> <vz> <physics> <health>          (the target)
+// and, in a water run, per tick before the T row it shares a tick with:
+//   UTAREC 1 S <tick> <state> <centre in water> <head> <feet> <PainTime> <pitch> <health>
 // and whenever a pawn takes damage:
 //   UTAREC 1 D <tick> <time> <victim> <instigator> <damage> <type> <hitx> <hity> <hitz>
 //             <momx> <momy> <momz> <health0> <health1> <vx0> <vy0> <vz0> <vx1> <vy1> <vz1> <physics0>
@@ -68,6 +73,7 @@ var UTARecTarget Target;
 var float TargetSide;     // the target this far right of the line ahead
 var string GiveClass;     // a second copy picked up after the first; "" for none
 var string IncomingClass; // a projectile the target launches at the player on tick 0; "" for none
+var string Water;         // "dry", "wet" or "air" in a water run, else "" (UTA-0090)
 var float TurnYaw, TurnPitch; // the turn keys' turn so far this run, 65536 to a turn
 var float TurnRate;           // units a second a held turn key turns the view (UTA-0465)
 
@@ -133,6 +139,7 @@ function bool ParseRun(string Line)
 	GiveClass = "";
 	IncomingClass = "";
 	TurnRate = 8192;
+	Water = "";
 	while (Line != "")
 	{
 		Part = NextPart(Line);
@@ -155,6 +162,8 @@ function bool ParseRun(string Line)
 			IncomingClass = NextField(Part);
 		else if (Head == "turn")
 			TurnRate = float(NextField(Part));
+		else if (Head == "water")
+			Water = NextField(Part);
 		else if (Steps < MaxSteps)
 		{
 			StepTime[Steps] = float(Head);
@@ -331,6 +340,10 @@ function bool Ready(UTARecPawn P)
 {
 	local vector Off;
 
+	if (Water == "wet")
+		return P.Physics == PHYS_Swimming && P.IsInState('PlayerSwimming');
+	if (Water == "air")
+		return P.Physics == PHYS_Falling;
 	if (P.Physics != PHYS_Walking || VSize(P.Velocity) >= 1 || P.DodgeDir != DODGE_None)
 		return false;
 	Off = P.Location - Pose;
@@ -430,8 +443,15 @@ function string InputTick(UTARecPawn P, float DeltaTime)
 		P.bReadyToPlay = true; // as a click on Fire would; the match then starts
 		return "";
 	}
-	if (!P.IsInState('PlayerWalking'))
+	if (!P.IsInState('PlayerWalking') && !(Water != "" && P.IsInState('PlayerSwimming')))
 	{
+		// The last run left the player in the water: walk it out of the state,
+		// so StartRun can put it at the next pose.
+		if (Phase == 0 && P.IsInState('PlayerSwimming'))
+		{
+			P.GotoState('PlayerWalking');
+			return StartRun(P);
+		}
 		// Died (a pit, lava) or otherwise left walking: the run is abandoned,
 		// and a dead player is put back for the next one.
 		if (Phase != 0)
@@ -496,7 +516,15 @@ function string StartRun(UTARecPawn P)
 	P.EyeHeight = P.BaseEyeHeight;
 	P.SetRotation(rot(0,1,0) * PoseYaw);
 	P.ViewRotation = rot(0,1,0) * PoseYaw + rot(1,0,0) * AimPitch;
-	P.SetPhysics(PHYS_Falling); // it lands, then walks
+	if (Water == "wet")
+	{
+		// The move into the water set these by its ZoneChange, unless the last
+		// run left the player in the same water: set them either way.
+		P.SetPhysics(PHYS_Swimming);
+		P.GotoState('PlayerSwimming');
+	}
+	else
+		P.SetPhysics(PHYS_Falling); // it lands, then walks
 	if (!Equip(P))
 	{
 		SkipRun("no weapon "$WeaponClass$" or "$SwitchClass);
@@ -522,6 +550,13 @@ function string Settle(UTARecPawn P, float DeltaTime)
 		Still = 0;
 	if (Still >= SettleSeconds)
 	{
+		// Whatever it drifted while settling: these start at rest at the pose.
+		if (Water == "wet" || Water == "air")
+		{
+			P.SetLocation(Pose);
+			P.Velocity = vect(0,0,0);
+			P.Acceleration = vect(0,0,0);
+		}
 		Phase = 2;
 		Tick = 0;
 		TurnYaw = 0;
@@ -547,7 +582,20 @@ function LogBegin(UTARecPawn P)
 		$" CollisionRadius="$P.CollisionRadius$" CollisionHeight="$P.CollisionHeight$" DodgeClickTime="$P.DodgeClickTime
 		$" BaseEyeHeight="$P.BaseEyeHeight$" Mass="$P.Mass$" TimeDilation="$Level.TimeDilation
 		$" ZoneGravityZ="$P.Region.Zone.ZoneGravity.Z$" ZoneGroundFriction="$P.Region.Zone.ZoneGroundFriction
-		$" Bots="$BotCount()$" Handedness="$P.Handedness$" Health="$P.Health);
+		$" Bots="$BotCount()$" Handedness="$P.Handedness$" Health="$P.Health$PawnInWater(P));
+}
+
+// What a water run's PAWN line adds: the pawn's own swimming values, and its zone's.
+function string PawnInWater(UTARecPawn P)
+{
+	local ZoneInfo Z;
+
+	if (Water == "")
+		return "";
+	Z = P.Region.Zone;
+	return " WaterSpeed="$P.WaterSpeed$" Buoyancy="$P.Buoyancy$" UnderWaterTime="$P.UnderWaterTime
+		$" ZoneFluidFriction="$Z.ZoneFluidFriction$" ZoneTerminalVelocity="$Z.ZoneTerminalVelocity
+		$" ZoneVelocityX="$Z.ZoneVelocity.X$" ZoneVelocityY="$Z.ZoneVelocity.Y$" ZoneVelocityZ="$Z.ZoneVelocity.Z;
 }
 
 // Phase 2: running. Tick 0 is the first tick after the player settled.
@@ -608,6 +656,9 @@ function LogTick(UTARecPawn P, string Keys, float DeltaTime)
 		return;
 	bRowDue = false;
 	LogWeapon(P);
+	if (Water != "")
+		log("UTAREC 1 S "$Tick$" "$P.GetStateName()$" "$P.Region.Zone.bWaterZone$" "$P.HeadRegion.Zone.bWaterZone
+			$" "$P.FootRegion.Zone.bWaterZone$" "$P.PainTime$" "$P.ViewRotation.Pitch$" "$P.Health);
 	if (P.Base == None)
 		BaseName = "None";
 	else

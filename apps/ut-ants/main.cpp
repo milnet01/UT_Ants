@@ -681,6 +681,7 @@ public:
         case uta::uworld::Physics::Walking: status.physics = "walking"; break;
         case uta::uworld::Physics::Falling: status.physics = "falling"; break;
         case uta::uworld::Physics::Mantling: status.physics = "mantling"; break;
+        case uta::uworld::Physics::Swimming: status.physics = "swimming"; break;
         }
         status.speed = std::hypot(move.velocity.x, move.velocity.y);
         status.health = static_cast<double>(v_.walker->body().health);

@@ -11,10 +11,14 @@
 // coyote time, mantling and a higher step. Each is a rule that defaults off
 // (docs/design.md, the movement-assist bullet), so the defaults still copy
 // the original.
+//
+// UTA-0090 adds swimming, fitted to the recordings of tools/ut-record's
+// water.txt: a body whose centre is in a water zone swims (spec SS 4.9).
 
 #pragma once
 
 #include "uworld/BodyCollision.h"
+#include "uworld/Zones.h"
 
 #include <cstdint>
 #include <optional>
@@ -23,18 +27,18 @@ namespace uta::uworld {
 
 enum class DodgeDir : std::uint8_t { None, Forward, Back, Left, Right };
 
-/// One tick's movement input (design rule 12). Axes are -1 to 1; only their
-/// direction counts, as in the original, which accelerates at its full rate
-/// whichever keys are held.
+/// One tick's movement input (design rule 12). Axes are -1 to 1; out of water
+/// only their direction counts, as in the original, which accelerates at its
+/// full rate whichever keys are held.
 struct MoveCommand {
     double forward = 0, strafe = 0; ///< strafe is positive to the right
     std::int32_t yaw = 0;           ///< the view's, 65536 to a turn
     bool jump = false;              ///< held; a jump starts on the tick it is pressed
     bool walk = false, duck = false;
     DodgeDir dodge = DodgeDir::None; ///< a dodge asked for this tick
-    // UTA-0019 SS 4.6: aim and the fire buttons, which movement ignores and
-    // ugame reads, so one command still carries a tick's whole input.
-    std::int32_t pitch = 0;         ///< the view's, 65536 to a turn, up positive
+    std::int32_t pitch = 0;         ///< the view's, 65536 to a turn, up positive; only swimming follows it
+    // UTA-0019 SS 4.6: the fire buttons, which movement ignores and ugame
+    // reads, so one command still carries a tick's whole input.
     bool fire = false, altFire = false; ///< held
     std::int8_t weaponSlot = -1;    ///< a number key pressed this tick, 0 to 9; -1 for none
     std::int8_t weaponStep = 0;     ///< +1 next weapon, -1 previous, 0 neither
@@ -44,7 +48,8 @@ struct MoveCommand {
 };
 
 /// Mantling is UTA-0022's climb onto a ledge: up, then over, at mantleSpeed.
-enum class Physics : std::uint8_t { Walking, Falling, Mantling };
+/// Swimming is a body whose centre is in water (UTA-0090).
+enum class Physics : std::uint8_t { Walking, Falling, Mantling, Swimming };
 
 /// Where a dodge is: none, in the air, or landed and not yet ready again.
 enum class DodgeState : std::uint8_t { None, Active, Done };
@@ -63,6 +68,10 @@ struct MoveState {
     /// UTA-0108: the vertical velocity a fall ended with, on the tick it
     /// landed; 0 on every other tick. Taken before a dodge's landing slows it.
     double landedZ = 0;
+    /// UTA-0090: seconds left treading at the surface, when a body that has
+    /// bobbed out of the water still swims in all but physics: it may make a
+    /// water jump. 0 for none.
+    double treadLeft = 0;
 };
 
 /// The movement constants. The defaults are the player's, each from the
@@ -100,6 +109,13 @@ struct MoveRules {
     /// UTA-0108: whether a hard landing hurts (ugame::landingDamage). On, as
     /// in the original, by default; a server turns it off.
     bool landingDamage = true;
+    // UTA-0090: swimming (spec SS 4.9).
+    double waterSpeed = 200;
+    double swimForwardAccel = 1200; ///< along the view, pitch included
+    double swimSideAccel = 600;     ///< strafing, and straight up on jump or down on duck
+    double fluidFriction = 1.2;     ///< ZoneInfo's own; no water zone the bundle carries says otherwise
+    double buoyancy = 0.99;         ///< the share of gravity water carries: Pawn.Buoyancy over Mass
+    double treadTime = 0.7;         ///< PlayerSwimming's timer, after bobbing out of the water
 };
 
 /// UTA-0022: the values the assists are turned on at.
@@ -110,16 +126,17 @@ inline constexpr double EXTRA_STEP_HEIGHT_ON = 20;
 /// The next state: `command` applied to `state` over `dt` game seconds. A
 /// pure function. A body that starts inside something does not move. It keeps
 /// its physics, except that a dodge or a jump from walking still starts a
-/// fall, and a climb that starts inside falls.
+/// fall, and a climb that starts inside falls. Without `zones` nothing is water.
 [[nodiscard]] MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& rules,
-                             const MoveState& state, const MoveCommand& command, double dt);
+                             const MoveState& state, const MoveCommand& command, double dt,
+                             const ZoneWorld* zones = nullptr);
 
 /// Pawn.AddVelocity: above this upward speed, a push's upward part is halved.
 inline constexpr double PUSH_FAST_RISE = 380;
 
 /// UTA-0019 SS 4.6: `velocity` added to a body, as the original's
 /// AddVelocity does; a walking or mantling body is lifted into Falling, with
-/// no coyote time left. A pure function.
+/// no coyote time left, and a swimming one swims on. A pure function.
 [[nodiscard]] MoveState push(const MoveState& state, const Vec3& velocity);
 
 /// UTA-0021 SS 4.2: where a falling body first lands -- its centre on that tick.
@@ -133,12 +150,14 @@ inline constexpr int LANDING_HORIZON_TICKS = 170;
 
 /// UTA-0021 SS 4.2: where `state` first turns Walking if `command` is held
 /// every tick, with its jump and dodge cleared, `dt` game seconds a tick;
-/// nullopt when `state` is not Falling or no landing comes within `maxTicks`.
+/// nullopt when `state` is not Falling, or it meets water first, or no landing
+/// comes within `maxTicks`.
 /// A pure function: the arc is `tick` itself, so it cannot drift from it.
 [[nodiscard]] std::optional<Landing> projectLanding(const BodyWorld& world, const BodySize& size,
                                                     const MoveRules& rules, const MoveState& state,
                                                     const MoveCommand& command, double dt,
-                                                    int maxTicks = LANDING_HORIZON_TICKS);
+                                                    int maxTicks = LANDING_HORIZON_TICKS,
+                                                    const ZoneWorld* zones = nullptr);
 
 /// The direction keys held on one tick.
 struct DirectionKeys {

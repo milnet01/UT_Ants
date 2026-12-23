@@ -1119,6 +1119,25 @@ void land(Tick& tick) {
     }
 }
 
+/// UTA-0090: a swimmer's eye is lower, and its head under water runs out of
+/// breath. The original shares one clock with a pain zone's; here each has its
+/// own, so a burning pool also drowns.
+void breatheTick(const uworld::ZoneWorld& zones, Body& body, double dt) {
+    const ubundle::Zone* zone = zones.zoneAt(body.move.location + Vec3{0, 0, body.eyeHeight});
+    if (zone == nullptr || zone->water == 0) {
+        body.breathLeft = -1;
+        return;
+    }
+    if (body.breathLeft < 0) { // counts from the next tick, as painTick's
+        body.breathLeft = BREATH;
+        return;
+    }
+    body.breathLeft -= dt;
+    if (body.breathLeft > 0) return;
+    body.health -= DROWN_DAMAGE;
+    body.breathLeft = DROWN_WAIT;
+}
+
 /// UTA-0493 SS 4.5: Pawn.PainTimer, in tenths so every compiler agrees. The
 /// feet decide whether the clock runs; the centre and head add to the depth.
 void painTick(const uworld::ZoneWorld& zones, Body& body, double dt) {
@@ -1150,6 +1169,10 @@ void painTick(const uworld::ZoneWorld& zones, Body& body, double dt) {
 }
 
 } // namespace
+
+bool swimming(const uworld::MoveState& move) {
+    return move.physics == uworld::Physics::Swimming || move.treadLeft > 0;
+}
 
 double landingDamage(double landedZ, double jumpZ) {
     if (landedZ > -750 - jumpZ) return 0;
@@ -1198,7 +1221,10 @@ void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::Mo
         // already over it does not (Touch comes as the two first meet).
         const int disc = discOf(tick, static_cast<int>(i));
         const bool wasOn = disc >= 0 && onDisc(tick, static_cast<int>(i), disc);
-        body.move = uworld::tick(world, body.size, rules, body.move, commands[i], dt);
+        const bool swam = swimming(body.move);
+        body.move = uworld::tick(world, body.size, rules, body.move, commands[i], dt, zones);
+        // Only on the change, so an eye a caller set otherwise is kept.
+        if (swimming(body.move) != swam) body.eyeHeight = swam ? EYE_HEIGHT : SWIM_EYE_HEIGHT;
         if (disc >= 0 && !wasOn && onDisc(tick, static_cast<int>(i), disc))
             tick.shotGone[static_cast<std::size_t>(disc)] = true;
         if (rules.landingDamage) body.health -= landingDamage(body.move.landedZ, rules.jumpZ);
@@ -1209,6 +1235,7 @@ void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::Mo
                 body.health = OUT_OF_WORLD_HEALTH;
             else
                 painTick(*zones, body, dt);
+            if (body.alive()) breatheTick(*zones, body, dt);
         }
         body.yaw = commands[i].yaw;
         body.pitch = commands[i].pitch;
@@ -1329,8 +1356,10 @@ std::uint64_t stateHash(const Game& game) {
         addDouble(body.move.coyoteLeft);
         addVec(body.move.mantleTo);
         addDouble(body.move.landedZ);
+        addDouble(body.move.treadLeft); // UTA-0090
         addDouble(body.health);
         addDouble(body.painClock); // UTA-0493
+        addDouble(body.breathLeft); // UTA-0090
         for (const Carried& carried : body.weapons) {
             add(carried.has ? 1 : 0);
             add(carried.ammo);

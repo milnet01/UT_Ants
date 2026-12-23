@@ -254,3 +254,32 @@ TEST_CASE("UTA-0568: END while a weapon line awaits its T row is refused") {
                 "a G line at tick 3 has no T row");
     }
 }
+
+// UTA-0090's water lines, from a real run (ut-record, CTF-Niven, 2026-12-23).
+TEST_CASE("UTA-0090: the reader reads a water run's lines exactly") {
+    const auto read = readMovementRecording(withWeapon("1 S 1 PlayerSwimming True False True 19.067158 -6000 9995\n"));
+    REQUIRE(read.has_value());
+    REQUIRE(read->swim.size() == 1);
+    const auto& s = read->swim[0];
+    CHECK(s.tick == 1);
+    CHECK(s.state == "PlayerSwimming");
+    CHECK(s.centre);
+    CHECK_FALSE(s.head);
+    CHECK(s.feet);
+    CHECK(s.painTime == 19.067158);
+    CHECK(s.pitch == -6000);
+    CHECK(s.health == 9995.0);
+}
+
+TEST_CASE("UTA-0090: a malformed water line is refused") {
+    refused(withWeapon("1 S 1 PlayerSwimming True False True 19 0\n"), ErrorCode::MalformedData,
+            "an S line has 7 columns, not 8");
+    refused(withWeapon("1 S 1 PlayerSwimming True Maybe True 19 0 100\n"), ErrorCode::MalformedData,
+            "'Maybe' is not True or False");
+    refused(withWeapon("1 S 1 PlayerSwimming True True True 19 4.5 100\n"), ErrorCode::MalformedData,
+            "an S line's field does not parse");
+    refused(withWeapon("1 S 2 PlayerSwimming True True True 19 0 100\n"), ErrorCode::MalformedData,
+            "a S line at tick 2 where tick 1 comes next");
+    refused(changed("1 END", "1 S 3 PlayerSwimming True True True 19 0 100\n1 END"), ErrorCode::MalformedData,
+            "a S line at tick 3 has no T row");
+}

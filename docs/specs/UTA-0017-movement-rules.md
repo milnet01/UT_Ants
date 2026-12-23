@@ -279,6 +279,51 @@ script text in `Engine.u`, run once a tick:
 
 So a stair lifts the view over several ticks, not in one.
 
+### 4.9 Swimming
+
+A body whose centre is in a zone with `water` set (UTA-0493 § 4.3's lookup)
+is `Physics::Swimming`. `tick` takes the zones; without them nothing is
+water. The rules were fitted on 2026-12-23 to `tools/ut-record/water.txt`'s
+recordings on `CTF-Niven`, and read from `PlayerPawn`'s `PlayerSwimming`
+state where a script decides.
+
+| Constant | Value | From |
+|---|---|---|
+| `waterSpeed` | 200 | `PAWN` |
+| `swimForwardAccel`, `swimSideAccel` | 1200, 600 | the `T` rows; the script scales the keys by 0.2 and 0.1 |
+| `fluidFriction` (`f` below) | 1.2 | `PAWN` (`ZoneFluidFriction`) |
+| `buoyancy` | 0.99 | `PAWN`: `Buoyancy` 99 over `Mass` 100 |
+| `treadTime` | 0.7 | the script's timer |
+
+- **Keys.** Forward pushes along the view, pitch included; strafe pushes
+  sideways; jump pushes straight up and duck straight down. Walking or
+  ducking caps the push at walking's 614.4.
+- **No key held:** `v *= (1 − f·dt)²`.
+- **A key held:** `v` turns towards the push as walking's does, by `f`; then
+  `v = v·(1 − f·dt) + push·dt`.
+- **Then** gravity adds `gravityZ·(1 − buoyancy)·dt`, and speed is cut to
+  `waterSpeed`. Walking or ducking, a speed past `walkingPct` of that is
+  braked by `1 − 2·f·dt` instead, no lower than that share. The body moves by
+  the new velocity.
+- **Crossing the surface.** The original halves the tick's move until less
+  than a unit is left, and takes the far end of that bit as the surface.
+  The rest of the tick falls or swims from there.
+- **Bobbing.** Coming out at under 160 up, the vertical speed becomes 40 plus
+  0.4 of the level speed; falling in at under 160, it becomes −80 less 0.7 of
+  the level speed.
+- **Feet in water.** A body falling with its feet in water loses
+  `2·f·dt` of its velocity a tick.
+- **The leap out.** Out of the water, or within `treadTime` of bobbing out of
+  it, a body pushing forward and either pushing up or looking up by more than
+  2048 leaps at `330 + 2·radius`, if a wall stands within a radius ahead and
+  the way is open 27.5 above its centre.
+- **Water is no landing:** `landedZ` stays 0, and an air jump comes back.
+- **Stairs.** A swimmer steps up as a walker does. No recording covers this.
+- **The eye** rests at 0.7 of `BaseEyeHeight` and moves as in walking.
+- **Breath.** A head under water for 20 seconds costs 5 health, and 5 more
+  every 2 seconds (`Pawn.PainTimer`; `swim-drown` shows both). `ugame` owns
+  this, on a clock of its own beside a pain zone's.
+
 ## 5. Invariants
 
 - **INV-1** — Movement is the same at every frame rate. A fixed script of
@@ -343,6 +388,16 @@ So a stair lifts the view over several ticks, not in one.
   *Breaks when:* the simulation calls `std::sin`, `std::cos`,
   `std::hypot` or another library function that may round differently.
 
+- **INV-8** — Swimming copies the original's, tick for tick (§ 4.9).
+  Replayed as INV-2 replays, every compared row of the water recordings
+  matches in physics, in position within 0.15 and in velocity within 1
+  unit/s. Not compared, and counted: a row near anything solid, and one at or
+  above the surface whose tick is over 0.025 s, which the original splits.
+  At least one row that crosses the surface must be compared.
+  *Test:* `RealSwimmingTest.cpp`.
+  *Breaks when:* friction acts once with no key held, or the surface is found
+  by any other rule.
+
 ## 6. Failure modes
 
 - A recording or the install missing: the real case fails and names
@@ -358,7 +413,8 @@ INV-5 and INV-7 in `MovementTest.cpp`; INV-6 in `BakeLightModelTest.cpp`.
 INV-2's real case, label `real`, builds `DM-Deck16][`'s level collision
 from the install and reads the recordings `UTA_MOVEMENT_RECORDINGS`
 names, through `readMovementRecording`, as `RealBodyCollisionTest.cpp`
-does. It prints each run's worst errors per rate, and how many rows each
+does. INV-8's builds `CTF-Niven`'s and reads the recordings
+`UTA_WATER_RECORDINGS` names; § 4.9's unit cases are in `SwimmingTest.cpp`. It prints each run's worst errors per rate, and how many rows each
 exemption took.
 
 ## 8. Alternatives considered (and rejected)
@@ -381,8 +437,7 @@ exemption took.
 
 ## 9. Out of scope
 
-Bodies against bodies (UTA-0062, UTA-0025). Swimming and water
-(UTA-0090). Landing damage (UTA-0108). Platforming assists (UTA-0021,
+Bodies against bodies (UTA-0062, UTA-0025). Landing damage (UTA-0108). Platforming assists (UTA-0021,
 UTA-0022). Riding movers and teleporters (UTA-0205). The device-to-
 command mapping beyond `ut-ants`' walking mode (UTA-0018). Drawing the
 body (UTA-0458).
@@ -394,6 +449,7 @@ body (UTA-0458).
 | INV-1 | `FixedTickTest` |
 | INV-2 | `RealMovementTest`, run by hand: nothing runs the real tier automatically |
 | INV-3, INV-4, INV-5 | `MovementTest` |
+| INV-8 | `RealSwimmingTest`, run by hand, and `SwimmingTest` |
 | INV-6 | `BakeLightModelTest` |
 | INV-7 | `MovementTest` on GitHub's matrix |
 | § 4.8, the walking mode feels like UT99 | The user, playing it |

@@ -1,0 +1,145 @@
+# UTA-0090's water runs: what UT99's swimming does.
+#
+# CTF-Niven's pool, a stock WaterZone whose surface is at z -272 (ut-dump
+# --zone-at, 2026-12-23):
+#   deep     -950 100 -450      mid-water, nothing within 250 any way but the bed
+#   channel  -1410 -100         open water from a bed near z -510 up to the
+#                               surface, then air to z 40; 125 across in x
+#   shelf    x < -1500          a floor just above the surface, to climb out on
+#   slab     -1250 -100 -175    a floor to walk off, into the channel
+#
+# Keys as in runs.txt: J rises and D sinks while swimming, F goes where the
+# view points, pitch included.
+
+run swim-still CTF-Niven -950 100 -450 0
+water wet
+0 -
+end 6
+
+run swim-forward CTF-Niven -950 100 -450 0
+water wet
+0 F
+1.5 -
+end 4
+
+run swim-strafe CTF-Niven -950 100 -450 0
+water wet
+0 R
+1 -
+end 2
+
+run swim-diagonal CTF-Niven -950 100 -450 0
+water wet
+0 FL
+1 F
+2 -
+end 3
+
+run swim-turnabout CTF-Niven -950 100 -450 0
+water wet
+0 F
+1 B
+end 2.5
+
+run swim-rise CTF-Niven -950 100 -480 0
+water wet
+0 J
+0.6 -
+end 2
+
+run swim-sink CTF-Niven -950 100 -400 0
+water wet
+0 D
+0.6 -
+end 2
+
+run swim-walk CTF-Niven -950 100 -450 0
+water wet
+0 FW
+1.5 -
+end 2.5
+
+run swim-pitch-down CTF-Niven -1200 100 -350 0
+aim -6000
+water wet
+0 F
+1 -
+end 2
+
+run swim-pitch-up CTF-Niven -1200 100 -440 0
+aim 6000
+water wet
+0 F
+1 -
+end 2
+
+run swim-surface CTF-Niven -1410 -100 -400 0
+water wet
+0 J
+5 -
+end 8
+
+run swim-surface-forward CTF-Niven -1410 -100 -340 16384
+aim 6000
+water wet
+0 F
+2.5 -
+end 4
+
+run swim-out CTF-Niven -1400 -100 -320 32768
+aim 4000
+water wet
+0 F
+3 -
+end 4
+
+run swim-out-rise CTF-Niven -1400 -100 -320 32768
+water wet
+0 FJ
+3 -
+end 4
+
+run swim-into-bank CTF-Niven -1400 -100 -400 32768
+water wet
+0 F
+2 -
+end 3
+
+run walk-in CTF-Niven -1250 -100 -175 32768
+water dry
+0 F
+2 -
+end 5
+
+run jump-in CTF-Niven -1250 -100 -175 32768
+water dry
+0 F
+0.4 FJ
+0.5 F
+2 -
+end 5
+
+run dodge-in CTF-Niven -1250 -100 -175 32768
+water dry
+0 -
+0.1 F
+0.2 -
+0.3 F
+0.4 -
+end 4
+
+run swim-drown CTF-Niven -950 100 -440 0
+water wet
+0 D
+end 28
+
+run fall-in CTF-Niven -1410 -100 40 0
+water air
+0 -
+end 4
+
+run fall-in-rise CTF-Niven -1410 -100 40 0
+water air
+0 -
+0.8 J
+end 4

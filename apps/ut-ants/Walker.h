@@ -145,8 +145,8 @@ public:
     /// setting as the assists are.
     void setLandingDamage(bool on) noexcept { rules_.landingDamage = on; }
     [[nodiscard]] const uworld::MoveRules& rules() const noexcept { return rules_; }
-    /// UTA-0493: the level's zones, so leaving the level kills and a pain
-    /// zone hurts. Without them neither does.
+    /// UTA-0493: the level's zones, so leaving the level kills, a pain zone
+    /// hurts and a water zone is swum in (UTA-0090). Without them none does.
     void setZones(std::optional<uworld::ZoneWorld> zones) noexcept { zones_ = zones; }
     /// The drawn view's horizontal field of view and width over height,
     /// which the take-off pitch frames the landing in.

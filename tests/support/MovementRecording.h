@@ -79,6 +79,17 @@ struct RecordedDamage {
     std::array<double, 3> location{};
 };
 
+/// UTA-0090: a water run's S line, one before each T row: the player's state
+/// and which of its centre, head and feet are in water.
+struct RecordedSwim {
+    std::int64_t tick = 0;
+    std::string state;  // PlayerSwimming, PlayerWalking
+    bool centre = false, head = false, feet = false;
+    double painTime = 0;  // seconds of breath left, or to the next hit
+    std::int32_t pitch = 0;
+    double health = 0;
+};
+
 struct MovementRecording {
     int version = 0;
     std::string run, map;
@@ -93,12 +104,13 @@ struct MovementRecording {
     std::vector<RecordedProjectile> projectiles;
     std::vector<RecordedTarget> target;
     std::vector<RecordedDamage> damage;
+    std::vector<RecordedSwim> swim;  // a water run's; empty in any other
 };
 
 /// Refuses a version other than 1; a missing BEGIN, PAWN or END; an END count
 /// that differs from the rows; a row with the wrong column count or a field
 /// that does not parse; rows whose ticks are not 0, 1, 2 in order; and rows
-/// whose times step by other than the later row's dt (INV-4). A W, P or G
+/// whose times step by other than the later row's dt (INV-4). A W, P, G or S
 /// line must carry the tick of the T row after it; a D line, a tick already
 /// begun.
 [[nodiscard]] Result<MovementRecording> readMovementRecording(std::string_view text);

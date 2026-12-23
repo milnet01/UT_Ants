@@ -103,7 +103,7 @@ All are `dev` and `world`, as `goto` is.
 - **`spawn`** takes an index into the `starts` list. Flying, it replies
   `error spawn: not walking`. Out of range, it
   replies `error spawn: no spawn <index>; there are <n>`.
-- **`status`**: `<physics>` is `walking`, `falling` or `mantling`
+- **`status`**: `<physics>` is `walking`, `falling`, `mantling` or `swimming`
   (`uworld::Physics`); `<s>` is the horizontal speed in UT units a second;
   `<d>` counts deaths since the walker was made, and a `spawn` is not one;
   `<t>` is `Renderer::lastFrameStats().frameMilliseconds`, the GPU's time

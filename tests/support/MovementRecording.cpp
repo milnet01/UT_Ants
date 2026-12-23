@@ -112,6 +112,29 @@ Result<std::int64_t> weaponTickOf(const std::vector<std::string_view>& words, st
     return *tick;
 }
 
+/// A water run's S line (UTA-0090) into `recording`.
+Result<void> swimLineOf(const std::vector<std::string_view>& words, std::size_t line, MovementRecording& recording) {
+    constexpr std::size_t kColumns = 8;
+    if (words.size() != 2 + kColumns)
+        return refuse(line, std::format("an S line has {} columns, not {}", words.size() - 2, kColumns));
+    const auto tick = weaponTickOf(words, line, recording.ticks.size(), false);
+    if (!tick) return std::unexpected(tick.error());
+    RecordedSwim s{.tick = *tick, .state = std::string(words[3])};
+    std::size_t word = 4;
+    for (bool* flag : {&s.centre, &s.head, &s.feet}) {
+        const std::string_view said = words[word++];
+        if (said != "True" && said != "False") return refuse(line, std::format("'{}' is not True or False", said));
+        *flag = said == "True";
+    }
+    const auto pitch = wholeOf(words[8]);
+    if (!numbersOf(words, 7, {&s.painTime}) || !numbersOf(words, 9, {&s.health}) || !pitch || *pitch < -0x7FFFFFFF ||
+        *pitch > 0x7FFFFFFF)
+        return refuse(line, "an S line's field does not parse");
+    s.pitch = static_cast<std::int32_t>(*pitch);
+    recording.swim.push_back(std::move(s));
+    return {};
+}
+
 /// A weapon run's line (UTA-0019 § 4.7) into `recording`; its column counts
 /// are UTARec's header's.
 Result<void> weaponLineOf(const std::vector<std::string_view>& words, std::size_t line,
@@ -245,6 +268,9 @@ Result<MovementRecording> readMovementRecording(std::string_view text) {
         } else if (kind == "W" || kind == "P" || kind == "G" || kind == "D") {
             const auto read = weaponLineOf(words, line, recording);
             if (!read) return std::unexpected(read.error());
+        } else if (kind == "S") {
+            const auto read = swimLineOf(words, line, recording);
+            if (!read) return std::unexpected(read.error());
         } else if (kind == "END") {
             auto pairs = pairsOf(words, 2, line);
             if (!pairs) return std::unexpected(pairs.error());
@@ -254,7 +280,7 @@ Result<MovementRecording> readMovementRecording(std::string_view text) {
             if (*count != static_cast<std::int64_t>(recording.ticks.size()))
                 return refuse(line, std::format("END counts {} ticks and there are {}", *count,
                                                 recording.ticks.size()));
-            // A W, P or G line belongs to the T row after it; one at the next
+            // A W, P, G or S line belongs to the T row after it; one at the next
             // tick has none, so the log was cut between the two.
             const auto rows = static_cast<std::int64_t>(recording.ticks.size());
             const auto awaits = [&](std::string_view lineKind, const auto& lines) -> Result<void> {
@@ -263,7 +289,7 @@ Result<MovementRecording> readMovementRecording(std::string_view text) {
                 return {};
             };
             for (const auto& waiting : {awaits("W", recording.weapon), awaits("P", recording.projectiles),
-                                        awaits("G", recording.target)})
+                                        awaits("G", recording.target), awaits("S", recording.swim)})
                 if (!waiting) return std::unexpected(waiting.error());
             ended = true;
         } else {

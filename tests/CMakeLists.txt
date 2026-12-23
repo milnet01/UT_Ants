@@ -62,6 +62,7 @@ add_executable(uta_unit_tests
     unit/FixedTickTest.cpp
     unit/GameTest.cpp
     unit/MovementTest.cpp
+    unit/SwimmingTest.cpp
     unit/CollisionMeshTest.cpp
     unit/BundleFlamesTest.cpp
     unit/GrassSectionTest.cpp
@@ -429,7 +430,8 @@ if(UTA_REAL_ASSET_TESTS)
                                         real/RealLightProbesTest.cpp real/RealFlamesTest.cpp
                                         real/RealLiquidsTest.cpp real/RealClothTest.cpp
                                         real/RealMeshTest.cpp real/RealBodyCollisionTest.cpp
-                                        real/RealMovementTest.cpp real/RealWeaponTest.cpp
+                                        real/RealMovementTest.cpp real/RealSwimmingTest.cpp
+                                        real/RealWeaponTest.cpp
                                         real/RealMixTest.cpp real/RealSoundsTest.cpp)
     target_link_libraries(uta_real_asset_tests PRIVATE uta_upkg uta_umap uta_umap_build uta_unav_build
                                                        uta_umat uta_ubake uta_uworld uta_ugame uta_test_support

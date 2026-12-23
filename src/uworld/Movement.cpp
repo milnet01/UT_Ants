@@ -87,11 +87,22 @@ void land(const MoveRules& rules, MoveState& s) {
     s.physics = Physics::Walking;
     s.airJumpsUsed = 0;
     s.coyoteLeft = 0;
+    s.treadLeft = 0;
     if (s.dodge == DodgeState::Active) {
         s.velocity = s.velocity * rules.dodgeLandingKeep;
         s.dodge = DodgeState::Done;
         s.dodgeDoneTime = 0;
     }
+}
+
+/// UTA-0090: a body coming into water, however it moved before. A dodge ends
+/// there, and an air jump comes back, as on a floor.
+void startSwimming(MoveState& s) {
+    s.physics = Physics::Swimming;
+    s.dodge = DodgeState::None;
+    s.airJumpsUsed = 0;
+    s.coyoteLeft = 0;
+    s.treadLeft = 0;
 }
 
 /// UTA-0022: where a body at `at`, pushing along `push`, stands after
@@ -144,10 +155,158 @@ MoveState mantle(const BodyWorld& world, const BodySize& size, const MoveRules& 
     return s;
 }
 
+// UTA-0090: swimming, fitted to water.txt's recordings (spec SS 4.9).
+
+bool inWater(const ZoneWorld* zones, const Vec3& point) {
+    const ubundle::Zone* zone = zones != nullptr ? zones->zoneAt(point) : nullptr;
+    return zone != nullptr && zone->water != 0;
+}
+
+/// How far along `from` to `to`, one of them in water and the other not, the
+/// original takes the surface to be: it halves the move until under a unit is
+/// left, then takes that bit's end on `to`'s side.
+double surfaceShare(const ZoneWorld* zones, const Vec3& from, const Vec3& to) {
+    const Vec3 way = to - from;
+    const bool starts = inWater(zones, from);
+    double before = 0, after = 1;
+    for (const double whole = length(way); (after - before) * whole > 1;) {
+        const double middle = (before + after) / 2;
+        (inWater(zones, from + way * middle) == starts ? before : after) = middle;
+    }
+    return after;
+}
+
+/// Puts `s`, just moved from `start` across the surface in `dt`, at the
+/// surface; returns the seconds of `dt` left from there.
+double stopAtSurface(const BodyWorld& world, const BodySize& size, const ZoneWorld* zones, const Vec3& start,
+                     MoveState& s, double dt) {
+    const double share = surfaceShare(zones, start, s.location);
+    if (share >= 1) return 0;
+    const Vec3 back = (start - s.location) * (1 - share);
+    const BodyHit hit = world.sweep(size, s.location, s.location + back);
+    if (!hit.startsInside) s.location = s.location + back * hit.fraction;
+    return dt * (1 - share);
+}
+
+/// The acceleration a swimmer's keys ask for: along the view, sideways, and
+/// straight up or down; slow, no more than walking's.
+Vec3 swimAcceleration(const MoveRules& rules, const MoveCommand& command, bool slow) {
+    const Axes axes = axesOf(command.yaw);
+    Vec3 view = axes.forward * core::cosineOf(command.pitch);
+    view.z = core::sineOf(command.pitch);
+    const double up = (command.jump ? 1.0 : 0.0) - (command.duck ? 1.0 : 0.0);
+    const Vec3 asked = view * (command.forward * rules.swimForwardAccel) +
+                       axes.right * (command.strafe * rules.swimSideAccel) + Vec3{0, 0, up * rules.swimSideAccel};
+    const double most = rules.accelRate * (slow ? rules.walkingPct : 1.0), l = length(asked);
+    return l > most ? asked * (most / l) : asked;
+}
+
+/// Swimming's new velocity. Fluid friction always acts; with no key held it
+/// acts twice, and with one held the velocity also turns towards the push.
+/// Slow, a speed past walkingPct of the most is braked, not cut.
+Vec3 swimVelocity(const MoveRules& rules, const Vec3& old, const Vec3& acceleration, bool slow, double dt) {
+    const double friction = rules.fluidFriction * dt, sink = rules.gravityZ * (1 - rules.buoyancy) * dt;
+    const double push = length(acceleration);
+    Vec3 v = old;
+    if (push == 0) {
+        v = v * ((1 - friction) * (1 - friction));
+        v.z += sink;
+        return v;
+    }
+    v = v - (v - acceleration * (length(v) / push)) * friction;
+    v = v * (1 - friction) + acceleration * dt;
+    v.z += sink;
+    const double speed = length(v), slowest = rules.waterSpeed * rules.walkingPct;
+    double kept = speed;
+    if (slow && speed > slowest) kept = std::max(slowest, speed * (1 - 2 * friction));
+    kept = std::min(kept, rules.waterSpeed);
+    return speed > 0 ? v * (kept / speed) : v;
+}
+
+/// Whether a body pushing up and forward at the surface leaps out of the
+/// water: Pawn.CheckWaterJump. A wall stands within a radius ahead, and over
+/// it, a little above a step up from the centre, the way is open.
+bool waterJump(const BodyWorld& world, const BodySize& size, const MoveRules& rules, const Vec3& at,
+               const MoveCommand& command, const Vec3& acceleration) {
+    constexpr std::int32_t LOOKING_UP = 2048;
+    const Vec3 ahead = axesOf(command.yaw).forward;
+    if (command.forward <= 0 || (acceleration.z <= 0 && command.pitch <= LOOKING_UP)) return false;
+    const BodyHit wall = world.sweep(size, at, at + ahead * size.radius);
+    if (wall.startsInside || wall.fraction >= 1) return false;
+    // The original's second look is a line. A body as thin as a line would be
+    // a special case for the sweep; one a unit across reads the same ledge.
+    const BodySize thin{0.5, 0.5};
+    const Vec3 over = at + Vec3{0, 0, 1.1 * rules.maxStepHeight};
+    const BodyHit gap = world.sweep(thin, over, over + ahead * (2 * size.radius));
+    return !gap.startsInside && gap.fraction >= 1;
+}
+
+/// PlayerSwimming's leap: `330 + 2 * CollisionRadius`.
+double waterJumpZ(const BodySize& size) { return 330 + 2 * size.radius; }
+
+/// Where a body stopped short of `delta` from `start`, at `end`, gets to by
+/// rising a step, moving and coming back down; `end` where that is no further.
+Vec3 steppedUp(const BodyWorld& world, const BodySize& size, const MoveRules& rules, const Vec3& start,
+               const Vec3& end, const Vec3& delta) {
+    const Vec3 rise{0, 0, rules.maxStepHeight + rules.extraStepHeight};
+    const Vec3 raised = start + rise * world.sweep(size, start, start + rise).fraction;
+    const BodyMove high = world.slide(size, raised, delta);
+    const Vec3 drop = Vec3{0, 0, start.z - raised.z};
+    const BodyHit down = world.sweep(size, high.end, high.end + drop);
+    const bool lands = !down.startsInside && (down.fraction >= 1 || walkable(rules, down));
+    if (lands && levelDistance(start, high.end) > levelDistance(start, end) + SKIN)
+        return high.end + drop * down.fraction;
+    return end;
+}
+
+/// Swimming for one tick. Out of the water, the body falls for what is left
+/// of the tick, which this returns in `left`, or leaps.
+MoveState swim(const BodyWorld& world, const BodySize& size, const MoveRules& rules, MoveState s,
+               const MoveCommand& command, const ZoneWorld* zones, double dt, double& left) {
+    left = 0;
+    const bool slow = command.walk || command.duck;
+    const Vec3 acceleration = swimAcceleration(rules, command, slow);
+    Vec3 v = swimVelocity(rules, s.velocity, acceleration, slow, dt);
+    const Vec3 start = s.location, delta = v * dt;
+    const BodyMove move = world.slide(size, start, delta);
+    s.velocity = v;
+    if (!move.hits.empty() && move.hits.front().startsInside) return s;
+    s.location = move.end;
+    for (const BodyHit& hit : move.hits) {
+        if (hit.fraction >= 1) continue;
+        const double into = dot(v, hit.normal);
+        if (into < 0) v = v - hit.normal * into;
+    }
+    // Stairs out of a pool: a step up, as walking takes one.
+    if (levelDistance(start, move.end) < length(flat(delta)) - SKIN / 8)
+        s.location = steppedUp(world, size, rules, start, move.end, delta);
+    s.velocity = s.location != move.end ? flat(s.velocity) : v;
+    if (inWater(zones, s.location)) return s;
+
+    s.physics = Physics::Falling;
+    if (waterJump(world, size, rules, s.location, command, acceleration)) {
+        s.velocity.z = waterJumpZ(size);
+        return s;
+    }
+    left = stopAtSurface(world, size, zones, start, s, dt);
+    // A slow rise is made one height, so a body at the surface bobs evenly.
+    constexpr double BREACH = 160, BOB = 40, BOB_SHARE = 0.4;
+    if (s.velocity.z > 0 && s.velocity.z < BREACH) s.velocity.z = BOB + BOB_SHARE * length(flat(s.velocity));
+    s.treadLeft = rules.treadTime;
+    return s;
+}
+
 /// Falling for one tick from `s`, whose velocity already holds any jump or
-/// dodge. Moves by the mean of the old and new velocity, as the original does.
+/// dodge. Moves by the mean of the old and new velocity, as the original
+/// does. A body that falls into water swims for the rest of the tick, which
+/// this returns in `left`.
 MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& rules, MoveState s,
-               const Vec3& push, double dt) {
+               const Vec3& push, const ZoneWorld* zones, double dt, double& left) {
+    left = 0;
+    // UTA-0090: water about the feet slows a body coming down into it.
+    if (s.velocity.z < 0 && inWater(zones, s.location - Vec3{0, 0, size.halfHeight}))
+        s.velocity = s.velocity * (1 - 2 * rules.fluidFriction * dt);
+    const Vec3 start = s.location;
     const Vec3 old = s.velocity;
     Vec3 v = airVelocity(rules, old, push, dt);
     v.z = old.z + rules.gravityZ * dt;
@@ -169,6 +328,15 @@ MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     }
     s.location = move.end;
     s.velocity = v;
+    if (inWater(zones, s.location)) { // however hard, water is no landing
+        left = stopAtSurface(world, size, zones, start, s, dt);
+        // As swim's bob: a gentle fall is made one depth.
+        constexpr double PLUNGE = -160, DIP = -80, DIP_SHARE = 0.7;
+        if (s.velocity.z < 0 && s.velocity.z > PLUNGE)
+            s.velocity.z = DIP - DIP_SHARE * length(flat(s.velocity));
+        startSwimming(s);
+        return s;
+    }
     if (landed) {
         s.landedZ = v.z;
         land(rules, s);
@@ -192,18 +360,9 @@ MoveState walk(const BodyWorld& world, const BodySize& size, const MoveRules& ru
     // Short of the whole move: a wall, or a lip of floor the body's rim
     // catches edge-on, which a slide along it cannot pass.
     const bool blocked = levelDistance(start, end) < length(flat(delta)) - SKIN / 8;
-    if (blocked) {
-        // A step: rise, move, and come back down. Meeting nothing on the way
-        // down, the floor probe below finds the floor, or starts a fall.
-        const Vec3 rise{0, 0, rules.maxStepHeight + rules.extraStepHeight};
-        const Vec3 raised = start + rise * world.sweep(size, start, start + rise).fraction;
-        const BodyMove high = world.slide(size, raised, delta);
-        const Vec3 drop = Vec3{0, 0, start.z - raised.z};
-        const BodyHit down = world.sweep(size, high.end, high.end + drop);
-        const bool lands = !down.startsInside && (down.fraction >= 1 || walkable(rules, down));
-        if (lands && levelDistance(start, high.end) > levelDistance(start, end) + SKIN)
-            end = high.end + drop * down.fraction;
-    }
+    // Meeting nothing on a step's way down, the floor probe below finds the
+    // floor, or starts a fall.
+    if (blocked) end = steppedUp(world, size, rules, start, end, delta);
 
     s.velocity = v;
     // Stopped short, the velocity is what the body managed (spec SS 4.4).
@@ -239,9 +398,16 @@ MoveState walk(const BodyWorld& world, const BodySize& size, const MoveRules& ru
 } // namespace
 
 MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& rules, const MoveState& state,
-               const MoveCommand& command, double dt) {
+               const MoveCommand& command, double dt, const ZoneWorld* zones) {
     MoveState s = state;
     s.landedZ = 0;
+    // UTA-0090: where a body is decides whether it swims, so one put in or
+    // out of water by a walk, a teleporter or a spawn is right on its next tick.
+    if (inWater(zones, s.location)) {
+        if (s.physics != Physics::Swimming) startSwimming(s);
+    } else if (s.physics == Physics::Swimming) {
+        s.physics = Physics::Falling;
+    }
     const bool jumpPressed = command.jump && !state.jumpHeld;
     s.jumpHeld = command.jump;
 
@@ -264,8 +430,16 @@ MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& ru
             s.velocity.z = rules.jumpZ;
             s.physics = Physics::Falling;
         }
-    } else {
-        if (jumpPressed && s.coyoteLeft > 0) {
+    } else if (s.physics == Physics::Falling) {
+        if (s.treadLeft > 0) {
+            // UTA-0090: PlayerSwimming, bobbed out of the water.
+            const Vec3 acceleration = swimAcceleration(rules, command, command.walk || command.duck);
+            if (waterJump(world, size, rules, s.location, command, acceleration)) {
+                s.velocity.z = waterJumpZ(size);
+                s.treadLeft = 0;
+            }
+            s.treadLeft = std::max(0.0, s.treadLeft - dt);
+        } else if (jumpPressed && s.coyoteLeft > 0) {
             // UTA-0022: just off a ledge, a jump as from the floor.
             s.velocity.z = rules.jumpZ;
             s.coyoteLeft = 0;
@@ -276,8 +450,8 @@ MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& ru
         }
         s.coyoteLeft = std::max(0.0, s.coyoteLeft - dt);
     }
-    if (s.physics == Physics::Falling) {
-        if (rules.mantleHeight > 0 && command.jump && push != Vec3{}) {
+    if (s.physics == Physics::Falling || s.physics == Physics::Swimming) {
+        if (s.physics == Physics::Falling && rules.mantleHeight > 0 && command.jump && push != Vec3{}) {
             if (const std::optional<Vec3> top = ledgeAhead(world, size, rules, s.location, push)) {
                 s.physics = Physics::Mantling;
                 s.mantleTo = *top;
@@ -285,7 +459,16 @@ MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& ru
                 return mantle(world, size, rules, s, dt);
             }
         }
-        return fall(world, size, rules, s, push, dt);
+        // Each crossing of the surface moves on with the rest of the tick;
+        // the original gives up after as many.
+        constexpr int MOST_CROSSINGS = 8;
+        double left = dt;
+        for (int i = 0; i < MOST_CROSSINGS && left > 0; ++i) {
+            const double part = left;
+            s = s.physics == Physics::Swimming ? swim(world, size, rules, s, command, zones, part, left)
+                                               : fall(world, size, rules, s, push, zones, part, left);
+        }
+        return s;
     }
     return walk(world, size, rules, s, push, command.walk || command.duck, dt);
 }
@@ -296,20 +479,23 @@ MoveState push(const MoveState& state, const Vec3& velocity) {
     // Pawn.AddVelocity: a body already rising fast gains half the lift.
     if (s.velocity.z > PUSH_FAST_RISE && added.z > 0) added.z *= 0.5;
     s.velocity = s.velocity + added;
+    if (s.physics == Physics::Swimming) return s;
     s.physics = Physics::Falling;
     s.coyoteLeft = 0;
     return s;
 }
 
 std::optional<Landing> projectLanding(const BodyWorld& world, const BodySize& size, const MoveRules& rules,
-                                      const MoveState& state, const MoveCommand& command, double dt, int maxTicks) {
+                                      const MoveState& state, const MoveCommand& command, double dt, int maxTicks,
+                                      const ZoneWorld* zones) {
     if (state.physics != Physics::Falling) return std::nullopt;
     MoveCommand held = command;
     held.jump = false; // starts no jump, so no air jump is assumed
     held.dodge = DodgeDir::None;
     MoveState s = state;
     for (int ticks = 1; ticks <= maxTicks; ++ticks) {
-        s = tick(world, size, rules, s, held, dt);
+        s = tick(world, size, rules, s, held, dt, zones);
+        if (s.physics == Physics::Swimming) return std::nullopt;
         if (s.physics == Physics::Walking) return Landing{s.location, ticks};
     }
     return std::nullopt;

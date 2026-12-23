@@ -1844,7 +1844,8 @@ TEST_CASE("INV-5: a scripted fight is the same at every frame rate and on every 
     // each of which moved the pin and nothing else; UTA-0501 the switch's two waits; UTA-0502 `next`;
     // UTA-0465 the Redeemer, carried but never raised, and the steering and wave fields: with them
     // out, the old pin returned. UTA-0563 the aim, held triggers, size and hit inset.
-    CHECK(reference.back() == 1761434846028361282u);
+    // UTA-0090 treadLeft and breathLeft: with them out, the old pin returned.
+    CHECK(reference.back() == 3427844565839908450u);
 }
 
 // UTA-0020: the weapon wheel's time scale, and what it lists and picks.
@@ -2634,6 +2635,32 @@ TEST_CASE("UTA-0493 INV-7: a zone of negative damage heals - never past full hea
     nearly.bodies[0].health = 95;
     CHECK(ticksToHit(world, noLanding(), nearly, lookup, 100) == 2);
     CHECK(nearly.bodies[0].health == START_HEALTH);
+}
+
+TEST_CASE("UTA-0090: a head under water drowns after 20 seconds - then 5 every 2", "[ugame][game]") {
+    const BodyWorld world = arena();
+    std::vector<Zone> zones(3);
+    zones[2].water = 1;
+    const RoomMap deep = splitAt(1000, 1, 2); // the body stands wholly below
+    const ZoneWorld in(deep, zones);
+    Game game = standing();
+    const int first = ticksToHit(world, noLanding(), game, in, 4000);
+    CHECK(first * DT >= 20);
+    CHECK(first * DT < 20.05);
+    CHECK(game.bodies[0].health == START_HEALTH - 5);
+    CHECK(game.bodies[0].eyeHeight == SWIM_EYE_HEIGHT);
+    const int next = ticksToHit(world, noLanding(), game, in, 4000);
+    CHECK(next * DT >= 2);
+    CHECK(next * DT < 2.05);
+    CHECK(game.bodies[0].health == START_HEALTH - 10);
+
+    // A breath of air starts the count again.
+    const RoomMap dry = splitAt(-1000, 1, 2);
+    const ZoneWorld out(dry, zones);
+    const std::vector<MoveCommand> idle(1);
+    tick(world, stock(), noLanding(), game, idle, DT, &out);
+    CHECK(game.bodies[0].breathLeft < 0);
+    CHECK(ticksToHit(world, noLanding(), game, in, 4000) * DT >= BREATH);
 }
 
 // UTA-0466, the Translocator: docs/specs/UTA-0019-weapon-set.md SS 4.10.

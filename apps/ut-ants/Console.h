@@ -77,7 +77,7 @@ struct StartList {
 /// UTA-0065's `status`: the body and the last frame.
 struct BodyStatus {
     bool flying = false;
-    std::string physics; ///< walking, falling or mantling
+    std::string physics; ///< walking, falling, mantling or swimming
     double speed = 0;    ///< horizontal, UT units a second
     double health = 0;
     std::uint32_t deaths = 0;

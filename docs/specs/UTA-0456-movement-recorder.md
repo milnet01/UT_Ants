@@ -151,8 +151,11 @@ The first set covers what UTA-0457 and UTA-0017 need: standing still; run
 forward, then release; strafe; forward and strafe together; walk; duck-walk;
 jump in place; running jump; forward and side dodges; a jump pressed during a
 dodge; strafing in the air; running into a wall at an angle; up a stair; off
-a ledge. Poses are chosen on stock maps while building. Water, ladders,
-movers as floors and weapons are out (§ 9).
+a ledge. Poses are chosen on stock maps while building. Ladders,
+movers as floors and weapons are out (§ 9). `water.txt` is the water set
+(UTA-0090): a run's `water dry|wet|air` line lets it swim and logs its `S`
+lines. A `wet` run starts swimming, still, at its pose, and an `air` one falling
+from rest there.
 
 ### 4.4 Settings and frame rates
 
@@ -207,7 +210,12 @@ UTAREC 1 END run=<name> ticks=<n>
   `CollisionRadius`, `CollisionHeight`, `DodgeClickTime`, `BaseEyeHeight`,
   `Mass`, `TimeDilation`, the zone's `ZoneGravity.Z` and
   `ZoneGroundFriction` (as `ZoneGravityZ` and `ZoneGroundFriction`), and
-  `Bots`, the number of bots in the level (INV-2).
+  `Bots`, the number of bots in the level (INV-2). It also lists `WaterSpeed`,
+  `Buoyancy`, `UnderWaterTime` and the zone's fluid friction, terminal
+  velocity and current (UTA-0090).
+- A water run writes one line before each `T` row (UTA-0090):
+  `S <tick> <state> <centre> <head> <feet> <PainTime> <pitch> <health>`, the
+  three middle ones `True` where that part of the body is in water.
 - A `T` row is written at the start of `PlayerInput`. Its state columns
   (`x` to `base`) are as the previous tick left them. `keys`, `fwd` and
   `strafe` are this tick's input: the letters held, and `aBaseY` and
@@ -385,7 +393,7 @@ Numbers parse with `std::from_chars`.
 
 ## 9. Out of scope
 
-- Water, ladders, flying, movers as floors, weapon jumps — deferred; not yet
+- Ladders, flying, movers as floors, weapon jumps — deferred; not yet
   queued.
 - Turning by the mouse or the turn axes. A weapon run turns its view by
   the turn keys (§ 4.2).

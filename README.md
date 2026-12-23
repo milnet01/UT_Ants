@@ -225,6 +225,10 @@ G switches between flying and walking. Walking, the same keys move you, Space
 jumps (twice, for a double jump), Ctrl ducks and Shift walks slowly. Tap a
 direction key twice quickly to dodge that way.
 
+In water you swim: W goes where you look, Space rises and Ctrl sinks. To climb
+out, swim at a low ledge while holding Space. After 20 seconds with your head
+under water you start to drown.
+
 Walking, you carry every stock weapon with full ammo. The left mouse button
 fires and the right one alt-fires; the sniper rifle's alt fire zooms. The
 number keys pick a weapon and the mouse wheel steps through them. Hold Q for

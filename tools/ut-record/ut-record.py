@@ -44,6 +44,9 @@ A weapon run (UTA-0019 section 4.7; weapons.txt) adds, before its first key line
     incoming <class>     the pawn launches one at the player on the first tick
 
     turn <units>         what a held turn key turns the view a second; 8192 if unset
+    water <dry|wet|air>  the run may swim, and logs an S line a tick (UTA-0090;
+                         water.txt); a wet one starts swimming, still, at its
+                         pose, and an air one falling from rest there
 
 and the keys P (fire), A (alt fire), N (switch weapon), and < > ^ _, which
 turn the view left, right, up and down (UTA-0465).
@@ -83,7 +86,7 @@ PACKAGE = "UTARec"
 MAX_RUNS = 64   # UTARec's MaxRuns; change both. More runs on a map take more launches.
 MAX_STEPS = 32  # UTARec's MaxSteps; change both
 KEYS = set("FBLRJDWPAN<>^_")
-DIRECTIVES = {"aim", "weapon", "switch", "target", "side", "give", "incoming", "turn"}  # a weapon run's, before its keys
+DIRECTIVES = {"aim", "weapon", "switch", "target", "side", "give", "incoming", "turn", "water"}  # a weapon run's, before its keys
 TIME_DILATION = 1.1  # hardcore mode (DeathMatchPlus.SetGameSpeed)
 # The game as shipped (spec section 4.4, INV-2): what each recording's PAWN line must show.
 SHIPPED = {"DodgeClickTime": 0.25, "AirControl": 0.35, "TimeDilation": TIME_DILATION, "Bots": 0}
@@ -158,6 +161,8 @@ def read_runs(path):
                 fail(f"{where}: one {fields[0]} <value> a run")
             if fields[0] in ("aim", "target", "side", "turn"):
                 as_number(where, fields[1])
+            if fields[0] == "water" and fields[1] not in ("dry", "wet", "air"):
+                fail(f"{where}: water is dry, wet or air")
             run.directives[fields[0]] = fields[1]
         elif fields[0] == "end":
             if len(fields) != 2:

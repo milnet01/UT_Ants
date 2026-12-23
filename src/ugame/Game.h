@@ -22,6 +22,8 @@ using uworld::Vec3;
 
 /// A body's height of eye above its centre: TournamentPlayer.BaseEyeHeight.
 inline constexpr double EYE_HEIGHT = 27;
+/// UTA-0090: swimming, 0.7 of that: PlayerPawn's BaseEyeHeight in water.
+inline constexpr double SWIM_EYE_HEIGHT = 0.7 * EYE_HEIGHT;
 /// A body's starting health: TournamentPlayer.Health.
 inline constexpr double START_HEALTH = 100;
 /// How far into a body a hit on it is counted, along the shot, of its
@@ -34,6 +36,10 @@ inline constexpr double PLAYER_HIT_INSET = 0.5;
 inline constexpr double OUT_OF_WORLD_HEALTH = -1;
 /// UTA-0493 SS 4.5: Pawn.FootZoneChange's first wait, and PainTimer's between hits.
 inline constexpr double PAIN_FIRST_WAIT = 0.01, PAIN_WAIT = 1.0;
+/// UTA-0090: Pawn.HeadZoneChange and PainTimer: seconds a head stays under
+/// water before it drowns (TournamentPlayer.UnderWaterTime), then what each
+/// further wait costs.
+inline constexpr double BREATH = 20, DROWN_WAIT = 2, DROWN_DAMAGE = 5;
 /// SS 4.10: a body telefragged, or killed by its own disrupted disc, has this
 /// health, as Pawn.gibbedBy sets it.
 inline constexpr double GIBBED_HEALTH = -1000;
@@ -44,6 +50,9 @@ inline constexpr double LANDING_DEATH_DAMAGE = 1000;
 /// Engine.u. Nothing down to 750 + jumpZ; then 0.15 of the speed past
 /// 700 + jumpZ; past 1650 + jumpZ, LANDING_DEATH_DAMAGE.
 [[nodiscard]] double landingDamage(double landedZ, double jumpZ);
+/// UTA-0090: whether a body is in the original's PlayerSwimming state: in the
+/// water, or bobbed out of it for a moment.
+[[nodiscard]] bool swimming(const uworld::MoveState& move);
 /// Game seconds per wall second while a lone human's weapon wheel is open
 /// (docs/decisions/ADR-0009-weapon-wheel-slows-time-for-a-lone-player.md).
 inline constexpr double WHEEL_TIME_SCALE = 0.2;
@@ -91,6 +100,7 @@ struct Body {
     bool human = false; ///< a person plays it; a dummy or a bot does not (UTA-0020 SS 4.3)
     double hitInset = PAWN_HIT_INSET; ///< PAWN_HIT_INSET or PLAYER_HIT_INSET, by the class it stands for
     double painClock = -1; ///< UTA-0493 SS 4.5: seconds to a pain zone's next hit; below 0 stopped
+    double breathLeft = -1; ///< UTA-0090: seconds until drowning next hurts; below 0 while the head is out of water
     // UTA-0468: a locking weapon's look for a target (FireMode::lockProjectile).
     bool lockLooking = false; ///< the weapon in hand is idle and looking
     double lockClock = 0;     ///< seconds since its last look
@@ -238,7 +248,9 @@ void giveAll(const WeaponSet& set, Body& body);
 ///
 /// With `zones`, a body whose centre leaves the level dies on that tick, and a
 /// pain zone hurts or heals on Pawn.PainTimer's clock; neither reads
-/// `rules.landingDamage` (UTA-0493 SS 4.4, SS 4.5). Without it neither runs.
+/// `rules.landingDamage` (UTA-0493 SS 4.4, SS 4.5). A body in a water zone
+/// swims, and drowns where its head stays under (UTA-0090). Without `zones`
+/// none of these runs.
 void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::MoveRules& rules, Game& game,
           std::span<const uworld::MoveCommand> commands, double dt, const uworld::ZoneWorld* zones = nullptr);
 

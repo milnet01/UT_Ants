@@ -20,19 +20,21 @@ constexpr float TAP_PRESS = 0.5f;
 /// The eye's height above the body's centre after one tick from `before` to
 /// `after`: UT99's PlayerPawn.UpdateEyeHeight, run once a tick. Walking, the
 /// eye holds its height in the world while the body steps, then closes ten
-/// times a second's share of the gap to EYE_HEIGHT; otherwise, and on the
-/// tick it lands, it closes at least 35% of the gap.
+/// times a second's share of the gap to EYE_HEIGHT. Swimming does the same
+/// towards SWIM_EYE_HEIGHT (UTA-0090). Otherwise, and on the tick it lands,
+/// the eye closes at least 35% of the gap.
 double eyeAfterTick(double eye, const uworld::MoveState& before, const uworld::MoveState& after) noexcept {
     // The original's DeltaTime / TimeDilation: a tick in real seconds.
     const double realDt = 1.0 / uworld::TICKS_PER_SECOND;
+    const bool swims = ugame::swimming(after);
     const bool justLanded = before.physics == uworld::Physics::Falling;
-    if (after.physics != uworld::Physics::Walking || justLanded) {
+    if (!swims && (after.physics != uworld::Physics::Walking || justLanded)) {
         const double smooth = std::clamp(10 * realDt, 0.35, 1.0);
         return eye * (1 - smooth) + Walker::EYE_HEIGHT * smooth;
     }
     const double smooth = std::min(1.0, 10 * realDt);
     const double rise = after.location.z - before.location.z;
-    eye = (eye - rise) * (1 - smooth) + Walker::EYE_HEIGHT * smooth;
+    eye = (eye - rise) * (1 - smooth) + (swims ? ugame::SWIM_EYE_HEIGHT : Walker::EYE_HEIGHT) * smooth;
     const double halfHeight = uworld::BodySize{}.halfHeight;
     const double drop = std::clamp(-rise, 0.0, uworld::MoveRules{}.maxStepHeight);
     return std::clamp(eye, -0.5 * halfHeight, halfHeight + drop);
@@ -335,7 +337,8 @@ void Walker::update(const uinput::Frame& input, double seconds, const uworld::Bo
     const ugame::Body& self = game_.bodies[0];
     if (due > 0) {
         projected_ = assists_.landingMarker || assists_.takeOffPitch
-                         ? uworld::projectLanding(world, self.size, rules_, self.move, command, clock_.dt())
+                         ? uworld::projectLanding(world, self.size, rules_, self.move, command, clock_.dt(),
+                                                  uworld::LANDING_HORIZON_TICKS, zones_ ? &*zones_ : nullptr)
                          : std::nullopt;
     }
     double target = 0;
