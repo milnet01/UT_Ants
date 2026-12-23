@@ -4,9 +4,10 @@
 
 **State:** 4 if nothing is 🚧, or every 🚧 is parked on `Waiting-on:`
 (`workflow.md` § 1). Else 5.
-**Next:** the user's order of 2026-10-05: help other sessions; then every
-open fix-kind or review-sourced item, oldest first; then the rest of
-0.2.0, in any order (user, 2026-11-20). Parked fix item: `UTA-0249`.
+**Next:** help other sessions; then every open review finding, lowest
+priority number first (user, 2026-12-23), then other open fix-kind items,
+oldest first (user, 2026-10-05); then the rest of 0.2.0, in any order
+(user, 2026-11-20). Parked fix item: `UTA-0249`.
 `UTA-0098` and `UTA-0100` defer themselves. `UTA-0283` waits on
 UT_MonsterHunt. Mover, trigger and pickup sounds wait for the code that
 drives them (`UTA-0484`, `UTA-0485`, `UTA-0486`; user, 2026-11-20).
@@ -155,7 +156,8 @@ It loads by itself when a session reads a test or a spec.
 The user's standing order:
 
 1. Outstanding fixes from any review — test, debt, codebase or document,
-   backlogged ones included.
+   backlogged ones included. Lowest priority number first, 1 being the most
+   harmful (`roadmap-format.md`; user, 2026-12-23).
 2. Open items that reach v0.1.0.
 3. Open items for the version after.
 

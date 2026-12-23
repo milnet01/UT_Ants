@@ -21075,6 +21075,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   show a moving shadow. Likely a sun shadow map (cascaded or one fitted
   to the movers under open sky); weigh its frame cost against UTA-0039's
   floor.
+  Design settled by the session, 2026-12-23, unbuilt. The level's own
+  sun shadows are baked, so a shadow map needs the movers alone, never
+  the level. Each mover under open sky (its probes' sunSeen above 0),
+  nearest the camera first up to a small limit, gets one atlas tile
+  through a straight (orthographic) projection down the sun, fitted to
+  that mover's box, redrawn only when it moves. A pixel already lit by
+  the sun reads a tile only where it falls inside it. Off at Low. Time
+  it per map with a moving mover before keeping it.
   **Layman:** Moving parts of a map, such as doors and lifts, throw a shadow in sunlight.
   Kind: feature.
   Source: user-decision-2026-10-09.
