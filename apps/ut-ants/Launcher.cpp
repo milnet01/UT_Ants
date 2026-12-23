@@ -1,7 +1,7 @@
 // The map launcher -- UTA-0170.
 //
-// One window drawn with SDL's own renderer and its built-in text, since menus
-// proper are uui's and later. A picked map is baked by ut-bake, which reuses a
+// One window drawn with SDL's own renderer (Painter.h), since menus proper are
+// uui's and later. A picked map is baked by ut-bake, which reuses a
 // bake it already made, and flown by a second ut-ants: the viewer is the same
 // program given the bundle, and a crash in it leaves the launcher standing to
 // record it. Both run on a worker thread, so the window keeps answering while
@@ -9,7 +9,9 @@
 
 #include "Launcher.h"
 
+#include "Font.h"
 #include "MapList.h"
+#include "Painter.h"
 #include "core/FileSystem.h"
 #include "core/Log.h"
 #include "ugame/WeaponSet.h"
@@ -18,6 +20,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <future>
@@ -28,6 +32,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace uta::client {
@@ -76,8 +81,31 @@ std::optional<WindowShape> startVideo(const Options& options) {
 
 namespace {
 
-constexpr float GLYPH = static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
-constexpr float ROW = GLYPH + 3.0f; ///< a text row, in unscaled pixels
+// UTA-0184: the drawing's lengths are in units, of which one is as many of the
+// output's pixels as the text scale. The launcher's first text was 7 units tall,
+// wide and heavy, and the user reads that size. TEXT's capitals are 8, to be no
+// harder to read for being narrower, and nothing is drawn smaller.
+constexpr float TEXT = 12.0f;
+constexpr float TITLE = 17.0f;
+constexpr float LINE = 15.0f;         ///< one line of running text
+constexpr float LIST_ROW = 17.0f;     ///< one map
+constexpr float FIELD_HEIGHT = 19.0f; ///< the search box, a mark's box and the button
+constexpr float MARGIN = 8.0f;        ///< round the window, between its parts and inside the card
+constexpr float GAP = 5.0f;           ///< between things that belong together
+constexpr float ROUND = 5.0f;         ///< a corner's radius
+constexpr float LABEL = LINE + 2.0f;  ///< a label's line, clear of the ring round the box below it
+
+constexpr SDL_Color BACKDROP{14, 17, 23, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color CARD{24, 29, 38, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color FIELD{37, 44, 57, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color PICKED{35, 70, 143, SDL_ALPHA_OPAQUE};     ///< the picked map, when keys move it
+constexpr SDL_Color PICKED_IDLE{46, 55, 72, SDL_ALPHA_OPAQUE}; ///< and when they type in a field
+constexpr SDL_Color ACCENT{122, 176, 255, SDL_ALPHA_OPAQUE};   ///< where the keys go, and the button
+constexpr SDL_Color INK{240, 243, 248, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color QUIET{180, 190, 206, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color GOOD{140, 226, 156, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color BAD{255, 150, 140, SDL_ALPHA_OPAQUE};
+constexpr SDL_Color DOUBT{245, 196, 98, SDL_ALPHA_OPAQUE}; ///< a possible duplicate
 
 /// The text scale's range for Ctrl and + or -. The starting scale, picked
 /// from the window's height, is never below MIN_STARTING_SCALE, though a
@@ -246,7 +274,7 @@ enum class Busy { No, Baking, Viewing };
 class Launcher {
 public:
     Launcher(const Options& options, LauncherPaths paths, SDL_Window* window, SDL_Renderer* renderer)
-        : options_(options), paths_(std::move(paths)), window_(window), renderer_(renderer) {
+        : options_(options), paths_(std::move(paths)), window_(window), renderer_(renderer), painter_(renderer) {
         std::string note;
         maps_ = offeredMaps(options.install, note, bakerVersion_);
         // UTA-0251: a bake today's baker will never look for only fills the disk.
@@ -522,6 +550,8 @@ private:
             return;
         }
         if (busy_ != Busy::No) return; // nothing is picked while a map is baking or open
+        if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) padOpens_ = openButton(event.gbutton.which);
+        else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) padOpens_.clear();
 
         switch (event.type) {
         case SDL_EVENT_KEY_DOWN: key(event.key); break;
@@ -537,6 +567,7 @@ private:
                 refilter();
             }
             break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: click(event); break;
         case SDL_EVENT_MOUSE_WHEEL:
             if (event.wheel.y != 0) move(event.wheel.y > 0 ? -3 : 3); // a sideways scroll moves nothing
             break;
@@ -552,11 +583,51 @@ private:
         }
     }
 
+    /// What the pad calls the button that opens a map.
+    static std::string openButton(SDL_JoystickID pad) {
+        switch (SDL_GetGamepadButtonLabel(SDL_GetGamepadFromID(pad), SDL_GAMEPAD_BUTTON_SOUTH)) {
+        case SDL_GAMEPAD_BUTTON_LABEL_CROSS: return "Cross";
+        case SDL_GAMEPAD_BUTTON_LABEL_B: return "B";
+        default: return "A";
+        }
+    }
+
+    /// UTA-0184: a click on what draw() last put there. A map takes a second
+    /// click to open, so the first can only pick.
+    void click(SDL_Event event) {
+        SDL_ConvertEventToRenderCoordinates(renderer_, &event); // a scaled desktop's mouse is not in pixels
+        if (event.button.button != SDL_BUTTON_LEFT) return;
+        const SDL_FPoint at{event.button.x, event.button.y};
+        const auto on = [&](const SDL_FRect& area) { return SDL_PointInRectFloat(&at, &area); };
+        if (on(places_.rows)) {
+            const std::size_t clicked = listTop_ + static_cast<std::size_t>((at.y - places_.rows.y) / units(LIST_ROW));
+            if (clicked >= shown_.size()) return;
+            focus_ = Focus::List;
+            const bool again = clicked == selection_ && event.button.clicks > 1;
+            move(static_cast<long>(clicked) - static_cast<long>(selection_));
+            if (again) open();
+        } else if (on(places_.button)) {
+            open();
+        } else if (on(places_.search)) {
+            focus_ = Focus::List;
+        } else if (on(places_.name)) {
+            focus_ = Focus::Name;
+        } else if (on(places_.duplicate)) {
+            focus_ = Focus::Duplicate;
+        } else if (on(places_.notes)) {
+            focus_ = Focus::Notes;
+        }
+    }
+
+    void setScale(int scale) {
+        scale_ = std::clamp(scale, MIN_SCALE, MAX_SCALE);
+        painter_.forget();
+    }
+
     void key(const SDL_KeyboardEvent& key) {
         if ((key.mod & SDL_KMOD_CTRL) != 0) {
-            if (key.key == SDLK_EQUALS || key.key == SDLK_PLUS || key.key == SDLK_KP_PLUS)
-                scale_ = std::min(scale_ + 1, MAX_SCALE);
-            if (key.key == SDLK_MINUS || key.key == SDLK_KP_MINUS) scale_ = std::max(scale_ - 1, MIN_SCALE);
+            if (key.key == SDLK_EQUALS || key.key == SDLK_PLUS || key.key == SDLK_KP_PLUS) setScale(scale_ + 1);
+            if (key.key == SDLK_MINUS || key.key == SDLK_KP_MINUS) setScale(scale_ - 1);
             // UTA-0245. From the list only, as Enter opens only from there:
             // in a text field the player is typing, not picking.
             if (key.key == SDLK_F && focus_ == Focus::List) open(true);
@@ -603,226 +674,322 @@ private:
 
     // --- drawing ---
 
-    struct Grid {
-        int columns = 0;
-        int rows = 0;
+    /// Where draw() last put what a click can land on. A part it had no room
+    /// for is empty, and nothing lands on it.
+    struct Places {
+        SDL_FRect search{}, rows{}, button{}, name{}, duplicate{}, notes{};
     };
 
-    [[nodiscard]] Grid grid() const {
+    [[nodiscard]] float units(float length) const { return length * static_cast<float>(scale_); }
+
+    /// The window's parts, from its size alone.
+    struct Layout {
+        SDL_FRect header{}, list{}, card{};
+        float footer = 0.0f;                 ///< the top of the lines below both
+        std::vector<std::string> disclaimer; ///< UTA-0378: wrapped, never clipped
+    };
+
+    [[nodiscard]] Layout layout() const {
         int width = 0, height = 0;
         SDL_GetRenderOutputSize(renderer_, &width, &height);
-        return {static_cast<int>(width / (GLYPH * static_cast<float>(scale_))),
-                static_cast<int>(height / (ROW * static_cast<float>(scale_)))};
+        const float margin = units(MARGIN), gap = units(GAP);
+        const float inner = std::max(static_cast<float>(width) - margin * 2.0f, 1.0f);
+        Layout parts;
+        parts.disclaimer = Font::regular().wrapped(DISCLAIMER, inner, units(TEXT));
+        // The status, the keys, and the disclaimer.
+        const float below = units(LINE) + units(FIELD_HEIGHT) + units(LINE) * static_cast<float>(parts.disclaimer.size());
+        parts.footer = static_cast<float>(height) - below - gap;
+        const float column = std::floor(std::min((inner - margin) / 2.0f, units(330.0f)));
+        parts.header = {margin, margin, column, units(FIELD_HEIGHT)};
+        const float top = margin + parts.header.h + gap;
+        parts.list = {margin, top, column, std::max(parts.footer - gap - top, units(LIST_ROW) + gap * 2.0f)};
+        const float cardLeft = margin * 2.0f + column;
+        parts.card = {cardLeft, margin, margin + inner - cardLeft, parts.list.y + parts.list.h - margin};
+        return parts;
     }
 
-    /// UTA-0378: the disclaimer as drawn above the status line, wrapped, never clipped.
-    [[nodiscard]] static std::vector<std::string> disclaimer(const Grid& g) {
-        return wrapText(DISCLAIMER, static_cast<std::size_t>(std::max(g.columns - 2, 20)));
-    }
-
-    static constexpr int LIST_TOP = 3; ///< the title, the hint, and a blank row
-
-    /// The rows the list box shows: below LIST_TOP, above the disclaimer, the
-    /// status line and a blank row.
-    [[nodiscard]] static int listRows(const Grid& g) {
-        return std::max(1, g.rows - LIST_TOP - 2 - static_cast<int>(disclaimer(g).size()));
+    /// How many maps the list has room for.
+    [[nodiscard]] int listRows(const Layout& parts) const {
+        return std::max(1, static_cast<int>((parts.list.h - units(GAP) * 2.0f) / units(LIST_ROW)));
     }
 
     /// PageUp and PageDown's step: one row short of the list, so the row at
     /// the edge stays in view as context.
-    [[nodiscard]] long pageRows() const { return std::max(1, listRows(grid()) - 1); }
+    [[nodiscard]] long pageRows() const { return std::max(1, listRows(layout()) - 1); }
 
-    void colour(Uint8 r, Uint8 g, Uint8 b) { SDL_SetRenderDrawColor(renderer_, r, g, b, SDL_ALPHA_OPAQUE); }
-
-    void text(int column, int row, std::string_view line) {
-        const std::string owned(line);
-        SDL_RenderDebugText(renderer_, static_cast<float>(column) * GLYPH, static_cast<float>(row) * ROW + 1.0f,
-                            owned.c_str());
+    /// Running text, its line's top at `top`. Returns where it ends.
+    float text(SDL_Color colour, float x, float top, std::string_view line) {
+        return painter_.text(Font::regular(), units(TEXT), colour, x, top + units(LINE) / 2.0f, line);
     }
 
-    void box(int column, int row, int columns, int rows) {
-        const SDL_FRect rect{static_cast<float>(column) * GLYPH - 3.0f, static_cast<float>(row) * ROW - 2.0f,
-                             static_cast<float>(columns) * GLYPH + 6.0f, static_cast<float>(rows) * ROW + 3.0f};
-        SDL_RenderRect(renderer_, &rect);
+    [[nodiscard]] std::string clipped(std::string_view line, float room) const {
+        return Font::regular().clipped(line, room, units(TEXT));
     }
 
-    static std::string clipped(std::string_view line, int width) {
-        if (width <= 0) return {};
-        if (line.size() <= static_cast<std::size_t>(width)) return std::string(line);
-        return std::string(line.substr(0, static_cast<std::size_t>(std::max(width - 3, 0)))) + "...";
+    [[nodiscard]] float widthOf(std::string_view line) const { return Font::regular().width(line, units(TEXT)); }
+
+    /// A box to type in, ringed when the keys go there.
+    void box(const SDL_FRect& area, bool focused) {
+        if (focused) {
+            const float ring = units(1.5f);
+            painter_.panel({area.x - ring, area.y - ring, area.w + ring * 2.0f, area.h + ring * 2.0f}, units(ROUND) + ring,
+                           ACCENT);
+        }
+        painter_.panel(area, units(ROUND), FIELD);
+    }
+
+    void caret(float x, float top) {
+        painter_.panel({x + units(0.5f), top + units(1.5f), units(1.5f), units(LINE - 3.0f)}, 0.0f, ACCENT);
+    }
+
+    /// One line of `value` in `area`: its end, where the typing is.
+    void value(const SDL_FRect& area, SDL_Color colour, std::string_view words, float room, bool focused) {
+        const float inset = units(GAP), caretRoom = units(3.0f);
+        const float top = area.y + (area.h - units(LINE)) / 2.0f;
+        const std::string_view end = Font::regular().ending(words, room - inset - caretRoom, units(TEXT));
+        const float x = text(colour, area.x + inset, top, end);
+        if (focused) caret(x, top);
     }
 
     void draw() {
-        SDL_SetRenderScale(renderer_, static_cast<float>(scale_), static_cast<float>(scale_));
-        colour(18, 18, 24);
+        SDL_SetRenderDrawColor(renderer_, BACKDROP.r, BACKDROP.g, BACKDROP.b, SDL_ALPHA_OPAQUE);
         SDL_RenderClear(renderer_);
-        const Grid g = grid();
-
-        colour(235, 235, 235);
-        text(1, 0,
-             clipped("UT_Ants maps - " + std::to_string(shown_.size()) + " of " + std::to_string(maps_.size()) +
-                         " shown.  Filter: " + filter_ + (focus_ == Focus::List ? "_" : ""),
-                     g.columns - 2));
-        colour(170, 170, 185);
-        text(1, 1,
-             clipped(busy_ == Busy::Baking ? "Baking - please wait."
-                     : focus_ == Focus::List
-                         ? "Up/Down: pick  Type: filter  Enter: open  Tab: fields  Ctrl+/-: size  Esc: quit"
-                     : focus_ == Focus::Name
-                         ? "Type the map's visual name. Enter or Tab: next  Esc: list"
-                     : focus_ == Focus::Duplicate
-                         ? "Type the map this may copy. Enter or Tab: next  Esc: list"
-                         : "Type your notes; they save as you type. Tab or Esc: back to the list.",
-                     g.columns - 2));
-
-        const std::vector<std::string> notice = disclaimer(g);
-        const int disclaimerRows = static_cast<int>(notice.size());
-
-        const int listWidth = std::clamp(g.columns / 2, 20, 46);
-        const int visible = listRows(g);
-        drawList(1, LIST_TOP, listWidth, visible);
-        drawDetails(listWidth + 3, LIST_TOP, g.columns - listWidth - 4, visible);
-
-        colour(120, 120, 135);
-        for (int i = 0; i < disclaimerRows; ++i) text(1, g.rows - 1 - disclaimerRows + i, notice[i]);
-
-        colour(170, 170, 185);
-        std::string bottom = status_;
-        if (busy_ == Busy::Baking) {
-            bottom = "Baking " + opening_ + ": " + std::to_string((SDL_GetTicks() - started_) / 1000) +
-                     " s. A first bake can take a minute.";
-        }
-        text(1, g.rows - 1, clipped(bottom, g.columns - 2));
+        places_ = {};
+        const Layout parts = layout();
+        drawHeader(parts.header);
+        drawList(parts.list, listRows(parts));
+        drawDetails(parts.card);
+        drawFooter(parts);
         SDL_RenderPresent(renderer_);
     }
 
-    void drawList(int column, int row, int width, int rows) {
-        if (focus_ == Focus::List) colour(120, 150, 220);
-        else colour(70, 70, 85);
-        box(column, row, width, rows);
+    /// The program's name, and the search box with how many maps it leaves.
+    void drawHeader(const SDL_FRect& area) {
+        constexpr std::string_view NAME = "UT Ants";
+        SDL_FRect search = area;
+        const float nameRoom = Font::bold().width(NAME, units(TITLE)) + units(MARGIN);
+        if (area.w > nameRoom * 3.0f) {
+            painter_.text(Font::bold(), units(TITLE), INK, area.x, area.y + area.h / 2.0f, NAME);
+            search.x += nameRoom;
+            search.w -= nameRoom;
+        }
+        places_.search = search;
+        const bool focused = focus_ == Focus::List;
+        box(search, focused);
+        const std::string count = shown_.size() == maps_.size()
+                                      ? std::to_string(maps_.size()) + " maps"
+                                      : std::to_string(shown_.size()) + " of " + std::to_string(maps_.size());
+        const float countLeft = search.x + search.w - units(GAP) - widthOf(count);
+        const float room = countLeft - units(GAP) - search.x;
+        text(QUIET, countLeft, search.y + (search.h - units(LINE)) / 2.0f, count);
+        if (filter_.empty()) value(search, QUIET, clipped("Type to search", room - units(MARGIN)), room, false);
+        else value(search, INK, filter_, room, focused);
+    }
+
+    void drawList(const SDL_FRect& area, int rows) {
+        painter_.panel(area, units(ROUND), CARD);
+        const float inset = units(GAP);
+        const SDL_FRect inside{area.x + inset, area.y + inset, area.w - inset * 2.0f, area.h - inset * 2.0f};
         if (shown_.empty()) {
-            colour(170, 170, 185);
-            text(column, row, maps_.empty() ? "No maps in this install." : "No map matches the filter.");
+            text(QUIET, inside.x, inside.y,
+                 clipped(maps_.empty() ? "No maps in this install." : "No map matches the search.", inside.w));
             return;
         }
+        const std::size_t visible = static_cast<std::size_t>(rows);
         if (selection_ < listTop_) listTop_ = selection_;
-        if (selection_ >= listTop_ + static_cast<std::size_t>(rows)) listTop_ = selection_ + 1 - rows;
-        listTop_ = std::min(listTop_, shown_.size() > static_cast<std::size_t>(rows) ? shown_.size() - rows : 0);
+        if (selection_ >= listTop_ + visible) listTop_ = selection_ + 1 - visible;
+        listTop_ = std::min(listTop_, shown_.size() > visible ? shown_.size() - visible : 0);
 
-        for (int i = 0; i < rows && listTop_ + i < shown_.size(); ++i) {
-            const std::size_t index = shown_[listTop_ + i];
-            const bool isSelected = listTop_ + i == selection_;
-            if (isSelected) {
-                colour(50, 80, 140);
-                const SDL_FRect bar{static_cast<float>(column) * GLYPH - 2.0f,
-                                    static_cast<float>(row + i) * ROW - 1.0f,
-                                    static_cast<float>(width) * GLYPH + 4.0f, ROW};
-                SDL_RenderFillRect(renderer_, &bar);
-            }
-            const std::optional<MapResult>& result = results_[index];
-            // UTA-0208: a stale bake is not called baked. It bakes again when picked.
-            std::string_view tag;
-            if (result)
-                tag = result->failed                                            ? "FAILED"
-                      : isCurrentBake(*result, bakerVersion_, maps_[index].path) ? "baked"
-                                                                                : "";
-            // UTA-0386: the visual name beside the file's, and amber for a
-            // possible duplicate.
-            const MapMarks& marked = marks_[index];
-            if (marked.duplicateOf.empty()) colour(235, 235, 235);
-            else colour(240, 190, 90);
-            const std::string label =
-                marked.visualName.empty() ? maps_[index].name : maps_[index].name + " - " + marked.visualName;
-            // Room for the longest tag, "FAILED", and a space before it.
-            constexpr int TAG_ROOM = static_cast<int>(std::string_view("FAILED").size()) + 1;
-            text(column, row + i, clipped(label, width - TAG_ROOM));
-            if (!tag.empty()) {
-                if (result->failed) colour(245, 120, 110);
-                else colour(130, 210, 130);
-                text(column + width - static_cast<int>(tag.size()), row + i, tag);
-            }
+        const float barRoom = units(6.0f); // the scroll bar's, drawn or not, so rows never change width
+        places_.rows = {inside.x, inside.y, inside.w - barRoom, units(LIST_ROW) * static_cast<float>(rows)};
+        for (std::size_t i = 0; i < visible && listTop_ + i < shown_.size(); ++i) {
+            drawRow({places_.rows.x, inside.y + units(LIST_ROW) * static_cast<float>(i), places_.rows.w, units(LIST_ROW)},
+                    shown_[listTop_ + i], listTop_ + i == selection_);
+        }
+        if (shown_.size() <= visible) return;
+        const float all = static_cast<float>(shown_.size());
+        const float length = std::max(inside.h * static_cast<float>(rows) / all, units(LIST_ROW));
+        const float along = static_cast<float>(listTop_) / static_cast<float>(shown_.size() - visible);
+        const float bar = units(3.0f);
+        painter_.panel({inside.x + inside.w - bar, inside.y + (inside.h - length) * along, bar, length}, bar / 2.0f, QUIET);
+    }
+
+    /// One map: its name, its visual name, and what happened to it last.
+    void drawRow(const SDL_FRect& area, std::size_t index, bool isPicked) {
+        if (isPicked) painter_.panel(area, units(ROUND), focus_ == Focus::List ? PICKED : PICKED_IDLE);
+        const std::optional<MapResult>& result = results_[index];
+        // UTA-0208: a stale bake is not called ready. It bakes again when picked.
+        std::string_view tag;
+        if (result)
+            tag = result->failed                                            ? "Failed"
+                  : isCurrentBake(*result, bakerVersion_, maps_[index].path) ? "Ready"
+                                                                            : "";
+        const float inset = units(GAP), top = area.y + (area.h - units(LINE)) / 2.0f;
+        const float left = area.x + inset, right = area.x + area.w - inset;
+        // Room for the longest tag in every row, so the names line up when cut.
+        const float room = right - left - widthOf("Failed") - inset;
+        // UTA-0386: the visual name beside the file's, and amber for a possible
+        // duplicate.
+        const MapMarks& marked = marks_[index];
+        const float end = text(marked.duplicateOf.empty() ? INK : DOUBT, left, top, clipped(maps_[index].name, room));
+        if (!marked.visualName.empty()) {
+            const float from = end + units(MARGIN);
+            text(isPicked ? INK : QUIET, from, top, clipped(marked.visualName, left + room - from));
+        }
+        if (!tag.empty()) text(result->failed ? BAD : GOOD, right - widthOf(tag), top, tag);
+    }
+
+    /// The button that opens the picked map, or while it bakes a bar that
+    /// moves to say so: ut-bake does not say how far it has got.
+    void drawButton(float x, float top, float room) {
+        if (busy_ == Busy::Baking) {
+            constexpr Uint64 SWEEP_MS = 1600; ///< end to end
+            const float height = units(6.0f), y = top + units(FIELD_HEIGHT) / 2.0f - height / 2.0f, length = room / 4.0f;
+            const float phase = static_cast<float>((SDL_GetTicks() - started_) % (SWEEP_MS * 2)) / static_cast<float>(SWEEP_MS);
+            const float along = phase < 1.0f ? phase : 2.0f - phase;
+            painter_.panel({x, y, room, height}, height / 2.0f, FIELD);
+            painter_.panel({x + (room - length) * along, y, length, height}, height / 2.0f, ACCENT);
+            return;
+        }
+        constexpr std::string_view OPEN = "Open map";
+        const float inset = units(MARGIN) * 1.5f;
+        const float width = Font::bold().width(OPEN, units(TEXT)) + inset * 2.0f;
+        if (width > room) return;
+        places_.button = {x, top, width, units(FIELD_HEIGHT)};
+        painter_.panel(places_.button, units(ROUND), ACCENT);
+        painter_.text(Font::bold(), units(TEXT), BACKDROP, x + inset, top + units(FIELD_HEIGHT) / 2.0f, OPEN);
+    }
+
+    /// What is known of the picked map, in words, and their colour.
+    [[nodiscard]] std::pair<SDL_Color, std::string> standing(const MapFile& map, const std::optional<MapResult>& result) const {
+        if (busy_ == Busy::Baking) return {QUIET, "Baking now. It opens by itself when it is done."};
+        if (!result) return {QUIET, "Not baked yet. The first bake can take a minute."};
+        if (result->failed) return {BAD, "Failed: " + result->failure};
+        const BakeState state = bakeState(*result, bakerVersion_, map.path);
+        if (state == BakeState::Current) return {GOOD, "Ready to play."};
+        // UTA-0220: say why it must be baked again, not only that it must.
+        const char* const why = state == BakeState::BakerUnknown ? "ut-bake did not say its version"
+                                : state == BakeState::OlderBaker ? "Baked by an older ut-bake"
+                                : state == BakeState::BundleGone ? "Its baked copy is gone (a cleared cache?)"
+                                : state == BakeState::RecipeChanged
+                                    ? "Its recipe changed since it was baked"
+                                    : "The map changed since it was baked";
+        return {QUIET, std::string(why) + ", so it is baked again first, which can take a minute."};
+    }
+
+    void drawDetails(const SDL_FRect& area) {
+        painter_.panel(area, units(ROUND), CARD);
+        const MapFile* const map = selected();
+        const float left = area.x + units(MARGIN), width = area.w - units(MARGIN) * 2.0f;
+        const float bottom = area.y + area.h - units(MARGIN);
+        if (map == nullptr || width < units(60.0f)) return;
+
+        float top = area.y + units(MARGIN);
+        painter_.text(Font::bold(), units(TITLE), INK, left, top + units(FIELD_HEIGHT) / 2.0f,
+                      Font::bold().clipped(map->name, width, units(TITLE)));
+        top += units(FIELD_HEIGHT) + units(GAP);
+        if (top + units(FIELD_HEIGHT) > bottom) return;
+        drawButton(left, top, width);
+        top += units(FIELD_HEIGHT) + units(GAP);
+
+        const auto [colour, words] = standing(*map, results_[shown_[selection_]]);
+        for (const std::string& line : Font::regular().wrapped(words, width, units(TEXT))) {
+            if (top + units(LINE) > bottom) return;
+            text(colour, left, top, line);
+            top += units(LINE);
+        }
+        top += units(GAP);
+
+        // UTA-0386: the two marks, a labelled box each.
+        const MapMarks& marked = marks_[shown_[selection_]];
+        const auto mark = [&](const char* label, const std::string& words, SDL_Color ink, Focus on, SDL_FRect& place) {
+            if (top + units(LABEL) + units(FIELD_HEIGHT) > bottom) return;
+            text(QUIET, left, top, clipped(label, width));
+            place = {left, top + units(LABEL), width, units(FIELD_HEIGHT)};
+            box(place, focus_ == on);
+            value(place, ink, words, width, focus_ == on);
+            top = place.y + place.h + units(GAP);
+        };
+        mark("Visual name", marked.visualName, INK, Focus::Name, places_.name);
+        mark("Possible duplicate of", marked.duplicateOf, DOUBT, Focus::Duplicate, places_.duplicate);
+        drawNotes({left, top, width, bottom - top});
+    }
+
+    void drawNotes(const SDL_FRect& area) {
+        const float inset = units(GAP);
+        const SDL_FRect place{area.x, area.y + units(LABEL), area.w, area.h - units(LABEL)};
+        const int rows = static_cast<int>((place.h - units(4.0f)) / units(LINE));
+        if (rows < 1) return;
+        text(QUIET, area.x, area.y, clipped("Notes, saved as you type", area.w));
+        places_.notes = place;
+        const bool focused = focus_ == Focus::Notes;
+        box(place, focused);
+        const std::vector<std::string> lines =
+            Font::regular().wrapped(notes_, place.w - inset * 2.0f - units(3.0f), units(TEXT)); // and the caret's room
+        const std::size_t visible = static_cast<std::size_t>(rows);
+        float top = place.y + units(2.0f), end = place.x + inset;
+        for (std::size_t i = lines.size() > visible ? lines.size() - visible : 0; i < lines.size(); ++i) {
+            end = text(INK, place.x + inset, top, lines[i]);
+            top += units(LINE);
+        }
+        if (focused) caret(end, top - units(LINE));
+    }
+
+    /// The status line, what the keys do, and the disclaimer.
+    void drawFooter(const Layout& parts) {
+        const float left = parts.header.x, right = parts.card.x + parts.card.w;
+        float top = parts.footer;
+        std::string status = status_;
+        if (busy_ == Busy::Baking) {
+            status = "Baking " + opening_ + ": " + std::to_string((SDL_GetTicks() - started_) / 1000) +
+                     " s. A first bake can take a minute.";
+        }
+        text(INK, left, top, clipped(status, right - left));
+        top += units(LINE);
+        if (busy_ == Busy::No) drawKeys(left, right, top);
+        top += units(FIELD_HEIGHT);
+        for (const std::string& line : parts.disclaimer) {
+            text(QUIET, left, top, line);
+            top += units(LINE);
         }
     }
 
-    void drawDetails(int column, int row, int width, int rows) {
-        const MapFile* const map = selected();
-        if (map == nullptr || width < 10) return;
-        const std::optional<MapResult>& result = results_[shown_[selection_]];
-
-        colour(235, 235, 235);
-        text(column, row, clipped(map->name, width));
-        int line = row + 1;
-        const auto paragraph = [&](const std::string& words) {
-            for (const std::string& part : wrapText(words, static_cast<std::size_t>(width))) {
-                if (line >= row + rows) return;
-                text(column, line++, part);
+    /// Each key's name on a keycap, and what it does beside it. A pad's
+    /// buttons once one has been pressed, until a key is.
+    void drawKeys(float left, float right, float top) {
+        struct Hint {
+            std::vector<std::string> keys;
+            std::string_view does;
+        };
+        const std::vector<Hint> hints =
+            !padOpens_.empty()       ? std::vector<Hint>{{{"D-pad"}, "Choose"}, {{padOpens_}, "Open"}}
+            : focus_ == Focus::List  ? std::vector<Hint>{{{"Up", "Down"}, "Choose"}, {{"Enter"}, "Open"}, {{"Tab"}, "Fields"},
+                                                         {{"Esc"}, "Quit"}, {{"Ctrl", "+", "-"}, "Text size"}}
+            : focus_ == Focus::Notes ? std::vector<Hint>{{{"Tab", "Esc"}, "Back to the list"}}
+                                     : std::vector<Hint>{{{"Enter"}, "Next field"}, {{"Esc"}, "Back to the list"}};
+        const float inset = units(4.0f), height = units(LINE), y = top + (units(FIELD_HEIGHT) - height) / 2.0f;
+        const auto capWidth = [&](const std::string& key) { return std::max(widthOf(key) + inset * 2.0f, height); };
+        for (const Hint& hint : hints) {
+            float length = widthOf(hint.does);
+            for (const std::string& key : hint.keys) length += capWidth(key) + inset;
+            if (left + length > right) return; // whole or not at all
+            for (const std::string& key : hint.keys) {
+                const float width = capWidth(key);
+                painter_.panel({left, y, width, height}, units(3.0f), FIELD);
+                text(INK, left + (width - widthOf(key)) / 2.0f, y, key);
+                left += width + inset;
             }
-        };
-        if (!result) {
-            colour(170, 170, 185);
-            paragraph("Not baked yet. Enter bakes it, which can take a minute, then opens it.");
-        } else if (result->failed) {
-            colour(245, 120, 110);
-            paragraph("Failed: " + result->failure);
-        } else if (const BakeState state = bakeState(*result, bakerVersion_, map->path); state == BakeState::Current) {
-            colour(130, 210, 130);
-            paragraph("Baked. Enter opens it.");
-        } else {
-            // UTA-0220: say why it must be baked again, not only that it must.
-            colour(170, 170, 185);
-            const char* const why = state == BakeState::BakerUnknown ? "ut-bake did not say its version"
-                                    : state == BakeState::OlderBaker ? "Baked by an older ut-bake"
-                                    : state == BakeState::BundleGone ? "Its baked copy is gone (a cleared cache?)"
-                                    : state == BakeState::RecipeChanged
-                                        ? "Its recipe changed since it was baked"
-                                        : "The map changed since it was baked";
-            paragraph(std::string(why) + ", so it must be baked again. Enter bakes it, which can take a minute, "
-                      "then opens it.");
+            left = text(QUIET, left, y, hint.does) + units(MARGIN) * 1.5f;
         }
-        line += 1;
-
-        // UTA-0386: the two marks, one line each.
-        const MapMarks& marked = marks_[shown_[selection_]];
-        const auto field = [&](const char* label, const std::string& value, Focus on) {
-            if (line + 1 >= row + rows) return;
-            colour(235, 235, 235);
-            text(column, line++, label);
-            if (focus_ == on) colour(120, 150, 220);
-            else colour(70, 70, 85);
-            box(column, line, width, 1);
-            if (on == Focus::Duplicate && !value.empty()) colour(240, 190, 90);
-            else colour(235, 235, 235);
-            const std::string shownValue = value + (focus_ == on ? "_" : "");
-            // The end of a long value, where the typing is.
-            text(column, line++,
-                 shownValue.size() > static_cast<std::size_t>(width)
-                     ? shownValue.substr(shownValue.size() - static_cast<std::size_t>(width))
-                     : shownValue);
-            line += 1;
-        };
-        field("Visual name:", marked.visualName, Focus::Name);
-        field("Possible duplicate of:", marked.duplicateOf, Focus::Duplicate);
-
-        colour(235, 235, 235);
-        text(column, line++, "Notes:");
-        const int notesTop = line;
-        const int notesRows = row + rows - notesTop;
-        if (notesRows < 1) return;
-        if (focus_ == Focus::Notes) colour(120, 150, 220);
-        else colour(70, 70, 85);
-        box(column, notesTop, width, notesRows);
-
-        std::vector<std::string> lines = wrapText(notes_ + (focus_ == Focus::Notes ? "_" : ""),
-                                                  static_cast<std::size_t>(width));
-        const std::size_t first = lines.size() > static_cast<std::size_t>(notesRows) ? lines.size() - notesRows : 0;
-        colour(235, 235, 235);
-        for (std::size_t i = first; i < lines.size(); ++i) text(column, notesTop + static_cast<int>(i - first), lines[i]);
     }
 
     const Options& options_;
     const LauncherPaths paths_;
     SDL_Window* const window_;
     SDL_Renderer* const renderer_;
+    Painter painter_;
+    Places places_;
+    std::string padOpens_; ///< the pad's name for its open button while a pad is in use, else empty
 
     std::vector<MapFile> maps_; // set once, by the constructor
     std::vector<std::optional<MapResult>> results_;

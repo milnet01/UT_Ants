@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **A new look for the map launcher** (UTA-0184)
+  Clear, smooth letters in a typeface made for readers with low vision, no
+  smaller than before; a search box; and an outline round whatever the keys
+  act on. The mouse can now pick and open a map. With a controller in use
+  the hints name its buttons.
+
 - **Shadows soften with distance** (UTA-0296)
   A shadow is crisp where a wall or pillar meets the floor and blurs
   further away, as it does under a real lamp. Shadows of doors and lifts do
