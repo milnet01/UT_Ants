@@ -129,9 +129,10 @@ std::uint32_t crowdAtlas(uta::ubundle::Bundle& bundle) {
 TEST_CASE("SS 4.8: a surface behind an occluder is in a point light's shadow on its -Y face", "[device]") {
     removeDisplay();
     // Light up and to the right; the line to the square's centre crosses x = 80
-    // at y = 30. The control point (100, -20.3, 0) crosses it at y = 19.9, clear
-    // of the occluder's 24 to 36.
-    checkShadow({"point light, -Y face", pointAt({60, 60, 0}), 30, 0, {80, 32}, {73, 32}});
+    // at y = 30, and the shadow there ends at y = -12. From Medium up a lamp's
+    // size (UTA-0296) softens it 12 further, to y = -24; the control point is
+    // (100, -29, 0).
+    checkShadow({"point light, -Y face", pointAt({60, 60, 0}), 30, 0, {80, 32}, {70, 32}});
 }
 
 TEST_CASE("SS 4.8: a surface behind an occluder is in a point light's shadow on its -Z face", "[device]") {
@@ -191,7 +192,7 @@ TEST_CASE("SS 4.8: a spotlight casts a shadow through its one tile", "[device]")
     spot.cone = 60;   // a half-angle of about 40 degrees
     // Yaw toward the square's centre: atan2(-60, 40) is -56.3 degrees.
     spot.rotation = {0, -10251, 0};
-    checkShadow({"spotlight", spot, 30, 0, {80, 32}, {73, 32}});
+    checkShadow({"spotlight", spot, 30, 0, {80, 32}, {70, 32}});
 }
 
 TEST_CASE("SS 4.8: a still frame draws its tiles once and keeps showing the shadow", "[device]") {
@@ -302,8 +303,13 @@ TEST_CASE("UTA-0307: a shadow edge slanting across the atlas texels is a straigh
     // shadow runs from y = -32 to 32 and its blurred sides stay well clear of
     // the 20 units in view: one square's reach to y = +-12 darkened the view's
     // edge columns less than fully and moved the edge found there.
+    //
+    // At Low, where a lamp has no size: from Medium up UTA-0296 softens this
+    // edge over more than the view holds.
     removeDisplay();
-    Renderer renderer = requireRenderer(linearFrame());
+    Config config = linearFrame();
+    config.tier = uta::urender::Tier::Low;
+    Renderer renderer = requireRenderer(config);
     const uta::ubundle::Light light = pointAt({60, 60, 0});
     uta::ubundle::Bundle open = squareLitBy(light, false, 0, 0);
     uta::ubundle::Geometry geometry;
