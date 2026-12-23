@@ -20680,7 +20680,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 📋 [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
+- 🚧 [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
   Proposed 2026-10-06 and accepted by the user as part of the realism
   work (UTA-0292). Cheap method, the standard one in modern games: at
   bake time capture small cubemaps at chosen points (per room, from
@@ -20690,6 +20690,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   the glint from lights while this gives the room; UTA-0045's
   screen-space reflections refine it where the screen holds the answer.
   Its own switch (UTA-0297).
+  Design (session, 2026-12-23), departing from "at bake time": the
+  pictures are drawn when the map loads, as UTA-0163's sky faces are, so
+  no map is baked again and the format stays. Up to 24 places, chosen
+  among the light probes where shiny surface is; each serves the probes
+  that can be walked to from it without passing a wall; a fragment
+  blends the places of the probes round it, box-projected. Built on
+  branch uta-0301 (worktree wt-0301), compiled by syntax check only.
+  Next: build, tests, pictures and timing (u90/rooms301.sh, run at the
+  end of the queued job uta-sun339).
   **Layman:** Shiny surfaces show a soft reflection of the room around them, prepared ahead of time so it costs almost nothing while playing.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -21083,6 +21092,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   that mover's box, redrawn only when it moves. A pixel already lit by
   the sun reads a tile only where it falls inside it. Off at Low. Time
   it per map with a moving mover before keeping it.
+  Progress 2026-12-23: built and committed on branch uta-0296
+  (b6a245e3), with its own tests green on lavapipe and the GPU. Still to
+  do: the whole suite, a red proof, and the time a moving mover costs
+  (queued job uta-sun339), then the merge and push.
   **Layman:** Moving parts of a map, such as doors and lifts, throw a shadow in sunlight.
   Kind: feature.
   Source: user-decision-2026-10-09.
