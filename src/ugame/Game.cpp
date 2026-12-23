@@ -74,6 +74,7 @@ void dropWeaponState(Body& body) {
     body.winding = -1;
     body.windLeft = 0;
     body.holding = -1;
+    body.cooling = -1;
     body.heldFor = 0;
     body.repressLeft = 0;
     body.charging = -1;
@@ -530,16 +531,19 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
     int secondSetOff = -1; // UTA-0468: the mode whose shot or wind-up this tick sets the second gun off
     Carried& carried = body.weapons[static_cast<std::size_t>(body.weapon)];
     // A press at idle on a mode with a wind-up starts it, and pays its
-    // press-ammo; the press's own tick counts toward it.
-    if (idle && body.winding < 0 && body.charging < 0) {
+    // press-ammo; the press's own tick counts toward it. So does the other
+    // trigger found down as a refire ends (TournamentWeapon.Finish calls
+    // Global.AltFire), from that moment; the same one goes on without.
+    const auto mustWind = [&body, idle](int which) { return idle || which != body.cooling; };
+    if (body.refireLeft <= 0 && body.winding < 0 && body.charging < 0) {
         const int which = command.fire ? 0 : command.altFire ? 1 : -1;
         const FireMode* mode = which >= 0 ? weapon.fireMode(which) : nullptr;
         // INV-7: a press it cannot pay for changes nothing.
-        if (mode != nullptr && mode->windUp > 0 && carried.ammo >= mode->pressAmmo + mode->ammo) {
+        if (mode != nullptr && mode->windUp > 0 && mustWind(which) && carried.ammo >= mode->pressAmmo + mode->ammo) {
             secondSetOff = which;
             carried.ammo -= mode->pressAmmo;
             body.winding = which;
-            body.windLeft = mode->windUp;
+            body.windLeft = mode->windUp + (idle ? 0 : body.refireLeft + tick.dt);
             body.holding = which;
             body.heldFor = 0;
             body.repressLeft = mode->repress;
@@ -582,6 +586,7 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
             cueFire(tick, index, body.winding);
             ++body.burst;
             body.refireLeft = refireOf(mode, body.winding) + body.windLeft;
+            body.cooling = body.winding;
             body.winding = -1;
             body.windLeft = 0;
             fired = true;
@@ -597,8 +602,9 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
             fired = true;
             // A beam out of ammo is off, so its store and its loop go with it.
             beamed = detail::beam(tick, index, *mode);
-        } else if (carried.ammo < mode->ammo) {
-            // INV-7: too little ammo fires nothing and changes nothing.
+        } else if (carried.ammo < mode->ammo || (mode->windUp > 0 && mustWind(which))) {
+            // INV-7: too little ammo, a wind-up's press included, fires
+            // nothing and changes nothing.
         } else if (mode->charge) {
             // The press spends the first round (UT_BioRifle.AltFire, UT_Eightball.Fire).
             carried.ammo -= mode->ammo;
@@ -614,6 +620,7 @@ void fireBody(Tick& tick, int index, const uworld::MoveCommand& command) {
             cueFire(tick, index, which);
             ++body.burst;
             body.refireLeft += refireOf(*mode, which) + (idle ? mode->refireLead : 0);
+            body.cooling = which;
             fired = true;
             secondSetOff = which;
             if (mode->archetype == Archetype::Guide) {
@@ -1389,6 +1396,7 @@ std::uint64_t stateHash(const Game& game) {
         add(static_cast<std::uint64_t>(body.winding));
         addDouble(body.windLeft);
         add(static_cast<std::uint64_t>(body.holding));
+        add(static_cast<std::uint64_t>(body.cooling)); // UTA-0705
         addDouble(body.heldFor);
         addDouble(body.repressLeft);
         add(static_cast<std::uint64_t>(body.charging));

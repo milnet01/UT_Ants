@@ -3263,3 +3263,30 @@ TEST_CASE("UTA-0703: a steerer killed by a shot blows up its shell in the same t
     CHECK(game.shots.empty());
     CHECK(game.waves.size() == 1);
 }
+
+TEST_CASE("UTA-0705: alt held as a primary's refire ends winds up first - the same trigger pressed again does not",
+          "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "enforcer", 400);
+    const Body& body = game.bodies[0];
+    const Weapon& gun = *std::ranges::find(stock().weapons, "enforcer", &Weapon::name);
+    const std::uint32_t& ammo = body.weapons[static_cast<std::size_t>(body.weapon)].ammo;
+    const auto ticksToShot = [&](bool alt) {
+        const std::uint32_t before = ammo;
+        int ticks = 0;
+        for (; ammo == before && ticks < 1000; ++ticks) hold(world, stock(), game, 1, alt);
+        return ticks;
+    };
+    hold(world, stock(), game, 1);
+    const double wound = body.refireLeft + gun.alt->windUp;
+    const int first = ticksToShot(true);
+    CHECK(first * DT >= wound - 1e-9);
+    CHECK(first * DT < wound + DT + 1e-9);
+
+    // Let go for a moment inside the refire: Enforcer.AltFiring repeats.
+    step(world, game, MoveCommand{});
+    const double cooled = body.refireLeft;
+    const int second = ticksToShot(true);
+    CHECK(second * DT >= cooled - 1e-9);
+    CHECK(second * DT < cooled + DT + 1e-9);
+}

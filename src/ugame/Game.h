@@ -82,6 +82,7 @@ struct Body {
     int winding = -1;             ///< 0 primary, 1 alt, while a wind-up runs; else -1
     double windLeft = 0;          ///< seconds until the wind-up's shot
     int holding = -1;             ///< 0 primary, 1 alt, while the press that wound up is still held; else -1
+    int cooling = -1;             ///< the mode whose shot `refireLeft` follows: 0 primary, 1 alt; -1 none yet
     double heldFor = 0;           ///< seconds since that press
     double repressLeft = 0;       ///< seconds until that hold presses again (`repress`)
     int charging = -1;            ///< 0 primary, 1 alt, while a charge is held; else -1

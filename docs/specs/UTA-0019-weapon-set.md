@@ -466,7 +466,10 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   Enforcer's alt turns the gun first (`Enforcer.AltFiring`; recorded
   0.185 s at 30, 85 and 120 fps, a tap too). The Minigun's press uses a
   round and its first bullet follows a 0.13 s sleep (`Minigun2.Fire`,
-  `NormalFire`, `AltFiring`; recorded). A round the second gun spends
+  `NormalFire`, `AltFiring`; recorded). The other trigger, down as a
+  refire ends, winds up the same way from that moment, and the same
+  trigger fires on without (`TournamentWeapon.Finish`,
+  `Enforcer.AltFiring`; read from the scripts, UTA-0705). A round the second gun spends
   meanwhile is gone: the wind-up then ends with no shot. Only an
   instant-hit, projectile or melee mode without a charge may have one;
   a charge is refused on a throw, a teleport and a guided mode, and any
