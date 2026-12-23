@@ -26818,7 +26818,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 4.
   Lanes: core, upkg, ut-paths.
 
-- 📋 [UTA-0703] **ugame: ammo below zero, a charge stuck at the last round, and a dead firer's shell.**
+- 🚧 [UTA-0703] **ugame: ammo below zero, a charge stuck at the last round, and a dead firer's shell.**
   L10-04, L10-05, L10-06, L10-07, L10-08. A wind-up shot does not check
   ammo again, so the doubled Enforcer can go below zero (UTA-0019 INV-7);
   a count charge whose press spends the last round never fires; a steered
