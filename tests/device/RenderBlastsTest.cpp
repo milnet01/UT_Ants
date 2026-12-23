@@ -123,6 +123,36 @@ TEST_CASE("UTA-0470: a blast lights the level and its flash goes out", "[device]
     CHECK(drawn(renderer, bundle, {blastAt(-150, 0.6f, 220)}) == none);
 }
 
+TEST_CASE("UTA-0706: a flash lights a wall with no shadow chart once", "[device][blasts]") {
+    // A wall with no chart is lit from its cluster, which must leave the flash
+    // out: flashLight adds it to every surface. The same wall under a chart that
+    // names no light has no cluster to read, and so shows the flash alone.
+    removeDisplay();
+    Renderer renderer = requireRenderer(frame());
+    renderer.pinLightSeconds(0);
+    const uta::ubundle::Bundle bare = wall(0);
+    uta::ubundle::Bundle charted = bare;
+    uta::ubundle::ShadowMask mask;
+    mask.texelSize = 8;
+    mask.width = mask.height = 4;
+    mask.charts.emplace_back();
+    mask.charts.back().width = mask.charts.back().height = 4;
+    mask.texels.assign(16, 255);
+    mask.vertexChart.assign(uta::ubundle::chartedVertexCount(charted), 0);
+    mask.vertexTexel.assign(mask.vertexChart.size(), {2.0f, 2.0f});
+    charted.shadowMask = std::move(mask);
+
+    const std::vector<Blast> behind = {blastAt(-150, 0, 220)};
+    const Rgba once = centre(drawn(renderer, charted, behind));
+    const Rgba dark = centre(drawn(renderer, charted, {}));
+    const Rgba shown = centre(drawn(renderer, bare, behind));
+    INFO("dark " << dark << " once " << once << " shown " << shown);
+    REQUIRE(once.r > dark.r + 10);
+    REQUIRE(once.r < 200); // room for twice the light to show
+    CHECK(shown.r <= once.r + 1);
+    CHECK(shown.r + 1 >= once.r);
+}
+
 TEST_CASE("UTA-0470: a dummy behind a blast does not paint over it", "[device][blasts]") {
     removeDisplay();
     Renderer renderer = requireRenderer(frame());
