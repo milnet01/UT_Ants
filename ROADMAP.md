@@ -26617,7 +26617,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: uworld.
 
-- 🚧 [UTA-0688] **ubake: shapes a recipe builds are solid, so players bump into TheBoat's new piles and cannons.**
+- ✅ [UTA-0688] **ubake: shapes a recipe builds are solid, so players bump into TheBoat's new piles and cannons.**
   UTA-0331 asked for "collision included"; its [build] shapes are drawn only.
   COLL holds UT99's own tree transcribed (UTA-0111 § 3), read two ways:
   uworld's trace walks it, and BodyCollision makes a mesh of it for Jolt. A
@@ -26628,6 +26628,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Built on branch uta-0296, 2026-12-23. The sand cabin in TheBoat's hold
   hangs on chains now: solid blocks under it shut some of the map's own
   path links.
+  Shipped in a78e9e5e; GitHub's matrix green on GCC 14, Clang 19 and
+  MSVC, 2026-12-23.
   **Layman:** The posts, blocks and cannons added to TheBoat should stop you walking through them.
   Kind: feature.
   Source: user-request-2026-10-07.
