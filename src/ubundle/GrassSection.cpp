@@ -105,13 +105,18 @@ Result<void> validateGrass(const Bundle& bundle, ErrorCode code) {
         for (const float coordinate : clump.base)
             if (!std::isfinite(coordinate)) return fail(code, where + "'s base is not finite");
     }
+    // The cells tile the clumps in order, so none is drawn twice (UTA-0698).
+    // Widened: two u32 near their top would wrap past the check.
+    std::uint64_t end = 0;
     for (std::size_t i = 0; i < grass.cells.size(); ++i) {
         const GrassCell& cell = grass.cells[i];
-        // Widened: two u32 near their top would wrap past the check.
-        if (std::uint64_t{cell.firstClump} + cell.clumpCount > grass.clumps.size())
-            return fail(code, "VEGE: cell " + std::to_string(i) + "'s run passes the "
-                                  + std::to_string(grass.clumps.size()) + " clumps");
+        if (cell.firstClump != end)
+            return fail(code, "VEGE: cell " + std::to_string(i) + "'s run does not start where the one before it ended");
+        end += cell.clumpCount;
     }
+    if (end != grass.clumps.size())
+        return fail(code, "VEGE: the cells do not end at the end of the " + std::to_string(grass.clumps.size())
+                              + " clumps");
     return {};
 }
 

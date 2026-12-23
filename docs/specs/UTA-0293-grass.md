@@ -215,8 +215,8 @@ the sky draws no grass.
   and the grid cell.
 - **INV-7** — `VEGE` reads back what was written, and refuses a clump whose
   material is outside MATS, whose chart is outside SMSK and not
-  `MASK_NO_CHART`, or whose base is not finite; and a cell whose run passes
-  the clump count.
+  `MASK_NO_CHART`, or whose base is not finite; and cells whose runs do not
+  tile the clumps in order (UTA-0698).
   *Test:* `tests/unit/GrassSectionTest.cpp`, "UTA-0293 INV-7".
   *Breaks when:* any one of those checks is dropped.
 - **INV-8** — Below High, grass draws nothing. A grass floor drawn at Medium
