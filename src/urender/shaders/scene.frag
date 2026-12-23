@@ -458,10 +458,11 @@ void main() {
     // world drift, which never repeats. A Wet liquid's picture is flattened
     // too, under its two-copy blend: the copies move the patches but keep
     // them.
-    // UTA-0280: acid is clear green liquid: its painted picture gives way to
-    // the picture's own mean colour, thinned.
-    bool acid = liquid && acidPicture(material.liquid, material.base, base);
-    if (TILE_VARIATION && !acid && material.detile != 0u && !shuffled && (!liquid || wetPicture) && !skyFlat && !cutOutOrBackdrop
+    // UTA-0280 and UTA-0279: acid and water are clear liquid, not paint.
+    uint body = liquid ? liquidBody(material.liquid, material.base, surface.z, (draw.polyFlags & PF_TRANSLUCENT) == 0u, base)
+                       : LIQUID_PAINTED;
+    if (body == LIQUID_WATER) wet.tilt *= WATER_CALM;
+    if (TILE_VARIATION && body == LIQUID_PAINTED && material.detile != 0u && !shuffled && (!liquid || wetPicture) && !skyFlat && !cutOutOrBackdrop
         && material.flame == NONE)
         base.rgb *= patchFlattening(material.base, shadingUv);
     // A Wave has no picture of its own: its colour is the noise's, through its ramp.
@@ -573,8 +574,8 @@ void main() {
         // by the baked occlusion; then its colour, with the highlight or
         // without, and LIGHT_TERMS' two terms.
         vec2 stored = tiled(material.normal, shadingUv, duv1, duv2, shuffled, tile, tileMix).rg;
-        // UTA-0280: acid has no picture, so none of its relief.
-        vec2 relief = acid ? vec2(0.0) : vec2(normalComponent(stored.x), normalComponent(stored.y));
+        // A clear liquid has no picture, so none of its relief.
+        vec2 relief = body != LIQUID_PAINTED ? vec2(0.0) : vec2(normalComponent(stored.x), normalComponent(stored.y));
         vec2 tilt = skyFlat ? vec2(0.0) : relief + wet.tilt;
         vec3 n = perturbed(surface, axes, vec3(tilt, sqrt(max(0.0, 1.0 - dot(tilt, tilt)))));
         // UTA-0215: UT99 lights a liquid's sheet once, as its front, and shows
@@ -731,7 +732,7 @@ void main() {
 
 #ifdef UTA_REFRACT
     // UTA-0273 SS 4.4: refracting water draws unblended, over the scene copy.
-    colour = seeThrough(colour, ripple, acid);
+    colour = seeThrough(colour, ripple, body == LIQUID_ACID);
 #endif
     outColour = vec4(colour, 1.0);
     outVelocity = velocity;

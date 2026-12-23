@@ -45,9 +45,6 @@ struct Reactions {
     std::vector<ReactionCell> cells;
 };
 
-/// Whether `zone` is a liquid that hurts whoever is in it.
-[[nodiscard]] bool harmfulLiquid(const ubundle::Zone& zone) noexcept;
-
 /// The points of `bundle`'s level, none without geometry, rooms or zones.
 /// `materialOf` gives a batch's material record.
 [[nodiscard]] Reactions reactionsOf(const ubundle::Bundle& bundle,

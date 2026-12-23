@@ -25,6 +25,16 @@ namespace uta::ubake {
 /// them, gives none.
 [[nodiscard]] std::optional<ubundle::LiquidKind> liquidKindOf(std::string_view foldedClassName) noexcept;
 
+/// UTA-0279: whether MATS id `id`, of a plain texture, is a still picture of
+/// water by its name: "water" with at most two letters before it, and digits
+/// and one letter after -- "genfluid.water.water1", "gwater2". A waterfall, an
+/// underwater wall or a detail texture is not.
+[[nodiscard]] bool stillWaterNamed(std::string_view id) noexcept;
+
+/// UTA-0279: what a still picture of water is given: the settings most Wet
+/// textures have (SS 2 item 8). Empty for a size liquidLookOf refuses.
+[[nodiscard]] std::optional<ubundle::LiquidLook> stillWaterLook(std::uint32_t width, std::uint32_t height);
+
 /// SS 4.2: one byte setting by folded property name -- the texture's own, else
 /// its class's default, else empty.
 using LiquidSetting = std::function<std::optional<std::uint8_t>(std::string_view folded)>;

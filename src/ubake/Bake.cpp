@@ -902,6 +902,9 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
                 liquidSkipped = std::format("its size {}x{} is outside 1 to {} a side", base.width, base.height,
                                             ubundle::LIQUID_SIZE_MAX);
         }
+    } else if (foldedClass == "texture" && !masked && stillWaterNamed(id)) {
+        // UTA-0279: water a mapper drew as a still picture moves as water too.
+        liquid = stillWaterLook(base.width, base.height);
     }
 
     // Step 5.

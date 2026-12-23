@@ -107,7 +107,9 @@ its motion is.
 `makeVariant` already folds the texture's class name to tell a FireTexture.
 A texture whose class folds to `wettexture`, `icetexture` or `wavetexture`
 gets a liquid look of that kind. Any other class gets none, so a subclass of
-these declared in a map's own script keeps its still.
+these declared in a map's own script keeps its still. One exception
+(UTA-0279): a plain, unmasked `Texture` named for water (`stillWaterNamed`)
+gets a Wet look with the settings most Wet textures have.
 
 The look is set after the still is made and does not change it: the still,
 its fingerprint, the curated library's entry and `umat::generate` run as

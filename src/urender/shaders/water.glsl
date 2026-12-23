@@ -93,21 +93,40 @@ vec4 waterPicture(uint base, vec2 uv, vec2 at, vec2 duv1, vec2 duv2, uint seed) 
     return vec4(mix(picture.rgb, mean, fade), picture.a);
 }
 
-// UTA-0280: acid is a harmful Wet liquid whose picture is green on the whole.
-// First values, chosen by eye on DM-Deck16][, not fitted: how far green must
-// lead red and blue, and the share of its colour a thinned liquid keeps.
-const float ACID_GREEN = 1.3;
-const float ACID_BODY = 0.35;
+// UTA-0280 and UTA-0279: a Wet liquid that is acid or water gives up its
+// painted picture for that picture's mean colour, thinned, so it keeps its own
+// hue and shows what is under it. Acid is a liquid that hurts whose picture is
+// green on the whole; water is one to swim in whose picture is not red, green
+// or brown, and only where its face lies level, so a waterfall keeps its
+// streaks. First values, chosen by eye, not fitted.
+const uint LIQUID_PAINTED = 0u, LIQUID_ACID = 1u, LIQUID_WATER = 2u;
+const float ACID_GREEN = 1.3; // how far green must lead red and blue
+const float ACID_BODY = 0.35; // the share of its colour a thinned liquid keeps
+const float WATER_BLUE = 0.7; // the least share of its brightest of red and green that its blue is
+const float WATER_BODY = 0.3;
+const float WATER_DEEP = 0.5;  // where the map draws it opaque, so nothing shows through
+const float WATER_LEVEL = 0.9; // LiquidPlaces.h's LEVEL_LIQUID
+// The share of the ripple's tilt water keeps. UTA-0105 fitted the tilt under a
+// painted picture; on clear water the whole of it draws contours, like oil.
+const float WATER_CALM = 0.2;
 
-// Whether liquid look `look`, with picture `picture`, is acid; its colour
-// is then put in `base`, whose alpha is kept.
-bool acidPicture(uint look, uint picture, inout vec4 base) {
-    if (liquids[look].harmful == 0u || liquids[look].kind != LIQUID_WET) return false;
+// What liquid look `look`, with picture `picture`, is on a face whose normal's
+// upright part is `upright`; for acid and water its colour is put in `base`,
+// whose alpha is kept.
+uint liquidBody(uint look, uint picture, float upright, bool opaque, inout vec4 base) {
+    uint place = liquids[look].place;
+    if (place == 0u || liquids[look].kind != LIQUID_WET) return LIQUID_PAINTED;
     float smallest = float(textureQueryLevels(textures[nonuniformEXT(picture)]) - 1);
     vec3 mean = textureLod(textures[nonuniformEXT(picture)], vec2(0.5), smallest).rgb;
-    if (mean.g <= ACID_GREEN * max(mean.r, mean.b)) return false;
-    base.rgb = mean * ACID_BODY;
-    return true;
+    if (place == LIQUID_PLACE_HARMFUL && mean.g > ACID_GREEN * max(mean.r, mean.b)) {
+        base.rgb = mean * ACID_BODY;
+        return LIQUID_ACID;
+    }
+    if (place == LIQUID_PLACE_WATER && abs(upright) > WATER_LEVEL && mean.b >= WATER_BLUE * max(mean.r, mean.g)) {
+        base.rgb = mean * (opaque ? WATER_DEEP : WATER_BODY);
+        return LIQUID_WATER;
+    }
+    return LIQUID_PAINTED;
 }
 
 // UTA-0215: caustics -- the net of bright lines light makes on what lies

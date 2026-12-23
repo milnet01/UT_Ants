@@ -114,8 +114,9 @@ LookTable<gpu::FlameRampEntry> flameRamps(const ubundle::Bundle& bundle) {
 }
 
 /// UTA-0105 SS 4.4: each liquid look, in MATS order, its settings as floats.
-/// `harmful` marks those that hurt (UTA-0280).
-LookTable<gpu::Liquid> liquidLooks(const ubundle::Bundle& bundle, const std::unordered_set<std::string>& harmful) {
+/// `places` holds the LIQUID_PLACE_* of those that have one, by id.
+LookTable<gpu::Liquid> liquidLooks(const ubundle::Bundle& bundle,
+                                   const std::unordered_map<std::string, std::uint32_t>& places) {
     LookTable<gpu::Liquid> liquids;
     if (bundle.materials) {
         for (const ubundle::MaterialRecord& record : *bundle.materials) {
@@ -135,7 +136,8 @@ LookTable<gpu::Liquid> liquidLooks(const ubundle::Bundle& bundle, const std::uno
                            static_cast<float>(look.bump[2]), static_cast<float>(look.moveIce)};
             for (std::size_t i = 0; i < look.ramp.size(); ++i)
                 liquid.ramp[i] = {look.ramp[i][0], look.ramp[i][1], look.ramp[i][2], 0.0f};
-            liquid.harmful = harmful.contains(record.id) ? 1u : 0u;
+            const auto place = places.find(record.id);
+            liquid.place = place != places.end() ? place->second : gpu::LIQUID_PLACE_NONE;
             liquids.byRecord.push_back(static_cast<std::uint32_t>(liquids.entries.size()));
             liquids.entries.push_back(liquid);
         }
@@ -260,7 +262,7 @@ std::unordered_set<std::string> widelyRepeated(const ubundle::Bundle& bundle) {
 
 /// What this reads from the bundle, Frame.cpp's shapeOf samples too.
 Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle, bool showMissing,
-                                        const std::unordered_set<std::string>& harmful) {
+                                        const std::unordered_map<std::string, std::uint32_t>& places) {
     MaterialSet set;
 
     std::vector<Source> sources;
@@ -295,7 +297,7 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
 
     LookTable<gpu::FlameRampEntry> ramps = flameRamps(bundle);
     set.rampByRecord_ = std::move(ramps.byRecord);
-    const LookTable<gpu::Liquid> liquids = liquidLooks(bundle, harmful);
+    const LookTable<gpu::Liquid> liquids = liquidLooks(bundle, places);
     const std::vector<std::uint32_t>& liquidByRecord = liquids.byRecord;
 
     // UTA-0286 SS 4.4: each fire look's primed picture, uploaded beside the

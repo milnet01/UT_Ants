@@ -21,6 +21,13 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   bottom through, in place of its painted texture. Maps need no new bake. The Low quality setting
   leaves it out.
 
+- **Water looks like water** (UTA-0279)
+  Pools and rivers give up the original's painted water picture. You see
+  the bottom through a tint of the map's own water colour, with ripples and
+  reflections on top. Slime, blood and other coloured pools keep their
+  look. A few maps draw water as a still picture; those ripple too once
+  the map is baked again.
+
 - **Swimming** (UTA-0090)
   Water is now water: you swim where you look, slower than you walk, rise
   with jump and sink with crouch, bob at the surface and climb out onto a

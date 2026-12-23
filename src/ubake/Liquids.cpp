@@ -46,6 +46,28 @@ std::optional<ubundle::LiquidLook> liquidLookOf(ubundle::LiquidKind kind, const 
     return look;
 }
 
+bool stillWaterNamed(std::string_view id) noexcept {
+    const auto letter = [](char c) { return c >= 'a' && c <= 'z'; };
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    std::string_view name = id.substr(id.rfind('.') + 1); // npos + 1 is 0
+    const std::size_t at = name.find("water");
+    if (at == std::string_view::npos || at > 2 || !std::all_of(name.begin(), name.begin() + at, letter)) return false;
+    name.remove_prefix(at + 5);
+    while (!name.empty() && digit(name.front())) name.remove_prefix(1);
+    return name.empty() || (name.size() == 1 && letter(name.front()));
+}
+
+std::optional<ubundle::LiquidLook> stillWaterLook(std::uint32_t width, std::uint32_t height) {
+    return liquidLookOf(
+        ubundle::LiquidKind::Wet,
+        [](std::string_view name) -> std::optional<std::uint8_t> {
+            if (name == "waveamp") return 128;
+            if (name == "fx_frequency") return 8;
+            return std::nullopt;
+        },
+        width, height, {});
+}
+
 std::array<std::array<float, 3>, 8> liquidRampOf(const upkg::Palette& palette) {
     std::array<std::array<float, 3>, 8> ramp{};
     if (palette.entries.empty()) return ramp;

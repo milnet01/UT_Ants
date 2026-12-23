@@ -27,6 +27,7 @@ add_library(uta_urender STATIC
     Clusters.cpp
     Culling.cpp
     Probes.cpp
+    LiquidPlaces.cpp
     Reactions.cpp
     Refraction.cpp
     Shadows.cpp

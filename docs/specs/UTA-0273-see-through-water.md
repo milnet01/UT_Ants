@@ -123,8 +123,11 @@ fitted to the original game, which draws none of this.
   what is behind it.
 - Acid takes `ACID_ABSORPTION` in `ABSORPTION`'s place, which keeps green
   and loses the rest within a pool's depth (UTA-0280). Acid is a Wet liquid
-  over a zone that hurts, whose picture's mean is green (`acidPicture`). At
+  over a zone that hurts, whose picture's mean is green (`liquidBody`). At
   every tier its picture is that mean, thinned, so what is under it shows.
+- Water to swim in does the same with its own mean, on level faces only, and
+  its ripple is calmed (UTA-0279). `safeWaters` (`LiquidPlaces.h`) says which
+  liquids it is; one whose mean is red, green or brown keeps its picture.
 
 ### 4.5 Tiers
 

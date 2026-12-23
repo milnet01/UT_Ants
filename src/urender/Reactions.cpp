@@ -1,7 +1,7 @@
 #include "urender/Reactions.h"
 
-#include "umap/Rooms.h"
 #include "urender/Culling.h"
+#include "urender/LiquidPlaces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,35 +15,14 @@ namespace {
 
 using Point = std::array<float, 3>;
 
-/// How far below and above a surface its two sides' zones are read.
-constexpr float SIDE = 4;
-/// How deep under its drawn sheet a liquid may start. CTF-LavaGiant's mapper
-/// left an air zone some 25 deep between the two, so feet sink in first.
-constexpr float DEEPEST_GAP = 36;
-constexpr float GAP_STEP = 8;
-/// The least share of a triangle's normal that is upright: a liquid at rest.
-constexpr double LEVEL = 0.9;
 /// Where in its square a point lies, as a share of the spacing: off the round
 /// numbers mappers draw pool edges on.
 constexpr double INSET = 0.37;
 
-/// Whether `at`, a point of a level surface, has a harmful liquid just below
-/// it and no liquid just above. Where the liquid starts a gap lower, the sheet
-/// must be what divides two zones: a grating over acid divides none.
+/// Whether `at`, a point of a level surface, is a harmful liquid's top.
 bool reactsAt(const ubundle::Bundle& bundle, const Point& at) {
-    const std::vector<ubundle::Zone>& zones = *bundle.zones;
-    const auto zoneOf = [&](float z) -> const ubundle::Zone* {
-        const umap::ZoneHit hit = umap::zoneNumberAt(*bundle.rooms, umap::Point3{at[0], at[1], z});
-        return hit.kind == umap::ZoneHit::Kind::Zone && hit.zone < zones.size() ? &zones[hit.zone] : nullptr;
-    };
-    const ubundle::Zone* above = zoneOf(at[2] + SIDE);
-    if (above == nullptr || above->water != 0) return false;
-    for (float depth = SIDE; depth <= DEEPEST_GAP; depth += GAP_STEP) {
-        const ubundle::Zone* below = zoneOf(at[2] - depth);
-        if (below == nullptr || below == above) return false; // solid, or the sheet divides nothing
-        if (below->water != 0) return harmfulLiquid(*below);
-    }
-    return false;
+    const ubundle::Zone* liquid = liquidUnder(bundle, at);
+    return liquid != nullptr && harmfulLiquid(*liquid);
 }
 
 /// Lays points `spacing` apart over `bundle`'s harmful liquids; nothing when
@@ -66,7 +45,7 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
             const double ux = double(b[0]) - a[0], uy = double(b[1]) - a[1], uz = double(b[2]) - a[2];
             const double vx = double(c[0]) - a[0], vy = double(c[1]) - a[1], vz = double(c[2]) - a[2];
             const double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-            if (!(std::abs(nz) > LEVEL * std::sqrt(nx * nx + ny * ny + nz * nz))) continue; // and no area
+            if (!(std::abs(nz) > LEVEL_LIQUID * std::sqrt(nx * nx + ny * ny + nz * nz))) continue; // and no area
             const auto first = [&](int axis) {
                 return static_cast<std::int64_t>(std::ceil(double(std::min({a[axis], b[axis], c[axis]})) / spacing - INSET));
             };
@@ -93,10 +72,6 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
 }
 
 } // namespace
-
-bool harmfulLiquid(const ubundle::Zone& zone) noexcept {
-    return zone.water != 0 && zone.pain != 0 && zone.damagePerSec > 0;
-}
 
 Reactions reactionsOf(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf) {
     Reactions out;

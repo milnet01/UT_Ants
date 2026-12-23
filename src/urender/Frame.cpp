@@ -45,6 +45,7 @@
 #include "urender/Pipelines.h"
 #include "urender/Placement.h"
 #include "urender/Probes.h"
+#include "urender/LiquidPlaces.h"
 #include "urender/Reactions.h"
 #include "urender/Refraction.h"
 #include "urender/Shadows.h"
@@ -1333,15 +1334,19 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     forgetScene(); // UTA-0300
     geometry.reset();
     materials.reset();
-    // UTA-0280: which liquids hurt, known before the materials that say so are
-    // uploaded; each point's material is its place in `reacting` until then.
+    // UTA-0280 and UTA-0279: which liquids hurt and which are water, known
+    // before the materials that say so are uploaded; each point's material is
+    // its place in `reacting` until then.
     std::vector<std::string> reacting;
     Reactions reactions = reactionsOf(bundle, [&reacting](const std::string& id) {
         reacting.push_back(id);
         return static_cast<std::uint32_t>(reacting.size() - 1);
     });
-    UTA_TRY(MaterialSet uploadedMaterials, MaterialSet::upload(*gpu, bundle, config.showMissingMaterials,
-                                                               {reacting.begin(), reacting.end()}));
+    std::unordered_map<std::string, std::uint32_t> liquidPlaces;
+    for (const std::string& id : safeWaters(bundle)) liquidPlaces[id] = gpu::LIQUID_PLACE_WATER;
+    for (const std::string& id : reacting) liquidPlaces[id] = gpu::LIQUID_PLACE_HARMFUL;
+    UTA_TRY(MaterialSet uploadedMaterials,
+            MaterialSet::upload(*gpu, bundle, config.showMissingMaterials, liquidPlaces));
     materials.emplace(std::move(uploadedMaterials));
     // UTA-0163: a level with a sky takes one texture more, its faces.
     skyView = skyViewOf(bundle);

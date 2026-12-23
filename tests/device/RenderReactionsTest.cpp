@@ -117,7 +117,7 @@ TEST_CASE("UTA-0280: a liquid that hurts bubbles and moves and a safe one lies s
     CHECK(now == shotAt(renderer, acid, 5.0)); // a pinned clock holds it
 }
 
-TEST_CASE("UTA-0280: green liquid that hurts loses its painted picture and no other does", "[device][reactions]") {
+TEST_CASE("UTA-0280: green liquid that hurts and water that does not lose their painted pictures", "[device][reactions]") {
     removeDisplay();
     auto renderer = requireRenderer(configAt(Tier::High));
     // The sheet's most common colour, so that no bubble counts.
@@ -137,6 +137,10 @@ TEST_CASE("UTA-0280: green liquid that hurts loses its painted picture and no ot
     const int painted = surface(0, ACID, Wet), thinned = surface(40, ACID, Wet);
     INFO("painted " << painted << ", thinned " << thinned);
     CHECK(thinned < painted - 30);
+    // UTA-0279: safe water, in water's colour; safe green slime keeps its paint.
+    const Rgba blue{41, 121, 131, 255};
+    CHECK(surface(0, blue, Wet) < surface(0, blue, Ice) - 30);
+    CHECK(std::abs(painted - surface(0, ACID, Ice)) <= 2);
     CHECK(std::abs(surface(40, LAVA, Wet) - surface(0, LAVA, Wet)) <= 2);
     CHECK(std::abs(surface(40, ACID, Ice) - surface(0, ACID, Ice)) <= 2);
 }

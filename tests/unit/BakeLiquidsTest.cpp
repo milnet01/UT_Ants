@@ -67,7 +67,7 @@ std::array<float, 3> linear(const std::array<std::uint8_t, 4>& colour) {
 }
 
 /// The fixture: one texture of each liquid class, a second Wet storing no
-/// WaveAmp, a plain texture and a FireTexture, each on one surface.
+/// WaveAmp, a plain texture, one named for water and a FireTexture, each on one surface.
 BakeResult bakeLiquids(bool withFire) {
     Fixture fixture;
     MapBuilder& map = fixture.map;
@@ -93,7 +93,7 @@ BakeResult bakeLiquids(bool withFire) {
     for (const TextureSpec& texture :
          {procedural("Pool", "WetTexture", 4, {{"WaveAmp", 200}, {"FX_Frequency", 8}}),
           procedural("Drip", "WetTexture", 5, {{"FX_Frequency", 3}}), laser,
-          ripple, TextureSpec{"Wall", "", picture(9), false}, shield})
+          ripple, TextureSpec{"Wall", "", picture(9), false}, TextureSpec{"Water1", "", picture(11), false}, shield})
         map.addSurface(map.addTexture(texture));
 
     MemoryPackages packages = memoryPackagesFor(fixture);
@@ -189,6 +189,22 @@ TEST_CASE("UTA-0661: a liquid class that carries no look is judged for tiling as
     const std::array<std::byte, 32> excluded{};
     CHECK(recordNamed(bakeLiquids(false), "dm-fixture.pool").tileHash != excluded);
     CHECK(recordNamed(bakeLiquids(true), "dm-fixture.pool").tileHash == excluded);
+}
+
+TEST_CASE("UTA-0279: a plain texture named for water is given water's look and no other is", "[ubake][bake][liquids]") {
+    using uta::ubake::stillWaterNamed;
+    for (const char* water : {"genfluid.water.water1", "x.gwater2", "x.water", "x.swater4a", "water8"})
+        CHECK(stillWaterNamed(water));
+    for (const char* other : {"x.waterfall2", "nivenfx.det_water", "x.underwater", "x.waterpipe", "water.wall.brick1", ""})
+        CHECK_FALSE(stillWaterNamed(other));
+
+    const BakeResult result = bakeLiquids(true);
+    const auto& look = recordNamed(result, "dm-fixture.water1").liquid;
+    REQUIRE(look.has_value());
+    CHECK(look->kind == LiquidKind::Wet);
+    CHECK(look->amplitude == 128);
+    CHECK(look->frequency == 8);
+    CHECK_FALSE(recordNamed(result, "dm-fixture.wall").liquid.has_value());
 }
 
 TEST_CASE("UTA-0270: an Ice texture's glass bakes as a one-level BC4 picture of its grey", "[ubake][bake][liquids]") {

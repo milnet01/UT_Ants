@@ -419,7 +419,7 @@ struct Liquid {
     std::array<float, 2> size; ///< texels
     std::array<float, 4> bump; ///< Wave: BumpMapLight, BumpMapAngle, PhongSize; Ice: w MoveIce (UTA-0270)
     std::array<std::array<float, 4>, 8> ramp; ///< Wave: linear RGB, darkest first
-    std::uint32_t harmful;                    ///< UTA-0280: 1 where it lies over a zone that hurts
+    std::uint32_t place;                      ///< LIQUID_PLACE_*: what it is in this level
     std::array<std::uint32_t, 3> unused;      ///< std430 rounds the record to 16
 };
 static_assert(sizeof(Liquid) == 192);
@@ -431,7 +431,12 @@ static_assert(offsetof(Liquid, pan) == 16);
 static_assert(offsetof(Liquid, size) == 24);
 static_assert(offsetof(Liquid, bump) == 32);
 static_assert(offsetof(Liquid, ramp) == 48);
-static_assert(offsetof(Liquid, harmful) == 176);
+static_assert(offsetof(Liquid, place) == 176);
+/// What a liquid is where it lies (LiquidPlaces.h): one that hurts (UTA-0280),
+/// or water to swim in (UTA-0279). types.glsl copies them.
+inline constexpr std::uint32_t LIQUID_PLACE_NONE = 0;
+inline constexpr std::uint32_t LIQUID_PLACE_HARMFUL = 1;
+inline constexpr std::uint32_t LIQUID_PLACE_WATER = 2;
 
 /// One entry of a flame's ramp, linear RGB and an unused fourth -- UTA-0263
 /// SS 4.2. A look is eight in a row, coldest first.

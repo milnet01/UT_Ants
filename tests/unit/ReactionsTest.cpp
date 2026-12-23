@@ -3,6 +3,7 @@
 // wall of liquid and a floor under one do not.
 
 #include "urender/Culling.h"
+#include "urender/LiquidPlaces.h"
 #include "urender/Reactions.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -130,6 +131,28 @@ TEST_CASE("UTA-0280: a liquid drawn as two sheets reacts once and a shading shee
     const Reactions reactions = reactionsIn(bundle);
     CHECK(reactions.points.size() == 400);
     CHECK(std::ranges::all_of(reactions.points, [](const gpu::ReactionPoint& point) { return point.material == 7; }));
+}
+
+TEST_CASE("UTA-0279: water is a Wet liquid over a zone that does not hurt or one named for water", "[render][reactions]") {
+    const auto waters = [](Bundle bundle, const std::string& material, uta::ubundle::LiquidKind kind, float z) {
+        addSheet(bundle, 480, z, 0, material);
+        uta::ubundle::MaterialRecord record;
+        record.id = material;
+        record.liquid.emplace();
+        record.liquid->kind = kind;
+        bundle.materials = std::vector{record};
+        return safeWaters(bundle).contains(material);
+    };
+    using enum uta::ubundle::LiquidKind;
+    CHECK(waters(pool(0), "liquids.liquid4", Wet, 0));
+    CHECK_FALSE(waters(pool(40), "liquids.liquid4", Wet, 0)); // it hurts
+    CHECK_FALSE(waters(pool(40), "x.swater4a", Wet, 0));
+    CHECK_FALSE(waters(pool(0), "liquids.liquid4", Ice, 0));
+    CHECK_FALSE(waters(pool(0), "liquids.liquid4", Wet, 100)); // a trough with no zone
+    CHECK(waters(pool(0), "x.swater4a", Wet, 100));
+    CHECK(waters(pool(0), "hubeffects.pond1", Wet, 100));
+    CHECK_FALSE(waters(pool(0), "hubeffects.waterfall2", Wet, 100));
+    CHECK_FALSE(waters(pool(0), "water.wormhole", Wet, 100)); // the package's name is not its own
 }
 
 TEST_CASE("UTA-0280: an ocean of lava stays under the limit and its cells hold every point", "[render][reactions]") {
