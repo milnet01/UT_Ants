@@ -341,6 +341,14 @@ TEST_CASE("UTA-0269: a GEOM batch whose pan rate is not finite is refused", "[ub
                     "pan rate is not finite");
 }
 
+TEST_CASE("UTA-0708: a GEOM vertex position that is not finite or out of range is refused", "[ubundle][geom]") {
+    for (const float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -1e30F}) {
+        Geometry geometry = shaped({0, 1, 2}, {GeometryBatch{"a", 0, 0, 3, {}}});
+        geometry.vertices[1].position[2] = bad;
+        refusedBothWays(geometry, "position is not finite or out of range");
+    }
+}
+
 TEST_CASE("UTA-0269: GEOM batches of one material and flags ascend by pan rate", "[ubundle][geom]") {
     // Two batches differing only in rate are two keys; out of order they are refused.
     refusedBothWays(shaped({0, 1, 2, 0, 1, 2}, {GeometryBatch{"a", 0, 0, 3, {1, 0}}, GeometryBatch{"a", 0, 3, 3, {0.5F, 0}}}),

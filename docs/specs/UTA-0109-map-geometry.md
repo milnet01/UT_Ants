@@ -142,6 +142,8 @@ which a NaN would make meaningless.
 
 - an index not less than `vertices.size()`;
 - a batch whose `panRate` is not finite (`UTA-0269`);
+- a vertex `position` that is not finite or lies past ±2^24 on any axis
+  (`UTA-0708`);
 - batches not in strictly ascending order of `material` bytewise, then
   `polyFlags`, then `panRate` u then v — which also makes each key unique;
 - a batch whose `indexCount` is zero or not a multiple of three;

@@ -124,8 +124,8 @@ three `f32`, `rotation` as three `i32`, `postScale` as three `f32`, then
 
 **Validation**, `MalformedData` on `read` and `InvalidArgument` on `write`:
 shapes strictly ascending by `exportIndex`; each shape's `geometry` by
-UTA-0109 § 4.2's rules. The floats are not validated: a zero `postScale` is
-the renderer's to handle, as a light's numbers are (UTA-0110 § 4.4).
+UTA-0109 § 4.2's rules; and each part of `location` and `postScale` finite and
+within ±2^24 (UTA-0708). A zero `postScale` is valid: it flattens the shape.
 `ubundle` does not check that a shape's `exportIndex` has a placement; the
 baker guarantees it (INV-3).
 
