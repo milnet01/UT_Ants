@@ -240,7 +240,10 @@ keeps its entry with a run of 0.
 that carry texels, with `SHADOW_MASK_ATLAS_LIMIT` in place of its limit and
 no white block: tallest first, then by chart, then by light. Past the limit
 the texel size doubles and the bake restarts, to a cap of 1024 units, past
-which the bake is refused with `MalformedData`.
+which the bake is refused with `MalformedData`. A chart wider or taller than
+the limit can carry no texels, so its pairs hold none while they are baked:
+one that is not all lit or all dark at the first look gives the size up
+(UTA-0694).
 
 Each texel depends on its pair alone and jobs split the charts, so the
 section is the same byte for byte at any worker count.

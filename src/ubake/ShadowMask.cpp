@@ -253,6 +253,37 @@ struct Baked {
     std::uint32_t x = 0, y = 0;       ///< where packing put it
 };
 
+/// UTA-0694: the texels one atlas has room for, shared by the jobs baking for
+/// it. Counted as each pair is baked, not once a job ends, so the texels held
+/// never pass the atlas's own by more than one pair a worker.
+class AtlasRoom {
+public:
+    explicit AtlasRoom(std::uint32_t side) : side_(side), texels_(std::uint64_t{side} * side) {}
+
+    /// Whether a rectangle of `chart`'s size can lie in the atlas at all.
+    [[nodiscard]] bool holds(const Chart& chart) const noexcept { return chart.w <= side_ && chart.h <= side_; }
+    /// Takes room for one pair's texels, which gives this size up where they
+    /// cannot fit.
+    void take(const Chart& chart) noexcept {
+        const std::uint64_t mine = std::uint64_t{chart.w} * chart.h;
+        if (!holds(chart) || covered_.fetch_add(mine, std::memory_order_relaxed) + mine > texels_)
+            overflowed_.store(true, std::memory_order_relaxed);
+    }
+    [[nodiscard]] bool overflowed() const noexcept { return overflowed_.load(std::memory_order_relaxed); }
+
+    /// The most texels any one pair held, for the test of the bound.
+    void held(std::uint64_t texels) noexcept {
+        std::uint64_t seen = most_.load(std::memory_order_relaxed);
+        while (texels > seen && !most_.compare_exchange_weak(seen, texels, std::memory_order_relaxed)) {}
+    }
+    [[nodiscard]] std::uint64_t mostHeld() const noexcept { return most_.load(std::memory_order_relaxed); }
+
+private:
+    std::uint64_t side_, texels_;
+    std::atomic<std::uint64_t> covered_{0}, most_{0};
+    std::atomic<bool> overflowed_{false};
+};
+
 /// Whether a pair's texels came out all lit, all dark, or neither.
 struct Spread {
     bool allLit = true, allDark = true;
@@ -272,12 +303,16 @@ struct Spread {
 /// the lamp; so is each neighbour of a texel that then comes out between lit
 /// and dark, until the whole soft edge is covered. The rest cost what a light
 /// with no size does.
+///
+/// UTA-0694: where `kept` is false -- a chart too large for the atlas, whose
+/// pair can be stored only all lit or all dark -- `texels` stays empty and the
+/// walk ends at the first texel that shows the pair is neither.
 template <typename Seen>
 Spread bakeTexels(const Chart& chart, const charts::Outline& outline, double texelSize, bool bothSides,
-                  std::span<const Vec3> origins, const Site& site, std::vector<std::uint8_t>& texels, Seen&& seen) {
+                  std::span<const Vec3> origins, const Site& site, bool kept, std::vector<std::uint8_t>& texels,
+                  Seen&& seen) {
     const std::size_t w = chart.w, h = chart.h;
     const bool soft = !site.points.empty();
-    texels.resize(w * h);
     const auto originOf = [&](std::size_t at, int sample) {
         if (!origins.empty()) return origins[at * SAMPLES_PER_TEXEL + static_cast<std::size_t>(sample)];
         return charts::originAt(chart, outline, static_cast<double>(chart.loU + static_cast<std::uint32_t>(at % w)) + (sample < 2 ? 0.25 : 0.75),
@@ -287,13 +322,24 @@ Spread bakeTexels(const Chart& chart, const charts::Outline& outline, double tex
     const auto byteOf = [](double visible, int of) {
         return static_cast<std::uint8_t>(std::lround(255.0 * visible / of));
     };
-    for (std::size_t at = 0; at < w * h; ++at) {
+    const auto firstLook = [&](std::size_t at) {
         double visible = 0;
         for (int sample = 0; sample < SAMPLES_PER_TEXEL; ++sample)
             visible += seen(originOf(at, sample), sample,
                             soft ? &site.corners[static_cast<std::size_t>(sample)] : nullptr);
-        texels[at] = byteOf(visible, SAMPLES_PER_TEXEL);
+        return byteOf(visible, SAMPLES_PER_TEXEL);
+    };
+    if (!kept) {
+        Spread spread;
+        for (std::size_t at = 0; at < w * h && (spread.allLit || spread.allDark); ++at) {
+            const std::uint8_t value = firstLook(at);
+            spread.allLit = spread.allLit && value == 255;
+            spread.allDark = spread.allDark && value == 0;
+        }
+        return spread;
     }
+    texels.resize(w * h);
+    for (std::size_t at = 0; at < w * h; ++at) texels[at] = firstLook(at);
 
     if (soft) {
         std::vector<bool> queued(w * h, false);
@@ -341,7 +387,7 @@ Spread bakeTexels(const Chart& chart, const charts::Outline& outline, double tex
 /// sees it. Its moverReach is 0 (SS 3).
 std::optional<Baked> bakeSunPair(const Chart& chart, const charts::Outline& outline, const Site& site,
                                  const SurfaceRays& rays, const SurfaceRays::Hole& hole, double texelSize,
-                                 bool bothSides, std::span<const Vec3> origins) {
+                                 bool bothSides, std::span<const Vec3> origins, AtlasRoom& room) {
     const Vec3 s = *site.sun;
     const double facing = dot(s, chart.n);
     if (!bothSides && facing <= 0) return std::nullopt;
@@ -349,12 +395,15 @@ std::optional<Baked> bakeSunPair(const Chart& chart, const charts::Outline& outl
     Baked pair;
     pair.light = site.index;
     const Spread spread = bakeTexels(
-        chart, outline, texelSize, bothSides, origins, site, pair.texels, [&](Vec3 origin, int, const Vec3* point) {
+        chart, outline, texelSize, bothSides, origins, site, room.holds(chart), pair.texels,
+        [&](Vec3 origin, int, const Vec3* point) {
             if (bothSides) origin = origin + chart.n * ((facing < 0 ? -1.0 : 1.0) * SHADOW_MASK_LIFT);
             return meetsSkyFirst(origin, *point, rays, hole) ? 1.0 : 0.0;
         });
+    room.held(pair.texels.size());
     if (spread.allDark) return std::nullopt;
-    if (spread.allLit) pair.texels.clear();
+    if (spread.allLit) pair.texels = {};
+    else room.take(chart);
     return pair;
 }
 
@@ -362,9 +411,10 @@ std::optional<Baked> bakeSunPair(const Chart& chart, const charts::Outline& outl
 /// `bothSides`: scene.frag lights the chart from whichever side it is seen,
 /// so a light on either side pairs, and its rays leave from that light's side.
 /// `sunRays` holds backdrop surfaces as occluders, as meetsSkyFirst needs.
+/// Stops short once `room` has overflowed, for the size is then given up.
 std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geometry, const std::vector<Site>& sites,
                              const std::vector<Box>& movers, const SurfaceRays& rays, const SurfaceRays* sunRays,
-                             const Holes& holes, double texelSize, bool bothSides) {
+                             const Holes& holes, double texelSize, bool bothSides, AtlasRoom& room) {
     std::vector<Baked> out;
     const charts::Outline outline = charts::outlineOf(chart, geometry);
     const double lowest = *std::min_element(outline.heights.begin(), outline.heights.end());
@@ -387,12 +437,13 @@ std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geomet
         return origins;
     };
     for (const Site& site : sites) {
+        if (room.overflowed()) break;
         // UTA-0438 SS 4.2: a PF_SpecialLit chart takes special-lit lights
         // only, and they light no other chart. The sun is not one.
         if (site.special != chart.special) continue;
         if (site.sun) {
             if (std::optional<Baked> pair =
-                    bakeSunPair(chart, outline, site, *sunRays, hole, texelSize, bothSides, originsOnce()))
+                    bakeSunPair(chart, outline, site, *sunRays, hole, texelSize, bothSides, originsOnce(), room))
                 out.push_back(std::move(*pair));
             continue;
         }
@@ -408,7 +459,7 @@ std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geomet
         Baked pair;
         pair.light = site.index;
         const Spread spread =
-            bakeTexels(chart, outline, texelSize, bothSides, originsOnce(), site, pair.texels,
+            bakeTexels(chart, outline, texelSize, bothSides, originsOnce(), site, room.holds(chart), pair.texels,
                        [&](Vec3 origin, int sample, const Vec3* point) {
                            if (bothSides) {
                                const double side = dot(litFrom(site, origin) - origin, chart.n) < 0 ? -1.0 : 1.0;
@@ -417,8 +468,10 @@ std::vector<Baked> bakeChart(const Chart& chart, const ubundle::Geometry& geomet
                            if (point != nullptr) return rays.blocked(origin, *point, hole) ? 0.0 : 1.0;
                            return seenShare(site, origin, sample, rays, hole);
                        });
+        room.held(pair.texels.size());
         if (spread.allDark) continue;
-        if (spread.allLit) pair.texels.clear();
+        if (spread.allLit) pair.texels = {};
+        else room.take(chart);
         Box between = polygon;
         between.add(site.centre);
         for (const Box& mover : movers)
@@ -445,6 +498,7 @@ struct Packed {
     charts::AtlasSize atlas;
     bool empty = false;      ///< no pair carries texels: every one is all lit
     bool overflowed = false; ///< UTA-0579: stopped once the texels could not fit
+    std::uint64_t mostHeld = 0; ///< UTA-0694: the most texels one pair held
 };
 
 /// SS 4.3: bake each chart's pairs at `texelSize`, then shelf-pack the pairs
@@ -464,27 +518,21 @@ Result<Packed> bakeAndPack(const std::vector<Chart*>& lit, const Scene& scene, d
     });
     // UTA-0579: texels covering more than the atlas pack into it at no width,
     // so once the pairs baked so far cover that much, this size is given up.
-    const std::uint64_t room = std::uint64_t{atlasLimit} * atlasLimit;
-    std::atomic<std::uint64_t> covered{0};
-    std::atomic<bool> overflowed{false};
+    AtlasRoom room(atlasLimit);
     const std::size_t jobCount = (lit.size() + CHARTS_PER_JOB - 1) / CHARTS_PER_JOB;
     const std::size_t threw = jobs.parallelFor(jobCount, [&](std::size_t job) {
         const std::size_t end = std::min(lit.size(), (job + 1) * CHARTS_PER_JOB);
         for (std::size_t k = job * CHARTS_PER_JOB; k < end; ++k) {
-            if (overflowed.load(std::memory_order_relaxed)) return;
+            if (room.overflowed()) return;
             const std::size_t c = largestFirst[k];
             packed.baked[c] = bakeChart(*lit[c], scene.geometry, scene.sites, scene.movers, scene.rays, scene.sunRays,
-                                        scene.holes, texelSize, scene.bothSidesAt[lit[c]->first]);
-            std::uint64_t mine = 0;
-            for (const Baked& pair : packed.baked[c])
-                if (!pair.texels.empty()) mine += std::uint64_t{lit[c]->w} * lit[c]->h;
-            if (covered.fetch_add(mine, std::memory_order_relaxed) + mine > room)
-                overflowed.store(true, std::memory_order_relaxed);
+                                        scene.holes, texelSize, scene.bothSidesAt[lit[c]->first], room);
         }
     });
     // A partly baked mask is a wrong bundle presented as a good one.
     if (threw != 0) return fail(ErrorCode::Unknown, "shadow mask: " + std::to_string(threw) + " jobs threw while baking");
-    if (overflowed.load()) {
+    packed.mostHeld = room.mostHeld();
+    if (room.overflowed()) {
         packed.overflowed = true;
         return packed;
     }
@@ -517,7 +565,8 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
 }
 
 Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs, float texelSize,
-                                           const Cutouts& cutouts, std::uint32_t atlasLimit) {
+                                           const Cutouts& cutouts, std::uint32_t atlasLimit,
+                                           std::uint64_t* mostHeld) {
     if (!bundle.geometry || !bundle.lights)
         return fail(ErrorCode::InvalidArgument, "shadow mask: the bundle has no GEOM or no LITE");
     // Coarsening doubles the texel until the level fits, which never ends on
@@ -604,6 +653,7 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
         });
         if (fitsWire) {
             UTA_TRY(packed, bakeAndPack(lit, scene, texelSize, atlasLimit, jobs));
+            if (mostHeld != nullptr) *mostHeld = std::max(*mostHeld, packed.mostHeld);
             // With no texels to place, any texel size fits.
             if (!packed.overflowed
                 && (packed.empty || (packed.atlas.height != 0 && packed.atlas.height <= atlasLimit)))
