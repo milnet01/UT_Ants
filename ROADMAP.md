@@ -26753,7 +26753,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: uinput.
 
-- 📋 [UTA-0697] **ubake and ufire: cell loops, moved positions and undying sparks need limits.**
+- 🚧 [UTA-0697] **ubake and ufire: cell loops, moved positions and undying sparks need limits.**
   L07-02, L07-03, L06-03, L07-07, L07-08. The grass and water cutting
   loops count cells without a limit, mover and prop positions pass
   MAX_COORDINATE unchecked, and a file's own spark limit is trusted.
@@ -26764,7 +26764,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake, ufire.
 
-- 📋 [UTA-0698] **ubundle: grass cells that share clumps must be refused.**
+- 🚧 [UTA-0698] **ubundle: grass cells that share clumps must be refused.**
   L02-02. validateGrass checks each cell's run alone; UTA-0293 § 4.3 has
   the clumps sorted into the grid, each in one cell.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26774,7 +26774,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubundle.
 
-- 📋 [UTA-0699] **urecipe: section names holding a bracket, and lamp names differing only in case.**
+- 🚧 [UTA-0699] **urecipe: section names holding a bracket, and lamp names differing only in case.**
   L03-02, L03-04. headingOf ends at the first ], against UTA-0113 § 4.2;
   the repeated-name check compares exact case where Lamps.cpp folds.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26878,7 +26878,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: urender.
 
-- 📋 [UTA-0708] **ubundle: refuse positions and scales in a baked map that are not finite or are out of range.**
+- 🚧 [UTA-0708] **ubundle: refuse positions and scales in a baked map that are not finite or are out of range.**
   L09-05, L13-01. Mover places and scales and vertex positions are read
   unchecked; Reactions.cpp walks a triangle's whole box; a zero mover
   scale reaches Jolt.
