@@ -133,6 +133,12 @@ TEST_CASE("UTA-0180: large-scale variation starts at Medium", "[render]") {
     CHECK(uta::urender::enabled(Feature::TileVariation, Tier::Medium));
 }
 
+TEST_CASE("UTA-0282: a sky's cloud sheets are drawn as clouds from Medium", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::CloudSheets) == Tier::Medium);
+    CHECK_FALSE(uta::urender::enabled(Feature::CloudSheets, Tier::Low));
+}
+
 TEST_CASE("UTA-0215: caustics start at Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::Caustics) == Tier::Medium);

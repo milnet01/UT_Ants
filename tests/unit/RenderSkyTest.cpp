@@ -188,6 +188,25 @@ TEST_CASE("UTA-0337: a panned translucent sheet in the sky zone is a layer", "[r
     }
 }
 
+TEST_CASE("UTA-0282: a sheet is clouds by its picture's own name", "[render]") {
+    for (const char* name : {"skycity.skytsta", "SkyBox.CLOUD1a", "genfx.ncld", "x.gmist2", "map.wolken", "clouds"}) {
+        CAPTURE(name);
+        CHECK(urender::cloudPictureNamed(name));
+    }
+    // The package's name does not count, nor do star fields.
+    for (const char* name : {"skycity.carsonhiway", "genfluid.waterrings", "x.snow_1", "skybox.nghsky3", "a.ntskyt", ""}) {
+        CAPTURE(name);
+        CHECK_FALSE(urender::cloudPictureNamed(name));
+    }
+    ubundle::Geometry geometry;
+    addSheet(geometry, 500, 2, 0, PF_TRANSLUCENT, {0.5F, 0}); // wears "clouds"
+    addSheet(geometry, 600, 2, 0, PF_TRANSLUCENT, {0.5F, 0});
+    geometry.batches.back().material = "x.snow_1";
+    const urender::SkyLayers sky = urender::skyLayersOf(skyLevel(geometry));
+    REQUIRE(sky.layers.size() == 2);
+    for (const urender::SkyLayer& layer : sky.layers) CHECK(layer.clouds == (layer.material == "clouds"));
+}
+
 TEST_CASE("UTA-0337: only a panned sheet wholly in the sky zone and not modulated is a layer", "[render]") {
     ubundle::Geometry geometry;
     addSheet(geometry, 500, 1, 0, PF_TRANSLUCENT, {0.5F, 0});                  // out of the sky zone

@@ -2989,6 +2989,7 @@ void Renderer::Impl::placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle
         out.material = materials->indexOf(layer.material);
         out.light = firstLight + static_cast<std::uint32_t>(i);
         out.kind = layer.kind;
+        out.clouds = layer.clouds && enabled(Feature::CloudSheets, tier) ? 1u : 0u;
     }
 }
 

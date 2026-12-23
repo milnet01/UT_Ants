@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace uta::urender {
@@ -69,7 +70,16 @@ struct SkyLayer {
     std::uint32_t kind = gpu::SKY_LAYER_TRANSLUCENT;
     std::string material;            ///< its batch's MATS id
     std::array<float, 2> panRate{};  ///< its batch's, UTA-0269
+    bool clouds = false;             ///< UTA-0282: cloudPictureNamed(material)
 };
+
+/// UTA-0282: whether the picture MATS id `material` names is of clouds or
+/// mist, by its own name without its package's. The words were read off the
+/// moving sky sheets of 134 maps with a sky (tools/ut-dump, 2026-12-23): all
+/// but a handful are `Skytst...`, `cloud1`, `NCld`, `gmist2` and their like.
+/// Snow, water rings, a road and a plasma are not, nor are the star fields
+/// `NghSky...` and `Ntskyt`.
+[[nodiscard]] bool cloudPictureNamed(std::string_view material);
 
 struct SkyLayers {
     std::uint8_t zone = 0; ///< the sky zone, whose pan speeds the layers take

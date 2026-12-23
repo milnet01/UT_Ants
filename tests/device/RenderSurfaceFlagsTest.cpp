@@ -29,6 +29,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <array>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -220,23 +221,13 @@ TEST_CASE("UTA-0269: a batch's pan rate slides its texture with the light clock"
     CHECK(wholeRight == RIGHT);
 }
 
-TEST_CASE("UTA-0337: a panned sheet in the sky zone moves in the sky", "[device]") {
-    // UTA-0269's red and green halves, on a sheet in a sky zone seen through a
-    // sky window. The sky's eye at x = 10000 sees the sheet 100 ahead, as the
-    // camera sees the window, and the sheet is 120 across, so a point 15
-    // either side of the centre shows u 0.375 and 0.625. The sky zone's u speed
-    // is 2 and the camera's 0, so only the sky zone's speed can move it: half
-    // a repeat a second. Opaque and translucent sheets alike, nothing behind.
-    removeDisplay();
-    Renderer renderer = requireRenderer(smallFrame());
-    constexpr Rgba LEFT{201, 31, 31, 255};
-    constexpr Rgba RIGHT{31, 201, 31, 255};
-    const std::uint32_t flags = GENERATE(PF_UNLIT, PF_UNLIT | PF_TRANSLUCENT);
-    CAPTURE(flags);
+namespace {
 
+/// A window onto a sky zone, and in it a sheet wearing `material`, panned.
+uta::ubundle::Bundle pannedSky(const std::string& material, std::uint32_t flags) {
     uta::ubundle::Geometry geometry;
     addSquare(geometry, 100, 0, 0, 30, "window", PF_FAKE_BACKDROP);
-    addSquare(geometry, 10100, 0, 0, 60, "halves", flags);
+    addSquare(geometry, 10100, 0, 0, 60, material, flags);
     geometry.batches.back().panRate = {0.25F, 0.0F};
     for (std::size_t i = 0; i < geometry.vertices.size(); ++i) geometry.vertices[i].zone = i < 4 ? 1 : 2;
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
@@ -265,6 +256,26 @@ TEST_CASE("UTA-0337: a panned sheet in the sky zone moves in the sky", "[device]
                                           .value = std::array<float, 3>{10000, 0, 0}}}}};
     bundle.placements = std::move(placements);
     addSolidMaterial(bundle, "window", Rgba{101, 101, 101, 255});
+    return bundle;
+}
+
+} // namespace
+
+TEST_CASE("UTA-0337: a panned sheet in the sky zone moves in the sky", "[device]") {
+    // UTA-0269's red and green halves, on a sheet in a sky zone seen through a
+    // sky window. The sky's eye at x = 10000 sees the sheet 100 ahead, as the
+    // camera sees the window, and the sheet is 120 across, so a point 15
+    // either side of the centre shows u 0.375 and 0.625. The sky zone's u speed
+    // is 2 and the camera's 0, so only the sky zone's speed can move it: half
+    // a repeat a second. Opaque and translucent sheets alike, nothing behind.
+    removeDisplay();
+    Renderer renderer = requireRenderer(smallFrame());
+    constexpr Rgba LEFT{201, 31, 31, 255};
+    constexpr Rgba RIGHT{31, 201, 31, 255};
+    const std::uint32_t flags = GENERATE(PF_UNLIT, PF_UNLIT | PF_TRANSLUCENT);
+    CAPTURE(flags);
+
+    uta::ubundle::Bundle bundle = pannedSky("halves", flags);
     bundle.materials->push_back({"halves", false});
     uta::ubundle::CompressedTexture texture;
     texture.name = "halves:base";
@@ -301,6 +312,40 @@ TEST_CASE("UTA-0337: a panned sheet in the sky zone moves in the sky", "[device]
     CHECK(near(halfRight, LEFT));
     CHECK(near(whole, LEFT));
     CHECK(near(wholeRight, RIGHT));
+}
+
+TEST_CASE("UTA-0282: a moving sheet of clouds gains detail, and of stars does not", "[device]") {
+    // The sheet's picture is one flat grey, so whatever varies was made here.
+    removeDisplay();
+    constexpr Rgba GREY{101, 101, 101, 255};
+    const auto spreadOf = [&](uta::urender::Tier tier, const std::string& material) {
+        auto config = smallFrame();
+        config.tier = tier;
+        Renderer renderer = requireRenderer(config);
+        uta::ubundle::Bundle bundle = pannedSky(material, PF_UNLIT);
+        addSolidMaterial(bundle, material, GREY);
+        renderer.pinLightSeconds(0);
+        requireOk(renderer.draw(bundle, Camera{}));
+        const auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        int least = 255, most = 0;
+        for (int offset = -20; offset <= 20; ++offset) {
+            const int g = pixelAt(*pixels, WIDTH, columnOf(offset), HEIGHT / 2).g;
+            least = std::min(least, g);
+            most = std::max(most, g);
+        }
+        return std::pair{least, most};
+    };
+    using uta::urender::Tier;
+    const auto low = spreadOf(Tier::Low, "clouds"), medium = spreadOf(Tier::Medium, "clouds"),
+               stars = spreadOf(Tier::Medium, "nghsky");
+    CAPTURE(low, medium, stars);
+    CHECK(low.second - low.first <= 3);
+    CHECK(stars.second - stars.first <= 3);
+    CHECK(medium.second - medium.first > 15);
+    // The picture's own brightness lies between a cloud's and a gap's.
+    CHECK(medium.first < 101);
+    CHECK(medium.second > 101);
 }
 
 TEST_CASE("UTA-0252: a sky surface hides what lies behind it", "[device]") {

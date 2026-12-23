@@ -2,6 +2,7 @@
 
 #include "urender/Sky.h"
 
+#include "core/Ascii.h"
 #include "urender/Placement.h"
 
 #include <algorithm>
@@ -72,6 +73,13 @@ bool sameMapping(const std::array<float, 4>& a, const std::array<float, 4>& b, c
 
 } // namespace
 
+bool cloudPictureNamed(std::string_view material) {
+    const std::string name = asciiFolded(material.substr(material.rfind('.') + 1)); // npos + 1 is 0
+    if (name.starts_with("ngh") || name.starts_with("ntsky")) return false; // star fields
+    static constexpr std::array<std::string_view, 6> WORDS{"sky", "cloud", "cld", "mist", "storm", "wolken"};
+    return std::ranges::any_of(WORDS, [&](std::string_view word) { return name.find(word) != std::string::npos; });
+}
+
 SkyLayers skyLayersOf(const ubundle::Bundle& bundle) {
     SkyLayers result;
     const std::optional<SkyView> view = skyViewOf(bundle);
@@ -112,6 +120,7 @@ SkyLayers skyLayersOf(const ubundle::Bundle& bundle) {
             sheet.material = batch.material;
             sheet.panRate = batch.panRate;
             sheet.kind = kind;
+            sheet.clouds = cloudPictureNamed(batch.material);
             sheet.plane = {static_cast<float>(unit[0]), static_cast<float>(unit[1]), static_cast<float>(unit[2]),
                            static_cast<float>(dot(unit, p0))};
             sheet.u = {static_cast<float>(gu[0]), static_cast<float>(gu[1]), static_cast<float>(gu[2]),

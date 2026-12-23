@@ -55,6 +55,7 @@ enum class Feature : std::uint8_t {
     Specular,          ///< UTA-0298's highlights on lit surfaces
     Coronas,           ///< UTA-0321's glow about bCorona lights
     Embers,            ///< UTA-0291's sparks and smoke above camera-facing flames
+    CloudSheets,       ///< UTA-0282's detailed clouds on a sky's moving sheets
     LiquidReactions,   ///< UTA-0280's bubbles, splashes and steam on harmful liquids
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
@@ -114,6 +115,8 @@ enum class Feature : std::uint8_t {
     // UTA-0291: fifteen quads a flame, with an eye close to one covering much of
     // the view, so not on Low.
     case Feature::Embers: return Tier::Medium;
+    // UTA-0282: about eighteen value noises a sky pixel, on each cloud sheet.
+    case Feature::CloudSheets: return Tier::Medium;
     // UTA-0280: five quads a point, thousands of points over a lava lake.
     case Feature::LiquidReactions: return Tier::Medium;
     // UTA-0053: one full-size pass of a few texel reads a pixel. Lower tiers

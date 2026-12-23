@@ -98,7 +98,8 @@ struct SkyLayer {
     std::uint32_t material;     ///< an index into MATERIALS
     std::uint32_t light;        ///< its captured light: an index into the texture array
     std::uint32_t kind;         ///< SKY_LAYER_*
-    std::array<std::uint32_t, 3> pad;
+    std::uint32_t clouds;       ///< UTA-0282: 1 to draw it as clouds (clouds.glsl)
+    std::array<std::uint32_t, 2> pad;
 };
 static_assert(sizeof(SkyLayer) == 80);
 
@@ -229,7 +230,8 @@ static_assert(offsetof(SkyLayer, pan) == 48);
 static_assert(offsetof(SkyLayer, material) == 56);
 static_assert(offsetof(SkyLayer, light) == 60);
 static_assert(offsetof(SkyLayer, kind) == 64);
-static_assert(offsetof(SkyLayer, pad) == 68);
+static_assert(offsetof(SkyLayer, clouds) == 68);
+static_assert(offsetof(SkyLayer, pad) == 72);
 
 /// Where one drawn thing is: the level (identity) or a mover.
 struct Object {

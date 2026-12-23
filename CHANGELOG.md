@@ -14,6 +14,23 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Skies with real-looking clouds** (UTA-0282)
+  Where a map's sky has clouds that move, they are now drawn as detailed
+  clouds with ragged, shaded edges, in place of the original's stretched
+  picture that repeats across the sky. Each map keeps its own cloud colours, moon, stars and
+  skyline. Skies with no moving clouds look as they did. Maps need no new
+  bake. The Low quality setting leaves it out.
+
+- **Conveyor belts, wind and currents push you** (UTA-0684)
+  A conveyor belt carries you along, wind blows you while you jump, and a
+  current in the water pulls you with it, as in the original. Low gravity
+  and slippery floors work too. A map has to be baked again to gain these.
+
+- **Your eyes adjust to the light** (UTA-0300)
+  Step from a dark tunnel into daylight and it dazzles for a moment before
+  the picture settles, and the other way round. A map's settled brightness
+  is unchanged. `--no-eye-adaptation` turns it off.
+
 - **Liquids that hurt you bubble and steam** (UTA-0280)
   Acid, slime, lava and waste now bubble, pop, splash and steam all over
   their surface, so you can tell them from water that is safe to swim in.

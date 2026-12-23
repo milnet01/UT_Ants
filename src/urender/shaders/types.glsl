@@ -46,9 +46,9 @@ struct SkyLayer {
     uint material;
     uint light;    // its light, captured with the sheet painted white
     uint kind;     // SKY_LAYER_*
+    uint clouds;   // UTA-0282: 1 to draw it as clouds
     uint pad0;
     uint pad1;
-    uint pad2;
 };
 
 struct FrameData {
