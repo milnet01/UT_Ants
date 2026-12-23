@@ -102,6 +102,9 @@ struct Config {
     /// UTA-0298, UTA-0297: specular highlights' own switch. Set, they are
     /// drawn from the tier that has them (Feature::Specular); unset, at none.
     bool specular = true;
+    /// UTA-0301, UTA-0297: shiny surfaces show the room they are in, from the
+    /// tier that has it (Feature::RoomReflections). Nothing without `specular`.
+    bool roomReflections = true;
     /// UTA-0300, UTA-0297: the view adapts to brightness as eyes do. Off unless
     /// asked for, so tests, captures and comparisons draw at the calibrated
     /// exposure; the viewer asks. No effect on a frame drawn at a pinned light

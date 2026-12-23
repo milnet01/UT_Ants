@@ -90,6 +90,7 @@ std::vector<std::byte> frameOf(const uta::ubundle::Bundle& bundle, bool specular
     config.linearOutput = true;
     config.tier = Tier::Ultra;
     config.specular = specular;
+    config.roomReflections = false; // UTA-0301 has its own cases; these grade the lobe and the probes' light
     config.hazeScale = 0; // UTA-0015: no haze over the far floor
     Renderer renderer = requireRenderer(config);
     renderer.pinLightSeconds(0);

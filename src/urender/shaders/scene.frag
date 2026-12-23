@@ -21,6 +21,7 @@
 #include "light.glsl"
 #include "liquid.glsl"
 #include "probes.glsl"
+#include "rooms.glsl"
 #include "shadows.glsl"
 #include "sky.glsl"
 #include "surface_light.glsl"
@@ -770,8 +771,16 @@ void main() {
             vec3 grazing = max(vec3(1.0 - roughness), f0);
             vec3 fresnel = f0 + (grazing - f0) * pow(1.0 - nv, 5.0);
             vec3 lobe = fresnel * specularShare(n, view, roughness, direct);
-            colour = metal ? shownDirect * lobe + fresnel * shownIndirect
-                           : reflectance * (shownDirect * (1.0 - fresnel + lobe) + shownIndirect);
+            // UTA-0301: what the surface mirrors of the room, where a picture of
+            // it was taken. A non-metal shows it in the room's own colours, over
+            // a bounce that gives the same share up.
+            // Where none was, a metal keeps the probes' light and a non-metal
+            // its whole bounce.
+            RoomMirror mirrored = roomReflection(lattice, probePoint, worldPosition, reflect(-view, n), roughness);
+            vec3 mirroredLight = mirrored.light * open;
+            colour = metal ? shownDirect * lobe + fresnel * (mirroredLight + shownIndirect * (1.0 - mirrored.share))
+                           : reflectance * (shownDirect * (1.0 - fresnel + lobe) + shownIndirect * (1.0 - fresnel * mirrored.share))
+                                 + fresnel * mirroredLight;
         } else {
             colour = reflectance * (shownDirect + shownIndirect);
         }

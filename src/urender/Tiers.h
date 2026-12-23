@@ -63,6 +63,7 @@ enum class Feature : std::uint8_t {
     SoftShadows,       ///< UTA-0296's live shadows that soften with distance; the baked ones do at every tier
     EyeAdaptation,     ///< UTA-0300's exposure that follows the scene's brightness with a delay
     MoverSunShadows,   ///< UTA-0339's shadows of doors, lifts and other movers in sunlight
+    RoomReflections,   ///< UTA-0301's pictures of the room on shiny surfaces; needs Specular's pipelines
 };
 
 /// The lowest tier that switches `feature` on: one case per enumerator, and no
@@ -138,6 +139,8 @@ enum class Feature : std::uint8_t {
     // UTA-0339: a tile drawn while a mover moves, and a box test a mover on
     // each sunlit pixel.
     case Feature::MoverSunShadows: return Tier::Medium;
+    // UTA-0301: shares Specular's pipelines, so no lower than it.
+    case Feature::RoomReflections: return Tier::High;
     }
     return Tier::Low; // unreachable
 }

@@ -39,6 +39,7 @@ DeviceCandidate qualifying(std::string name, VkPhysicalDeviceType type = VK_PHYS
     c.v12.descriptorBindingPartiallyBound = VK_TRUE;
     c.v12.descriptorBindingVariableDescriptorCount = VK_TRUE;
     c.core.textureCompressionBC = VK_TRUE;
+    c.core.imageCubeArray = VK_TRUE;
     c.subgroupStages = VK_SHADER_STAGE_FRAGMENT_BIT;
     c.subgroupOperations = VK_SUBGROUP_FEATURE_BALLOT_BIT;
     c.maxImageDimension2D = 8192;
@@ -72,6 +73,7 @@ const std::vector<Missing>& missingOne() {
         {"descriptorBindingVariableDescriptorCount",
          [](DeviceCandidate& c) { c.v12.descriptorBindingVariableDescriptorCount = VK_FALSE; }},
         {"textureCompressionBC", [](DeviceCandidate& c) { c.core.textureCompressionBC = VK_FALSE; }},
+        {"imageCubeArray", [](DeviceCandidate& c) { c.core.imageCubeArray = VK_FALSE; }},
         {"subgroup ballot in the fragment stage",
          [](DeviceCandidate& c) { c.subgroupStages = VK_SHADER_STAGE_COMPUTE_BIT; }},
         {"subgroup ballot in the fragment stage",

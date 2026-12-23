@@ -158,6 +158,7 @@ add_executable(uta_unit_tests
     unit/RenderMaterialsTest.cpp
     unit/RenderShadowsTest.cpp
     unit/RenderSunShadowsTest.cpp
+    unit/RenderRoomViewsTest.cpp
     unit/RenderSkyTest.cpp
     unit/RenderOverlayTest.cpp
     unit/RenderBlastLightsTest.cpp
@@ -366,6 +367,7 @@ add_executable(uta_device_tests
     device/RenderOcclusionTest.cpp
     device/RenderLampsTest.cpp
     device/RenderSunTest.cpp
+    device/RenderRoomsTest.cpp
     device/RenderShadowMaskTest.cpp
     device/RenderMoverTest.cpp
     device/RenderOffscreenTest.cpp

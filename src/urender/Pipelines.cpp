@@ -631,6 +631,8 @@ Result<void> Pipelines::createSceneSet() {
                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     bindings[gpu::SUN_SHADOW_ATLAS] = {gpu::SUN_SHADOW_ATLAS, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
                                        VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    bindings[gpu::ROOM_PICTURES] = {gpu::ROOM_PICTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                    VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     bindings[gpu::TEXTURES] = {gpu::TEXTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, textureCapacity_,
                                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     // descriptorBindingPartiallyBound is what lets an absent :emit slot go

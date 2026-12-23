@@ -59,6 +59,7 @@ const auto REQUIREMENTS = std::to_array<Requirement>({
      [](const DeviceCandidate& c) { return c.v12.descriptorBindingVariableDescriptorCount == VK_TRUE; }},
     {"textureCompressionBC",
      [](const DeviceCandidate& c) { return c.core.textureCompressionBC == VK_TRUE; }},
+    {"imageCubeArray", [](const DeviceCandidate& c) { return c.core.imageCubeArray == VK_TRUE; }}, // UTA-0301
     {"subgroup ballot in the fragment stage",
      [](const DeviceCandidate& c) {
          return (c.subgroupStages & VK_SHADER_STAGE_FRAGMENT_BIT) != 0
@@ -444,6 +445,7 @@ Result<std::unique_ptr<Gpu>> Gpu::create(bool validation, std::span<const std::s
     enable.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     enable.pNext = &enable12;
     enable.features.textureCompressionBC = VK_TRUE;
+    enable.features.imageCubeArray = VK_TRUE; // UTA-0301
     enable.features.samplerAnisotropy = gpu->anisotropy_ > 1 ? VK_TRUE : VK_FALSE;
     enable.features.shaderInt16 = gpu->halfPrecision_ ? VK_TRUE : VK_FALSE;
 

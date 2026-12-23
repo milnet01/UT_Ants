@@ -32,6 +32,7 @@ add_library(uta_urender STATIC
     Mirrors.cpp
     Reactions.cpp
     Refraction.cpp
+    RoomViews.cpp
     Shadows.cpp
     SunShadows.cpp
     Sky.cpp
