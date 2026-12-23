@@ -55,6 +55,7 @@
 #include <format>
 #include <iterator>
 #include <mutex>
+#include <new>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -729,7 +730,7 @@ struct ReplacedPicture {
 /// arm is why it was not used (SS 4.5); the texture then keeps `original`.
 std::expected<ReplacedPicture, std::string> replacedPicture(const Replacement& replacement,
                                                             const umat::Image& original, bool masked,
-                                                            std::uint32_t upscaleCap) {
+                                                            std::uint32_t upscaleCap) try {
     const auto bytes = fs::readFile(replacement.file);
     if (!bytes.has_value()) return std::unexpected("it does not read: " + std::string(bytes.error().message()));
     auto decoded = umat::decodePng(*bytes);
@@ -747,6 +748,10 @@ std::expected<ReplacedPicture, std::string> replacedPicture(const Replacement& r
     auto sized = umat::resized(*stretched, original.width * factor, original.height * factor);
     if (!sized.has_value()) return std::unexpected(std::string(sized.error().message()));
     return ReplacedPicture{std::move(*sized), factor};
+} catch (const std::bad_alloc&) {
+    // SS 4.5: a bad replacement never stops a bake, one too large for the
+    // memory there is included (UTA-0695).
+    return std::unexpected("there is not enough memory to read it");
 }
 
 /// One variant, or why it cannot be made. The error arm is a SKIP and never a
