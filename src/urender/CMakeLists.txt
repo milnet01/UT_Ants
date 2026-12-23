@@ -22,6 +22,7 @@ add_library(uta_urender STATIC
     Materials.cpp
     Geometry.cpp
     Lights.cpp
+    FineRelief.cpp
     Fog.cpp
     Grass.cpp
     Clusters.cpp
