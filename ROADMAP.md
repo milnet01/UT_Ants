@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=691 -->
+<!-- ants-roadmap-id-high-water: UTA=712 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26676,7 +26676,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   towards the reach. Ours checked neither. Written on branch uta-review;
   not yet built or tested.
   **Layman:** Rockets and other explosions could hurt you through solid walls; the original's cannot.
-  Kind: review-fix.
+  Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 2 — Every splash weapon, in ordinary play.
   Lanes: ugame.
@@ -26686,11 +26686,257 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   does not fit. It now also tries up to about a body's width to the side,
   never through a wall. Written on branch uta-review; not yet built or
   tested.
+  Also L09-02: a player start whose cleared body still does not fit must
+  be skipped (UTA-0493 § 4.4), unless none fits.
   **Layman:** Starting to walk while the camera is right against a wall could leave you unable to move.
-  Kind: review-fix.
+  Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 2 — The player cannot move at all until respawning.
   Lanes: ut-ants.
+
+- 📋 [UTA-0692] **upkg, ubake and unav: a crafted map's names and outer chains must not exhaust memory.**
+  L01-01, L05-01, L08-03. A name of any length is copied for each mesh
+  sequence and each wiring edge; an export's outer chain is walked up to
+  the export count and its path kept for each surface. Refuse a name past
+  a stated limit, and an outer chain that loops or passes a fixed depth.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A deliberately broken map file could fill the computer's memory while it is being prepared.
+  Kind: security.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: upkg, ubake, unav.
+
+- 📋 [UTA-0693] **ubake: collision hulls, prop meshes and sounds must not multiply a map's bytes without limit.**
+  L07-01, L07-04, L07-05, L07-06, L07-09. Hull runs may overlap; each
+  prop keeps its own copy of its mesh; each sound export copies its bytes.
+  Prop lookup also rebuilds every export's path for every prop, and gives
+  up at a namesake that is not a mesh.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A broken or hostile map could fill memory by reusing one mesh or sound thousands of times.
+  Kind: security.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: ubake.
+
+- 📋 [UTA-0694] **ubake: a huge floor must not make the shadow mask or light probe bakes exhaust memory.**
+  L06-01, L06-02. A chart's texels are made before the atlas limit is
+  tested; probe candidates are appended with no cap and repeats removed
+  only at the end.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** One enormous floor in a map could fill the computer's memory during baking.
+  Kind: security.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: ubake.
+
+- 📋 [UTA-0695] **umat: a tiny crafted PNG must not unpack to gigabytes.**
+  L03-01, L03-03. Inflation is not capped by what the header's size
+  needs, against UTA-0181 § 13's 256 MiB; running out of memory there
+  fails the whole bake, against § 4.5.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A small picture in the replacement folder could fill memory; it will be refused and skipped instead.
+  Kind: security.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: umat, ubake.
+
+- 📋 [UTA-0696] **uinput: a click or key tapped within one frame must not be lost.**
+  L04-03. Fire and jump are read as held bits, so a press and release
+  between two frames leaves nothing.
+  Checked against the code 2026-12-23 (finding-checker).
+  Also L09-04 (Walker.cpp): a jump or direction key pressed and released
+  between two ticks is lost, more so with the weapon wheel open; and
+  L09-03: a teleport during a mantle keeps the body climbing.
+  **Layman:** A very quick click could fire nothing, more so when the frame rate is low.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: uinput.
+
+- 📋 [UTA-0697] **ubake and ufire: cell loops, moved positions and undying sparks need limits.**
+  L07-02, L07-03, L06-03, L07-07, L07-08. The grass and water cutting
+  loops count cells without a limit, mover and prop positions pass
+  MAX_COORDINATE unchecked, and a file's own spark limit is trusted.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A broken map could make baking run forever or place objects at nonsense positions.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ubake, ufire.
+
+- 📋 [UTA-0698] **ubundle: grass cells that share clumps must be refused.**
+  L02-02. validateGrass checks each cell's run alone; UTA-0293 § 4.3 has
+  the clumps sorted into the grid, each in one cell.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A damaged baked map could make the game draw the same grass over and over.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ubundle.
+
+- 📋 [UTA-0699] **urecipe: section names holding a bracket, and lamp names differing only in case.**
+  L03-02, L03-04. headingOf ends at the first ], against UTA-0113 § 4.2;
+  the repeated-name check compares exact case where Lamps.cpp folds.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A map's settings file could misread a texture whose name holds a square bracket.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: core, urecipe.
+
+- 📋 [UTA-0700] **The sky zone is chosen by export order, not the level's actor order.**
+  L02-03. ubundle/Sky.h promises the last SkyZoneInfo in the level's actor
+  order, but placements are sorted by export. Needs the choice stored in
+  the bundle, so a format change. Count the maps it affects first.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A map with two skies may show the wrong one.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ubake, ubundle.
+
+- 📋 [UTA-0701] **ubake: a texture's Format, a hidden brush's flame and a damaged cache file.**
+  L05-02, L05-03, L05-04. SourceTexture and DetailTexture pictures skip
+  the Format test (UTA-0011 § 4.6); [hide] leaves a hidden brush's flame
+  (UTA-0109 § 4.6); a cached texture is taken after length checks alone.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Three small faults in how a map's pictures are prepared.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ubake.
+
+- 📋 [UTA-0702] **Four small reading faults to settle by a test or on Windows.**
+  L01-03: a 16-bit level URL string is refused. L04-01: _commit's error on
+  a failing disk, on Windows. L04-02: a device name with a trailing space,
+  on Windows. L08-05: whether ut-paths' floor scan can repeat for ever
+  with several near-coplanar planes. Probes are in the review's record.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A few rare cases that need a small test to know whether they matter.
+  Kind: investigate.
+  Source: review-code-2026-12-23.
+  Priority: 4.
+  Lanes: core, upkg, ut-paths.
+
+- 📋 [UTA-0703] **ugame: ammo below zero, a charge stuck at the last round, and a dead firer's shell.**
+  L10-04, L10-05, L10-06, L10-07, L10-08. A wind-up shot does not check
+  ammo again, so the doubled Enforcer can go below zero (UTA-0019 INV-7);
+  a count charge whose press spends the last round never fires; a steered
+  shell outlives a firer killed by weapon damage; the weapon file accepts
+  combinations the tick mishandles.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** In rare cases a weapon could end up with a huge amount of ammo, or a loaded rocket would not fire itself.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: ugame.
+
+- 📋 [UTA-0704] **ut-ants: the --weapons option UTA-0019 promises, and a broken weapon set at start.**
+  L10-03, L10-09. Decided by this session, 2026-12-23: build --weapons,
+  and refuse the walking mode when the set does not load, naming file and
+  line, as UTA-0019 § 6 says.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** The promised way to load your own weapon file does not exist yet.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0705] **Does a second trigger pressed during the refire wind up, as a press at idle does?**
+  L10-01, src/ugame/Game.cpp. The refire branch fires at once with no
+  wind-up and no press ammo; UTA-0019 § 4.9 speaks only of a press at
+  idle. Read the original's scripts, then a paired recording if they do
+  not settle it.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Checks whether switching between a weapon's two fire modes should feel as it does in the original.
+  Kind: investigate.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ugame.
+
+- 📋 [UTA-0706] **urender: explosion flashes count twice on movers and grass; frame records grow for ever.**
+  L14-01, L11-01, L12-02, L11-02, L11-03, L12-01. cluster.comp lists the
+  flashes scene.frag adds again; finishedFrames is never drained by the
+  game, about 25 MB an hour; a fire picture is uploaded with no wait for
+  the vertex stage that samples it; cut() lets older frames re-adapt the
+  eye; a failed draw leaves its acquire semaphore signalled; the sampler
+  reserve is four where six are used.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Explosions light doors and grass too brightly, and long play sessions slowly use more memory.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: urender.
+
+- 📋 [UTA-0707] **urender: a power of a number that can go just below zero.**
+  L14-02, L14-03. scene.frag and reaction.frag; undefined in GLSL. No
+  driver was seen to show it. Cap the cosine; cheap and safe.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Could show as black or flashing dots on some graphics cards.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: urender.
+
+- 📋 [UTA-0708] **ubundle: refuse positions and scales in a baked map that are not finite or are out of range.**
+  L09-05, L13-01. Mover places and scales and vertex positions are read
+  unchecked; Reactions.cpp walks a triangle's whole box; a zero mover
+  scale reaches Jolt.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** A damaged baked map could hang the game instead of being refused.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ubundle, uworld, urender.
+
+- 📋 [UTA-0709] **Map launcher: unsaved notes lost, a fitted bake not reopened, and a frozen window.**
+  L15-01, L15-02, L15-03, L15-04. saveEdits() returns nothing, so a
+  failed save still opens or leaves the map; reopening an over-budget map
+  does not pass --fit-budget; open() waits for the sound bake on the
+  window's thread, against UTA-0478.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** The map list could lose your typed notes if saving fails, and can freeze during the first sound bake.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 2.
+  Lanes: ut-ants.
+
+- 📋 [UTA-0710] **ut-dump, ut-bound-scan, ut-bench, ut-paths and ut-ref: limits, honest failures and escaped names.**
+  L16-01, L16-02, L16-03, L16-04, L17-01, L17-02, L02-01, L08-01.
+  --brushes repeats a shared model without limit; a full disk still exits
+  0; NaN corners read as checked; a tag of None counts as set; names reach
+  the terminal raw, against SECURITY.md; an empty view scores as perfect.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Our inspection tools could run out of memory on a broken map or report success when they failed.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ut-dump, ut-bound-scan, ut-bench, ut-paths, ut-ref.
+
+- 📋 [UTA-0711] **Python tools: clean-up, stale work folders and unread errors.**
+  L18-01, L18-02, L18-03, L18-04, L18-05. bwrap lacks --die-with-parent;
+  a work folder keeps the first install's files; a reused folder's old log
+  is read; map-analyser stops at one damaged map; ut-tour leaves its child
+  when interrupted while waiting.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Fixes in our testing scripts, so they do not leave the old game running or compare against the wrong copy.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: ut-record, ut-tour, ut-compare, scripts.
+
+- 📋 [UTA-0712] **Push gate and mutation probe: a failing git is not seen, and case differs.**
+  L19-01, L19-02, L19-03, L19-04, L19-05. quarantine-guard reads lists
+  from a git whose failure bash drops; docs-only matches case exactly
+  where quarantine-guard does not; mutation-probe calls a timeout a kill
+  and an empty selection a pass. L19-03 is unsettled: whether GitHub drops
+  an older waiting run.
+  Checked against the code 2026-12-23 (finding-checker).
+  **Layman:** Tightens the automatic checks that run before anything is published.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 3.
+  Lanes: scripts.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
