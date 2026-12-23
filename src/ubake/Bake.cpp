@@ -149,26 +149,6 @@ std::optional<std::string> exportPath(const upkg::Package& package, const upkg::
     return path;
 }
 
-/// Whether fold(exportPath(package, entry)) == `folded`, read from the inside
-/// out without building the path: a mismatch ends at the first name that
-/// differs, so testing every export of a package against one path stays
-/// linear in the exports rather than in their chains (UTA-0531).
-bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry, std::string_view folded) {
-    const upkg::ExportEntry* at = &entry;
-    for (std::size_t depth = 0;; ++depth) {
-        const std::string name = detail::fold(nameOf(package, at->objectName));
-        if (!folded.ends_with(name)) return false;
-        folded.remove_suffix(name.size());
-        const upkg::ObjectReference outer = at->outer;
-        const bool more = outer.kind() == upkg::ObjectReferenceKind::Export
-                          && outer.index() < package.exports().size() && depth < package.exports().size();
-        if (!more) return folded.empty();
-        if (!folded.ends_with('.')) return false;
-        folded.remove_suffix(1);
-        at = &package.exports()[outer.index()];
-    }
-}
-
 /// An import followed to the package it lives in -- used for a surface's
 /// texture and, since UTA-0155, for a texture's palette.
 struct ImportedObject {
@@ -399,7 +379,7 @@ Result<TextureSite> siteOfPath(const upkg::Package& map, std::string_view mapNam
     for (const upkg::ExportEntry& entry : holder->exports()) {
         if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue; // a class
         if (detail::fold(classOf(*holder, entry)) == "palette") continue;
-        if (!exportPathIs(*holder, entry, site.path)) continue;
+        if (!detail::exportPathIs(*holder, entry, site.path)) continue;
         site.holder = holder;
         site.entry = &entry;
         return site;
@@ -1546,7 +1526,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                               : siteOfPath(map, mapName, skin.path, resolver));
                 known = skinSites.emplace(skinKey(skin), std::move(site)).first;
             }
-            const bool masked = wantsMasked(prop.mesh.materials[m].polyFlags | prop.addedFlags);
+            const bool masked = wantsMasked(prop.mesh->materials[m].polyFlags | prop.addedFlags);
             propSkins.emplace_back(known->second, masked);
         }
     // UTA-0510: each corona light's Skin, made as a prop's skin is. The

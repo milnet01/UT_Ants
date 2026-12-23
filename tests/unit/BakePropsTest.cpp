@@ -437,3 +437,50 @@ TEST_CASE("UTA-0666: a mesh bottom reads each stock mesh once and keeps a failur
     CHECK(bottom("dm-fixture.own", 1) == -16.0);
     CHECK(bottoms.meshReads() == 4);
 }
+
+TEST_CASE("UTA-0693: a sound of the mesh's own name before it does not hide the mesh", "[ubake][props]") {
+    Scene built;
+    MapBuilder& map = built.fixture.map;
+    map.addSurface(map.addTexture(TextureSpec{"Floor", "", picture(2), false}));
+    built.skin = map.addTexture(TextureSpec{"Skin", "", picture(1), false});
+    static_cast<void>(map.addSound(SoundSpec{"Cube", "", {1, 2, 3}}));
+    built.mesh = map.addLodMesh("Cube", cubeMesh(built.skin));
+    built.propClass = map.addClass("Prop", map.importClass("Engine", "Decoration"),
+                                   {byteProperty("DrawType", 2), objectProperty("Mesh", built.mesh)});
+    map.addActor("Prop1", built.propClass, {});
+    const BakeResult result = bake(built);
+    for (const auto& skipped : result.skippedProps) UNSCOPED_INFO(skipped.actor << ": " << skipped.reason);
+    CHECK(result.skippedProps.empty());
+    CHECK(trianglesOf(result) == 12);
+}
+
+TEST_CASE("UTA-0693: props share one read of their mesh and stop at the limits", "[ubake][props]") {
+    Scene built = scene();
+    built.fixture.map.addActor("Prop1", built.propClass, {});
+    built.fixture.map.addActor("Prop2", built.propClass, {vectorProperty("Location", 64, 0, 0)});
+    const BakeResult result = bake(built);
+    REQUIRE(result.bundle.placements.has_value());
+    const std::vector<std::byte> bytes = asByteVector(built.fixture.map.build());
+    const auto opened = uta::upkg::Package::open(bytes);
+    REQUIRE(opened.has_value());
+    MemoryPackages packages = memoryPackagesFor(built.fixture);
+    packages.add("engine", engineWithDecoration());
+    const auto found = [&](const uta::ubake::PropLimits& limits) {
+        return uta::ubake::findProps(*result.bundle.placements, *opened, MAP_NAME, packages.resolver(), limits);
+    };
+
+    const auto both = found({});
+    REQUIRE(both.props.size() == 2);
+    CHECK(both.props[0].mesh.get() == both.props[1].mesh.get());
+
+    // The cube's twelve triangles, and its one material counted as sixteen.
+    const auto one = found({.triangles = 2 * 28 - 1});
+    CHECK(one.props.size() == 1);
+    REQUIRE(one.skipped.size() == 1);
+    CHECK(one.skipped[0].reason.find("limit") != std::string::npos);
+    CHECK(found({.triangles = 2 * 28}).props.size() == 2);
+
+    const auto none = found({.meshBytes = 1});
+    CHECK(none.props.empty());
+    CHECK(none.skipped.size() == 2);
+}

@@ -329,6 +329,46 @@ Result<std::string> pathOfExport(const upkg::Package& package, std::string_view 
     return objectPath(package, packageName, referenceTo(package, entry));
 }
 
+bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry, std::string_view folded) {
+    const upkg::ExportEntry* at = &entry;
+    for (std::size_t depth = 0; depth < MAX_OUTER_DEPTH; ++depth) {
+        const std::string name = fold(package.name(at->objectName).value_or(""));
+        if (!folded.ends_with(name)) return false;
+        folded.remove_suffix(name.size());
+        const upkg::ObjectReference outer = at->outer;
+        if (outer.kind() == upkg::ObjectReferenceKind::Null) return folded.empty();
+        if (outer.kind() != upkg::ObjectReferenceKind::Export || outer.index() >= package.exports().size()) return false;
+        if (!folded.ends_with('.')) return false;
+        folded.remove_suffix(1);
+        at = &package.exports()[outer.index()];
+    }
+    return false;
+}
+
+namespace {
+
+/// `path` after its last dot; all of it where it has none.
+std::string_view lastPart(std::string_view path) {
+    const auto dot = path.rfind('.');
+    return dot == std::string_view::npos ? path : path.substr(dot + 1);
+}
+
+} // namespace
+
+ExportFinder::ExportFinder(const upkg::Package& package) : package_(&package) {
+    for (const upkg::ExportEntry& entry : package.exports())
+        byLastPart_[std::string(lastPart(fold(package.name(entry.objectName).value_or(""))))].push_back(&entry);
+}
+
+std::vector<const upkg::ExportEntry*> ExportFinder::at(std::string_view folded) const {
+    std::vector<const upkg::ExportEntry*> out;
+    const auto named = byLastPart_.find(lastPart(folded));
+    if (named == byLastPart_.end()) return out;
+    for (const upkg::ExportEntry* const entry : named->second)
+        if (exportPathIs(*package_, *entry, folded)) out.push_back(entry);
+    return out;
+}
+
 } // namespace detail
 
 Result<Actors> buildActors(const upkg::Package& map, std::string_view mapName,
