@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=688 -->
+<!-- ants-roadmap-id-high-water: UTA=689 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -21068,7 +21068,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 📋 [UTA-0339] **urender: doors, lifts and other movers cast sun shadows, after 0.1.0.**
+- 🚧 [UTA-0339] **urender: doors, lifts and other movers cast sun shadows, after 0.1.0.**
   The user, 2026-10-09: movers cast no sun shadow in 0.1.0; this comes
   after it. UTA-0338 ships the sun with level shadows from SMSK and
   players and movers lit by the probes' baked sunSeen, which cannot
@@ -26634,6 +26634,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: feature.
   Source: user-request-2026-10-07.
   Lanes: ubake, uworld.
+
+- 🚧 [UTA-0689] **ut-dump --embedded: each row says how high its mesh is drawn.**
+  Asked by UT_MonsterHunt (2026-12-23): its floating check guesses a
+  prop's drawn top as its bottom mirrored, which is wrong for a statue or a
+  plant. Add meshTop beside meshBottom: the highest drawn vertex above the
+  Location, PrePivot's z added. Amends spec UTA-0012.
+  **Layman:** The map checker can tell how tall a decoration looks, so it knows what stands on what.
+  Kind: feature.
+  Source: in-session-2026-12-23.
+  Lanes: ut-dump.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
