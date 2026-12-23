@@ -92,6 +92,9 @@ wrapper: it converts its `upkg::Spark`s, builds a `Fire` with `Scatter` and
 steps it `FIRE_STILL_FRAMES` times. Its xorshift sequence, particle rules and
 fade table are moved, not changed.
 
+At most `PARTICLE_LIMIT` particles, 16384, live at once, whatever
+`SparksLimit` says (UTA-0697).
+
 **`Turning::Model` adds two types**, adapted from SurrealEngine's
 `UFireTexture::UpdateFrame`, as `fireStill` already is:
 

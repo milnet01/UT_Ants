@@ -137,7 +137,8 @@ rotation and a scale Jolt can place a shape by, so a turn rebuilds the
 mover's mesh; a move only re-places it. A mover whose `MOVR` shape is missing
 refuses the build, naming its export index. A mover whose mesh is empty is
 kept, so indices still match `collision.movers`, and blocks nothing
-(UTA-0462): AS-Guardia's crossed not-solid sheets bound no space.
+(UTA-0462): AS-Guardia's crossed not-solid sheets bound no space. So does a
+mover whose `postScale` has a zero part, which Jolt is not given (UTA-0708).
 
 ### 4.4 The queries
 

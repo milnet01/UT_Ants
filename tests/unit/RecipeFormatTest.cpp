@@ -208,6 +208,30 @@ TEST_CASE("INV-2: every refusal names its line", "[urecipe][format]") {
     }
 }
 
+TEST_CASE("UTA-0699: a texture name holding brackets round-trips", "[urecipe][format]") {
+    const Recipe recipe = parsed("ut-ants recipe 1\n[map]\nfile = dm-x\n"
+                                 "[material [nsa]urbansniper.light.[abs]light01]\nupscale = 2\n");
+    const std::string text = urecipe::write(recipe);
+    CHECK(text.find("[material [nsa]urbansniper.light.[abs]light01]") != std::string::npos);
+    CHECK(parsed(text) == recipe);
+}
+
+TEST_CASE("UTA-0699: an actor named again in another case is named twice", "[urecipe][format][lamp]") {
+    const std::string map = "[map]\nfile = dm-x\nsha256 = " + std::string(64, 'a') + "\n";
+    const std::string lamp = "ut-ants recipe 2\n" + map + "[lamp a]\nlight = L\nat = 0 0 0\nfitting = ";
+    const std::string off = "ut-ants recipe 4\n" + map + "[switch-off]\nlights = ";
+    std::string many;
+    for (std::size_t i = 0; i <= urecipe::SWITCH_OFF_LIMIT; ++i) many += " L" + std::to_string(i);
+    for (const auto& [text, says] : {std::pair{lamp + "Brush1 brush1\n", "twice"},
+                                     std::pair{off + "Light1 LIGHT1\n", "twice"},
+                                     std::pair{lamp + many + "\n", "at most"},
+                                     std::pair{off + many + "\n", "at most"}}) {
+        const auto result = urecipe::parse(text);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(std::string(result.error().message()).find(says) != std::string::npos);
+    }
+}
+
 TEST_CASE("INV-2: a newer recipe names both versions", "[urecipe][format]") {
     const std::string newer = std::to_string(urecipe::RECIPE_VERSION + 1);
     const auto result = urecipe::parse("ut-ants recipe " + newer + "\n");

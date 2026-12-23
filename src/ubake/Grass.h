@@ -71,12 +71,16 @@ struct GreenMap {
 /// A grass material's GreenMap by MATS id; nullptr where it has none.
 using GreenLookup = std::function<const GreenMap*(std::string_view materialId)>;
 
+/// The most rows and cells one planting pass walks: 64 for each clump the
+/// limit holds, past any real map's floors. A crafted one's would not end.
+inline constexpr std::size_t GRASS_WALK_LIMIT = std::size_t{1} << 26;
+
 /// What planting made.
 struct Planted {
     /// Empty where nothing grows.
     std::optional<ubundle::Grass> grass;
     /// SS 4.3: the grid the clumps were planted on: CLUMP_SPACING, or wider
-    /// where that would have passed GRASS_CLUMP_LIMIT.
+    /// where that would have passed GRASS_CLUMP_LIMIT or the walk limit.
     double spacing = CLUMP_SPACING;
 };
 
@@ -85,7 +89,8 @@ struct Planted {
 /// by the picture's density and dropped near a pickup. The grid is
 /// CLUMP_SPACING, widened until the clumps fit GRASS_CLUMP_LIMIT. Reads MATS,
 /// GEOM, ZONE, PLAC and SMSK; any may be absent, and with no MATS or no GEOM
-/// nothing grows.
-[[nodiscard]] Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green);
+/// nothing grows. `walkLimit` is GRASS_WALK_LIMIT but in a test.
+[[nodiscard]] Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green,
+                                 std::size_t walkLimit = GRASS_WALK_LIMIT);
 
 } // namespace uta::ubake

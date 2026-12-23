@@ -89,7 +89,7 @@ yaw = 16384                          # optional; 65536 to a turn
 - `<name>` is 1 to 32 of `a-z`, `0-9` and `-`, unique in the recipe.
 - `light`, `fitting` and `at` are required; `yaw` defaults to 0 and is an
   integer in [0, 65535]. `fitting` names one or more object names, no name
-  twice. `at` is three finite numbers.
+  twice, in any case, and at most 256 of them (UTA-0699). `at` is three finite numbers.
 - A recipe holding a lamp must carry `[map] sha256`: actor names and
   coordinates mean nothing in another file of the same name.
 - `urecipe::Recipe` gains `std::vector<AddedLamp> lamps`, in file order;
@@ -202,7 +202,8 @@ lights = Light2 Light3 Light6   # the map's Light actors to switch off
 ```
 
 - `lights` is required and names one or more object names, no name twice,
-  in the order written. No other key is allowed.
+  in any case, and at most 1024, in the order written (UTA-0699). No other
+  key is allowed.
 - A recipe holding `[switch-off]` must carry `[map] sha256`, as a lamp does.
 - In a version-4 recipe a lamp's `fitting` is optional, and a lamp without
   one is written with no `fitting` line. A version-2 or version-3 recipe

@@ -126,7 +126,8 @@ A new section, `VEGE`, written after `PSKY`, holds:
 
 At most `GRASS_CLUMP_LIMIT` clumps, 1 << 20. A map past it is planted again
 on a grid widened by `sqrt(count / GRASS_CLUMP_LIMIT)`, with a 2% margin,
-until it fits. Its grass is sparser, never absent. The bake report's
+until it fits. A grid too fine to walk, past `GRASS_WALK_LIMIT` rows and
+cells, is doubled first (UTA-0697). Its grass is sparser, never absent. The bake report's
 `grass` entry gives the grid as `spacing`. A map with no grass writes no
 `VEGE`, and nothing grows on a bundle without GEOM or MATS. `FORMAT_VERSION` becomes 35 and `BAKER_REVISION` 76.
 `shapeOf` samples `VEGE` (`docs/fitting-a-map.md`).
@@ -214,8 +215,8 @@ the sky draws no grass.
   and the grid cell.
 - **INV-7** — `VEGE` reads back what was written, and refuses a clump whose
   material is outside MATS, whose chart is outside SMSK and not
-  `MASK_NO_CHART`, or whose base is not finite; and a cell whose run passes
-  the clump count.
+  `MASK_NO_CHART`, or whose base is not finite; and cells whose runs do not
+  tile the clumps in order (UTA-0698).
   *Test:* `tests/unit/GrassSectionTest.cpp`, "UTA-0293 INV-7".
   *Breaks when:* any one of those checks is dropped.
 - **INV-8** — Below High, grass draws nothing. A grass floor drawn at Medium

@@ -124,8 +124,8 @@ three `f32`, `rotation` as three `i32`, `postScale` as three `f32`, then
 
 **Validation**, `MalformedData` on `read` and `InvalidArgument` on `write`:
 shapes strictly ascending by `exportIndex`; each shape's `geometry` by
-UTA-0109 § 4.2's rules. The floats are not validated: a zero `postScale` is
-the renderer's to handle, as a light's numbers are (UTA-0110 § 4.4).
+UTA-0109 § 4.2's rules; and each part of `location` and `postScale` finite and
+within ±2^24 (UTA-0708). A zero `postScale` is valid: it flattens the shape.
 `ubundle` does not check that a shape's `exportIndex` has a placement; the
 baker guarantees it (INV-3).
 
@@ -357,7 +357,9 @@ becomes `4`**, and UTA-0011 INV-5's golden value is recorded again under it.
   `MalformedData` naming the actor. One whose `Model` or geometry does not
   read refuses it with that refusal's own code, naming the actor, as the
   level's `Model` does (UTA-0011 § 4.5): `readModel` refuses a version-61
-  package as `UnsupportedVersion`.
+  package as `UnsupportedVersion`. A `Location`, a `PostScale` or a point,
+  in pivot space or as placed, past ±`MAX_COORDINATE` also refuses the bake
+  with `MalformedData` (UTA-0697).
   *Test:* `tests/unit/BakeMoversTest.cpp`, one case for each.
   *Breaks when:* such a mover is baked, dropped without a word, or its
   refusal's code is replaced.
@@ -370,6 +372,7 @@ becomes `4`**, and UTA-0011 INV-5's golden value is recorded again under it.
 | A mover's `Model`, or its geometry, does not read | The bake is refused with that refusal's own code, naming the actor |
 | A mover's `MainScale` has a zero component | The bake is refused, naming the actor |
 | A mover's `MainScale` or `PrePivot` is NaN or infinite | The bake is refused, naming the actor (UTA-0217) |
+| A mover's `Location`, `PostScale` or a placed point passes ±`MAX_COORDINATE` | The bake is refused, naming the actor (UTA-0697) |
 | An actor's class does not resolve | It is not a mover; `PLAC` records the class as it does today |
 | A `Scale` value is not seventeen bytes of struct `Scale` | It is passed over, and the next source is used |
 | A mover carries a shear | It is baked without it (§ 3 decision 3) |

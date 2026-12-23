@@ -80,7 +80,8 @@ UT99's zero):
 An actor failing item 4 is skipped and named in the bake report's
 `skippedProps`, with the reason. It never refuses the map. So is a prop that
 would take the map past either of `PropLimits`, bytes of mesh read or
-triangles placed (UTA-0693). Props naming one mesh share one read of it.
+triangles placed (UTA-0693), and a prop whose mesh places a point that is
+not finite or lies past ±`MAX_COORDINATE` (UTA-0697). Props naming one mesh share one read of it.
 
 ### 4.2 Reading a LodMesh
 

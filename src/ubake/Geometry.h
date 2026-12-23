@@ -99,7 +99,7 @@ inline constexpr double PAN_TEXELS_PER_SECOND = 35.0;
 /// reaches the probe and occlusion bakes' integer casts out of range.
 /// tests/real/RealGeometryTest.cpp holds every library map inside it; the
 /// furthest real point is MH-SeriousSam-Dunes-T1's, near -1.65 million.
-inline constexpr double MAX_COORDINATE = 16777216.0;
+inline constexpr double MAX_COORDINATE = ubundle::WORLD_LIMIT;
 
 /// UTA-0390: how far in front of an unzoned node buildGeometry looks for its
 /// zone. The polygon on TheBoat's bow bends 18 units off its plane.

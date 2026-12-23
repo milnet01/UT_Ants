@@ -47,6 +47,10 @@ namespace uta::urecipe {
 inline constexpr std::uint32_t RECIPE_VERSION = 12;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
+/// UTA-0699: the most brushes one lamp's `fitting` names, and the most lights
+/// `[switch-off]` names.
+inline constexpr std::size_t FITTING_LIMIT = 256;
+inline constexpr std::size_t SWITCH_OFF_LIMIT = 1024;
 
 /// One texture's assignment: any subset of UTA-0010's override fields, and
 /// the upscale factor UTA-0010 SS 4.5 sets directly. Declared in SS 4.2's key

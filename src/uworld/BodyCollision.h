@@ -62,7 +62,8 @@ public:
     /// `movers` is the bundle's MOVR list; each of `collision.movers` must
     /// have a shape there with its export index, or the build refuses naming
     /// it. A mover whose mesh has no triangle is kept, so indices still match
-    /// `collision.movers`, and blocks nothing (UTA-0462). Each of `blockers`
+    /// `collision.movers`, and blocks nothing (UTA-0462), as one a zero
+    /// postScale flattens does (UTA-0708). Each of `blockers`
     /// is an upright cylinder that sweeps and `fits` meet and `trace` passes
     /// through (SS 4.7).
     [[nodiscard]] static Result<BodyWorld> build(const ubundle::Collision& collision,
