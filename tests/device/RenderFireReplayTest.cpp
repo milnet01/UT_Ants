@@ -169,7 +169,7 @@ TEST_CASE("UTA-0290: lightning feeds the glow and a sparkle does not", "[device]
     const auto fedToGlow = [](std::uint8_t type) {
         FireLook look = sparkling();
         look.sparks[0].type = type;
-        look.sparks[0].byteD = 255; // a bolt on nearly every step
+        look.sparks[0].byteD = 0; // a bolt on every step
         Config config;
         config.width = WIDTH;
         config.height = HEIGHT;

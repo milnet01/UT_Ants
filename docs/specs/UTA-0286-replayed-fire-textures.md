@@ -215,11 +215,12 @@ FireTexture gains, whatever its family.
   Where a pixel spans more than about a texel, § 4.4's picture is drawn as
   before.
 - **`LineLightning` (23) and `RampLightning` (24) are modelled** under
-  `Turning::Model`: on a step where a random byte is below `byteD`, a bolt
+  `Turning::Model`: on a step where a random byte is not below `byteD`, a bolt
   runs from the spark to `byteA` right and `byteB` down of it, wrapping, bent
   by a random walk that ends where the span does. A `RampLightning` cools to a
-  quarter along it. The bolt's bending and `byteD`'s sense are this project's
-  reading of the stored values, not checked against the original.
+  quarter along it. `byteD`'s sense was checked against the original: MH-Bluff's
+  four bars store 16 and were lit in all 20 frames captured (2026-12-23). The
+  bolt's bending is this project's reading, not checked.
 - **A look with any of the three lightnings glows**: a share of its colour goes
   to the emission target, which only the glow reads (`UTA-0053`).
 

@@ -201,7 +201,9 @@ void Fire::step() {
                 scatter(spark, spark.heat);
                 break;
             }
-            if (randomByte() < spark.byteD) bolt(spark);
+            // byteD the frequency, in SphereLightning's sense: MH-Bluff's bars, at
+            // 16, were lit in every frame of an original-client capture.
+            if (randomByte() >= spark.byteD) bolt(spark);
             break;
         case SPHERE_LIGHTNING:
             if (!model) {

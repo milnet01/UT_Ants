@@ -73,12 +73,12 @@ TEST_CASE("UTA-0286 INV-4: a wheel's twirl walks away from its spark only when m
 
 TEST_CASE("UTA-0290: straight lightning reaches the end of its span only when modelled", "[ufire]") {
     // From (8, 60), 40 right and 24 down: past the bottom, so the bolt comes
-    // in again at the top and ends at row 20. A byteD of 255 strikes on all
-    // but one step in 256, and the sequence is fixed.
+    // in again at the top and ends at row 20. A byteD of 0 strikes on every
+    // step.
     for (const std::uint8_t type : {std::uint8_t{23}, std::uint8_t{24}}) {
         INFO("spark type " << int(type));
         const std::vector<Spark> bolt{
-            {.type = type, .heat = 200, .x = 8, .y = 60, .byteA = 40, .byteB = 24, .byteC = 0, .byteD = 255}};
+            {.type = type, .heat = 200, .x = 8, .y = 60, .byteA = 40, .byteB = 24, .byteC = 0, .byteD = 0}};
         Fire modelled(SIZE, SIZE, bolt, STILL_AIR, Turning::Model);
         Fire scattered(SIZE, SIZE, bolt, STILL_AIR, Turning::Scatter);
         modelled.step();
@@ -100,10 +100,10 @@ TEST_CASE("UTA-0290: straight lightning reaches the end of its span only when mo
     }
 }
 
-TEST_CASE("UTA-0290: a bolt strikes as often as its frequency byte says", "[ufire]") {
-    const auto struck = [](std::uint8_t frequency) {
+TEST_CASE("UTA-0290: a bolt is seldomer the higher its frequency byte", "[ufire]") {
+    const auto lit = [](std::uint8_t frequency) {
         Fire fire(SIZE, SIZE, {{.type = 23, .heat = 255, .x = 8, .y = 8, .byteA = 40, .byteB = 40, .byteD = frequency}},
-                  {.renderHeat = 0, .sparksLimit = 16}, Turning::Model); // cools at once, so heat means a strike
+                  {.renderHeat = 0, .sparksLimit = 16}, Turning::Model);
         int count = 0;
         for (int step = 0; step < 256; ++step) {
             fire.step();
@@ -111,11 +111,30 @@ TEST_CASE("UTA-0290: a bolt strikes as often as its frequency byte says", "[ufir
         }
         return count;
     };
-    CHECK(struck(0) == 0);
-    const int seldom = struck(16);
+    const auto struck = [](std::uint8_t frequency) {
+        Fire fire(SIZE, SIZE, {{.type = 23, .heat = 255, .x = 8, .y = 8, .byteA = 40, .byteB = 40, .byteD = frequency}},
+                  {.renderHeat = 0, .sparksLimit = 16}, Turning::Model);        // A step with no strike only cools, so the field's heat rises on one.
+        const auto total = [&fire] {
+            int sum = 0;
+            for (const std::uint8_t heat : fire.heat()) sum += heat;
+            return sum;
+        };
+        int count = 0;
+        for (int step = 0, before = 0; step < 256; ++step) {
+            fire.step();
+            count += total() > before;
+            before = total();
+        }
+        return count;
+    };
+    // The original draws a stored 16, nearly every texture's, all but always.
+    // Struck on every step, the field settles and stops rising, so the common
+    // rates are read as lit steps and the rare one as strikes.
+    CHECK(lit(0) == 256);
+    CHECK(lit(16) > 250);
+    const int seldom = struck(240);
     CHECK(seldom > 0);
-    CHECK(seldom < 128);
-    CHECK(struck(240) > 192);
+    CHECK(seldom < 40);
 }
 
 TEST_CASE("UTA-0290: only the three lightnings glow", "[ufire]") {
