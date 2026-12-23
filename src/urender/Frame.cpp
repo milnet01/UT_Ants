@@ -701,6 +701,7 @@ struct Renderer::Impl {
     Image meterImage;
     EyeAdaptation eye;
     std::optional<std::chrono::steady_clock::time_point> eyeSaw;
+    std::uint64_t eyeFrom = 0; ///< the first frame index the eye may adapt to
     /// Whether this frame's exposure follows the eye, and so is metered.
     [[nodiscard]] bool adapts() const noexcept {
         return config.eyeAdaptation && enabled(Feature::EyeAdaptation, tier) && !config.linearOutput &&
@@ -709,6 +710,7 @@ struct Renderer::Impl {
     void forgetScene() noexcept {
         eye.reset();
         eyeSaw.reset();
+        eyeFrom = frameIndex; // a frame still on the GPU saw the old view
     }
 
     Buffer clusterIndices;
@@ -927,6 +929,9 @@ struct Renderer::Impl {
     }
     /// UTA-0653 SS 4.1: the slots' commands, fences and acquire semaphores.
     Result<void> createSlots();
+    /// A fresh acquire semaphore for the current slot, whose old one a frame
+    /// that failed after acquiring its image leaves signalled.
+    Result<void> renewAcquired();
     /// UTA-0653 SS 4.1: wait for slot `index`'s frame, if one is pending, and
     /// read its figures (SS 4.4). Its time steers the controller where the
     /// frame was marked so.
@@ -1258,6 +1263,16 @@ Result<void> Renderer::Impl::createSlots() {
     return {};
 }
 
+Result<void> Renderer::Impl::renewAcquired() {
+    const VkDevice device = gpu->device();
+    UTA_CHECK(check(vkDeviceWaitIdle(device), "vkDeviceWaitIdle"));
+    vkDestroySemaphore(device, std::exchange(slot().acquired, VK_NULL_HANDLE), nullptr);
+    VkSemaphoreCreateInfo semaphoreInfo{};
+    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    return created(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &slot().acquired), slot().acquired,
+                   "vkCreateSemaphore");
+}
+
 Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
     FrameSlot& frameSlot = slots[index];
     if (!frameSlot.pending) return {};
@@ -1331,7 +1346,7 @@ Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
                                                          : averagedMilliseconds * 0.8 + finished.milliseconds * 0.2;
         renderScale = nextRenderScale(renderScale, averagedMilliseconds, settingsOf(tier));
     }
-    if (pending.metered) { // UTA-0300: seen a frame or two late, which no eye notices
+    if (pending.metered && pending.frame >= eyeFrom) { // UTA-0300: seen a frame or two late, which no eye notices
         std::vector<std::uint16_t> texels(std::size_t{METER_WIDTH} * METER_HEIGHT * 4);
         std::memcpy(texels.data(), frameSlot.meter.mapped(), texels.size() * sizeof(std::uint16_t));
         if (const std::optional<double> level = sceneLevel(texels)) {
@@ -1340,6 +1355,10 @@ Result<void> Renderer::Impl::finishSlot(std::uint32_t index) {
             eyeSaw = pending.submitted;
         }
     }
+    // A caller that never takes them, as the game does not, keeps the newest.
+    constexpr std::size_t KEPT = 65536;
+    if (finishedFrames.size() >= 2 * KEPT)
+        finishedFrames.erase(finishedFrames.begin(), finishedFrames.end() - KEPT);
     finishedFrames.push_back(finished);
     return {};
 }
@@ -2914,7 +2933,10 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     }
 
     Result<void> drawn = impl.drawView(bundle, camera, image, std::nullopt);
-    if (!drawn && image) impl.swapchain->markStale();
+    if (!drawn && image) {
+        impl.swapchain->markStale();
+        UTA_CHECK(impl.renewAcquired());
+    }
     if (drawn) impl.lastDrawSkipped = false;
     return drawn;
 }

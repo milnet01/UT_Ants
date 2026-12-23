@@ -98,7 +98,9 @@ public:
 
     /// Record a barrier moving every level to `target`, from whatever layout
     /// this image was last moved to. A no-op when it is already there.
-    void transition(VkCommandBuffer commands, VkImageLayout target);
+    /// `alsoReads` names stages beside the fragment and compute ones that sample
+    /// the image while it is SHADER_READ_ONLY_OPTIMAL, on either side.
+    void transition(VkCommandBuffer commands, VkImageLayout target, VkPipelineStageFlags2 alsoReads = 0);
 
     void reset() noexcept;
 
@@ -138,6 +140,6 @@ private:
 /// an image this library does not own, such as a swapchain's. Image::transition
 /// is this with the layout tracked.
 void transitionImage(VkCommandBuffer commands, VkImage image, VkImageAspectFlags aspect, std::uint32_t mipLevels,
-                     VkImageLayout from, VkImageLayout to);
+                     VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 alsoReads = 0);
 
 } // namespace uta::urender

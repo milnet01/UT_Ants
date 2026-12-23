@@ -85,6 +85,8 @@ void main() {
         // surfaces, which loop over its range rather than a cluster. Below
         // specialFirst the unsigned difference wraps past specialCount.
         if (i - frame.specialFirst < frame.specialCount) continue;
+        // UTA-0470: a blast's flash is lit apart by flashLight; the same wrap.
+        if (i - frame.flashFirst < frame.flashCount) continue;
         vec3 p = (frame.view * vec4(lights[i].location, 1.0)).xyz;
         float radius = lightRadius(lights[i].radius);
         float gap;

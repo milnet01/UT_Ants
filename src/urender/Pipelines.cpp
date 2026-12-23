@@ -106,16 +106,16 @@ std::uint32_t textureCapacityOf(VkPhysicalDevice physical) {
     vkGetPhysicalDeviceProperties(physical, &properties);
     const VkPhysicalDeviceLimits& limits = properties.limits;
     // A combined image sampler counts against both the sampled-image and the
-    // sampler limits; four of each are kept back, for the shadow atlas, the
-    // fog volume and UTA-0273's scene copy and depth, which the fragment stage
-    // reads beside the textures.
-    constexpr std::uint32_t RESERVED = 4;
+    // sampler limits; some of each are kept back: the scene set's fixed ones,
+    // bound between its buffers and the textures, and UTA-0273's scene copy and
+    // depth, which the fragment stage reads beside the textures.
+    constexpr std::uint32_t RESERVED = (gpu::TEXTURES - gpu::GRASS - 1) + 2;
     // maxPerStageResources counts every resource the fragment stage sees
-    // together: the scene set's storage buffers, the four kept back, the
+    // together: the scene set's storage buffers, the ones kept back, the
     // textures and the colour outputs, here bounded by maxColorAttachments
     // (review-code 2026-10-15).
     const std::uint32_t besideTextures = (gpu::GRASS - gpu::FRAME + 1) + limits.maxColorAttachments;
-    // A stage too small to hold those and the four kept back leaves room for them
+    // A stage too small to hold those and the ones kept back leaves room for them
     // alone, so the capacity is 0 and Frame.cpp refuses every bundle at load
     // rather than binding past the limit.
     const std::uint32_t stageRoom =

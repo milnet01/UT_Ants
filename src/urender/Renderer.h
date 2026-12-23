@@ -267,7 +267,8 @@ public:
     [[nodiscard]] Result<void> finish();
 
     /// UTA-0653 SS 4.4: the GPU figures of each frame read since the last
-    /// call, oldest first. finish() first for every frame drawn.
+    /// call, oldest first: the newest 65536 at least, older ones dropped.
+    /// finish() first for every frame drawn.
     [[nodiscard]] std::vector<FinishedFrame> takeFinishedFrames();
 
     /// UTA-0075's sub-pixel jitter (SS 4.11 provision 1). OFF until a pass
