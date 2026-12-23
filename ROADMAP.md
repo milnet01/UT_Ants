@@ -20576,6 +20576,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Part of UTA-0292's realistic-lighting goal; complements UTA-0054's
   screen-space contact shadows, which ground small objects the atlas is
   too coarse to see.
+  Timed 2026-12-23 (High, RX 6600, 2560x1440, opaque pass, eight
+  DM-Deck16][ lift views, two runs): no soft live shadows about 3.2 ms,
+  soft about 4.3 ms, soft with df8e84b1's shortcuts about 4.0 ms. The
+  shortcuts stay. Two deck views: about 0.3 ms with or without them.
   **Layman:** A shadow is crisp right where a thing meets the floor and grows softer further away, as it does in real light.
   Kind: feature.
   Source: user-request-2026-10-06.
