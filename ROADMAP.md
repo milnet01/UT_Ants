@@ -26613,6 +26613,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   UTA-0280 decides a liquid's look from its zone and its texture. A map it
   reads wrongly has no way to be put right. A recipe field would carry it
   into the bundle. Best built with the editor (UTA-0034), which would set it.
+  Looked at 2026-12-23 and left (session): it needs a recipe key, a new
+  byte in MATS, and so a new bundle format and baker revision, which
+  re-bakes every map. No map is on record as read wrongly yet. Do it with
+  the next format change that has its own reason, or with the editor
+  (UTA-0034), or as soon as a map is found that needs it.
   **Layman:** When the game guesses wrongly whether a pool is acid, a map's settings file can correct it.
   Kind: enhancement.
   Source: in-session-2026-12-23.
