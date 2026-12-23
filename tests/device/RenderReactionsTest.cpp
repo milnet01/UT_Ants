@@ -117,6 +117,30 @@ TEST_CASE("UTA-0280: a liquid that hurts bubbles and moves and a safe one lies s
     CHECK(now == shotAt(renderer, acid, 5.0)); // a pinned clock holds it
 }
 
+TEST_CASE("UTA-0280: green liquid that hurts loses its painted picture and no other does", "[device][reactions]") {
+    removeDisplay();
+    auto renderer = requireRenderer(configAt(Tier::High));
+    // The sheet's most common colour, so that no bubble counts.
+    const auto surface = [&](std::int32_t damage, const Rgba& colour, uta::ubundle::LiquidKind kind) {
+        uta::ubundle::Bundle bundle = pool(damage, colour);
+        uta::ubundle::LiquidLook look;
+        look.kind = kind;
+        look.size = {64, 64};
+        bundle.materials->front().liquid = look;
+        const auto shot = shotAt(renderer, bundle, 5.0);
+        std::vector<int> greens;
+        for (std::uint32_t x = 0; x < WIDTH; ++x) greens.push_back(pixelAt(shot, WIDTH, x, HEIGHT - 10).g);
+        std::ranges::nth_element(greens, greens.begin() + WIDTH / 2);
+        return greens[WIDTH / 2];
+    };
+    using enum uta::ubundle::LiquidKind;
+    const int painted = surface(0, ACID, Wet), thinned = surface(40, ACID, Wet);
+    INFO("painted " << painted << ", thinned " << thinned);
+    CHECK(thinned < painted - 30);
+    CHECK(std::abs(surface(40, LAVA, Wet) - surface(0, LAVA, Wet)) <= 2);
+    CHECK(std::abs(surface(40, ACID, Ice) - surface(0, ACID, Ice)) <= 2);
+}
+
 TEST_CASE("UTA-0280: the Low tier draws no reaction", "[device][reactions]") {
     removeDisplay();
     auto renderer = requireRenderer(configAt(Tier::Low));

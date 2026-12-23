@@ -120,7 +120,9 @@ class MaterialSet {
 public:
     /// Upload every map `bundle`'s materials name, and the defaults. The
     /// default base is magenta with `showMissing`, else neutral grey (UTA-0177).
-    [[nodiscard]] static Result<MaterialSet> upload(Gpu& gpu, const ubundle::Bundle& bundle, bool showMissing);
+    /// `harmful` holds the ids of the liquids that hurt (UTA-0280, Reactions.h).
+    [[nodiscard]] static Result<MaterialSet> upload(Gpu& gpu, const ubundle::Bundle& bundle, bool showMissing,
+                                                    const std::unordered_set<std::string>& harmful = {});
 
     /// The material a batch naming `id` draws with.
     [[nodiscard]] std::uint32_t indexOf(const std::string& id);

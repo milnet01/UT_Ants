@@ -93,6 +93,23 @@ vec4 waterPicture(uint base, vec2 uv, vec2 at, vec2 duv1, vec2 duv2, uint seed) 
     return vec4(mix(picture.rgb, mean, fade), picture.a);
 }
 
+// UTA-0280: acid is a harmful Wet liquid whose picture is green on the whole.
+// First values, chosen by eye on DM-Deck16][, not fitted: how far green must
+// lead red and blue, and the share of its colour a thinned liquid keeps.
+const float ACID_GREEN = 1.3;
+const float ACID_BODY = 0.35;
+
+// Whether liquid look `look`, with picture `picture`, is acid; its colour
+// is then put in `base`, whose alpha is kept.
+bool acidPicture(uint look, uint picture, inout vec4 base) {
+    if (liquids[look].harmful == 0u || liquids[look].kind != LIQUID_WET) return false;
+    float smallest = float(textureQueryLevels(textures[nonuniformEXT(picture)]) - 1);
+    vec3 mean = textureLod(textures[nonuniformEXT(picture)], vec2(0.5), smallest).rgb;
+    if (mean.g <= ACID_GREEN * max(mean.r, mean.b)) return false;
+    base.rgb = mean * ACID_BODY;
+    return true;
+}
+
 // UTA-0215: caustics -- the net of bright lines light makes on what lies
 // under a rippling surface. Two layers of value noise, each drifting its own
 // way and bent by a slow wave, are bright where they cross their middle value,
@@ -142,6 +159,9 @@ const float REFRACTION_REFERENCE_UNITS = UTA_REFRACTION_REFERENCE_UNITS;
 // red goes first, so deep water turns blue-green. About half the red is gone
 // after 150 units, half the blue after 770.
 const vec3 ABSORPTION = vec3(0.0046, 0.0018, 0.0009);
+// UTA-0280: acid keeps green and loses the rest within a pool's depth: half
+// the red is gone after 50 units, half the green after 460.
+const vec3 ACID_ABSORPTION = vec3(0.0140, 0.0015, 0.0100);
 // The water's own picture fades in over this much depth from the shore.
 const float SHORE_UNITS = 24.0;
 
@@ -155,7 +175,7 @@ float viewDistanceOf(float d) {
 // the old blend added, its reflection included -- and `ripple`, how far the
 // ripple tilts its normal, in world space. Where the water is shallow its
 // own picture fades, so at the shore only what is behind it shows.
-vec3 seeThrough(vec3 surface, vec3 ripple) {
+vec3 seeThrough(vec3 surface, vec3 ripple, bool acid) {
     vec2 pixel = gl_FragCoord.xy;
     float waterAt = viewDistanceOf(gl_FragCoord.z);
     float thickness = max(viewDistanceOf(texelFetch(sceneDepth, ivec2(pixel), 0).r) - waterAt, 0.0);
@@ -174,7 +194,7 @@ vec3 seeThrough(vec3 surface, vec3 ripple) {
     if (viewDistanceOf(texelFetch(sceneDepth, at, 0).r) < waterAt) at = ivec2(pixel);
     vec3 behind = texelFetch(sceneCopy, at, 0).rgb;
 
-    vec3 tint = exp(-thickness * ABSORPTION);
+    vec3 tint = exp(-thickness * (acid ? ACID_ABSORPTION : ABSORPTION));
     vec3 picture = surface * smoothstep(0.0, SHORE_UNITS, thickness);
     // The old blend, ONE and ONE_MINUS_SRC_COLOR, done here so the background
     // can be bent and tinted first.

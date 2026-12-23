@@ -145,6 +145,8 @@ struct Liquid {
     vec2 size;     // texels
     vec4 bump;     // Wave: BumpMapLight, BumpMapAngle, PhongSize; Ice: w MoveIce (UTA-0270)
     vec4 ramp[8];  // Wave: linear RGB, darkest first
+    uint harmful;  // UTA-0280: 1 where it lies over a zone that hurts
+    uint unused0, unused1, unused2;
 };
 
 struct Light {

@@ -17,7 +17,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 - **Liquids that hurt you bubble and steam** (UTA-0280)
   Acid, slime, lava and waste now bubble, pop, splash and steam all over
   their surface, so you can tell them from water that is safe to swim in.
-  Lava's bubbles glow. Maps need no new bake. The Low quality setting
+  Lava's bubbles glow. Acid is now a clear green liquid you can see the
+  bottom through, in place of its painted texture. Maps need no new bake. The Low quality setting
   leaves it out.
 
 - **Swimming** (UTA-0090)

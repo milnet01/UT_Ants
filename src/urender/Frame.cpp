@@ -1333,7 +1333,15 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     forgetScene(); // UTA-0300
     geometry.reset();
     materials.reset();
-    UTA_TRY(MaterialSet uploadedMaterials, MaterialSet::upload(*gpu, bundle, config.showMissingMaterials));
+    // UTA-0280: which liquids hurt, known before the materials that say so are
+    // uploaded; each point's material is its place in `reacting` until then.
+    std::vector<std::string> reacting;
+    Reactions reactions = reactionsOf(bundle, [&reacting](const std::string& id) {
+        reacting.push_back(id);
+        return static_cast<std::uint32_t>(reacting.size() - 1);
+    });
+    UTA_TRY(MaterialSet uploadedMaterials, MaterialSet::upload(*gpu, bundle, config.showMissingMaterials,
+                                                               {reacting.begin(), reacting.end()}));
     materials.emplace(std::move(uploadedMaterials));
     // UTA-0163: a level with a sky takes one texture more, its faces.
     skyView = skyViewOf(bundle);
@@ -1434,9 +1442,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     // UTA-0280: below Medium no liquid reacts.
     reactionDraws.clear();
     reactionPoints.reset();
-    Reactions reactions;
-    if (enabled(Feature::LiquidReactions, tier))
-        reactions = reactionsOf(bundle, [this](const std::string& id) { return materials->indexOf(id); });
+    if (!enabled(Feature::LiquidReactions, tier)) reactions = {};
+    for (gpu::ReactionPoint& point : reactions.points) point.material = materials->indexOf(reacting[point.material]);
     reactionCells = std::move(reactions.cells);
     if (!reactions.points.empty()) { // braced: UTA_TRY is three statements
         UTA_TRY(reactionPoints, Buffer::upload(*gpu, std::as_bytes(std::span(reactions.points)),

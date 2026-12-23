@@ -419,8 +419,10 @@ struct Liquid {
     std::array<float, 2> size; ///< texels
     std::array<float, 4> bump; ///< Wave: BumpMapLight, BumpMapAngle, PhongSize; Ice: w MoveIce (UTA-0270)
     std::array<std::array<float, 4>, 8> ramp; ///< Wave: linear RGB, darkest first
+    std::uint32_t harmful;                    ///< UTA-0280: 1 where it lies over a zone that hurts
+    std::array<std::uint32_t, 3> unused;      ///< std430 rounds the record to 16
 };
-static_assert(sizeof(Liquid) == 176);
+static_assert(sizeof(Liquid) == 192);
 static_assert(offsetof(Liquid, kind) == 0);
 static_assert(offsetof(Liquid, panning) == 4);
 static_assert(offsetof(Liquid, amplitude) == 8);
@@ -429,6 +431,7 @@ static_assert(offsetof(Liquid, pan) == 16);
 static_assert(offsetof(Liquid, size) == 24);
 static_assert(offsetof(Liquid, bump) == 32);
 static_assert(offsetof(Liquid, ramp) == 48);
+static_assert(offsetof(Liquid, harmful) == 176);
 
 /// One entry of a flame's ramp, linear RGB and an unused fourth -- UTA-0263
 /// SS 4.2. A look is eight in a row, coldest first.

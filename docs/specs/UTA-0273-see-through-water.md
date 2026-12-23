@@ -121,6 +121,10 @@ fitted to the original game, which draws none of this.
   from the eye, per unit of tilt.
 - A sky window (`PF_FakeBackdrop`) never refracts: it draws the sky, not
   what is behind it.
+- Acid takes `ACID_ABSORPTION` in `ABSORPTION`'s place, which keeps green
+  and loses the rest within a pool's depth (UTA-0280). Acid is a Wet liquid
+  over a zone that hurts, whose picture's mean is green (`acidPicture`). At
+  every tier its picture is that mean, thinned, so what is under it shows.
 
 ### 4.5 Tiers
 
