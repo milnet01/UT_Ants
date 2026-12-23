@@ -145,6 +145,18 @@ TEST_CASE("UTA-0148: a damaged cache file is a miss - never a wrong material", "
         grow.put('\0');
     }
     CHECK_FALSE(cache.find(key, "pkg.wall").has_value());
+
+    // UTA-0701: one byte of a block changed, every length as it was.
+    cache.store(key, material("pkg.wall", std::byte{7}));
+    REQUIRE(cache.find(key, "pkg.wall").has_value());
+    std::vector<char> bytes(fs::file_size(files[0]));
+    std::ifstream(files[0], std::ios::binary).read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    const std::vector<char> block(16, 7);
+    const auto at = std::search(bytes.begin(), bytes.end(), block.begin(), block.end());
+    REQUIRE(at != bytes.end());
+    *at = 8;
+    std::ofstream(files[0], std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    CHECK_FALSE(cache.find(key, "pkg.wall").has_value());
 }
 
 TEST_CASE("UTA-0148: trim removes the least recently used files until under the cap", "[ubake]") {

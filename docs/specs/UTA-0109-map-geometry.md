@@ -356,8 +356,10 @@ version and its digest.
 
 **The bake** (`src/ubake/Hide.cpp`), per section, before § 4.3 runs:
 
-1. Every surface the brush owns leaves `GEOM`, as a flame sheet does. A
-   brush not in the map, or owning no surface, refuses the bake.
+1. Every surface the brush owns leaves `GEOM`, as a flame sheet does, and
+   a flame made only of its sheets leaves `FLAM`; a lamp's fitting may still
+   copy it (`UTA-0701`). A brush not in the map, or owning no surface,
+   refuses the bake.
 2. The cover is the first node drawing a surface that the cover brush owns
    as polygon `n`. None, or one the hidden brush owns, refuses the bake.
 3. Every corner of the hidden brush's nodes within one unit of the cover's

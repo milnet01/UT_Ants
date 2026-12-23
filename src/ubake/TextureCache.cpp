@@ -19,7 +19,7 @@ namespace {
 
 /// Bumped when the file's own layout changes. What the material holds is
 /// bakerVersion()'s, inside the key.
-constexpr std::uint32_t FILE_VERSION = 1;
+constexpr std::uint32_t FILE_VERSION = 2;
 constexpr std::array<char, 4> MAGIC = {'U', 'T', 'A', 'T'};
 
 /// Whether `path`, `depth` directories below the cache's, is a name pathOf
@@ -114,13 +114,19 @@ std::vector<std::byte> encode(const TextureCacheKey& key, const umat::Material& 
         out.u32(static_cast<std::uint32_t>(map.blocks.size()));
         out.raw(map.blocks);
     }
+    out.raw(sha256(out.bytes));
     return std::move(out.bytes);
 }
 
-/// Nothing unless every byte reads, the key and id match, and each map's
-/// blocks are the size its fields require.
+/// Nothing unless the bytes are those written, which the digest closing the
+/// file shows (UTA-0701), every byte reads, the key and id match, and each
+/// map's blocks are the size its fields require.
 std::optional<umat::Material> decode(std::span<const std::byte> bytes, const TextureCacheKey& key,
                                      std::string_view id) {
+    if (bytes.size() < std::tuple_size_v<TextureCacheKey>) return std::nullopt;
+    const auto digest = bytes.last(std::tuple_size_v<TextureCacheKey>);
+    bytes = bytes.first(bytes.size() - digest.size());
+    if (!std::ranges::equal(sha256(bytes), digest)) return std::nullopt;
     Reader in{bytes};
     const auto magic = in.raw(MAGIC.size());
     if (!in.ok || std::memcmp(magic.data(), MAGIC.data(), MAGIC.size()) != 0) return std::nullopt;

@@ -1246,3 +1246,32 @@ TEST_CASE("UTA-0181 INV-1: replacements enter the byte string counted - after th
     const auto digest = uta::sha256(std::as_bytes(std::span<const char>(expected.data(), expected.size())));
     CHECK(detail::bakeNameOf(inputs) == hexOf(digest));
 }
+
+TEST_CASE("UTA-0701: a source or a detail texture carrying a Format property is not read", "[ubake][bake]") {
+    for (const bool format : {false, true}) {
+        INFO("Format property: " << format);
+        MapBuilder map;
+        const std::int32_t other = map.addTexture(TextureSpec{"Other", "", picture(4), format});
+        TextureSpec goo{"Goo", "", picture(8), false};
+        goo.className = "WetTexture";
+        goo.emptyLevel = true;
+        goo.sourceTexture = other;
+        TextureSpec wall{"Wall", "", picture(6), false};
+        wall.detailTexture = other;
+        map.addSurface(map.addTexture(goo));
+        map.addSurface(map.addTexture(wall));
+        JobSystem jobs(2);
+        const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+        const std::vector<std::string> ids = idsOf(result);
+        CHECK(std::ranges::count(ids, "dm-fixture.goo") == (format ? 0 : 1));
+        CHECK(std::ranges::count(ids, "dm-fixture.wall") == 1);
+        REQUIRE(result.bundle.textures.has_value());
+        CHECK(std::ranges::count(*result.bundle.textures, std::string("dm-fixture.wall:detail"),
+                                 &uta::ubundle::CompressedTexture::name)
+              == (format ? 0 : 1));
+        if (!format) continue;
+        REQUIRE(result.skipped.size() == 1);
+        CHECK(result.skipped[0].material == "dm-fixture.goo");
+        CHECK(result.skipped[0].reason.find("Format") != std::string::npos);
+    }
+}

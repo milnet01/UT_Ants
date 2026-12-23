@@ -272,7 +272,7 @@ std::expected<ObjectSite, std::string> objectAt(const upkg::Package& from, upkg:
 
 /// The object reference a property list carries under `wanted` (folded), if
 /// any. The last one, as UT99 loads a list in order, each tag over the one
-/// before (UTA-0664); makeVariant's own Palette loop keeps the last too.
+/// before (UTA-0664).
 std::optional<upkg::ObjectReference> objectProperty(const upkg::Package& holder,
                                                     std::span<const upkg::Property> properties,
                                                     std::string_view wanted) {
@@ -538,6 +538,17 @@ struct MadeVariant {
     std::string replacementSkipped{};
 };
 
+const std::string FORMAT_REFUSED = "it carries a Format property, and only palettised textures are decoded";
+
+/// Whether a texture stores a Format property, so its pixels may not be palette
+/// indices. Asked of every texture whose picture is read, a source's and a
+/// detail's included (UTA-0701).
+bool carriesFormat(const upkg::Package& holder, std::span<const upkg::Property> properties) {
+    return std::ranges::any_of(properties, [&holder](const upkg::Property& property) {
+        return detail::fold(nameOf(holder, property.nameIndex)) == "format";
+    });
+}
+
 /// The texture `holder`'s property `property` names, as a grey picture at its
 /// own size: each texel its palette colour's Rec. 709 luma, an index past the
 /// palette 0, as a missing colour. `what` names it in a lookup's message. None
@@ -552,6 +563,7 @@ std::optional<umat::Image> greyOfNamed(const upkg::Package& holder, const std::v
     if (!site.has_value()) return std::nullopt;
     const auto ownProperties = upkg::readProperties(*site->holder, *site->entry);
     if (!ownProperties.has_value()) return std::nullopt;
+    if (carriesFormat(*site->holder, *ownProperties)) return std::nullopt;
     const auto paletteReference = objectProperty(*site->holder, *ownProperties, "palette");
     if (!paletteReference.has_value() || paletteReference->kind() == upkg::ObjectReferenceKind::Null)
         return std::nullopt;
@@ -694,6 +706,7 @@ std::expected<void, std::string> choosePicture(ShownPicture& shown, const upkg::
     if (!sourceProperties.has_value())
         return std::unexpected("its SourceTexture's properties do not read: "
                                + std::string(sourceProperties.error().message()));
+    if (carriesFormat(*source->holder, *sourceProperties)) return std::unexpected("its SourceTexture: " + FORMAT_REFUSED);
     const auto sourcePaletteReference = objectProperty(*source->holder, *sourceProperties, "palette");
     if (!sourcePaletteReference.has_value() || sourcePaletteReference->kind() == upkg::ObjectReferenceKind::Null)
         return std::unexpected(std::string("its SourceTexture names no palette"));
@@ -776,17 +789,8 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     if (!properties.has_value())
         return std::unexpected("its properties do not read: "
                                + std::string(properties.error().message()));
-    std::optional<upkg::ObjectReference> paletteReference;
-    for (const upkg::Property& property : *properties) {
-        const std::string name = detail::fold(nameOf(holder, property.nameIndex));
-        if (name == "format")
-            return std::unexpected(std::string(
-                "it carries a Format property, and only palettised textures are decoded"));
-        if (name == "palette") {
-            if (const auto* reference = std::get_if<upkg::ObjectReference>(&property.value))
-                paletteReference = *reference;
-        }
-    }
+    if (carriesFormat(holder, *properties)) return std::unexpected(FORMAT_REFUSED);
+    const auto paletteReference = objectProperty(holder, *properties, "palette");
 
     // Step 2. The palette reference is property DATA, so its range is checked.
     // UTA-0155: an import is followed into the package it names, through the
@@ -1680,6 +1684,13 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
         UTA_TRY(lamps, withMapContext(buildLamps(map, model, recipe->lamps, actors.lights, actors.placements, lookup, flames,
                                          rooms.map, zones.size(), propShape),
                               mapName));
+    }
+    // UTA-0701: a hidden brush's flames go with its surfaces. After the lamps,
+    // whose fitting may be a brush the recipe hides where it stood.
+    for (std::size_t k = flames.flames.size(); k-- > 0;) {
+        if (!std::ranges::includes(hiding.surfaces, flames.sources[k])) continue;
+        flames.flames.erase(flames.flames.begin() + static_cast<std::ptrdiff_t>(k));
+        flames.sources.erase(flames.sources.begin() + static_cast<std::ptrdiff_t>(k));
     }
     // UTA-0256 SS 4.7: the lights the recipe switches off leave LITE after the
     // lamps are copied, so a lamp may copy one, and come back as LAMP records

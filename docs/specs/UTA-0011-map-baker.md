@@ -390,7 +390,9 @@ Source: <https://wiki.beyondunreal.com/Legacy:PolyFlags>.
 
 1. The texture's properties, by `upkg::readProperties`. **A `Format`
    property skips the texture** — UTA-0010 § 4.2's rule, and nothing here
-   decodes a format other than palettised.
+   decodes a format other than palettised. A `SourceTexture` carrying one
+   skips the texture that shows it; a detail or glass texture carrying one is
+   left out (`UTA-0701`).
 2. Its `Palette` property must name a palette, read by `upkg::readPalette`.
    An import is followed into the package it names through the same
    resolver the textures take (`UTA-0155`): many textures keep their palette
