@@ -19947,7 +19947,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender.
 
-- 📋 [UTA-0054] **urender: cheap surface detail -- detail normals, dithered alpha, contact shadows and interior windows.**
+- 🚧 [UTA-0054] **urender: cheap surface detail -- detail normals, dithered alpha, contact shadows and interior windows.**
   Four more sub-millisecond effects, each aimed at one way 1999 content
   reads as old.
 
@@ -19974,6 +19974,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   ROADMAP.md; a re-section op is requested in the Ants MCP feedback
   file. Blocked behind UTA-0014 regardless, so it is not selectable
   before the renderer exists.
+  Progress 2026-12-23: the shared detail normal is built on branch
+  uta-0054 (worktree wt-0054), compiled by syntax check only: one
+  256-texel relief made at load, from Medium up, near the eye, on
+  pictures of 64 texels or more. Build, tests and pictures run at the end
+  of the queued job uta-sun339 (u90/feature.sh 0054 near.txt). The masked
+  shimmer, contact shadows and window interiors are not started.
   **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
   Kind: implement.
   Source: user-request-2026-09-04.
