@@ -233,6 +233,21 @@ Vec inActorFrame(const upkg::LodMesh& mesh, const Vec& scale, const std::array<s
     return core::rotated(local, {mesh.rotOrigin.pitch, mesh.rotOrigin.yaw, mesh.rotOrigin.roll});
 }
 
+/// SS 4.3: every vertex of `prop`'s frame in the world.
+std::vector<Vec> worldFrame(const PropSite& prop) {
+    const upkg::LodMesh& mesh = *prop.mesh;
+    const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
+    const std::size_t first = prop.frame * frameVerts;
+    const Vec scale = scaleOf(mesh, prop.drawScale);
+    std::vector<Vec> world(frameVerts);
+    for (std::size_t i = 0; i < frameVerts; ++i) {
+        const Vec turned = core::rotated(inActorFrame(mesh, scale, mesh.vertices[first + i]), prop.rotation);
+        for (std::size_t k = 0; k < 3; ++k)
+            world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
+    }
+    return world;
+}
+
 Vec minus(const Vec& a, const Vec& b) noexcept { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 
 Vec cross(const Vec& a, const Vec& b) noexcept {
@@ -315,6 +330,16 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         const auto* const rotation = get("rotation", ubundle::ValueKind::Rotator);
         if (rotation != nullptr) prop.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
         prop.drawScale = drawScaleOf(actor, actorClass);
+        // UTA-0697: a mesh's Scale and Origin are unchecked, and the bakes that
+        // follow cast placed points to integers.
+        const auto placedWithin = [](const Vec& point) {
+            return std::ranges::all_of(point, [](double part) { return std::abs(part) <= MAX_COORDINATE; });
+        };
+        if (!std::ranges::all_of(worldFrame(prop), placedWithin)) {
+            out.skipped.push_back({actor.path, "its Mesh places a point that is not finite or lies past the bound of "
+                                                   + std::to_string(MAX_COORDINATE)});
+            continue;
+        }
         out.props.push_back(std::move(prop));
     }
     return out;
@@ -324,16 +349,8 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
                             std::size_t zoneCount) {
     const upkg::LodMesh& mesh = *prop.mesh;
     const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
-    const std::size_t first = prop.frame * frameVerts;
-
-    // SS 4.3: every vertex of the frame in the world.
     const Vec scale = scaleOf(mesh, prop.drawScale);
-    std::vector<Vec> world(frameVerts);
-    for (std::size_t i = 0; i < frameVerts; ++i) {
-        const Vec turned = core::rotated(inActorFrame(mesh, scale, mesh.vertices[first + i]), prop.rotation);
-        for (std::size_t k = 0; k < 3; ++k)
-            world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
-    }
+    const std::vector<Vec> world = worldFrame(prop);
     // A mirror -- an odd number of negative scale components -- turns each
     // triangle's winding inside out; swapping two corners turns it back.
     const bool mirrored = (scale[0] < 0) != ((scale[1] < 0) != (scale[2] < 0));

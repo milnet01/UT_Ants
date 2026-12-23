@@ -40,6 +40,10 @@ namespace uta::ufire {
 /// it holds its slot against `sparksLimit` (UTA-0407).
 inline constexpr int PRIME_STEPS = 256;
 
+/// The most particles a fire holds live, whatever its `sparksLimit` says
+/// (UTA-0697): a crafted one's undying particles would grow without end.
+inline constexpr std::size_t PARTICLE_LIMIT = 16384;
+
 /// One spark as UT99 stores it: a type, its heat, its place on the texture,
 /// and four bytes whose meaning the type decides. upkg::Spark (read from a
 /// package) and ubundle::FireSpark (stored in a bundle) have the same layout;
@@ -76,6 +80,9 @@ public:
 
     /// One UT99 frame of the animation.
     void step();
+
+    /// The particles now live.
+    [[nodiscard]] std::size_t particleCount() const noexcept { return particles_.size(); }
 
     /// The heat of every pixel, row by row, top first: the palette indices.
     [[nodiscard]] std::span<const std::uint8_t> heat() const noexcept { return heat_; }

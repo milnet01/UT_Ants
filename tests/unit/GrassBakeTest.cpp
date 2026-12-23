@@ -317,6 +317,14 @@ TEST_CASE("UTA-0293 INV-14: a map past the clump limit keeps sparser grass", "[u
     CHECK(plant(floorBundle()).spacing == uta::ubake::CLUMP_SPACING);
 }
 
+TEST_CASE("UTA-0697: a floor too wide to walk is planted on a wider grid", "[ubake][grass]") {
+    // FLOOR walks some 1200 rows and cells on the 16 unit grid and 400 on 32.
+    const uta::ubake::Planted planted =
+        uta::ubake::plantGrass(floorBundle(), [](std::string_view) { return &ALL_GREEN; }, 512);
+    CHECK(planted.spacing == 32.0);
+    CHECK(planted.grass.has_value());
+}
+
 TEST_CASE("UTA-0593: a bundle with no MATS grows no grass", "[ubake][grass]") {
     Bundle bundle = floorBundle();
     bundle.materials.reset();

@@ -87,7 +87,8 @@ void wearBrushPolygonTextures(const upkg::Package& map, upkg::Model& model);
 ///
 /// buildGeometry's refusal comes back with its own code, naming the actor
 /// (INV-9); a MainScale with a zero component, or a MainScale or PrePivot
-/// that is not finite, is MalformedData, naming it.
+/// that is not finite, is MalformedData, naming it. So is a Location, a
+/// PostScale or a point, in pivot space or as placed, past MAX_COORDINATE.
 [[nodiscard]] Result<ubundle::MoverShape> buildMover(const MoverSite& mover,
                                                      const upkg::Model& model,
                                                      const ubundle::Placements& actors,

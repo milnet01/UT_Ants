@@ -89,24 +89,34 @@ void split(const Polygon& polygon, std::size_t axis, double c, std::vector<Polyg
         if (piece->size() >= 3 && doubledArea(*piece) > 1e-9) out.push_back(std::move(*piece));
 }
 
-/// SS 4.2: `polygon` cut by every world plane `k * spacing` on each axis.
-std::vector<Polygon> slice(const Polygon& polygon, double spacing) {
+/// SS 4.2: `polygon` cut by every world plane `k * spacing` on each axis. Only
+/// what lies past the last plane is cut by the next, so a long strip costs its
+/// planes and not their square. `cuts` counts the splits.
+std::vector<Polygon> slice(const Polygon& polygon, double spacing, std::size_t& cuts) {
     std::vector<Polygon> pieces{polygon};
     for (std::size_t axis = 0; axis < 3; ++axis) {
-        double lowest = polygon[0][axis];
-        double highest = lowest;
-        for (const SwayPoint& point : polygon) {
-            lowest = std::min(lowest, point[axis]);
-            highest = std::max(highest, point[axis]);
+        std::vector<Polygon> next;
+        for (Polygon& piece : pieces) {
+            double lowest = piece[0][axis];
+            double highest = lowest;
+            for (const SwayPoint& point : piece) {
+                lowest = std::min(lowest, point[axis]);
+                highest = std::max(highest, point[axis]);
+            }
+            const auto first = static_cast<std::int64_t>(std::ceil((lowest + NEAR) / spacing));
+            const auto last = static_cast<std::int64_t>(std::floor((highest - NEAR) / spacing));
+            Polygon rest = std::move(piece);
+            for (std::int64_t k = first; k <= last && !rest.empty(); ++k) {
+                std::vector<Polygon> cut; // below the plane first, then above
+                split(rest, axis, static_cast<double>(k) * spacing, cut);
+                ++cuts;
+                if (cut.size() == 2) next.push_back(std::move(cut.front()));
+                if (cut.empty()) rest.clear();
+                else rest = std::move(cut.back());
+            }
+            if (!rest.empty()) next.push_back(std::move(rest));
         }
-        const auto first = static_cast<std::int64_t>(std::ceil((lowest + NEAR) / spacing));
-        const auto last = static_cast<std::int64_t>(std::floor((highest - NEAR) / spacing));
-        for (std::int64_t k = first; k <= last; ++k) {
-            std::vector<Polygon> next;
-            next.reserve(pieces.size() + 1);
-            for (const Polygon& piece : pieces) split(piece, axis, static_cast<double>(k) * spacing, next);
-            pieces = std::move(next);
-        }
+        pieces = std::move(next);
     }
     return pieces;
 }
@@ -373,7 +383,7 @@ SwaySlicing sliceAll(std::span<const SwayPolygon> polygons, const Prepared& prep
         if (!moves(polygons[p].kind)) continue;
         const Patch& patch = prepared.patches[prepared.patchOf[p]];
         const double spacing = spacingOf(polygons[p].kind);
-        for (Polygon& piece : slice(prepared.polygons[p], spacing)) {
+        for (Polygon& piece : slice(prepared.polygons[p], spacing, out.cuts)) {
             SwayPiece made;
             made.cell = static_cast<std::uint8_t>(spacing / SWAY_CELL_UNITS);
             made.weights.reserve(piece.size());

@@ -165,3 +165,11 @@ TEST_CASE("UTA-0055 INV-6: water too big at the coarsest spacing stays still", "
     CHECK_FALSE(slicing.pieces[1].empty());
     CHECK(slicing.vertices <= uta::ubake::SWAY_VERTEX_BUDGET);
 }
+
+TEST_CASE("UTA-0697: a long strip costs its planes and not their square", "[ubake][sway]") {
+    // 100 cells long and under one wide: 99 planes cross it.
+    const std::vector<SwayPolygon> polygons{floorOf(0, 0, 3200, 16)};
+    const SwaySlicing slicing = sliceSway(polygons);
+    CHECK(slicing.pieces[0].size() == 100);
+    CHECK(slicing.cuts == 99);
+}

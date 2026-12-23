@@ -187,11 +187,15 @@ namespace {
 struct Pass {
     std::vector<Sample> samples;
     std::size_t count = 0;
+    /// The grid was too fine to walk, and the pass stopped early.
+    bool tooFine = false;
 };
 
 /// SS 4.1 and SS 4.2 on a grid of `spacing` units.
-[[nodiscard]] Pass plantAt(const ubundle::Bundle& bundle, const GreenLookup& green, double spacing) {
+[[nodiscard]] Pass plantAt(const ubundle::Bundle& bundle, const GreenLookup& green, double spacing,
+                           std::size_t walkLimit) {
     Pass out;
+    std::size_t walked = 0; // rows and cells
     const ubundle::Geometry& geometry = *bundle.geometry;
     const std::vector<ubundle::MaterialRecord>& materials = *bundle.materials;
     const std::vector<std::array<double, 2>> pickups = pickupsOf(bundle);
@@ -245,6 +249,10 @@ struct Pass {
             for (std::int64_t j = cellOf(lowY); j <= cellOf(highY); ++j) {
                 const double rowLow = static_cast<double>(j) * spacing;
                 const double rowHigh = rowLow + spacing;
+                if (++walked > walkLimit) {
+                    out.tooFine = true;
+                    return out;
+                }
                 double spanLow = highX;
                 double spanHigh = lowX;
                 for (std::size_t e = 0; e < 3; ++e) {
@@ -264,6 +272,11 @@ struct Pass {
                 if (spanLow > spanHigh) continue;
                 const std::int64_t firstCell = std::max(cellOf(lowX), cellOf(spanLow) - 1);
                 const std::int64_t lastCell = std::min(cellOf(highX), cellOf(spanHigh) + 1);
+                walked += static_cast<std::size_t>(std::max<std::int64_t>(lastCell - firstCell + 1, 0));
+                if (walked > walkLimit) {
+                    out.tooFine = true;
+                    return out;
+                }
                 for (std::int64_t i = firstCell; i <= lastCell; ++i) {
                     // The jitter is the grid cell's alone, so a polygon cut
                     // into triangles plants evenly across its seams; whether
@@ -312,16 +325,18 @@ struct Pass {
 
 } // namespace
 
-Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green) {
+Planted plantGrass(const ubundle::Bundle& bundle, const GreenLookup& green, std::size_t walkLimit) {
     Planted out;
     if (!bundle.geometry || !bundle.materials) return out;
-    Pass pass = plantAt(bundle, green, out.spacing);
+    Pass pass = plantAt(bundle, green, out.spacing, walkLimit);
     // SS 4.3: a map past the limit is planted again on a wider grid. The
     // count falls with the square of the spacing; the margin and the loop
     // absorb the jitter, which moves with the grid.
-    while (pass.count > ubundle::GRASS_CLUMP_LIMIT) {
-        out.spacing *= std::sqrt(static_cast<double>(pass.count) / ubundle::GRASS_CLUMP_LIMIT) * 1.02;
-        pass = plantAt(bundle, green, out.spacing);
+    // A grid too fine to walk is doubled first: its count is not known.
+    while (pass.tooFine || pass.count > ubundle::GRASS_CLUMP_LIMIT) {
+        out.spacing *= pass.tooFine ? 2.0
+                                    : std::sqrt(static_cast<double>(pass.count) / ubundle::GRASS_CLUMP_LIMIT) * 1.02;
+        pass = plantAt(bundle, green, out.spacing, walkLimit);
     }
     if (!pass.samples.empty()) out.grass = sortIntoCells(std::move(pass.samples));
     return out;

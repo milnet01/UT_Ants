@@ -363,6 +363,17 @@ TEST_CASE("UTA-0542: a prop's Location PrePivot or DrawScale that is not finite 
     }
 }
 
+TEST_CASE("UTA-0697: a prop whose mesh places it past the coordinate bound is skipped", "[ubake][props]") {
+    Scene built0 = scene();
+    MeshSpec mesh = cubeMesh(built0.skin);
+    mesh.scale = {1e30F, 1.0F, 1.0F};
+    Scene built = scene(&mesh);
+    built.fixture.map.addActor("Prop1", built.propClass, {vectorProperty("Location", 0, 0, 32)});
+    const BakeResult result = bake(built);
+    CHECK(trianglesOf(result) == 0);
+    REQUIRE(result.skippedProps.size() == 1);
+}
+
 TEST_CASE("UTA-0341 SS 4.3: a prop's normals take in faces with no picture", "[ubake][props]") {
     // The cube's top wears slot 1, which has no texture: its two faces are
     // dropped, yet the top corners still lean up, as with every face drawn.
