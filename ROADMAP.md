@@ -19532,7 +19532,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-03.
   Lanes: urender, ubake, umat.
 
-- 📋 [UTA-0282] **urender: replace each map's skybox with a proper-looking sky inspired by its original sky texture.**
+- 🚧 [UTA-0282] **urender: replace each map's skybox with a proper-looking sky inspired by its original sky texture.**
   User (2026-10-03), with the screenshot on the sky-surface fix filed
   beside this: "replace these sky boxes with a proper looking sky that
   takes inspiration from the original sky texture." Cheap methods first:
@@ -19544,6 +19544,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   first, so the comparison is against a sky drawn as sky.
   Placed in 0.2.0 beside UTA-0279 (session's call): a replacement look,
   like the water, rather than a defect.
+  2026-12-23: built on branch uta-0090. A moving cloud sheet is drawn as
+  shaded noise in the original's colours; a sky with no moving sheet is
+  unchanged. Its GPU cost is not measured yet.
   **Layman:** Outdoor maps should get a real-looking sky -- soft clouds with depth and light -- that keeps the colours and mood of the original's painted sky.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -20604,7 +20607,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 📋 [UTA-0299] **urender: mirror floors and walls reflect the room, as the original's mirrored surfaces do.**
+- 🚧 [UTA-0299] **urender: mirror floors and walls reflect the room, as the original's mirrored surfaces do.**
   The user, 2026-10-06: some original maps have a mirror floor, and we
   should use whatever method the original used for it. UT99 marks such a
   surface with the PF_Mirrored poly flag and draws the scene again
@@ -20618,6 +20621,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   First: census which maps carry PF_Mirrored surfaces and how many
   planes each has, since one extra pass per plane is the cost. Its own
   switch (UTA-0297).
+  2026-12-23 census: 220 of 1378 maps have mirrored surfaces, most of
+  them one to four planes, a few 16 to 45. UT99 shows a reflection only
+  where the surface is translucent as well; at least 131 of the maps have
+  one of those.
+  Built on branch uta-0299: the scene drawn once more about one plane a
+  frame, the one that fills most of the view, and not when a wall hides
+  it. Shots, sparks, coronas and grass are left out of the reflection.
   **Layman:** Maps whose floor is a mirror in the original show the room reflected in it again, instead of a plain floor.
   Kind: feature.
   Source: user-request-2026-10-06.
@@ -26508,6 +26518,12 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   are fitted to recordings (UTA-0017 § 4.10). The recordings were taken on
   a busy machine: belts, wind and thin water still need a run at full
   speed, and a zone's top falling speed is not applied yet.
+  2026-12-23: recorded at full speed. Added from it: a zone's top falling
+  speed, the cap on a body's own speed before a belt pushes, and a
+  friction of at least 1 when turning in thin water. All 32 recordings
+  replay, each compared row within 0.002 in place. The strong current's
+  rows and most of the wind's are not compared, as a wall or mover holds
+  the player there.
   **Layman:** Rivers and wind tunnels push the player along, as they do in the original.
   Kind: feature.
   Source: in-session-2026-12-23.
@@ -26542,6 +26558,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   edge's would, and loses most of the way along. 600 ticks pressed into
   DM-KGalleon's real bed showed none. Look at how the sweep takes Jolt's
   normal at an edge inside a flat surface.
+  2026-12-23: the same cause may show here: over a floor seam at
+  837.3, 3103.78 on DM-Reactor-Sector_6_INF, a straight-down sweep finds
+  the floor at the right distance with its normal on its side (z 0.018),
+  so it stops 3.9 short. walk() looks again beside it and stands right.
   **Layman:** Very rarely, a player pushed hard against the ground, as by a strong underwater current, hitches for an instant where two floor pieces meet.
   Kind: fix.
   Source: in-session-2026-12-23.
