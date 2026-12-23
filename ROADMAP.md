@@ -26954,7 +26954,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: tests.
 
-- 📋 [UTA-0714] **Renderer tests that pass without the check they name.**
+- 🚧 [UTA-0714] **Renderer tests that pass without the check they name.**
   Same review and record. Worst first: RenderFramesInFlightTest never has
   two frames in flight, as moving a light drains the renderer;
   RenderRefractionTest's filter may skip the leaked pixels it should
