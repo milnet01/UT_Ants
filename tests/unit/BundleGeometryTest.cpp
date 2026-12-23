@@ -375,6 +375,8 @@ std::vector<std::byte> fileWithZones(const Bytes& geom, std::uint32_t count) {
         for (int part = 0; part < 4; ++part) zone.f32(0.0F);
         zone.u8(0);  // UTA-0493: no pain
         zone.u32(0); // and no damage
+        for (const float part : {0.0F, 0.0F, -950.0F, 0.0F, 0.0F, 0.0F, 8.0F, 1.2F, 2500.0F})
+            zone.f32(part); // UTA-0684: ZoneInfo's own gravity, velocity, frictions and top falling speed
     }
     Bytes out;
     out.id("UTAB");

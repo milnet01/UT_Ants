@@ -513,7 +513,7 @@ TEST_CASE("the header is sixteen little-endian bytes naming the file", "[ubundle
 
     const std::uint8_t expected[16] = {
         'U', 'T', 'A', 'B',    // magic -- a hex dump of a bundle names itself
-        0x29, 0x00, 0x00, 0x00, // formatVersion = 41 -- UTA-0527 added class functions
+        0x2A, 0x00, 0x00, 0x00, // formatVersion = 42 -- UTA-0684 gave zones their motion
         0x01,                   // origin = Authored
         0x00,                   // kind = Map
         0x00, 0x00,             // reserved
@@ -537,8 +537,8 @@ TEST_CASE("a bad magic and an unsupported version are refused before anything el
     }
 
     SECTION("a later version") {
-        // 42, not 41: 41 is the current version since UTA-0527 added class functions.
-        const std::vector<std::byte> bytes = goldenWithByte(4, 42);
+        // 43, not 42: 42 is the current version since UTA-0684 gave zones their motion.
+        const std::vector<std::byte> bytes = goldenWithByte(4, 43);
         const auto result = read(bytes);
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::UnsupportedVersion);
