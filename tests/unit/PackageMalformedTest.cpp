@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -558,4 +559,27 @@ TEST_CASE("a name index is refused below zero and at the table's size", "[packag
     REQUIRE(last.has_value());
     CHECK(*last == 2);
     CHECK(uta::upkg::detail::checkNameIndex(0, 3, "a test names").value() == 0);
+}
+
+TEST_CASE("UTA-0692: a name past 255 characters is refused in both name tables", "[package-malformed]") {
+    // Version 62 ends a name with its null; version 68 puts a length first.
+    for (const std::uint16_t version : {std::uint16_t{62}, std::uint16_t{68}}) {
+        for (const std::size_t length : {std::size_t{255}, std::size_t{256}}) {
+            INFO("version " << version << ", length " << length);
+            uta::test::UnrealPackageBuilder builder;
+            builder.setPackageVersion(version);
+            builder.addName("None");
+            builder.addName(std::string(length, 'n'));
+            const std::vector<std::uint8_t> bytes = builder.build();
+            const auto package = uta::upkg::Package::open(uta::test::asBytes(bytes));
+            if (length == 255) {
+                REQUIRE(package.has_value());
+                CHECK(package->name(1).value() == std::string(length, 'n'));
+            } else {
+                REQUIRE_FALSE(package.has_value());
+                CHECK(package.error().code() == uta::ErrorCode::MalformedData);
+                CHECK(package.error().message().find("longer than 255") != std::string_view::npos);
+            }
+        }
+    }
 }

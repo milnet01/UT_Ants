@@ -131,17 +131,15 @@ struct TextureSite {
 };
 
 /// The names of `entry`'s outers, outermost first, then its own, joined by
-/// '.' -- UTA-0009 SS 4.6. Bounded by the export count, so a cyclic outer
-/// chain cannot hang it.
-std::string exportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
+/// '.' -- UTA-0009 SS 4.6. None where the chain loops or is deeper than
+/// MAX_OUTER_DEPTH (UTA-0692).
+std::optional<std::string> exportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
     // Innermost first, joined once: prepending at each hop cost the square of
     // the chain's length (UTA-0531).
     std::vector<std::string> names{nameOf(package, entry.objectName)};
     upkg::ObjectReference outer = entry.outer;
-    for (std::size_t depth = 0; outer.kind() == upkg::ObjectReferenceKind::Export
-                                && outer.index() < package.exports().size()
-                                && depth < package.exports().size();
-         ++depth) {
+    while (outer.kind() == upkg::ObjectReferenceKind::Export && outer.index() < package.exports().size()) {
+        if (names.size() == detail::MAX_OUTER_DEPTH) return std::nullopt;
         const upkg::ExportEntry& group = package.exports()[outer.index()];
         names.push_back(nameOf(package, group.objectName));
         outer = group.outer;
@@ -191,22 +189,23 @@ struct ImportedObject {
     }
 };
 
-/// Walks `import`'s outer chain in `from`, collecting names on the way. The
-/// chain is bounded by the import table.
+/// Walks `import`'s outer chain in `from`, collecting names on the way, to
+/// MAX_OUTER_DEPTH of them (UTA-0692).
 ImportedObject walkImport(const upkg::Package& from, const upkg::ImportEntry& import) {
     ImportedObject out;
     out.className = detail::fold(nameOf(from, import.className));
     const std::span<const upkg::ImportEntry> imports = from.imports();
     const upkg::ImportEntry* current = &import;
-    for (std::size_t hops = 0;; ++hops) {
+    for (;;) {
         if (current->outer.kind() == upkg::ObjectReferenceKind::Null) {
             out.package = nameOf(from, current->objectName);
             break;
         }
         out.names.push_back(nameOf(from, current->objectName));
         if (current->outer.kind() != upkg::ObjectReferenceKind::Import
-            || current->outer.index() >= imports.size() || hops > imports.size()) {
-            out.broken = "its import's outer chain does not end at a package";
+            || current->outer.index() >= imports.size() || out.names.size() > detail::MAX_OUTER_DEPTH) {
+            out.broken = "its import's outer chain does not end at a package within "
+                         + std::to_string(detail::MAX_OUTER_DEPTH) + " objects";
             break;
         }
         current = &imports[current->outer.index()];
@@ -323,9 +322,17 @@ Result<TextureSite> siteOf(const upkg::Package& map, std::string_view mapName,
                               + ", past the map's export table";
             return site;
         }
+        const upkg::ExportEntry& entry = map.exports()[reference.index()];
+        std::optional<std::string> path = exportPath(map, entry);
+        if (!path.has_value()) {
+            site.path = "export" + std::to_string(reference.index());
+            site.unresolved = "the texture's outer chain loops, or is more than "
+                              + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep";
+            return site;
+        }
         site.holder = &map;
-        site.entry = &map.exports()[reference.index()];
-        site.path = exportPath(map, *site.entry);
+        site.entry = &entry;
+        site.path = std::move(*path);
         return site;
     }
 

@@ -51,7 +51,7 @@ Result<std::string_view> nameOf(const PackageNames& names, const upkg::Package& 
 /// names, joined by '.' and folded; empty for null. `package` goes by
 /// `packageName`, which heads the path of each of its exports. A reference
 /// read from object data is unvalidated, so each hop is checked, and the
-/// walk is bounded by its table.
+/// walk is bounded by MAX_OUTER_DEPTH.
 Result<std::string> objectPath(const upkg::Package& package, std::string_view packageName,
                                upkg::ObjectReference reference) {
     std::vector<std::string_view> names; // what it names first, outermost last
@@ -60,10 +60,11 @@ Result<std::string> objectPath(const upkg::Package& package, std::string_view pa
     if (reference.kind() == upkg::ObjectReferenceKind::Export) {
         const auto exports = package.exports();
         for (std::size_t hops = 0; current.kind() == upkg::ObjectReferenceKind::Export; ++hops) {
-            if (current.index() >= exports.size() || hops >= exports.size())
+            if (current.index() >= exports.size() || hops >= detail::MAX_OUTER_DEPTH)
                 return std::unexpected(malformed(
                     "reference " + std::to_string(reference.raw())
-                    + " leads outside the export table, or around it"));
+                    + " leads outside the export table, or sits more than "
+                    + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep"));
             const upkg::ExportEntry& entry = exports[current.index()];
             UTA_TRY(const std::string_view name, package.name(entry.objectName));
             names.push_back(name);
@@ -73,10 +74,12 @@ Result<std::string> objectPath(const upkg::Package& package, std::string_view pa
     } else if (reference.kind() == upkg::ObjectReferenceKind::Import) {
         const auto imports = package.imports();
         for (std::size_t hops = 0; current.kind() == upkg::ObjectReferenceKind::Import; ++hops) {
-            if (current.index() >= imports.size() || hops >= imports.size())
+            // One more than an export's: an import's root is its package.
+            if (current.index() >= imports.size() || hops > detail::MAX_OUTER_DEPTH)
                 return std::unexpected(malformed(
                     "reference " + std::to_string(reference.raw())
-                    + " leads outside the import table, or around it"));
+                    + " leads outside the import table, or sits more than "
+                    + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep"));
             const upkg::ImportEntry& entry = imports[current.index()];
             UTA_TRY(const std::string_view name, package.name(entry.objectName));
             names.push_back(name);

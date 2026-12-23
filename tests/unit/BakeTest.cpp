@@ -783,6 +783,29 @@ TEST_CASE("a texture carrying a Format property is skipped and named", "[ubake][
     }
 }
 
+TEST_CASE("UTA-0692: a texture whose outer chain loops or runs past 16 objects is skipped", "[ubake][bake]") {
+    // A surface may name any export, so a chain of plain objects stands in for
+    // a texture and its groups. 16 deep is walked, and refused only for being
+    // no texture; 17 deep, and a loop, are refused for the chain.
+    enum class Chain { Sixteen, Seventeen, Loop };
+    for (const Chain chain : {Chain::Sixteen, Chain::Seventeen, Chain::Loop}) {
+        INFO("chain " << static_cast<int>(chain));
+        MapBuilder map;
+        std::int32_t last = map.addMember("Function", 0, "Link");
+        if (chain == Chain::Loop) {
+            last = map.addMember("Function", last + 1, "Link"); // its own outer
+        } else {
+            for (int depth = 1; depth < (chain == Chain::Sixteen ? 16 : 17); ++depth)
+                last = map.addMember("Function", last, "Link");
+        }
+        map.addSurface(last);
+        JobSystem jobs(2);
+        const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+        REQUIRE(result.skipped.size() == 1);
+        CHECK((result.skipped[0].reason.find("outer chain loops") != std::string::npos) == (chain != Chain::Sixteen));
+    }
+}
+
 TEST_CASE("a cached bake is served and force or a bad header bakes over it", "[ubake][cache]") {
     // INV-10.
     const TempDir dir;

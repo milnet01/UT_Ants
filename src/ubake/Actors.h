@@ -69,6 +69,13 @@ namespace detail {
 [[nodiscard]] Result<ubundle::ActorClass> classRecord(const std::string& path,
                                                       const upkg::PackageResolver& resolver);
 
+/// The most exports, or the most imports, an object path may be made of. A
+/// bound of this project's (UTA-0692): the engine nests a function's local in
+/// a function, a state, a class and a package. A path is built for each
+/// reference to an object, so without a bound a file whose exports each sit
+/// inside the one before would ask for the square of its size.
+inline constexpr std::size_t MAX_OUTER_DEPTH = 16;
+
 /// UTA-0110 SS 4.3's path of one export of `package`, which goes by
 /// `packageName` -- the spelling PLAC gives a reference to it.
 [[nodiscard]] Result<std::string> pathOfExport(const upkg::Package& package, std::string_view packageName,
