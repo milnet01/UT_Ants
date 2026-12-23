@@ -19627,12 +19627,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-05.
   Lanes: umat, ubake, render.
 
-- 🚧 [UTA-0291] **urender: sparks, embers and smoke rise above shader flames.**
+- ✅ [UTA-0291] **urender: sparks, embers and smoke rise above shader flames.**
   Split out of UTA-0286 by the user, 2026-10-05. UTA-0263 § 9 deferred
   sparks, embers and smoke above a flame and queued nothing; UTA-0286
   had claimed it alongside the non-flame FireTextures, which it now
   covers alone. Placed in 0.2.0 beside the other after-0.1.0 look items
   (UTA-0272, UTA-0273).
+  Shipped 2026-12-23 in 0cbbd613; GitHub's matrix green (run
+  51203867395). The whole flames step costs 0.035 to 0.109 ms median
+  beside torches on AS-Frigate and MH-TheFifthVortexV33.
   **Layman:** Real fires throw off sparks and wisps of smoke instead of burning as a bare flame shape.
   Kind: feature.
   Source: user-request-2026-10-05.
@@ -29697,6 +29700,10 @@ docs/standards/versioning-overrides.md. Closes S8.
   client already open; keep fled_gpu on the heap; tick from a side thread,
   if (fled_gpu_tick(&g, t)) fled_gpu_close(&g, t), as a close costs up to
   about 2 ms. Agreed with frameledger.
+  frameledger, 2026-12-23 (its FLED-0143): write frames_in_flight in the
+  header. Its explain command looks back that many frames for the GPU work
+  a fence wait was for; ours is F-2 at the default of 2 (slotIndex in
+  src/urender/Frame.cpp).
   **Layman:** Save every frame's timings in the format shared with Vestige and DOOM Ants, so one analyser can find stutters and compare builds for all three games.
   Kind: feature.
   Source: user-request-2026-10-24.
