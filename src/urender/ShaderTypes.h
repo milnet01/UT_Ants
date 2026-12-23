@@ -69,7 +69,8 @@ enum Binding : std::uint32_t {
     GRASS = 16,        ///< UTA-0293 SS 4.4: one GrassClump per VEGE clump; the last storage buffer
     SHADOW_ATLAS = 17,
     FOG_VOLUME = 18, ///< UTA-0015 SS 4.4: the integrated fog image, as a sampler3D
-    TEXTURES = 19,   ///< last: it is the variable-count binding
+    SHADOW_DEPTHS = 19, ///< UTA-0296: the shadow atlas read as depths, uncompared
+    TEXTURES = 20,   ///< last: it is the variable-count binding
 };
 
 /// UTA-0015 SS 4.4: the fog set's (set 1) bindings. fog_scatter.comp,

@@ -66,6 +66,8 @@ layout(constant_id = 7) const bool SPECULAR = false;
 // UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
 // written is zero, the target's clear.
 layout(constant_id = 8) const bool WRITES_VELOCITY = false;
+// UTA-0296: Feature::SoftShadows, from Medium.
+layout(constant_id = 9) const bool SOFT_SHADOWS = false;
 // UTA-0298: a non-metal's reflectance face-on.
 const float DIELECTRIC_F0 = 0.04;
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
@@ -611,6 +613,12 @@ void main() {
         // keeps its own look (water.glsl); the sky room has no view to catch.
         specularOn = SPECULAR && !liquid && !skyFlat;
         specularDirection = vec3(0.0);
+        softLamps = SOFT_SHADOWS;
+        if (SOFT_SHADOWS) {
+            // Jimenez's interleaved gradient noise: neighbours far apart.
+            float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            softLampTurn = vec2(cos(turn), sin(turn));
+        }
         vec3 direct = charted  ? chartedLight(n, surface, worldPosition, maskChart, maskTexel)
                       : special ? specialLight(n, surface, skyFlat)
                                 : clusterLight(n, surface, skyFlat, worldPosition);

@@ -66,7 +66,7 @@ float specularShare(vec3 n, vec3 view, float roughness, vec3 direct) {
 vec3 flashlightLight(vec3 n, vec3 surface, vec3 position) {
     if (frame.flashlight == NONE) return vec3(0.0);
     Light light = lights[frame.flashlight];
-    vec3 lit = lightAt(light, position, n) * (light.flicker * softShadowOf(light, position, surface));
+    vec3 lit = lightAt(light, position, n) * (light.flicker * softShadowOf(light, position, surface, 0.0)); // no lamp: too small to blur
     if (specularOn) gatherSpecular(light, position, lit);
     return lit;
 }
@@ -111,7 +111,7 @@ vec3 chartedLight(vec3 n, vec3 surface, vec3 position, uint maskChart, vec2 mask
             if (all(equal(lit, vec3(0.0)))) continue;
             float seen = 1.0;
             if (pair.moverReach != 0u) {
-                seen = softShadowOf(light, position, surface);
+                seen = softShadowOf(light, position, surface, LAMP_SIZE);
             } else if (pair.x != MASK_ALL_LIT) {
                 // The border texel keeps a filtered read inside the rectangle.
                 vec2 at = vec2(pair.x, pair.y) + clamp(maskTexel, vec2(0.5), chartSize - 0.5);
@@ -140,7 +140,7 @@ vec3 clusterLight(vec3 n, vec3 surface, bool skyFlat, vec3 position) {
         vec3 lit = skyFlat ? lightThrough(light, position) : lightAt(light, position, n);
         if (all(equal(lit, vec3(0.0)))) continue;
         // SS 4.8: the shadow map stands in for UTA-0112's `blocked`.
-        float seen = light.flicker * (skyFlat ? 1.0 : softShadowOf(light, position, surface));
+        float seen = light.flicker * (skyFlat ? 1.0 : softShadowOf(light, position, surface, LAMP_SIZE));
         direct += lit * seen;
         if (specularOn && !skyFlat) gatherSpecular(light, position, lit * seen);
     }

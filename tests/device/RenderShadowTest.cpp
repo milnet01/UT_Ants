@@ -369,6 +369,47 @@ TEST_CASE("UTA-0307: a shadow edge slanting across the atlas texels is a straigh
     CHECK(worst < 3.0);
 }
 
+TEST_CASE("UTA-0296: a live shadow's edge is sharp near its caster and soft far from it", "[device]") {
+    removeDisplay();
+    // A wall 100 ahead, lit from 100 behind the eye, half of it hidden by a
+    // square whose edge is on the line from lamp to wall: just before the wall,
+    // or close behind the eye, out of view. The edge falls on one column.
+    const auto edgeWidth = [](Renderer& renderer, float occluderX) {
+        uta::ubundle::Geometry geometry;
+        addSquare(geometry, 100, 0, 0, 40, "white", 0);
+        addSquare(geometry, occluderX, 60, 0, 60, "white", 0);
+        uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+        addSolidMaterial(bundle, "white", WHITE);
+        bundle.lights = std::vector{pointAt({-100, 0, 0})};
+        requireOk(renderer.draw(bundle, Camera{}));
+        const auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        std::vector<int> row;
+        // The mean of the rows about the middle, so the disc's grain averages out.
+        for (std::uint32_t x = 0; x < WIDTH; ++x) {
+            int sum = 0;
+            for (std::uint32_t y = HEIGHT / 2 - 8; y < HEIGHT / 2 + 8; ++y) sum += pixelAt(*pixels, WIDTH, x, y).r;
+            row.push_back(sum / 16);
+        }
+        const int lit = *std::ranges::max_element(row);
+        CAPTURE(occluderX, row);
+        CHECK(lit > 60);
+        return std::ranges::count_if(row, [&](int v) { return v > lit / 10 && v < lit * 8 / 10; });
+    };
+    for (const auto tier : {uta::urender::Tier::Low, uta::urender::Tier::High}) {
+        CAPTURE(static_cast<int>(tier));
+        Config config = linearFrame();
+        config.tier = tier;
+        Renderer renderer = requireRenderer(config);
+        const auto near = edgeWidth(renderer, 95);
+        const auto far = edgeWidth(renderer, -20);
+        CAPTURE(near, far);
+        CHECK(near <= 2);
+        if (tier == uta::urender::Tier::Low) CHECK(far <= 3); // no lamp size on Low
+        else CHECK(far >= near + 3);
+    }
+}
+
 TEST_CASE("SS 4.8: a grazing light with a coarse tile leaves a lit surface lit", "[device]") {
     // The case where a surface shadows itself. The light is nearly in the wall's
     // plane, and far enough from the camera to get the smallest tile, so one

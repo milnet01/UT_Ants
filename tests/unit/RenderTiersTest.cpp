@@ -139,6 +139,12 @@ TEST_CASE("UTA-0282: a sky's cloud sheets are drawn as clouds from Medium", "[re
     CHECK_FALSE(uta::urender::enabled(Feature::CloudSheets, Tier::Low));
 }
 
+TEST_CASE("UTA-0296: live shadows soften with distance from Medium", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::SoftShadows) == Tier::Medium);
+    CHECK_FALSE(uta::urender::enabled(Feature::SoftShadows, Tier::Low));
+}
+
 TEST_CASE("UTA-0215: caustics start at Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::Caustics) == Tier::Medium);

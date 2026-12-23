@@ -1641,9 +1641,10 @@ Result<void> Renderer::Impl::writeDescriptors() {
         // each post set, and one source per bloom step; then UTA-0015's fog
         // volume and UTA-0356's fog history.
         // UTA-0273: the refract set's two. UTA-0053: the FXAA set's two.
-        // The textures, atlas, fog volume and fog history are each slot's.
+        // The textures, atlas, its depths, fog volume and fog history are each
+        // slot's.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                             (textureCount + 4) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
+                             (textureCount + 5) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
                                  (1 + 1) * perSlot + 2 + 2},
         // UTA-0015: the fog set's two images; UTA-0333's haze shadow.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * perSlot},
@@ -1723,6 +1724,8 @@ Result<void> Renderer::Impl::writeDescriptors() {
     std::array<std::array<VkDescriptorBufferInfo, gpu::GRASS + 1>, FRAMES_IN_FLIGHT> bufferInfoSets{};
     std::array<VkDescriptorBufferInfo, FRAMES_IN_FLIGHT> volumeLightInfos{};
     const VkDescriptorImageInfo atlasInfo{shadowSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
+    // UTA-0296: the same image without the compare.
+    const VkDescriptorImageInfo depthsInfo{nearestSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
     // and clamped as the bloom chain is; the fog stages write both images.
     const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
@@ -1775,6 +1778,11 @@ Result<void> Renderer::Impl::writeDescriptors() {
     atlasWrite.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     atlasWrite.pImageInfo = &atlasInfo;
     writes.push_back(atlasWrite);
+
+    VkWriteDescriptorSet depthsWrite = atlasWrite;
+    depthsWrite.dstBinding = gpu::SHADOW_DEPTHS;
+    depthsWrite.pImageInfo = &depthsInfo;
+    writes.push_back(depthsWrite);
 
     VkWriteDescriptorSet fogVolumeWrite = atlasWrite;
     fogVolumeWrite.dstBinding = gpu::FOG_VOLUME;

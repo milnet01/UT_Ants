@@ -16,7 +16,8 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 - **Shadows soften with distance** (UTA-0296)
   A shadow is crisp where a wall or pillar meets the floor and blurs
-  further away, as it does under a real lamp. Every map must be baked again.
+  further away, as it does under a real lamp. Shadows of doors and lifts do
+  too, except on the Low quality setting. Every map must be baked again.
 
 - **Mirror floors and walls** (UTA-0299)
   Where the original has a polished floor or a mirror, it shows the room

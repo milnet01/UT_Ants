@@ -1,7 +1,8 @@
 // Reading a light's shadow -- UTA-0014 SS 4.8. The shadow map stands in for
 // UTA-0112 SS 4.9's `blocked`.
 //
-// THE INCLUDER DECLARES `shadowFaces` AND `shadowAtlas`; scene_bindings.glsl does.
+// THE INCLUDER DECLARES `shadowFaces`, `shadowAtlas` AND `shadowDepths`;
+// scene_bindings.glsl does.
 
 #ifndef UTA_SHADOWS_GLSL
 #define UTA_SHADOWS_GLSL
@@ -98,7 +99,72 @@ float shadowTap(vec4 rect, vec2 uv, float depth) {
 // The directions come from `normal`, the surface's own, not from screen
 // derivatives of the point, which need uniform control flow and gave the same
 // edge.
-float softShadowOf(Light light, vec3 x, vec3 normal) {
+//
+// UTA-0296: with softLamps on, a lamp of radius `lamp` blurs the edge by how
+// far the surface lies behind what blocks it, as the baked mask does. Where
+// that is wider than the nine reads reach, sixteen over a disc of that size
+// replace them.
+
+// Set by scene.frag from the tier, with this pixel's turn of the disc as
+// (cosine, sine): turned pixel by pixel, sixteen reads leave a faint grain
+// where the same sixteen everywhere would leave steps.
+bool softLamps = false;
+vec2 softLampTurn = vec2(1.0, 0.0);
+
+// ubake::LAMP_SIZE: a lamp's radius as the baked mask takes it.
+const float LAMP_SIZE = 12.0;
+// The nine reads blur about as much as a disc this many texels in radius.
+const float NINE_READS_REACH = 2.5;
+// The widest disc, in texels. Wider, sixteen reads miss too much between them.
+const float WIDEST_DISC = 24.0;
+
+// A golden spiral over the unit disc.
+const vec2 DISC[16] = vec2[](
+    vec2(0.1768, 0.0000), vec2(-0.2258, 0.2068), vec2(0.0346, -0.3938), vec2(0.2846, 0.3712),
+    vec2(-0.5222, -0.0924), vec2(0.4947, -0.3147), vec2(-0.1655, 0.6155), vec2(-0.3156, -0.6076),
+    vec2(0.6846, 0.2500), vec2(-0.7123, 0.2940), vec2(0.3434, -0.7337), vec2(0.2537, 0.8089),
+    vec2(-0.7647, -0.4432), vec2(0.8971, -0.1972), vec2(-0.5475, 0.7788), vec2(-0.1265, -0.9761));
+
+vec2 turned(vec2 p) {
+    return vec2(p.x * softLampTurn.x - p.y * softLampTurn.y, p.x * softLampTurn.y + p.y * softLampTurn.x);
+}
+
+// The radius, in atlas texels, of the blur a lamp of radius `lamp` gives the
+// shadow at `uv`; 0 where five looks find nothing nearer the lamp than the
+// surface. The face's own projection turns a stored depth back into distance.
+float penumbraOf(ShadowFace shadow, float here, vec2 uv, float depth, vec2 slope, vec2 atlasSize, float lamp) {
+    mat4 m = shadow.viewProj;
+    vec3 across = vec3(m[0][0], m[1][0], m[2][0]);
+    vec3 deep = vec3(m[0][2], m[1][2], m[2][2]);
+    vec3 forward = vec3(m[0][3], m[1][3], m[2][3]); // unit: w is the distance from the lamp
+    float a = dot(deep, forward);
+    float b = m[3][2] - a * m[3][3];
+    float texels = lamp * 0.5 * length(across) * shadow.atlasRect.z * atlasSize.x / here;
+    // Looks as far as the blur of something halfway to the lamp.
+    float look = 0.7 * min(texels, WIDEST_DISC);
+
+    vec2 texel = uv * atlasSize;
+    vec2 low = shadow.atlasRect.xy * atlasSize + 1.0;
+    vec2 high = (shadow.atlasRect.xy + shadow.atlasRect.zw) * atlasSize - 1.0;
+    float sum = 0.0;
+    float count = 0.0;
+    for (int k = 0; k < 5; ++k) {
+        vec2 aside = k == 0 ? vec2(0.0) : turned(vec2((k & 1) == 0 ? look : -look, k > 2 ? look : -look));
+        // The four texels about a corner, each against the surface's plane there.
+        vec2 corner = clamp(floor(texel + aside + 0.5), low, high);
+        vec4 stored = textureGather(shadowDepths, corner / atlasSize);
+        vec2 o = corner - texel;
+        vec4 plane = depth + slope.x * (o.x + vec4(-0.5, 0.5, 0.5, -0.5)) + slope.y * (o.y + vec4(0.5, 0.5, -0.5, -0.5));
+        vec4 nearer = vec4(lessThan(stored, min(plane, vec4(1.0))));
+        sum += dot(nearer, b / (stored - a));
+        count += dot(nearer, vec4(1.0));
+    }
+    if (count == 0.0) return 0.0;
+    float blocker = sum / count;
+    return clamp(texels * (here - blocker) / blocker, 0.0, WIDEST_DISC);
+}
+
+float softShadowOf(Light light, vec3 x, vec3 normal, float lamp) {
     ShadowFace shadow;
     vec4 clip;
     vec2 uv;
@@ -114,6 +180,18 @@ float softShadowOf(Light light, vec3 x, vec3 normal) {
     // Depth per atlas texel along u and v: the solution of
     // dot(slope, sx.xy) = sx.z and dot(slope, sy.xy) = sy.z.
     vec2 slope = vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / det;
+
+    if (softLamps && lamp > 0.0) {
+        float reach = penumbraOf(shadow, clip.w, uv, depth, slope, atlasSize, lamp);
+        if (reach > NINE_READS_REACH) {
+            float seen = 0.0;
+            for (int k = 0; k < 16; ++k) {
+                vec2 o = turned(DISC[k]) * reach;
+                seen += shadowTap(shadow.atlasRect, uv + o / atlasSize, min(depth + dot(slope, o), 1.0));
+            }
+            return seen / 16.0;
+        }
+    }
 
     // Where the reads sit and what each weighs, from where `uv` falls within
     // its texel: Castano's 5x5 weights, which sum to 12 along each axis.

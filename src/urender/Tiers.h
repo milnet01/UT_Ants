@@ -60,6 +60,7 @@ enum class Feature : std::uint8_t {
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
     Mirrors,           ///< UTA-0299's second view of the room on a mirrored surface
+    SoftShadows,       ///< UTA-0296's live shadows that soften with distance; the baked ones do at every tier
     EyeAdaptation,     ///< UTA-0300's exposure that follows the scene's brightness with a delay
 };
 
@@ -128,6 +129,9 @@ enum class Feature : std::uint8_t {
     // UTA-0299: how the original looks, so every tier draws it, at a share of
     // the resolution (mirrorScaleOf).
     case Feature::Mirrors: return Tier::Low;
+    // UTA-0296: five gathers a shadowed light a pixel, and sixteen reads for
+    // nine in a soft edge. Low's coarse tiles blur more than the lamp would.
+    case Feature::SoftShadows: return Tier::Medium;
     // UTA-0300: one small blit and a copy a frame, whatever the target's size.
     case Feature::EyeAdaptation: return Tier::Low;
     }
