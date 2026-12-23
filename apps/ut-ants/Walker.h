@@ -215,7 +215,9 @@ private:
 
 /// `centre` where a standing body overlaps nothing there; else a place above
 /// it, within a body's height, where one is clear of the floor and falls
-/// onto it: a walker made in a floor could never move (UTA-0472). `centre`
+/// onto it: a walker made in a floor could never move (UTA-0472); else one
+/// within about a body's width to the side, reached through no wall: a camera
+/// may be nearer a wall than a body can stand. `centre`
 /// itself where nothing that near fits.
 [[nodiscard]] std::array<double, 3> clearOf(const uworld::BodyWorld& world, std::array<double, 3> centre);
 

@@ -66,13 +66,30 @@ std::int32_t units(double angle) noexcept {
 std::array<double, 3> clearOf(const uworld::BodyWorld& world, std::array<double, 3> centre) {
     const uworld::BodySize size;
     constexpr double STEP = 3;
-    const auto raised = [&centre](double lift) { return uworld::Vec3{centre[0], centre[1], centre[2] + lift}; };
-    for (double lift = 0; lift <= 2 * size.halfHeight; lift += STEP) {
-        if (!world.fits(size, raised(lift))) continue;
-        // A step more where there is room: a body lifted to just touch the
-        // floor fits, and still cannot move along it. It falls the step back.
-        if (lift > 0 && world.fits(size, raised(lift + STEP))) lift += STEP;
-        return {centre[0], centre[1], centre[2] + lift};
+    // Far enough out of a corner, which needs the radius along both walls.
+    const double farthest = 1.5 * size.radius + STEP;
+    constexpr double DIAGONAL = std::numbers::sqrt2 / 2;
+    constexpr std::array<std::array<double, 2>, 8> WAYS{{{1, 0}, {0, 1}, {-1, 0}, {0, -1},
+                                                         {DIAGONAL, DIAGONAL}, {-DIAGONAL, DIAGONAL},
+                                                         {-DIAGONAL, -DIAGONAL}, {DIAGONAL, -DIAGONAL}}};
+    // Straight up first, then the least way aside.
+    for (double aside = 0; aside <= farthest; aside += STEP) {
+        for (const std::array<double, 2>& way : WAYS) {
+            const uworld::Vec3 foot{centre[0] + way[0] * aside, centre[1] + way[1] * aside, centre[2]};
+            for (double lift = 0; lift <= 2 * size.halfHeight; lift += STEP) {
+                const uworld::Vec3 at{foot.x, foot.y, foot.z + lift};
+                if (!world.fits(size, at)) continue;
+                if (aside > 0) { // never out through a wall
+                    const uworld::BodyHit line = world.trace({centre[0], centre[1], at.z}, at);
+                    if (line.startsInside || line.fraction < 1) continue;
+                }
+                // A step more where there is room: a body lifted to just touch the
+                // floor fits, and still cannot move along it. It falls the step back.
+                const bool more = lift > 0 && world.fits(size, {at.x, at.y, at.z + STEP});
+                return {at.x, at.y, more ? at.z + STEP : at.z};
+            }
+            if (aside == 0) break; // every way is the same place
+        }
     }
     return centre;
 }

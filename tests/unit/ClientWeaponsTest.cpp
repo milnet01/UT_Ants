@@ -388,6 +388,23 @@ TEST_CASE("UTA-0472: a walker made where a body does not fit is lifted clear and
     CHECK(uta::client::clearOf(rock, sunk) == sunk);
 }
 
+TEST_CASE("UTA-0691: a walker made beside a wall is moved off it - never through it", "[client][weapons]") {
+    // Two walls meet in a corner at the origin, 8 thick, with open floor on
+    // both sides of each.
+    uta::ubundle::Collision corner;
+    corner.level = solidBlocks({box({-1000, -1000, -64}, {1000, 1000, 0}), box({-8, -1000, 0}, {0, 1000, 600}),
+                                box({-1000, -8, 0}, {1000, 0, 600})});
+    const auto world = uta::uworld::BodyWorld::build(corner, {}).value();
+    for (const std::array<double, 3>& eye : {std::array<double, 3>{2, 500, 60}, {2, 2, 60}, {2, 2, 12}, {-10, 500, 60}}) {
+        CAPTURE(eye[0], eye[1], eye[2]);
+        const std::array<double, 3> clear = uta::client::clearOf(world, eye);
+        CHECK(world.fits(uta::uworld::BodySize{}, {clear[0], clear[1], clear[2]}));
+        CHECK((clear[0] > 0) == (eye[0] > 0)); // the side it began on
+        CHECK(clear[1] > 0);
+        CHECK(std::hypot(clear[0] - eye[0], clear[1] - eye[1]) < 30);
+    }
+}
+
 TEST_CASE("UTA-0465: steering a Redeemer's shell views from the shell and then puts the aim back",
           "[client][weapons]") {
     const auto world = room(1000); // the shell, flying +Y, strikes this wall
