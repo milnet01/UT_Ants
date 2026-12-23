@@ -66,7 +66,11 @@ void standings(const CollisionTree& tree, double x, double y, double top, double
         if (below <= bottom) return;
         const Hit out = traceOut(tree, {x, y, below}, {x, y, bottom});
         if (out.fraction >= 1) return;
-        z = below + (bottom - below) * out.fraction;
+        const double next = below + (bottom - below) * out.fraction;
+        // Past 2^53 one below a floor is the floor itself, so a crafted map
+        // could hold the column where it is for ever (UTA-0702).
+        if (!(next < z)) return;
+        z = next;
     }
 }
 

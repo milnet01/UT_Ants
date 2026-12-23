@@ -604,6 +604,7 @@ TEST_CASE("a Win32 reserved device name is refused - on every platform", "[core]
     // resolves to a device in ANY directory on Win32, extension included.
     for (const char* relative : {"CON", "NUL", "COM1", "LPT9",
                                  "COM1.txt", "com1", "lpt9.log",
+                                 "COM1 .txt", "nul  .json", // UTA-0702
                                  "maps/AUX", "maps/PRN.unr"}) {
         const auto result = uta::fs::resolveUnder(dir.path(), relative);
         INFO("relative = " << relative);
