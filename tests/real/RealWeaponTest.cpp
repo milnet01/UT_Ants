@@ -797,7 +797,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
             });
             if (b == TARGET && (traced || afterPhysics) && gameBefore.bodies[at].move.physics == uworld::Physics::Falling &&
                 game.bodies[at].move.physics == uworld::Physics::Falling)
-                velocity.z -= rules.gravityZ * row.dt;
+                velocity.z -= rules.gravity.z * row.dt;
             Hit hit{tick, b, lost, velocity, traced};
             // A split kind broke: the tick again with its pieces pushing
             // nothing, which draws as this one did, gives their push.
@@ -876,9 +876,9 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
         const auto launchOf = [&](const ugame::Shot& shot) {
             const ugame::Projectile& kind = set.projectiles[shot.kind];
             ugame::Shot was = shot;
-            const Vec3 moving = shot.velocity - Vec3{0, 0, rules.gravityZ * kind.gravityAfter} * row.dt;
+            const Vec3 moving = shot.velocity - Vec3{0, 0, rules.gravity.z * kind.gravityAfter} * row.dt;
             was.location = shot.location - moving * row.dt;
-            was.velocity = moving - (Vec3{0, 0, rules.gravityZ * kind.gravity} + shot.acceleration) * row.dt;
+            was.velocity = moving - (Vec3{0, 0, rules.gravity.z * kind.gravity} + shot.acceleration) * row.dt;
             return was;
         };
         // Each new shot of ours to the first unclaimed recorded one of its
@@ -936,7 +936,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                         const Vec3 recorded = vec(first.velocity);
                         const double recordedSpeed = uworld::length(recorded);
                         const Vec3 gained =
-                            flown ? Vec3{0, 0, rules.gravityZ * (kind.gravity + kind.gravityAfter) * row.dt} +
+                            flown ? Vec3{0, 0, rules.gravity.z * (kind.gravity + kind.gravityAfter) * row.dt} +
                                         (recordedSpeed > 0 ? recorded * (kind.acceleration * row.dt / recordedSpeed)
                                                            : Vec3{})
                                   : Vec3{};
@@ -1180,7 +1180,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
                 Hit& one = hits[group.front()];
                 const Hit& last = hits[group.back()];
                 one.velocity = last.velocity;
-                one.velocity.z -= uworld::MoveRules{}.gravityZ * fall(one.tick, last.tick);
+                one.velocity.z -= uworld::MoveRules{}.gravity.z * fall(one.tick, last.tick);
                 for (std::size_t g = 1; g < group.size(); ++g) one.damage += hits[group[g]].damage;
                 for (std::size_t g = group.size() - 1; g >= 1; --g)
                     hits.erase(hits.begin() + static_cast<std::ptrdiff_t>(group[g]));
@@ -1239,7 +1239,7 @@ Errors replay(const uworld::BodyWorld& world, const ugame::WeaponSet& stock,
             // A push the original dropped is compared as it logged it, less a
             // tick's gravity (the allowance above).
             const auto frame = static_cast<std::size_t>(std::clamp<std::int64_t>(b.tick - 1, 0, static_cast<std::int64_t>(rows.size()) - 1));
-            const double v = b.lost ? std::max(0.0, off - std::abs(uworld::MoveRules{}.gravityZ) * rows[frame].dt) : off;
+            const double v = b.lost ? std::max(0.0, off - std::abs(uworld::MoveRules{}.gravity.z) * rows[frame].dt) : off;
             if (v > e.velocity) e.velocity = v, e.velocityAt = at;
         }
     }

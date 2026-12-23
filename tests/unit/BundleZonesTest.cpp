@@ -52,6 +52,11 @@ Bytes zonePayload(const std::vector<Zone>& zones) {
         out.f32(zone.viewFlash);
         out.u8(zone.pain); // UTA-0493
         out.u32(static_cast<std::uint32_t>(zone.damagePerSec));
+        for (const float part : zone.gravity) out.f32(part); // UTA-0684
+        for (const float part : zone.velocity) out.f32(part);
+        out.f32(zone.groundFriction);
+        out.f32(zone.fluidFriction);
+        out.f32(zone.terminalVelocity);
     }
     return out;
 }
@@ -73,7 +78,7 @@ Bytes emptyLprb() {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(41); // formatVersion -- 41 since UTA-0527 added class functions
+    out.u32(42); // formatVersion -- 42 since UTA-0684 gave zones their motion
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -98,7 +103,8 @@ std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, By
 /// transposition shows.
 std::vector<Zone> golden() {
     // UTA-0493: the second entry heals, so a damage written unsigned shows.
-    return {Zone{90, 17, 250, 1, {2.32F, 1.0F}, 1, {0.1289F, 0.1953F, 0.1758F}, -0.078F, 1, 40},
+    return {Zone{90, 17, 250, 1, {2.32F, 1.0F}, 1, {0.1289F, 0.1953F, 0.1758F}, -0.078F, 1, 40,
+                 {5, -6, -237.5F}, {300, -20, 7}, 4, 2.4F, 1000}, // UTA-0684
             Zone{40, 3, 200, 0, {0.5F, -3.0F}, 0, {}, 0, 1, -10},
             Zone{7, 131, 0, 1, {1, 1}, 1, {0.5859F, 0.1953F, 0.0781F}, 0}};
 }
@@ -117,6 +123,11 @@ void sameZones(const std::vector<Zone>& actual, const std::vector<Zone>& expecte
         CHECK(actual[i].viewFlash == expected[i].viewFlash);
         CHECK(int(actual[i].pain) == int(expected[i].pain));
         CHECK(actual[i].damagePerSec == expected[i].damagePerSec);
+        CHECK(actual[i].gravity == expected[i].gravity); // UTA-0684
+        CHECK(actual[i].velocity == expected[i].velocity);
+        CHECK(actual[i].groundFriction == expected[i].groundFriction);
+        CHECK(actual[i].fluidFriction == expected[i].fluidFriction);
+        CHECK(actual[i].terminalVelocity == expected[i].terminalVelocity);
     }
 }
 
@@ -141,7 +152,7 @@ void refusedBothWays(const std::vector<Zone>& zones, std::string_view says) {
 TEST_CASE("INV-1: the ZONE golden bytes decode to the entries they encode", "[ubundle][zone]") {
     const auto result = read(fileWith({{"ZONE", zonePayload(golden())}}));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 41);
+    CHECK(result->header.formatVersion == 42);
     REQUIRE(result->zones.has_value());
     sameZones(*result->zones, golden());
 }
@@ -187,6 +198,25 @@ TEST_CASE("UTA-0215 INV-1: a ZONE water byte of 2 or a tint that is not finite i
 
 TEST_CASE("UTA-0015 INV-1: a fog byte of 2 is refused", "[ubundle][zone]") {
     refusedBothWays({Zone{0, 0, 0, 1}, Zone{0, 0, 0, 2}}, "entry 1 has a fog byte of 2");
+}
+
+TEST_CASE("UTA-0684: a ZONE motion that is not finite is refused", "[ubundle][zone]") {
+    const float bad = std::numeric_limits<float>::quiet_NaN();
+    std::vector<Zone> zones(6);
+    zones[1].gravity[2] = bad;
+    refusedBothWays(zones, "entry 1's motion is not finite");
+    zones[1] = {};
+    zones[2].velocity[0] = bad;
+    refusedBothWays(zones, "entry 2's motion is not finite");
+    zones[2] = {};
+    zones[3].groundFriction = bad;
+    refusedBothWays(zones, "entry 3's motion is not finite");
+    zones[3] = {};
+    zones[4].fluidFriction = bad;
+    refusedBothWays(zones, "entry 4's motion is not finite");
+    zones[4] = {};
+    zones[5].terminalVelocity = std::numeric_limits<float>::infinity();
+    refusedBothWays(zones, "entry 5's motion is not finite");
 }
 
 TEST_CASE("UTA-0493 INV-2: a ZONE pain byte of 2 is refused", "[ubundle][zone]") {

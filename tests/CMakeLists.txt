@@ -63,6 +63,7 @@ add_executable(uta_unit_tests
     unit/GameTest.cpp
     unit/MovementTest.cpp
     unit/SwimmingTest.cpp
+    unit/ZoneMotionTest.cpp
     unit/CollisionMeshTest.cpp
     unit/BundleFlamesTest.cpp
     unit/GrassSectionTest.cpp

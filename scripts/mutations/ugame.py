@@ -80,7 +80,7 @@ SUBJECT = {
          "if (kind.maxSpeed > 0 && speed > kind.maxSpeed)", "if (false)"),
         ("", "no lift", "src/ugame/Fire.cpp", "velocity.z += projectile.lift;", ""),
         ("", "no gravity after the move", "src/ugame/Game.cpp",
-         "shot.velocity.z += tick.rules.gravityZ * kind.gravityAfter * time;", ""),
+         "shot.velocity = shot.velocity + gravity * (kind.gravityAfter * time);", ""),
         ("", "a split's pieces start on the surface", "src/ugame/Game.cpp",
          "constexpr double SPLIT_STAND_OFF = 10;", "constexpr double SPLIT_STAND_OFF = 0;"),
         ("", "a split's pieces ignore the shell's aim", "src/ugame/Game.cpp",

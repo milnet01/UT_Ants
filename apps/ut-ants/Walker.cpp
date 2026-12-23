@@ -248,7 +248,8 @@ void Walker::runTick(uworld::MoveCommand& command, const uworld::BodyWorld& worl
 void Walker::touchTeleporters(uworld::MoveCommand& command, const uworld::BodyWorld& world) {
     uworld::MoveState& state = game_.bodies[0].move;
     const auto arrival =
-        teleporters_.touch(world, game_.bodies[0].size, state.location, state.velocity, yaw_, rules_, clock_.dt());
+        teleporters_.touch(world, game_.bodies[0].size, state.location, state.velocity, yaw_,
+                           uworld::rulesAt(rules_, zones_ ? &*zones_ : nullptr, state.location), clock_.dt());
     if (!arrival) return;
     if (arrival->launched) { // a jump pad: SetPhysics(PHYS_Falling), in place
         state.velocity = arrival->velocity;

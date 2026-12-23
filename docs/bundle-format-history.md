@@ -47,3 +47,4 @@ version adds a line here.
 | 39 | UTA-0512 stored each TEXS level with its own codec and length. |
 | 40 | UTA-0053 added GRAD, the map's colour grade. |
 | 41 | UTA-0527 gave each PLAC class the functions it defines. |
+| 42 | UTA-0684 gave each ZONE entry its gravity, velocity, frictions and top falling speed. |

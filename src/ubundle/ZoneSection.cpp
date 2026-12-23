@@ -5,6 +5,7 @@
 
 #include "Sections.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -14,9 +15,10 @@ namespace {
 
 /// UTA-0156 SS 4.1's three u8, then UTA-0015's fog flag, then UTA-0276's two
 /// pan speeds, then UTA-0215's water flag, view fog and view flash, then
-/// UTA-0493's pain flag and damage per second. scripts/map-analyser.py's
+/// UTA-0493's pain flag and damage per second, then UTA-0684's gravity,
+/// velocity, two frictions and top falling speed. scripts/map-analyser.py's
 /// ZONE_SIZE copies it.
-constexpr std::uint64_t ZONE_ENTRY = 34;
+constexpr std::uint64_t ZONE_ENTRY = 70;
 
 [[nodiscard]] Result<Zone> readZone(Cursor& cursor) {
     Zone zone;
@@ -34,6 +36,15 @@ constexpr std::uint64_t ZONE_ENTRY = 34;
     UTA_TRY(zone.viewFlash, cursor.readF32());
     UTA_TRY(zone.pain, cursor.readU8());
     UTA_TRY(zone.damagePerSec, cursor.readI32());
+    for (float& part : zone.gravity) {
+        UTA_TRY(part, cursor.readF32());
+    }
+    for (float& part : zone.velocity) {
+        UTA_TRY(part, cursor.readF32());
+    }
+    UTA_TRY(zone.groundFriction, cursor.readF32());
+    UTA_TRY(zone.fluidFriction, cursor.readF32());
+    UTA_TRY(zone.terminalVelocity, cursor.readF32());
     return zone;
 }
 
@@ -48,6 +59,11 @@ void putZone(Sink& sink, const Zone& zone) {
     sink.putF32(zone.viewFlash);
     sink.putU8(zone.pain);
     sink.putI32(zone.damagePerSec);
+    for (const float part : zone.gravity) sink.putF32(part);
+    for (const float part : zone.velocity) sink.putF32(part);
+    sink.putF32(zone.groundFriction);
+    sink.putF32(zone.fluidFriction);
+    sink.putF32(zone.terminalVelocity);
 }
 
 /// Every vertex of `geometry` names a zone below `bound`.
@@ -90,6 +106,11 @@ Result<void> validateZones(const std::vector<Zone>& zones, ErrorCode code) {
         if (zones[i].pain > 1)
             return fail(code, "ZONE: entry " + std::to_string(i) + " has a pain byte of "
                                   + std::to_string(zones[i].pain) + ", where only 0 and 1 are allowed");
+        const auto notFinite = [](float part) { return !std::isfinite(part); };
+        if (std::ranges::any_of(zones[i].gravity, notFinite) || std::ranges::any_of(zones[i].velocity, notFinite)
+            || notFinite(zones[i].groundFriction) || notFinite(zones[i].fluidFriction)
+            || notFinite(zones[i].terminalVelocity))
+            return fail(code, "ZONE: entry " + std::to_string(i) + "'s motion is not finite");
     }
     return {};
 }

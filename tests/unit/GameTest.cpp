@@ -72,9 +72,9 @@ Vec3 levelStart(const FireMode& mode) {
 Shot launchedThisTick(const WeaponSet& set, const Shot& shot) {
     Shot was = shot;
     const Projectile& kind = set.projectiles[shot.kind];
-    const Vec3 moving = shot.velocity - Vec3{0, 0, RULES.gravityZ * kind.gravityAfter} * DT;
+    const Vec3 moving = shot.velocity - Vec3{0, 0, RULES.gravity.z * kind.gravityAfter} * DT;
     was.location = shot.location - moving * DT;
-    was.velocity = moving - (Vec3{0, 0, RULES.gravityZ * kind.gravity} + shot.acceleration) * DT;
+    was.velocity = moving - (Vec3{0, 0, RULES.gravity.z * kind.gravity} + shot.acceleration) * DT;
     return was;
 }
 
@@ -894,9 +894,9 @@ TEST_CASE("SS 4.9: a shot that does not bounce gains its gravity-after once its 
     tick(world, set, RULES, game, commands, DT);
     const Shot& second = game.shots[0];
     // The move is made at the speed the first part alone gives.
-    const double moving = first.velocity.z + RULES.gravityZ * shell.gravity * DT;
+    const double moving = first.velocity.z + RULES.gravity.z * shell.gravity * DT;
     CHECK(std::abs(second.location.z - first.location.z - moving * DT) < 1e-9);
-    CHECK(std::abs(second.velocity.z - moving - RULES.gravityZ * shell.gravityAfter * DT) < 1e-9);
+    CHECK(std::abs(second.velocity.z - moving - RULES.gravity.z * shell.gravityAfter * DT) < 1e-9);
 }
 
 /// A set with one kind's bounce changed, and a game holding one shot of it.
@@ -926,7 +926,7 @@ TEST_CASE("SS 4.9: a falling shot turning over fast in a tick falls only after t
     REQUIRE(gel.gravityAfter == 0);
     // A tick at 30 frames a second, as recorded; its gravity takes 17.4 off.
     const double dt = uta::uworld::DEFAULT_GAME_SPEED / 30;
-    const double gained = RULES.gravityZ * gel.gravity * dt;
+    const double gained = RULES.gravity.z * gel.gravity * dt;
     const auto fallFrom = [&](double rising) {
         Game game = oneShot(set, "bio-gel", Vec3{0, 500, 300}, Vec3{100, 0, rising});
         tick(world, set, RULES, game, std::vector<MoveCommand>(2), dt);
@@ -956,7 +956,7 @@ TEST_CASE("SS 4.9: a falling shot moves a long tick in steps of 0.05 and the res
     const double rest = (dt - 0.1) / 2;
     double z = 300, vz = velocity.z;
     for (const double step : {0.05, 0.05, rest, rest}) {
-        vz += RULES.gravityZ * gel.gravity * step;
+        vz += RULES.gravity.z * gel.gravity * step;
         z += vz * step;
     }
     CHECK(std::abs(game.shots[0].location.z - z) < 1e-9);
@@ -1025,7 +1025,7 @@ TEST_CASE("SS 4.9: a bounce keeps bounce-keep of the speed along the surface and
     CHECK(std::abs(shot.velocity.y - velocity.y * keep) < 1e-9);
     // Off the floor a quarter of what it came in at, less the fall since.
     const double left = 0.9 * DT;
-    const double fall = RULES.gravityZ * *set.projectile("flak-chunk")->bounceGravity * left;
+    const double fall = RULES.gravity.z * *set.projectile("flak-chunk")->bounceGravity * left;
     CHECK(std::abs(shot.velocity.z - (400 * 0.25 + fall)) < 1e-6);
     // It stopped 2.5 short of the floor along its path, then flew on.
     const double stopped = 2.5 * 400 / speed;
@@ -1049,7 +1049,7 @@ TEST_CASE("SS 4.9: a shot strikes a surface up to 2 past its move's end - and no
     // It stopped 2.5 short of the floor, 0.6 before its move's end, and
     // flew the time that left it and a tick more at what the bounce kept.
     const double left = 0.6 / speed;
-    const double fall = RULES.gravityZ * *set.projectile("flak-chunk")->bounceGravity * left;
+    const double fall = RULES.gravity.z * *set.projectile("flak-chunk")->bounceGravity * left;
     CHECK(std::abs(near.velocity.z - (400 * 0.25 + fall)) < 1e-6);
     CHECK(std::abs(near.location.z - (2.5 * 400 / speed + near.velocity.z * (left + DT))) < 1e-6);
     CHECK(bouncesFrom(2.1).bounces == 0);
@@ -1074,12 +1074,12 @@ TEST_CASE("SS 4.9: a kind that falls from its first bounce moves a tick more in 
     const double along = velocity.x * chunk.bounceKeep;
     CHECK(std::abs(game.shots[0].location.x - (start.x + velocity.x * 0.25 * DT + along * 1.75 * DT)) < 1e-6);
     // It falls for the rest of the tick alone.
-    const double rising = 400 * 0.5 + RULES.gravityZ * *chunk.bounceGravity * 0.75 * DT;
+    const double rising = 400 * 0.5 + RULES.gravity.z * *chunk.bounceGravity * 0.75 * DT;
     CHECK(std::abs(game.shots[0].velocity.z - rising) < 1e-6);
     // From then on it falls each tick, and a later bounce adds no tick.
     tick(world, set, RULES, game, commands, DT);
     REQUIRE(game.shots.size() == 1);
-    CHECK(std::abs(game.shots[0].velocity.z - (rising + RULES.gravityZ * *chunk.bounceGravity * DT)) < 1e-6);
+    CHECK(std::abs(game.shots[0].velocity.z - (rising + RULES.gravity.z * *chunk.bounceGravity * DT)) < 1e-6);
     CHECK(std::abs(game.shots[0].location.x - (start.x + velocity.x * 0.25 * DT + along * 2.75 * DT)) < 1e-6);
 }
 
@@ -1096,7 +1096,7 @@ TEST_CASE("SS 4.9: a bounce's draw keeps from bounce-off less bounce-off-random 
         tick(world, set, RULES, game, std::vector<MoveCommand>(2), DT);
         REQUIRE(game.shots.size() == 1);
         REQUIRE(game.shots[0].bounces == 1);
-        const double fall = RULES.gravityZ * *set.projectile("flak-chunk")->bounceGravity * 0.5 * DT;
+        const double fall = RULES.gravity.z * *set.projectile("flak-chunk")->bounceGravity * 0.5 * DT;
         const double kept = (game.shots[0].velocity.z - fall) / 1000;
         least = std::min(least, kept);
         most = std::max(most, kept);
@@ -2544,6 +2544,22 @@ TEST_CASE("UTA-0493 INV-4: a body outside the level dies with landing damage off
     CHECK_FALSE(game.bodies[0].alive());
 }
 
+TEST_CASE("UTA-0684: a falling shot falls by the gravity of the zone it is in", "[ugame][game]") {
+    const BodyWorld world = arena();
+    const WeaponSet& set = stock();
+    const double gravity = set.projectile("bio-gel")->gravity;
+    REQUIRE(gravity > 0);
+    std::vector<Zone> zones(3);
+    for (Zone& zone : zones) zone.gravity = {40, 0, -200};
+    const RoomMap rooms = splitAt(-1000, 1, 2);
+    const ZoneWorld lookup(rooms, zones);
+    Game game = oneShot(set, "bio-gel", Vec3{0, 500, 300}, Vec3{100, 0, 0});
+    tick(world, set, RULES, game, std::vector<MoveCommand>(2), DT, &lookup);
+    REQUIRE(game.shots.size() == 1);
+    CHECK(std::abs(game.shots[0].velocity.z + 200 * gravity * DT) < 1e-6);
+    CHECK(std::abs(game.shots[0].velocity.x - 100 - 40 * gravity * DT) < 1e-6);
+}
+
 TEST_CASE("UTA-0493 INV-5: a lookup that failed kills nobody - and no lookup changes nothing", "[ugame][game]") {
     const BodyWorld world = arena();
     RoomMap rooms = splitAt(1000, 1, 0);
@@ -2847,7 +2863,7 @@ TEST_CASE("UTA-0466: an instant hit knocks a disc up and disrupts it; a disrupte
     CHECK(disc.velocity.x > 0);
     // A level shot pushes along x alone; the knock rises 0.7 of that, less
     // the tick's fall at the disc's gravity, as it flies in the tick it is hit.
-    const double fall = RULES.gravityZ * stock().projectiles[discKind(stock())].gravity * DT;
+    const double fall = RULES.gravity.z * stock().projectiles[discKind(stock())].gravity * DT;
     CHECK(std::abs(disc.velocity.z - (0.7 * disc.velocity.x + fall)) < 1e-9);
     CHECK(disc.disruption == std::trunc(primaryOf(stock(), "shock-rifle").damage));
     CHECK(game.bodies[1].alive());

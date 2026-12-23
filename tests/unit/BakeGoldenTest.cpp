@@ -214,9 +214,11 @@ namespace {
 // none and read as before, so only BAKR moved.
 // 94: UTA-0644 asks tile questions of a recipe's covers; the fixture has no
 // recipe, so only BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 94;
+// 95: UTA-0684 gave each ZONE entry its gravity, current, frictions and top
+// falling speed, format 42, so ZONE and BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 95;
 constexpr std::string_view GOLDEN =
-    "7fa5997a071c82cb760d22372734f8477b276e0d0a6b76b6c1b86e598c492856";
+    "d90b98a7efa82682f60f72a67940443fdcd70065995418eef205d45195b1c1fc";
 
 } // namespace
 

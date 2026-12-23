@@ -24,6 +24,7 @@ struct Tick {
     const uworld::MoveRules& rules;
     Game& game;
     double dt;
+    const uworld::ZoneWorld* zones; ///< null for none (UTA-0684)
     std::vector<Owed> owed;
     std::vector<Shot> spawned;     ///< fired or split this tick; they fly this tick too
     std::vector<bool> shotGone;    ///< per game.shots, set when one is used up

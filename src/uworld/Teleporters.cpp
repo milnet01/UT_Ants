@@ -393,7 +393,7 @@ std::optional<Arrival> Teleporters::launch(std::size_t pad, const BodyWorld& wor
     const double distance = std::sqrt(delta.x * delta.x + delta.y * delta.y);
     const std::int32_t pitchToTarget = core::angleOf(distance, delta.z);
     const std::int32_t yawToTarget = core::angleOf(delta.x, delta.y);
-    const double gravity = -rules.gravityZ;
+    const double gravity = -rules.gravity.z;
 
     // GetAngle.
     double wanted = 0;

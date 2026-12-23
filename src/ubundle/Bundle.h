@@ -46,7 +46,7 @@ namespace uta::ubundle {
 /// Any change to the framing or to a section's layout bumps it, and a bundle
 /// baked before the bump must be re-baked. Which change brought each version,
 /// and the line a new one adds: docs/bundle-format-history.md.
-inline constexpr std::uint32_t FORMAT_VERSION = 41;
+inline constexpr std::uint32_t FORMAT_VERSION = 42;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -567,6 +567,13 @@ struct Zone {
     float viewFlash = 0;                 ///< UTA-0215: ViewFlash.X; finite
     std::uint8_t pain = 0;               ///< UTA-0493: 1 where bPainZone is set; never above 1
     std::int32_t damagePerSec = 0;       ///< UTA-0493: DamagePerSec; below 0 heals
+    // UTA-0684: how the zone moves a body, each finite, each Engine.u's
+    // ZoneInfo default until the zone sets its own.
+    std::array<float, 3> gravity{0, 0, -950}; ///< ZoneGravity
+    std::array<float, 3> velocity{};          ///< ZoneVelocity: a current, a wind or a conveyor
+    float groundFriction = 8;                 ///< ZoneGroundFriction
+    float fluidFriction = 1.2F;               ///< ZoneFluidFriction
+    float terminalVelocity = 2500;            ///< ZoneTerminalVelocity
 };
 
 /// The widest and tallest AOCC atlas, in texels -- UTA-0164 SS 4.1.

@@ -205,17 +205,15 @@ Vec3 swimAcceleration(const MoveRules& rules, const MoveCommand& command, bool s
 /// acts twice, and with one held the velocity also turns towards the push.
 /// Slow, a speed past walkingPct of the most is braked, not cut.
 Vec3 swimVelocity(const MoveRules& rules, const Vec3& old, const Vec3& acceleration, bool slow, double dt) {
-    const double friction = rules.fluidFriction * dt, sink = rules.gravityZ * (1 - rules.buoyancy) * dt;
+    const double friction = rules.fluidFriction * dt;
+    const Vec3 sink = rules.gravity * ((1 - rules.buoyancy) * dt);
     const double push = length(acceleration);
     Vec3 v = old;
     if (push == 0) {
-        v = v * ((1 - friction) * (1 - friction));
-        v.z += sink;
-        return v;
+        return v * ((1 - friction) * (1 - friction)) + sink;
     }
     v = v - (v - acceleration * (length(v) / push)) * friction;
-    v = v * (1 - friction) + acceleration * dt;
-    v.z += sink;
+    v = v * (1 - friction) + acceleration * dt + sink;
     const double speed = length(v), slowest = rules.waterSpeed * rules.walkingPct;
     double kept = speed;
     if (slow && speed > slowest) kept = std::max(slowest, speed * (1 - 2 * friction));
@@ -304,12 +302,14 @@ MoveState fall(const BodyWorld& world, const BodySize& size, const MoveRules& ru
                const Vec3& push, const ZoneWorld* zones, double dt, double& left) {
     left = 0;
     // UTA-0090: water about the feet slows a body coming down into it.
-    if (s.velocity.z < 0 && inWater(zones, s.location - Vec3{0, 0, size.halfHeight}))
-        s.velocity = s.velocity * (1 - 2 * rules.fluidFriction * dt);
+    const Vec3 feet = s.location - Vec3{0, 0, size.halfHeight};
+    if (s.velocity.z < 0 && inWater(zones, feet))
+        s.velocity = s.velocity * (1 - 2 * rulesAt(rules, zones, feet).fluidFriction * dt);
     const Vec3 start = s.location;
     const Vec3 old = s.velocity;
     Vec3 v = airVelocity(rules, old, push, dt);
-    v.z = old.z + rules.gravityZ * dt;
+    v.z = old.z;
+    v = v + rules.gravity * dt;
     const BodyMove move = world.slide(size, s.location, (old + v) * (0.5 * dt));
     if (!move.hits.empty() && move.hits.front().startsInside) {
         s.velocity = v;
@@ -397,6 +397,16 @@ MoveState walk(const BodyWorld& world, const BodySize& size, const MoveRules& ru
 
 } // namespace
 
+MoveRules rulesAt(const MoveRules& rules, const ZoneWorld* zones, const Vec3& at) {
+    MoveRules here = rules;
+    if (const ubundle::Zone* zone = zones != nullptr ? zones->zoneAt(at) : nullptr) {
+        here.gravity = {zone->gravity[0], zone->gravity[1], zone->gravity[2]};
+        here.groundFriction = zone->groundFriction;
+        here.fluidFriction = zone->fluidFriction;
+    }
+    return here;
+}
+
 MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& rules, const MoveState& state,
                const MoveCommand& command, double dt, const ZoneWorld* zones) {
     MoveState s = state;
@@ -465,12 +475,13 @@ MoveState tick(const BodyWorld& world, const BodySize& size, const MoveRules& ru
         double left = dt;
         for (int i = 0; i < MOST_CROSSINGS && left > 0; ++i) {
             const double part = left;
-            s = s.physics == Physics::Swimming ? swim(world, size, rules, s, command, zones, part, left)
-                                               : fall(world, size, rules, s, push, zones, part, left);
+            const MoveRules here = rulesAt(rules, zones, s.location);
+            s = s.physics == Physics::Swimming ? swim(world, size, here, s, command, zones, part, left)
+                                               : fall(world, size, here, s, push, zones, part, left);
         }
         return s;
     }
-    return walk(world, size, rules, s, push, command.walk || command.duck, dt);
+    return walk(world, size, rulesAt(rules, zones, s.location), s, push, command.walk || command.duck, dt);
 }
 
 MoveState push(const MoveState& state, const Vec3& velocity) {

@@ -211,6 +211,30 @@ TEST_CASE("UTA-0493 INV-3: a lava zone takes its class's pain and damage - its o
     CHECK(zones[2].damagePerSec == 40);
 }
 
+TEST_CASE("UTA-0684: a zone moves a body as its actor says else its class else ZoneInfo's default", "[ubake][zone]") {
+    // ZoneInfo's own defaults, from Engine.u's script: gravity -950, ground
+    // friction 8, fluid friction 1.2, top falling speed 2500, no velocity.
+    Placements moved = placements();
+    moved.actors[1].properties.push_back(vectorRecord("ZoneGravity", {0, 0, -200}));
+    moved.actors[1].properties.push_back(vectorRecord("ZoneVelocity", {300, 0, 40}));
+    moved.actors[1].properties.push_back(floatRecord("ZoneGroundFriction", 2.0F));
+    moved.classes[2].defaults.push_back(floatRecord("ZoneFluidFriction", 4.0F));
+    moved.classes[2].defaults.push_back(floatRecord("ZoneTerminalVelocity", 500.0F));
+    const std::vector<Zone> zones = buildZones(threeZones(), moved);
+    REQUIRE(zones.size() == 3);
+    CHECK(zones[0].gravity == std::array<float, 3>{0, 0, -950}); // the LevelInfo, storing none
+    CHECK(zones[0].velocity == std::array<float, 3>{});
+    CHECK(zones[0].groundFriction == 8);
+    CHECK(zones[0].fluidFriction == 1.2F);
+    CHECK(zones[0].terminalVelocity == 2500);
+    CHECK(zones[1].gravity == std::array<float, 3>{0, 0, -200});
+    CHECK(zones[1].velocity == std::array<float, 3>{300, 0, 40});
+    CHECK(zones[1].groundFriction == 2);
+    CHECK(zones[2].gravity == std::array<float, 3>{0, 0, -950});
+    CHECK(zones[2].fluidFriction == 4);
+    CHECK(zones[2].terminalVelocity == 500);
+}
+
 TEST_CASE("INV-3: a Model with no zones gives one entry from the LevelInfo", "[ubake][zone]") {
     const Model noZones;
     const std::vector<Zone> zones = buildZones(noZones, placements());

@@ -153,7 +153,7 @@ read from the `PAWN` line of every recording, or fitted to the rows:
 | `groundSpeed`, `airSpeed` | 400 | `PAWN` |
 | `accelRate` | 2048 | `PAWN` |
 | `groundFriction` | 8 | `PAWN` (`ZoneGroundFriction`); braking fits `1 − 2·8·dt` |
-| `gravityZ` | −950 | `PAWN` (`ZoneGravityZ`) |
+| `gravity` | (0, 0, −950) | `PAWN` (`ZoneGravityZ`) |
 | `jumpZ` | 357.5 | `PAWN` |
 | `airControl` | 0.35 | `PAWN` |
 | `maxStepHeight` | 25 | `PAWN` |
@@ -176,7 +176,7 @@ How the rules combine, each fitted to the rows at 60 and 85 fps
 - **Falling:** air control adds `push·airControl·accelRate·dt`. Below
   `airSpeed` it adds freely (`running-jump` took off at 399.996 and rose
   to 409.3); at or above it, it turns the velocity without speeding it
-  (`air-strafe` took off at 400.087). Gravity adds `gravityZ·dt`, and the
+  (`air-strafe` took off at 400.087). Gravity adds `gravity·dt`, and the
   body moves by the mean of the old and new velocity.
 - **A jump or dodge** sets the velocity, and the same tick then falls.
 - **A jump pressed in the air is not held over to landing** (`dodge-jump`
@@ -301,7 +301,7 @@ state where a script decides.
 - **No key held:** `v *= (1 − f·dt)²`.
 - **A key held:** `v` turns towards the push as walking's does, by `f`; then
   `v = v·(1 − f·dt) + push·dt`.
-- **Then** gravity adds `gravityZ·(1 − buoyancy)·dt`, and speed is cut to
+- **Then** gravity adds `gravity·(1 − buoyancy)·dt`, and speed is cut to
   `waterSpeed`. Walking or ducking, a speed past `walkingPct` of that is
   braked by `1 − 2·f·dt` instead, no lower than that share. The body moves by
   the new velocity.

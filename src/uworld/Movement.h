@@ -81,7 +81,7 @@ struct MoveRules {
     double accelRate = 2048;
     double groundFriction = 8;   ///< braking takes 2 * friction * dt of the speed a tick
     double stopSpeed = 10;       ///< braking below this stops dead
-    double gravityZ = -950;
+    Vec3 gravity{0, 0, -950};
     double jumpZ = 357.5;
     double airControl = 0.35;    ///< of accelRate, in the air
     double maxStepHeight = 25;
@@ -113,10 +113,15 @@ struct MoveRules {
     double waterSpeed = 200;
     double swimForwardAccel = 1200; ///< along the view, pitch included
     double swimSideAccel = 600;     ///< strafing, and straight up on jump or down on duck
-    double fluidFriction = 1.2;     ///< ZoneInfo's own; no water zone the bundle carries says otherwise
+    double fluidFriction = 1.2;
     double buoyancy = 0.99;         ///< the share of gravity water carries: Pawn.Buoyancy over Mass
     double treadTime = 0.7;         ///< PlayerSwimming's timer, after bobbing out of the water
 };
+
+/// UTA-0684: `rules` with the gravity and frictions of the zone `at` is in,
+/// which the zone's own values replace; `rules` as given where it is in none.
+/// `tick` does this itself, for each part of the tick.
+[[nodiscard]] MoveRules rulesAt(const MoveRules& rules, const ZoneWorld* zones, const Vec3& at);
 
 /// UTA-0022: the values the assists are turned on at.
 inline constexpr double COYOTE_TIME_ON = 0.1;

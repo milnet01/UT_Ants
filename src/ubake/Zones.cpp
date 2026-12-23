@@ -43,15 +43,16 @@ std::int32_t intOf(std::string_view name, const ubundle::ActorPlacement& actor,
     return record == nullptr ? 0 : std::get<std::int32_t>(record->value);
 }
 
-/// UTA-0276: a pan speed is the actor's own record, else its class's default,
-/// else 1, Engine.u's ZoneInfo default. A NaN or infinity is 1, so ZONE's
-/// refusal of a speed that is not finite is never reached from a map.
-float speedOf(std::string_view name, const ubundle::ActorPlacement& actor, const ubundle::ActorClass& actorClass) {
+/// UTA-0276: a Float is the actor's own record, else its class's default, else
+/// `usual`, Engine.u's ZoneInfo default. A NaN or infinity is `usual`, so
+/// ZONE's refusal of a value that is not finite is never reached from a map.
+float floatOf(std::string_view name, const ubundle::ActorPlacement& actor, const ubundle::ActorClass& actorClass,
+              float usual) {
     const ubundle::PropertyRecord* record =
         detail::resolvedRecord(name, ubundle::ValueKind::Float, actor.properties, actorClass.defaults);
-    if (record == nullptr) return 1;
+    if (record == nullptr) return usual;
     const float value = std::get<float>(record->value);
-    return std::isfinite(value) ? value : 1.0F;
+    return std::isfinite(value) ? value : usual;
 }
 
 /// UTA-0215: a Vector property, else 0. A part that is not finite is 0, so
@@ -66,7 +67,7 @@ ubundle::Zone zoneOf(const ubundle::Placements& placements, const ubundle::Actor
     const ubundle::ActorClass& actorClass = placements.classes[actor->classIndex];
     ubundle::Zone zone{byteOf("ambientbrightness", *actor, actorClass), byteOf("ambienthue", *actor, actorClass),
                        byteOf("ambientsaturation", *actor, actorClass), flagOf("bfogzone", *actor, actorClass),
-                       {speedOf("texupanspeed", *actor, actorClass), speedOf("texvpanspeed", *actor, actorClass)}};
+                       {floatOf("texupanspeed", *actor, actorClass, 1), floatOf("texvpanspeed", *actor, actorClass, 1)}};
     // UTA-0215 SS 4.1: UT99 tints the view by ViewFlash's X alone.
     zone.water = flagOf("bwaterzone", *actor, actorClass);
     zone.viewFog = vectorOf("viewfog", *actor, actorClass);
@@ -74,6 +75,13 @@ ubundle::Zone zoneOf(const ubundle::Placements& placements, const ubundle::Actor
     // UTA-0493 SS 4.2: what a pain zone does to a body standing in it.
     zone.pain = flagOf("bpainzone", *actor, actorClass);
     zone.damagePerSec = intOf("damagepersec", *actor, actorClass);
+    // UTA-0684: how it moves one.
+    if (detail::resolvedRecord("zonegravity", ubundle::ValueKind::Vector, actor->properties, actorClass.defaults))
+        zone.gravity = vectorOf("zonegravity", *actor, actorClass);
+    zone.velocity = vectorOf("zonevelocity", *actor, actorClass);
+    zone.groundFriction = floatOf("zonegroundfriction", *actor, actorClass, zone.groundFriction);
+    zone.fluidFriction = floatOf("zonefluidfriction", *actor, actorClass, zone.fluidFriction);
+    zone.terminalVelocity = floatOf("zoneterminalvelocity", *actor, actorClass, zone.terminalVelocity);
     return zone;
 }
 

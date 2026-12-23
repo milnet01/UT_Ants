@@ -962,6 +962,7 @@ void fly(Tick& tick, std::size_t index) {
         const bool falling = kind.gravity > 0 || (shot.bounces > 0 && kind.bounceGravity);
         const double step = !falling || left <= FALLING_STEP ? left : std::min(FALLING_STEP, left / 2);
         left -= step;
+        const Vec3 gravity = uworld::rulesAt(tick.rules, tick.zones, shot.location).gravity;
         // A bounce ends one move and starts another in the same step, over
         // the time the first left. `more` is time it moves for and does not
         // fall for.
@@ -969,7 +970,7 @@ void fly(Tick& tick, std::size_t index) {
         for (int move = 0; move < BOUNCES_A_TICK; ++move) {
             const double falls = shot.bounces > 0 && kind.bounceGravity ? *kind.bounceGravity : kind.gravity;
             const double rising = shot.velocity.z;
-            shot.velocity.z += tick.rules.gravityZ * falls * time;
+            shot.velocity = shot.velocity + gravity * (falls * time);
             // The engine's projectile physics: speed up, but no faster than its
             // most. A kind launched faster than that (the ripper's blade) is held
             // to it from its first move.
@@ -1027,7 +1028,7 @@ void fly(Tick& tick, std::size_t index) {
                 shot.location = to;
                 // The engine's falling physics gives an actor that does not bounce
                 // the second half of a tick's gravity after its move.
-                shot.velocity.z += tick.rules.gravityZ * kind.gravityAfter * time;
+                shot.velocity = shot.velocity + gravity * (kind.gravityAfter * time);
                 break;
             }
             if (!strikeSurface(tick, index, level, from, delta, reach, first, time, more)) return;
@@ -1211,7 +1212,7 @@ void tick(const uworld::BodyWorld& world, const WeaponSet& set, const uworld::Mo
           std::span<const uworld::MoveCommand> commands, double dt, const uworld::ZoneWorld* zones) {
     game.events.clear();
     game.cues.clear();
-    Tick tick{world, set, rules, game, dt, {}, {}, std::vector<bool>(game.shots.size(), false)};
+    Tick tick{world, set, rules, game, dt, zones, {}, {}, std::vector<bool>(game.shots.size(), false)};
     const std::size_t count = std::min(game.bodies.size(), commands.size());
     for (std::size_t i = 0; i < count; ++i) {
         Body& body = game.bodies[i];

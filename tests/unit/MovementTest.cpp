@@ -489,7 +489,7 @@ TEST_CASE("UTA-0108: landedZ is the fall's last vertical velocity - on the landi
         if (s.physics == Physics::Falling) {
             CHECK(s.landedZ == 0);
         } else {
-            CHECK(s.landedZ == before + RULES.gravityZ * DT);
+            CHECK(s.landedZ == before + RULES.gravity.z * DT);
             CHECK(s.velocity.z == s.landedZ * RULES.dodgeLandingKeep);
         }
     }

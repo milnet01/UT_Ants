@@ -1,0 +1,117 @@
+# UTA-0684's runs: what a zone's own gravity, current, friction and top falling
+# speed do in UT99.
+#
+# Each zone's values, as the baker reads them (2026-12-23):
+#   DM-Morpheus      the whole map: gravity -200
+#   DM-Conveyor      zone 4: velocity (53, 0, 0) on a floor
+#   DM-Reactor-Sector_6_INF  zone 17: velocity (0, 120, 0), ground friction 2
+#   AS-HiSpeed       zone 8: velocity (-200, 0, 0) in air
+#   DM-ArcaneTemple  zone 2: water, velocity (20, 0, 0)
+#   DOM-Olden        zone 9: water, velocity (0, 15, 0)
+#   DM-KGalleon      zone 1: water, velocity (0, 200, -2000)
+#   DM-ProjectX2     zone 11: water, fluid friction 0.6
+#   DM-Pyramid       zone 9: top falling speed 500
+#
+# Poses are places the maps' own path nodes stand. Keys as in runs.txt and
+# water.txt.
+
+run gravity-jump DM-Morpheus -48.2 251.7 2418.2 0
+0 -
+0.5 J
+0.6 -
+end 5
+
+run gravity-double-jump DM-Morpheus -48.2 251.7 2418.2 0
+0 F
+0.5 FJ
+0.6 F
+1.4 FJ
+1.5 F
+end 5
+
+run gravity-dodge DM-Morpheus -48.2 251.7 2418.2 0
+0 -
+0.5 R
+0.55 -
+0.6 R
+0.65 -
+end 4
+
+run conveyor-stand DM-Conveyor 650.7 0 458.1 0
+0 -
+end 3
+
+run conveyor-with DM-Conveyor 650.7 0 458.1 0
+0 -
+0.5 F
+1.2 -
+end 3
+
+run conveyor-against DM-Conveyor 900 0 458.1 0
+0 -
+0.5 B
+1.2 -
+end 3
+
+run conveyor-jump DM-Conveyor 650.7 0 458.1 0
+0 -
+0.5 J
+0.6 -
+end 3
+
+run belt-stand DM-Reactor-Sector_6_INF 837.3 3000.9 53 16384
+0 -
+end 3
+
+run belt-run DM-Reactor-Sector_6_INF 837.3 3000.9 53 16384
+0 -
+0.5 F
+1 -
+end 3
+
+run wind-stand AS-HiSpeed -3648.6 340.8 285.1 0
+0 -
+end 2
+
+run wind-jump AS-HiSpeed -3648.6 340.8 285.1 0
+0 -
+0.3 J
+0.4 -
+end 3
+
+run current-still DM-ArcaneTemple -869.9 2.6 462.1 0
+water wet
+0 -
+end 4
+
+run current-forward DM-ArcaneTemple -1166.9 18.6 430.1 0
+water wet
+0 -
+0.5 F
+2 -
+end 4
+
+run current-side DOM-Olden -125.2 1294.2 -296 0
+water wet
+0 -
+1 R
+2 -
+end 4
+
+run current-strong DM-KGalleon -878.8 19 -1238.8 0
+water wet
+0 -
+1 J
+2 -
+end 3
+
+run thin-water DM-ProjectX2 -2054.3 -513.3 -1995 0
+water wet
+0 F
+1 J
+2 -
+end 4
+
+run fall-capped DM-Pyramid -7495 -24336.9 -1200 0
+0 -
+end 4

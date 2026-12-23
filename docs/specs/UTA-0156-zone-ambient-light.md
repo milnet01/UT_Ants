@@ -108,6 +108,16 @@ entry carries `pain` as a `u8` (`bPainZone`) and `damagePerSec` as an `i32`
 else `0`. An entry is 34 bytes. `read` and `write` refuse a `pain` byte above
 `1`. `UTA-0493` § 4.5 owns what the game does with them.
 
+**Amended by `UTA-0684`, recording what was built.** After `damagePerSec`,
+each entry carries `gravity` and `velocity` as three `f32` each
+(`ZoneGravity`, `ZoneVelocity`), then `groundFriction`, `fluidFriction` and
+`terminalVelocity` as one `f32` each. They resolve as § 4.3 resolves the
+ambient, else ZoneInfo's own defaults: (0, 0, −950), none, 8, 1.2 and 2500.
+A number that is not finite bakes as its default, and a vector's part that
+is not as `0`. An entry is 70 bytes.
+`read` and `write` refuse one that is not finite. `UTA-0017` § 4.10 owns
+what movement does with them.
+
 ### 4.2 A vertex's zone — `ubundle`
 
 ```cpp
