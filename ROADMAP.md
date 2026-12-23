@@ -26901,7 +26901,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ut-ants.
 
-- 📋 [UTA-0710] **ut-dump, ut-bound-scan, ut-bench, ut-paths and ut-ref: limits, honest failures and escaped names.**
+- 🚧 [UTA-0710] **ut-dump, ut-bound-scan, ut-bench, ut-paths and ut-ref: limits, honest failures and escaped names.**
   L16-01, L16-02, L16-03, L16-04, L17-01, L17-02, L02-01, L08-01.
   --brushes repeats a shared model without limit; a full disk still exits
   0; NaN corners read as checked; a tag of None counts as set; names reach
@@ -26913,7 +26913,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-dump, ut-bound-scan, ut-bench, ut-paths, ut-ref.
 
-- 📋 [UTA-0711] **Python tools: clean-up, stale work folders and unread errors.**
+- 🚧 [UTA-0711] **Python tools: clean-up, stale work folders and unread errors.**
   L18-01, L18-02, L18-03, L18-04, L18-05. bwrap lacks --die-with-parent;
   a work folder keeps the first install's files; a reused folder's old log
   is read; map-analyser stops at one damaged map; ut-tour leaves its child
@@ -26925,7 +26925,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-record, ut-tour, ut-compare, scripts.
 
-- 📋 [UTA-0712] **Push gate and mutation probe: a failing git is not seen, and case differs.**
+- 🚧 [UTA-0712] **Push gate and mutation probe: a failing git is not seen, and case differs.**
   L19-01, L19-02, L19-03, L19-04, L19-05. quarantine-guard reads lists
   from a git whose failure bash drops; docs-only matches case exactly
   where quarantine-guard does not; mutation-probe calls a timeout a kill
