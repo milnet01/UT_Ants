@@ -230,7 +230,8 @@ In water you swim: W goes where you look, Space rises and Ctrl sinks. To climb
 out, swim at a low ledge while holding Space. After 20 seconds with your head
 under water you start to drown.
 
-Walking, you carry every stock weapon with full ammo. The left mouse button
+Walking, you carry every stock weapon with full ammo, or the weapons of the file
+`--weapons` names. The left mouse button
 fires and the right one alt-fires; the sniper rifle's alt fire zooms. The
 number keys pick a weapon and the mouse wheel steps through them. Hold Q for
 a weapon wheel: point at a weapon and let go to pick it; the game slows while

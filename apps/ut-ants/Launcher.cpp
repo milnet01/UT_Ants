@@ -249,9 +249,11 @@ std::vector<MapFile> offeredMaps(const std::filesystem::path& install, std::stri
 
 /// UTA-0478 SS 4.6 item 4: the ut-bake run for the weapon set's sound bundle,
 /// baked into `bakes` or found already there, for the viewer's --sounds.
-std::vector<std::string> weaponSoundsRun(const std::filesystem::path& install, const std::filesystem::path& bakes) {
-    return {besideThisProgram("ut-bake"), "--install", fs::utf8(install), "--out", fs::utf8(bakes),
-            "--weapon-sounds", fs::utf8(uta::ugame::shippedDirectory() / "stock.weapons")};
+std::vector<std::string> weaponSoundsRun(const Options& options, const std::filesystem::path& bakes) {
+    const std::filesystem::path set =
+        options.weapons.empty() ? uta::ugame::shippedDirectory() / "stock.weapons" : options.weapons;
+    return {besideThisProgram("ut-bake"), "--install", fs::utf8(options.install), "--out", fs::utf8(bakes),
+            "--weapon-sounds", fs::utf8(set)};
 }
 
 /// The bundle a finished weaponSoundsRun gave. Empty, having said why on
@@ -287,7 +289,7 @@ public:
         if (removed != 0) note += "Baked maps from an older baker removed: " + std::to_string(removed) + ". ";
         // UTA-0590: on a worker, so the list draws while it runs. Started
         // after the removals above, which work in the same directory.
-        sounds_.start(weaponSoundsRun(options.install, paths_.bakes), true);
+        sounds_.start(weaponSoundsRun(options, paths_.bakes), true);
         results_.reserve(maps_.size());
         for (const MapFile& map : maps_) results_.push_back(readResult(paths_.results, map.name));
         // UTA-0386: every map's marks, so the list can show them. One that

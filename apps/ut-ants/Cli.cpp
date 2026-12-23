@@ -5,6 +5,7 @@
 
 #include "FlyCamera.h"
 #include "MapList.h"
+#include "core/FileSystem.h"
 
 #include <charconv>
 #include <format>
@@ -20,12 +21,13 @@ void usage(std::ostream& err) {
            "               [--no-landing-marker] [--no-take-off-pitch]\n"
            "               [--coyote-time] [--mantle] [--high-step] [--no-gamepad]\n"
            "               [--no-landing-damage] [--no-eye-adaptation]\n"
-           "               [--baker-version <text>] [--sounds <bundle>] [--commands <file|->]\n"
-           "               <install> <bundle>\n"
+           "               [--weapons <file>] [--baker-version <text>] [--sounds <bundle>]\n"
+           "               [--commands <file|->] <install> <bundle>\n"
            "       ut-ants [--tier <low|medium|high|ultra>] [--validation] [--windowed] [--show-missing]\n"
            "               [--no-added-lamps] [--fov <degrees>] [--no-landing-marker]\n"
            "               [--no-take-off-pitch] [--coyote-time] [--mantle] [--high-step]\n"
-           "               [--no-gamepad] [--no-landing-damage] [--no-eye-adaptation] <install>\n"
+           "               [--no-gamepad] [--no-landing-damage] [--no-eye-adaptation]\n"
+           "               [--weapons <file>] <install>\n"
            "       ut-ants --help\n"
            "\n"
            "Given only <install>, opens the map launcher: every playable map in the\n"
@@ -79,6 +81,8 @@ void usage(std::ostream& err) {
            "what ut-bake reported.\n"
            "--sounds loads the weapon set's sounds from the bundle ut-bake\n"
            "--weapon-sounds wrote, beside the map's own; the launcher passes it.\n"
+           "--weapons carries the weapons of that file in place of the stock set. A\n"
+           "file that does not read keeps you flying, and the reason is printed.\n"
            "--frames draws that many frames and exits 0 if every one drew.\n"
            "The grave key, left of 1, opens the console: type a command and press\n"
            "Enter; Escape or grave closes it. help lists the commands.\n"
@@ -219,6 +223,10 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
             const auto value = optionValue(args, i, !options.sounds.empty(), "a file", Empty::Refused, err);
             if (!value) return std::nullopt;
             options.sounds = std::filesystem::path(std::string(*value));
+        } else if (arg == "--weapons") {
+            const auto value = optionValue(args, i, !options.weapons.empty(), "a file", Empty::Refused, err);
+            if (!value) return std::nullopt;
+            options.weapons = std::filesystem::path(std::string(*value));
         } else if (arg.starts_with("-")) {
             err << "ut-ants: unknown option " << arg << "\n";
             return std::nullopt;
@@ -273,6 +281,10 @@ std::vector<std::string> inheritedArguments(const Options& options) {
     if (options.mantle) args.emplace_back("--mantle");
     if (options.highStep) args.emplace_back("--high-step");
     if (!options.landingDamage) args.emplace_back("--no-landing-damage");
+    if (!options.weapons.empty()) {
+        args.emplace_back("--weapons");
+        args.push_back(fs::utf8(options.weapons));
+    }
     if (options.fov.has_value()) {
         args.emplace_back("--fov");
         args.push_back(std::format("{}", *options.fov)); // the shortest text that reads back exactly

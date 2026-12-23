@@ -317,7 +317,7 @@ struct Viewer {
     // the viewer opens, since the flying camera stops at them too (UTA-0342).
     std::optional<uta::uworld::BodyWorld> bodies;
     std::optional<Walker> walker;
-    // UTA-0019 SS 4.8: the walker carries the stock weapons, read on the first
+    // UTA-0019 SS 4.8: the walker carries the stock weapons, or --weapons' set, read on the first
     // walk; its shots and dummies are drawn as stand-in shapes.
     std::optional<uta::ugame::WeaponSet> weapons;
     StandIns standIns;
@@ -481,12 +481,15 @@ void Viewer::toggleWalking() {
     }
     const uta::urender::Camera view = camera.camera(config.width, config.height);
     if (!weapons) {
-        const std::filesystem::path file = uta::ugame::shippedDirectory() / "stock.weapons";
+        const std::filesystem::path file =
+            options.weapons.empty() ? uta::ugame::shippedDirectory() / "stock.weapons" : options.weapons;
         auto loaded = uta::ugame::load(file);
-        if (!loaded)
-            std::cerr << "ut-ants: walking unarmed: " << uta::sanitised(uta::fs::utf8(file)) << ": "
+        if (!loaded) { // UTA-0019 SS 6: no walking with a set that does not read
+            std::cerr << "ut-ants: still flying: " << uta::sanitised(uta::fs::utf8(file)) << ": "
                       << uta::sanitised(loaded.error().message()) << "\n";
-        weapons = loaded ? std::move(*loaded) : uta::ugame::WeaponSet{};
+            return;
+        }
+        weapons = std::move(*loaded);
     }
     std::optional<uta::uworld::ZoneWorld> zones;
     if (bundle.rooms && bundle.zones) zones.emplace(*bundle.rooms, *bundle.zones);
