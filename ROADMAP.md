@@ -26889,7 +26889,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubundle, uworld, urender.
 
-- 📋 [UTA-0709] **Map launcher: unsaved notes lost, a fitted bake not reopened, and a frozen window.**
+- 🚧 [UTA-0709] **Map launcher: unsaved notes lost, a fitted bake not reopened, and a frozen window.**
   L15-01, L15-02, L15-03, L15-04. saveEdits() returns nothing, so a
   failed save still opens or leaves the map; reopening an over-budget map
   does not pass --fit-budget; open() waits for the sound bake on the
