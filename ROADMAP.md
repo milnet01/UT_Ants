@@ -26694,7 +26694,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2 — The player cannot move at all until respawning.
   Lanes: ut-ants.
 
-- 📋 [UTA-0692] **upkg, ubake and unav: a crafted map's names and outer chains must not exhaust memory.**
+- 🚧 [UTA-0692] **upkg, ubake and unav: a crafted map's names and outer chains must not exhaust memory.**
   L01-01, L05-01, L08-03. A name of any length is copied for each mesh
   sequence and each wiring edge; an export's outer chain is walked up to
   the export count and its path kept for each surface. Refuse a name past
@@ -26706,7 +26706,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: upkg, ubake, unav.
 
-- 📋 [UTA-0693] **ubake: collision hulls, prop meshes and sounds must not multiply a map's bytes without limit.**
+- 🚧 [UTA-0693] **ubake: collision hulls, prop meshes and sounds must not multiply a map's bytes without limit.**
   L07-01, L07-04, L07-05, L07-06, L07-09. Hull runs may overlap; each
   prop keeps its own copy of its mesh; each sound export copies its bytes.
   Prop lookup also rebuilds every export's path for every prop, and gives
@@ -26718,7 +26718,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ubake.
 
-- 📋 [UTA-0694] **ubake: a huge floor must not make the shadow mask or light probe bakes exhaust memory.**
+- 🚧 [UTA-0694] **ubake: a huge floor must not make the shadow mask or light probe bakes exhaust memory.**
   L06-01, L06-02. A chart's texels are made before the atlas limit is
   tested; probe candidates are appended with no cap and repeats removed
   only at the end.
@@ -26729,7 +26729,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ubake.
 
-- 📋 [UTA-0695] **umat: a tiny crafted PNG must not unpack to gigabytes.**
+- 🚧 [UTA-0695] **umat: a tiny crafted PNG must not unpack to gigabytes.**
   L03-01, L03-03. Inflation is not capped by what the header's size
   needs, against UTA-0181 § 13's 256 MiB; running out of memory there
   fails the whole bake, against § 4.5.
@@ -26740,7 +26740,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: umat, ubake.
 
-- 📋 [UTA-0696] **uinput: a click or key tapped within one frame must not be lost.**
+- 🚧 [UTA-0696] **uinput: a click or key tapped within one frame must not be lost.**
   L04-03. Fire and jump are read as held bits, so a press and release
   between two frames leaves nothing.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26854,7 +26854,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ugame.
 
-- 📋 [UTA-0706] **urender: explosion flashes count twice on movers and grass; frame records grow for ever.**
+- 🚧 [UTA-0706] **urender: explosion flashes count twice on movers and grass; frame records grow for ever.**
   L14-01, L11-01, L12-02, L11-02, L11-03, L12-01. cluster.comp lists the
   flashes scene.frag adds again; finishedFrames is never drained by the
   game, about 25 MB an hour; a fire picture is uploaded with no wait for
@@ -26868,7 +26868,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: urender.
 
-- 📋 [UTA-0707] **urender: a power of a number that can go just below zero.**
+- 🚧 [UTA-0707] **urender: a power of a number that can go just below zero.**
   L14-02, L14-03. scene.frag and reaction.frag; undefined in GLSL. No
   driver was seen to show it. Cap the cosine; cheap and safe.
   Checked against the code 2026-12-23 (finding-checker).
