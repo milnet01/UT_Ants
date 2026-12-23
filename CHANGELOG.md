@@ -14,6 +14,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Drifting mist at a map's edge** (UTA-0313)
+  A map that hangs in an empty sky can have heavy, uneven mist round and
+  below it, in the sky's own colours. DM-Pyramid has it. A `[mist]` line in
+  a map's recipe turns it on. Every map must be baked again.
+
 - **The open sea reaches the horizon** (UTA-0330)
   On a map surrounded by sea, such as TheBoat, the water used to stop in a
   straight line against the sky. It now runs on and fades into the distance.

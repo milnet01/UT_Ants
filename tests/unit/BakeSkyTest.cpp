@@ -253,3 +253,13 @@ TEST_CASE("UTA-0053: the recipe's grade bakes as factors and none bakes as none"
     CHECK(baked.bundle.grade->saturation == 0.5f);
     CHECK(baked.bundle.grade->warmth == -0.2f);
 }
+
+TEST_CASE("UTA-0313: the recipe's mist bakes as a share and none bakes as none", "[ubake][mist]") {
+    Recipe misty = skyRecipe({std::string(SKY)}, false);
+    CHECK_FALSE(bakedOk(&misty).bundle.mist.has_value());
+    CHECK_FALSE(bakedOk(nullptr).bundle.mist.has_value());
+    misty.mist = uta::urecipe::Mist{.strength = 75};
+    const BakeResult baked = bakedOk(&misty);
+    REQUIRE(baked.bundle.mist.has_value());
+    CHECK(baked.bundle.mist->strength == 0.75f);
+}

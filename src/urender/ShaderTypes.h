@@ -192,8 +192,11 @@ struct FrameData {
     float seaHeight;
     std::array<float, 4> seaU;
     std::array<float, 4> seaV;
+    float edgeMist; ///< UTA-0313: ubundle::Mist's strength, or 0 for none
+    std::array<float, 3> pad; ///< to the struct's 16-byte alignment
 };
-static_assert(sizeof(FrameData) == 864);
+static_assert(sizeof(FrameData) == 880);
+static_assert(offsetof(FrameData, edgeMist) == 864); // UTA-0313
 static_assert(offsetof(FrameData, seaMaterial) == 824); // UTA-0330
 static_assert(offsetof(FrameData, seaHeight) == 828);
 static_assert(offsetof(FrameData, seaU) == 832);

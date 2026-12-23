@@ -48,3 +48,4 @@ version adds a line here.
 | 40 | UTA-0053 added GRAD, the map's colour grade. |
 | 41 | UTA-0527 gave each PLAC class the functions it defines. |
 | 42 | UTA-0684 gave each ZONE entry its gravity, velocity, frictions and top falling speed. |
+| 43 | UTA-0313 added MIST, the mist at a map's open edge. |

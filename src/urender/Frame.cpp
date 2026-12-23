@@ -3065,6 +3065,7 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     // UTA-0391: a painted sky's recipe may start it further out.
     const OutdoorHaze haze = outdoorHazeOf(
         outdoorExtent, bundle.paintedSky && !skyView ? bundle.paintedSky->hazeStart : OUTDOOR_HAZE_START_SHARE);
+    frame.edgeMist = bundle.mist ? bundle.mist->strength : 0.0f; // UTA-0313
     frame.outdoorHazeStart = haze.start;
     frame.outdoorHazeDepth = haze.depth;
     frame.occlusionTexture = slots.occlusion;   // UTA-0164 SS 4.5

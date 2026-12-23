@@ -82,6 +82,7 @@ add_executable(uta_unit_tests
     unit/BundleSunTest.cpp
     unit/BundleSkyTest.cpp
     unit/BundleGradeTest.cpp
+    unit/BundleMistTest.cpp
     unit/BundleBakerTest.cpp
     unit/BundleLightProbesTest.cpp
     unit/BundleMalformedTest.cpp

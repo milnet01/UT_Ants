@@ -112,6 +112,10 @@ struct FrameData {
     float seaHeight;
     vec4 seaU;                  // UTA-0330: u at (x, y) is dot(xy, p) + z; w is 1 where drawn opaque
     vec4 seaV;                  // and v; w is 1 where unlit
+    float edgeMist;             // UTA-0313: how much its mist hides, or 0
+    float pad0;
+    float pad1;
+    float pad2;
 };
 
 struct Object {

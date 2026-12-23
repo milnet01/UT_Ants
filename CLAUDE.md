@@ -40,7 +40,7 @@ Rule 1's set: ask the roadmap (§ Which item comes next). Standing deferral:
 ### Standing facts
 
 **A bake goes stale when the baker or the format moves.** Bundles are
-format 42 (`UTA-0684`) and the baker revision 96 (`UTA-0296`). Re-bake any
+format 43 (`UTA-0313`) and the baker revision 96 (`UTA-0296`). Re-bake any
 map baked before either. The weapon sound bundle re-bakes by itself
 when the weapons file names another sound (`UTA-0467`).
 

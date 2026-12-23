@@ -25,6 +25,7 @@
 #include "surface_light.glsl"
 #include "variation.glsl"
 #include "clouds.glsl"
+#include "mist.glsl"
 #include "water.glsl"
 
 layout(location = 0) in vec3 worldPosition;
@@ -646,6 +647,8 @@ void main() {
         // or UTA-0350's painted sky.
         vec3 d = normalize(worldPosition - frame.eye);
         colour = overOpenSea(skyAt(d), d);
+        if (frame.edgeMist > 0.0)
+            colour = throughMist(colour, d, horizonSkyAt(d), frame.edgeMist, frame.flameSeconds, frame.skyPixelAngle);
     } else if ((draw.polyFlags & (PF_UNLIT | PF_FAKE_BACKDROP)) != 0u) {
         // No light applied -- but the output stage still applies (SS 4.10).
         colour = base.rgb;

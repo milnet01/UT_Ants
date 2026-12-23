@@ -307,6 +307,10 @@ Each is seen failing before the code it locks exists.
   bake stores them as factors in the bundle's `GRAD`; a map without one draws
   the look every map shares. `src/urecipe/Recipe.h` holds the bounds and
   `bakeDigest`'s byte order.
+- Mist — version 11's `[mist]` is UTA-0313's: at most one, needing no
+  `sha256`, with `strength` (1 to 100, 100 when left out). The bake stores
+  it in the bundle's `MIST`, and the renderer draws drifting mist over that
+  map's sky windows.
 - Per-map atmosphere such as the haze scale — deferred; not yet queued
   (§ 14 question 3).
 - Replacement textures — `docs/specs/UTA-0181-replacement-folder.md`.
