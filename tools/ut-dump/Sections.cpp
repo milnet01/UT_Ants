@@ -1596,8 +1596,10 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
         writeOptional(out, std::optional<double>{extent->bottom});
         out << ", \"meshRadius\": ";
         writeOptional(out, std::optional<double>{extent->radius});
+        out << ", \"meshTop\": ";
+        writeOptional(out, std::optional<double>{extent->top});
     } else {
-        out << "null, \"meshRadius\": null, \"meshBottomError\": ";
+        out << "null, \"meshRadius\": null, \"meshTop\": null, \"meshBottomError\": ";
         writeJsonString(out, extent.error());
     }
 }

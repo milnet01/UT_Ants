@@ -426,15 +426,18 @@ std::expected<MeshExtent, std::string> MeshBottoms::operator()(const ubundle::Ac
         }
         const Vec scale = scaleOf(shape.mesh, drawScale);
         double low = std::numeric_limits<double>::infinity();
+        double high = -std::numeric_limits<double>::infinity();
         double wide = 0;
         for (const auto& v : points->second) {
             const Vec at = inActorFrame(shape.mesh, scale, v);
             low = std::min(low, at[2]);
+            high = std::max(high, at[2]);
             wide = std::max(wide, std::hypot(at[0] + prePivot[0], at[1] + prePivot[1]));
         }
-        extent->second = MeshExtent{.bottom = low + static_cast<double>(prePivot[2]), .radius = wide};
+        const double lift = prePivot[2];
+        extent->second = MeshExtent{.bottom = low + lift, .radius = wide, .top = high + lift};
     }
-    if (!std::isfinite(extent->second.bottom) || !std::isfinite(extent->second.radius))
+    if (!std::isfinite(extent->second.bottom) || !std::isfinite(extent->second.radius) || !std::isfinite(extent->second.top))
         return std::unexpected("its Mesh's Scale or Origin is not a finite number");
     return extent->second;
 }

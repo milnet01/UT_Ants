@@ -23,3 +23,4 @@ edited.
 | amend-0677 | 2026-12-10 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0677 adds `waterZone` and `floorHit` to § 4.7g, and a § 4.10 consumer row. |
 | amend-0677b | 2026-12-10 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. § 4.7g's `floorHit` skips a downward face unless it is two-sided (UT_MonsterHunt). |
 | amend-0681 | 2026-12-17 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0681 adds `meshRadius` to § 4.7g, and a § 4.10 consumer row. |
+| amend-0689 | 2026-12-23 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0689 adds `meshTop` to § 4.7g, and a § 4.10 consumer row. |

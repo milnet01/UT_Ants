@@ -94,9 +94,10 @@ struct FoundProps {
 struct MeshExtent {
     double bottom = 0; ///< UTA-0666: the lowest vertex's z; below the Location where negative
     double radius = 0; ///< UTA-0681: the farthest vertex's distance in plan, by x and y alone
+    double top = 0;    ///< UTA-0689: the highest vertex's z; above the Location where positive
 };
 
-/// UTA-0666 and UTA-0681: an actor's MeshExtent.
+/// UTA-0666, UTA-0681 and UTA-0689: an actor's MeshExtent.
 ///
 /// KEPT FOR A RUN, because a library's maps place the same stock meshes: a
 /// mesh in a package the resolver holds is read once, and a failure is kept
