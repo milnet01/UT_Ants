@@ -405,6 +405,7 @@ Result<Actors> buildActors(const upkg::Package& map, std::string_view mapName,
 
         ubundle::ActorPlacement placement;
         placement.exportIndex = reference.index();
+        placement.slot = static_cast<std::uint32_t>(slot); // UTA-0700
         UTA_TRY(placement.path, objectPath(map, mapName, reference));
 
         // Step 2.

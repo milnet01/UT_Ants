@@ -1252,6 +1252,8 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
                                                       ubundle::TileKind::Fixed, made->tileHash});
         // UTA-0272: a liquid, flame or fire keeps its own look, never a pane's.
         out.records.back().pane = isGlassPane(id) && !carriesOwnLook(out.records.back());
+        if (made->liquid && made->liquid->kind == ubundle::LiquidKind::Wet && variant.assignment != nullptr)
+            out.records.back().acid = variant.assignment->acid; // UTA-0686
         if (made->tileScores.has_value()) out.tileScores.emplace(id, *made->tileScores);
         if (!made->liquidSkipped.empty())
             out.skippedLiquids.push_back(SkippedTexture{id, std::move(made->liquidSkipped)});

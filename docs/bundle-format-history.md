@@ -50,3 +50,4 @@ version adds a line here.
 | 42 | UTA-0684 gave each ZONE entry its gravity, velocity, frictions and top falling speed. |
 | 43 | UTA-0313 added MIST, the mist at a map's open edge. |
 | 44 | UTA-0688 gave COLL the solids a map's recipe builds. |
+| 45 | UTA-0700 gave each PLAC actor its slot in the level's own list, and UTA-0686 each MATS record its acid byte. |

@@ -60,6 +60,7 @@ struct RecordSpec {
     std::uint8_t tileKindByte = 0;    ///< UTA-0277 SS 4.1; a byte, so 3 can be stated
     std::uint8_t tileHashFirst = 0;   ///< UTA-0277 SS 4.5: the hash is this, this + 1, ..., or all zero
     std::uint8_t paneByte = 0;        ///< UTA-0272; a byte, so 2 can be stated
+    std::uint8_t acidByte = 0;        ///< UTA-0686; a byte, so 3 can be stated
 };
 
 /// A hash whose 32 bytes all differ, starting at `first`; all zero for 0.
@@ -149,8 +150,8 @@ FlameLook rampFrom(float first) {
 /// A MATS payload: SS 4.2's vector<MaterialRecord>, in SS 4.10's field order,
 /// with UTA-0040 SS 4.1's depth byte after `metallic`, then UTA-0263 SS 4.2's
 /// flame byte and, where it is 1, the ramp's 24 floats; the liquid and fire
-/// looks; UTA-0277 SS 4.1's tile kind byte and SS 4.5's picture hash; and last
-/// UTA-0272's pane byte.
+/// looks; UTA-0277 SS 4.1's tile kind byte and SS 4.5's picture hash; UTA-0272's
+/// pane byte; and last UTA-0686's acid byte.
 Bytes matsPayload(const std::vector<RecordSpec>& records) {
     Bytes out;
     out.u32(static_cast<std::uint32_t>(records.size()));
@@ -169,6 +170,7 @@ Bytes matsPayload(const std::vector<RecordSpec>& records) {
         out.u8(record.tileKindByte);
         for (const std::byte byte : hashFrom(record.tileHashFirst)) out.u8(std::to_integer<std::uint8_t>(byte));
         out.u8(record.paneByte);
+        out.u8(record.acidByte);
     }
     return out;
 }
@@ -177,7 +179,7 @@ Bytes matsPayload(const std::vector<RecordSpec>& records) {
 std::vector<std::byte> fileWith(const Bytes& payload) {
     Bytes out;
     out.id("UTAB");
-    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
+    out.u32(45); // formatVersion -- 45 since UTA-0700 kept each actor's slot
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -204,18 +206,20 @@ std::vector<std::byte> fileWith(const Bytes& payload) {
 /// from their neighbours', and hashes all different, one all zero (UTA-0277).
 /// The second is a pane and its neighbours are not (UTA-0272).
 const std::vector<RecordSpec> GOLDEN = {
-    {"dm-fixture.base.wall", 0, 4, 0, std::nullopt, 1, liquidOf(LiquidKind::Wet, 10), 0, std::nullopt, 2, 7},
+    {"dm-fixture.base.wall", 0, 4, 0, std::nullopt, 1, liquidOf(LiquidKind::Wet, 10), 0, std::nullopt, 2, 7, 0, 2},
     {"dm-fixture.base.wall#masked", 1, 0, 1, rampFrom(0.5f), 0, std::nullopt, 0, std::nullopt, 0, 0, 1},
-    {"texpkg.floor", 0, 255, 0, std::nullopt, 3, liquidOf(LiquidKind::Wave, 40), 0, std::nullopt, 1, 100},
+    {"texpkg.floor", 0, 255, 0, std::nullopt, 3, liquidOf(LiquidKind::Wave, 40), 0, std::nullopt, 1, 100, 0, 1},
     {"texpkg.spray", 0, 7, 0, std::nullopt, 0, std::nullopt, 1, fireOf(9), 2, 200},
 };
 
 std::vector<MaterialRecord> recordsOf(const std::vector<RecordSpec>& specs) {
     std::vector<MaterialRecord> out;
-    for (const RecordSpec& spec : specs)
+    for (const RecordSpec& spec : specs) {
         out.push_back(MaterialRecord{spec.id, spec.metallic == 1, spec.parallaxDepth, spec.flame, spec.liquid,
                                      spec.fire, static_cast<TileKind>(spec.tileKindByte),
                                      hashFrom(spec.tileHashFirst), spec.paneByte == 1});
+        if (spec.acidByte != 0) out.back().acid = spec.acidByte == 2;
+    }
     return out;
 }
 
@@ -231,7 +235,7 @@ void refused(const std::vector<std::byte>& bytes, std::string_view says) {
 TEST_CASE("the MATS golden bytes decode to the records they encode", "[ubundle][mats]") {
     const auto result = read(fileWith(matsPayload(GOLDEN)));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 44);
+    CHECK(result->header.formatVersion == 45);
     CHECK_FALSE(result->textures.has_value());
 
     REQUIRE(result->materials.has_value());
@@ -307,6 +311,7 @@ TEST_CASE("MATS round-trips through write and read", "[ubundle][mats]") {
             CHECK((*back->materials)[i].tileKind == static_cast<TileKind>(specs[i].tileKindByte));
             CHECK((*back->materials)[i].tileHash == hashFrom(specs[i].tileHashFirst));
             CHECK((*back->materials)[i].pane == (specs[i].paneByte == 1));
+            CHECK((*back->materials)[i].acid == recordsOf(specs)[i].acid);
         }
     }
 }
@@ -314,6 +319,10 @@ TEST_CASE("MATS round-trips through write and read", "[ubundle][mats]") {
 TEST_CASE("a MATS metallic byte of 2 is refused", "[ubundle][mats]") {
     // INV-18: refused, never read as true or false.
     refused(fileWith(matsPayload({{"a", 2}})), "metallic byte 2");
+}
+
+TEST_CASE("UTA-0686: a MATS acid byte of 3 is refused", "[ubundle][mats]") {
+    refused(fileWith(matsPayload({{.id = "a", .acidByte = 3}})), "acid byte 3");
 }
 
 TEST_CASE("MATS records out of order are refused", "[ubundle][mats]") {
@@ -333,18 +342,18 @@ TEST_CASE("write refuses MATS records out of order", "[ubundle][mats]") {
 
 TEST_CASE("a MATS count the section cannot hold is refused before an element is read",
           "[ubundle][mats]") {
-    // UTA-0272's minimum element is 43 bytes: UTA-0277's tile kind and hash,
-    // then the pane byte. This payload declares two records and holds one
-    // whole record and 42 bytes more: 85 / 43 is one, so the count is refused
-    // up front. A minimum of 42, the size before the pane byte, would admit
-    // the count and fail later on a short read instead -- a different
-    // refusal, which is what this case tells apart.
+    // UTA-0686's minimum element is 44 bytes: UTA-0272's pane byte, then the
+    // acid byte. This payload declares two records and holds one whole record
+    // and 43 bytes more: 87 / 44 is one, so the count is refused up front. A
+    // minimum of 43, the size before the acid byte, would admit the count and
+    // fail later on a short read instead -- a different refusal, which is what
+    // this case tells apart.
     Bytes payload;
     payload.u32(2);
     payload.str("");
-    for (int i = 0; i < 39; ++i) payload.u8(0);
+    for (int i = 0; i < 40; ++i) payload.u8(0);
     payload.u32(0);
-    for (int i = 0; i < 38; ++i) payload.u8(0);
+    for (int i = 0; i < 39; ++i) payload.u8(0);
     refused(fileWith(payload), "exceeds the bytes remaining");
 }
 

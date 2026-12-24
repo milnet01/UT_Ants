@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 using namespace uta::test::render;
@@ -121,12 +122,14 @@ TEST_CASE("UTA-0280: green liquid that hurts and water that does not lose their 
     removeDisplay();
     auto renderer = requireRenderer(configAt(Tier::High));
     // The sheet's most common colour, so that no bubble counts.
-    const auto surface = [&](std::int32_t damage, const Rgba& colour, uta::ubundle::LiquidKind kind) {
+    const auto surface = [&](std::int32_t damage, const Rgba& colour, uta::ubundle::LiquidKind kind,
+                             std::optional<bool> acid = {}) {
         uta::ubundle::Bundle bundle = pool(damage, colour);
         uta::ubundle::LiquidLook look;
         look.kind = kind;
         look.size = {64, 64};
         bundle.materials->front().liquid = look;
+        bundle.materials->front().acid = acid;
         const auto shot = shotAt(renderer, bundle, 5.0);
         std::vector<int> greens;
         for (std::uint32_t x = 0; x < WIDTH; ++x) greens.push_back(pixelAt(shot, WIDTH, x, HEIGHT - 10).g);
@@ -143,6 +146,10 @@ TEST_CASE("UTA-0280: green liquid that hurts and water that does not lose their 
     CHECK(std::abs(painted - surface(0, ACID, Ice)) <= 2);
     CHECK(std::abs(surface(40, LAVA, Wet) - surface(0, LAVA, Wet)) <= 2);
     CHECK(std::abs(surface(40, ACID, Ice) - surface(0, ACID, Ice)) <= 2);
+    // UTA-0686: the recipe's word goes before all of it.
+    CHECK(surface(0, ACID, Wet, true) < painted - 30);
+    CHECK(surface(40, LAVA, Wet, true) < surface(40, LAVA, Wet) - 20);
+    CHECK(std::abs(surface(40, ACID, Wet, false) - painted) <= 2);
 }
 
 TEST_CASE("UTA-0280: the Low tier draws no reaction", "[device][reactions]") {

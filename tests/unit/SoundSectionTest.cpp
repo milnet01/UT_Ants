@@ -81,7 +81,7 @@ Bytes bakrPayload() {
 std::vector<std::byte> fileWith(std::uint8_t kind, const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
+    out.u32(45); // formatVersion -- 45 since UTA-0700 kept each actor's slot
     out.u8(1);   // origin: Authored
     out.u8(kind);
     out.u16(0);  // reserved

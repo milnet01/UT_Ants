@@ -18,7 +18,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   Over sixty of the most used floor and wall pictures, on some 800 maps, now
   catch the lights and reflect their room. A dull metal floor also keeps its
   own colour in the distance instead of turning white. On High and above.
-  Baker revision 98: re-bake every map.
+  Bundle format 45, baker revision 98: re-bake every map.
+
+- **A map's settings file can say which pools are acid** (UTA-0686)
+  Where the game guesses wrongly, `acid = true` or `acid = false` under the
+  liquid's texture puts it right.
 
 - **The ship map has real sails, and its lanterns hang on chains** (UTA-0721)
   MH-()mG-TheBoat's sails were solid blocks. They are thin cloth now, fill and
@@ -528,6 +532,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   recorded on its node.
 
 ### Fixed
+
+- **Maps with several skies show the right one** (UTA-0700)
+  24 of some 1,400 maps drew the wrong sky.
+
+- **Lamps set right against a wall cast soft shadows** (UTA-0719)
+  Their shadows had hard edges, unlike every other lamp's.
 
 - **Playing fixes from the 2026-12-23 review** (UTA-0690, UTA-0691, UTA-0696, UTA-0703, UTA-0704, UTA-0705, UTA-0706)
   A rocket no longer hurts what stands behind a wall. A quick tap of a key

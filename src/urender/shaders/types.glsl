@@ -170,6 +170,7 @@ const uint TILE_SHUFFLE = 1u;
 // ShaderTypes.h's LIQUID_PLACE_*: what a liquid is where it lies.
 const uint LIQUID_PLACE_HARMFUL = 1u; // UTA-0280
 const uint LIQUID_PLACE_WATER = 2u;   // UTA-0279
+const uint LIQUID_PLACE_ACID = 3u;    // UTA-0686
 
 struct Liquid {
     uint kind;     // 1 Wet, 2 Ice, 3 Wave

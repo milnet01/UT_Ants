@@ -46,7 +46,7 @@ namespace uta::ubundle {
 /// Any change to the framing or to a section's layout bumps it, and a bundle
 /// baked before the bump must be re-baked. Which change brought each version,
 /// and the line a new one adds: docs/bundle-format-history.md.
-inline constexpr std::uint32_t FORMAT_VERSION = 44;
+inline constexpr std::uint32_t FORMAT_VERSION = 45;
 
 /// The header's own size, and the offset the section table begins at. There
 /// is no table-offset field in the format -- SS 4.3 -- because a field whose
@@ -249,6 +249,9 @@ struct MaterialRecord {
     /// UTA-0272: the bake judged this a glass pane by its texture's name. The
     /// renderer reflects it only where it is drawn translucent.
     bool pane = false;
+    /// UTA-0686: the recipe's word on whether this Wet liquid is drawn as acid;
+    /// unset, the renderer judges by the zone under it and its colour.
+    std::optional<bool> acid;
 };
 
 /// How a vertex may move -- UTA-0055 SS 4.1. A byte past Sail is refused,
@@ -359,6 +362,9 @@ struct ActorPlacement {
     std::string path;                       ///< its own object path
     std::uint32_t classIndex = 0;           ///< into Placements::classes
     std::vector<PropertyRecord> properties; ///< its own list, in file order
+    /// UTA-0700: its place in the level's own actor list, which is the order
+    /// the engine walks actors in. Not checked: nothing indexes by it.
+    std::uint32_t slot = 0;
 };
 
 /// SCOPE: `classIndex` is checked against `classes`, and nothing here reads

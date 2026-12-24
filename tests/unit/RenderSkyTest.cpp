@@ -69,6 +69,13 @@ TEST_CASE("UTA-0163: the sky is the last SkyZoneInfo and then the last in high d
         REQUIRE(sky.has_value());
         CHECK(sky->location == std::array<float, 3>{1, 0, 0});
     }
+    SECTION("last means last in the level's own list, not by export") { // UTA-0700
+        const auto bundle = levelWith({{.classIndex = 0, .properties = {locationOf({1, 0, 0})}, .slot = 7},
+                                       {.classIndex = 0, .properties = {locationOf({2, 0, 0})}, .slot = 4}});
+        const auto sky = urender::skyViewOf(bundle);
+        REQUIRE(sky.has_value());
+        CHECK(sky->location == std::array<float, 3>{1, 0, 0});
+    }
     SECTION("the class default counts when the actor does not set it") {
         auto bundle = levelWith({{.classIndex = 0, .properties = {locationOf({1, 0, 0})}},
                                  {.classIndex = 0, .properties = {locationOf({2, 0, 0}), highDetail(false)}}});

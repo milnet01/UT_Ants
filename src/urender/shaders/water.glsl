@@ -107,7 +107,7 @@ vec4 waterPictureAtLod(uint base, vec2 uv, vec2 at, float lod, uint seed) {
 // UTA-0280 and UTA-0279: a Wet liquid that is acid or water gives up its
 // painted picture for that picture's mean colour, thinned, so it keeps its own
 // hue and shows what is under it. Acid is a liquid that hurts whose picture is
-// green on the whole; water is one to swim in whose picture is not red, green
+// green on the whole, unless the map's recipe says (UTA-0686); water is one to swim in whose picture is not red, green
 // or brown, and only where its face lies level, so a waterfall keeps its
 // streaks. First values, chosen by eye, not fitted.
 const uint LIQUID_PAINTED = 0u, LIQUID_ACID = 1u, LIQUID_WATER = 2u;
@@ -129,7 +129,8 @@ uint liquidBody(uint look, uint picture, float upright, bool opaque, inout vec4 
     if (place == 0u || liquids[look].kind != LIQUID_WET) return LIQUID_PAINTED;
     float smallest = float(textureQueryLevels(textures[nonuniformEXT(picture)]) - 1);
     vec3 mean = textureLod(textures[nonuniformEXT(picture)], vec2(0.5), smallest).rgb;
-    if (place == LIQUID_PLACE_HARMFUL && mean.g > ACID_GREEN * max(mean.r, mean.b)) {
+    if (place == LIQUID_PLACE_ACID
+        || (place == LIQUID_PLACE_HARMFUL && mean.g > ACID_GREEN * max(mean.r, mean.b))) {
         base.rgb = mean * ACID_BODY;
         return LIQUID_ACID;
     }

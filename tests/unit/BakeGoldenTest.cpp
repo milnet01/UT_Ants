@@ -227,7 +227,7 @@ namespace {
 // BAKR, which names the revision and the library's digest, moved.
 constexpr std::uint32_t RECORDED_UNDER = 98;
 constexpr std::string_view GOLDEN =
-    "e120c61257d52c6f13b86c3ed7036ae1c98fc8a205e35d31e77e0934f6d36603";
+    "8382765a625670967ae4a5b586bdcf1e285cd2a881058a261e18911106266df0";
 
 } // namespace
 

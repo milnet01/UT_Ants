@@ -52,6 +52,7 @@ Bytes matsPayload() {
     out.u8(0); // tile kind: Fixed
     for (int i = 0; i < 32; ++i) out.u8(0); // its picture hash: none
     out.u8(0); // pane: no
+    out.u8(0); // acid: not said -- UTA-0686
     return out;
 }
 
@@ -94,7 +95,7 @@ std::vector<std::byte> fileWith(const Bytes& vege) {
     const std::vector<std::pair<std::string_view, Bytes>> sections = {{"MATS", matsPayload()}, {"VEGE", vege}};
     Bytes out;
     out.id("UTAB");
-    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
+    out.u32(45); // formatVersion -- 45 since UTA-0700 kept each actor's slot
     out.u8(1);   // origin: Authored
     out.u8(0);   // kind: Map
     out.u16(0);  // reserved

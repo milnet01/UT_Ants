@@ -45,7 +45,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 13;
+inline constexpr std::uint32_t RECIPE_VERSION = 14;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 /// UTA-0699: the most brushes one lamp's `fitting` names, and the most lights
@@ -67,6 +67,8 @@ struct MaterialAssignment {
     /// UTA-0181 SS 4.6: false keeps the original picture where the player's
     /// replacement folder holds one; version 10.
     std::optional<bool> replacement;
+    /// UTA-0686: whether a WetTexture is drawn as acid; version 14.
+    std::optional<bool> acid;
 
     friend bool operator==(const MaterialAssignment&, const MaterialAssignment&) = default;
 };

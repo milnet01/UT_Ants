@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 namespace uta::ubundle {
 namespace {
@@ -19,9 +20,15 @@ bool isSkyZone(const ActorClass& actorClass) { return isOrDescendsFrom(actorClas
 
 std::optional<SkyView> skyViewOf(const Placements& placements) {
     std::optional<SkyView> any, highDetail;
-    for (const ActorPlacement& actor : placements.actors) {
-        if (actor.classIndex >= placements.classes.size() || !isSkyZone(placements.classes[actor.classIndex]))
-            continue;
+    std::vector<const ActorPlacement*> skies;
+    for (const ActorPlacement& actor : placements.actors)
+        if (actor.classIndex < placements.classes.size() && isSkyZone(placements.classes[actor.classIndex]))
+            skies.push_back(&actor);
+    // UTA-0700: PLAC is sorted by export, and the engine walks the level's own
+    // list. Stable, so placements with no slots keep the order they are in.
+    std::ranges::stable_sort(skies, {}, &ActorPlacement::slot);
+    for (const ActorPlacement* const sky : skies) {
+        const ActorPlacement& actor = *sky;
         SkyView view;
         bool high = false;
         // The class's effective defaults, then the actor's own list over them.

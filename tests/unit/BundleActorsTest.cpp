@@ -132,6 +132,7 @@ Bytes placPayload(const Placements& placements, std::optional<std::uint8_t> reso
         out.str(actor.path);
         out.u32(actor.classIndex);
         putRecords(out, actor.properties);
+        out.u32(actor.slot); // UTA-0700
     }
     return out;
 }
@@ -176,7 +177,7 @@ Bytes emptyGeom() {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
+    out.u32(45); // formatVersion -- 45 since UTA-0700 kept each actor's slot
     out.u8(1);  // origin: Authored
     out.u8(0);  // kind: Map
     out.u16(0); // reserved
@@ -232,8 +233,8 @@ Placements golden() {
     placements.classes = {lamp, thing};
     placements.actors = {
         ActorPlacement{7, "dm-fixture.lamp0", 0,
-                       {record("Location", ValueKind::Vector, std::array<float, 3>{-0.0F, 8.0F, 64.0F})}},
-        ActorPlacement{9, "dm-fixture.thing1", 1, {}},
+                       {record("Location", ValueKind::Vector, std::array<float, 3>{-0.0F, 8.0F, 64.0F})}, 258},
+        ActorPlacement{9, "dm-fixture.thing1", 1, {}, 3},
     };
     return placements;
 }
@@ -329,6 +330,7 @@ void samePlacements(const Placements& actual, const Placements& expected) {
         CHECK(actual.actors[i].path == expected.actors[i].path);
         CHECK(actual.actors[i].classIndex == expected.actors[i].classIndex);
         sameRecords(actual.actors[i].properties, expected.actors[i].properties);
+        CHECK(actual.actors[i].slot == expected.actors[i].slot);
     }
 }
 
@@ -412,7 +414,7 @@ TEST_CASE("the PLAC and LITE golden bytes decode to what they encode", "[ubundle
                                        {"PLAC", placPayload(golden())},
                                        {"LITE", litePayload(goldenLights())}}));
     REQUIRE(result.has_value());
-    CHECK(result->header.formatVersion == 44);
+    CHECK(result->header.formatVersion == 45);
     REQUIRE(result->geometry.has_value());
     REQUIRE(result->placements.has_value());
     REQUIRE(result->lights.has_value());
