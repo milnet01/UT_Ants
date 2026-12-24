@@ -40,9 +40,10 @@ bool inTable(std::int32_t index, std::size_t size) {
     return index >= 0 && static_cast<std::size_t>(index) < size;
 }
 
-/// Node `i`'s own drawn polygon: its corners that resolve, or none when it
-/// draws nothing or its surface is invisible.
-std::vector<std::array<double, 3>> drawnCorners(const upkg::Model& model, std::size_t i) {
+/// Node `i`'s own drawn polygon: its corners that resolve and are finite, or
+/// none when it draws nothing or its surface is invisible. One that is not
+/// finite is counted in `bad`, when given.
+std::vector<std::array<double, 3>> drawnCorners(const upkg::Model& model, std::size_t i, std::size_t* bad = nullptr) {
     std::vector<std::array<double, 3>> corners;
     const upkg::BspNode& node = model.nodes[i];
     if (node.numVertices < 3 || !inTable(node.iSurf, model.surfs.size()) ||
@@ -56,6 +57,10 @@ std::vector<std::array<double, 3>> drawnCorners(const upkg::Model& model, std::s
         const std::int32_t point = model.verts[static_cast<std::size_t>(vert)].pVertex;
         if (!inTable(point, model.points.size())) continue;
         const upkg::Vector3& p = model.points[static_cast<std::size_t>(point)];
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) {
+            if (bad != nullptr) ++*bad;
+            continue;
+        }
         corners.push_back({p.x, p.y, p.z});
     }
     return corners;
@@ -107,7 +112,7 @@ Scan scanModel(const upkg::Model& model, double tolerance) {
     // Each node's own drawn polygon.
     std::vector<Extent> own(count);
     for (std::size_t i = 0; i < count; ++i)
-        for (const auto& corner : drawnCorners(model, i)) own[i].add(corner);
+        for (const auto& corner : drawnCorners(model, i, &scan.badCorners)) own[i].add(corner);
 
     // Each node's whole subtree -- own, coplanars, front, back -- in post-order
     // from node 0, iteratively so a deep tree cannot overflow the stack. A

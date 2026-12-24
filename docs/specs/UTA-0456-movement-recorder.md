@@ -125,8 +125,8 @@ Everything after `PlayerInput` is the original's own code: the dodge edges,
 
 ### 4.3 Runs
 
-`runs.txt` holds up to 64 runs (the mutator's `Runs[64]`; the tool refuses
-more). One run:
+`runs.txt` holds up to 64 runs, the mutator's `Runs[64]`; the tool splits
+more runs on one map over several launches. One run:
 
 ```
 run <name> <map> <x> <y> <z> <yaw>
@@ -185,7 +185,7 @@ logged its drift on every tick. The render device has a cap of its own; `0`
 leaves the client's in charge.
 
 The rates are 30, 60, 85, 120 and 200 frames a second: one client launch per
-map and rate, running every run on that map. The log records the achieved
+map and rate, running up to 64 of that map's runs. The log records the achieved
 rate; the cap is only a request (§ 6). Measured 2026-11-10, load average
 about 13: the 120 and 200 fps caps reached about 90 fps under Xvfb, and
 every such run was marked `missed`.
@@ -210,7 +210,7 @@ UTAREC 1 END run=<name> ticks=<n>
   `CollisionRadius`, `CollisionHeight`, `DodgeClickTime`, `BaseEyeHeight`,
   `Mass`, `TimeDilation`, the zone's `ZoneGravity.Z` and
   `ZoneGroundFriction` (as `ZoneGravityZ` and `ZoneGroundFriction`), and
-  `Bots`, the number of bots in the level (INV-2). It also lists `WaterSpeed`,
+  `Bots`, the number of bots in the level (INV-2). A water run also lists `WaterSpeed`,
   `Buoyancy`, `UnderWaterTime` and the zone's fluid friction, terminal
   velocity and current (UTA-0090).
 - A water run writes one line before each `T` row (UTA-0090):

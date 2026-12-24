@@ -124,7 +124,7 @@ void Fire::step() {
     const bool model = turning_ == Turning::Model;
     for (Spark& spark : sparks_) {
         // UT's limit is signed: a negative one admits nothing (UTA-0218).
-        const bool canEmit = settings_.sparksLimit > 0
+        const bool canEmit = settings_.sparksLimit > 0 && particles_.size() < PARTICLE_LIMIT
                              && sparks_.size() + particles_.size() < static_cast<std::size_t>(settings_.sparksLimit);
         switch (spark.type) {
         case BURN: set(spark.x, spark.y, randomByte()); break;

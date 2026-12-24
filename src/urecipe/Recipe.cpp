@@ -126,14 +126,20 @@ Result<void> setLampKey(Recipe& recipe, std::string_view key, const std::string&
         if (wordsOf(value).empty()) return refuse(line, "fitting names no brush: leave the key out instead");
         // A set, not a scan of the list: a long line must not cost its square
         // (UTA-0533). `fitting` is given once a lamp, so the list starts empty.
-        std::unordered_set<std::string_view> seen;
+        std::unordered_set<std::string> seen; // folded, as the baker matches names (UTA-0699)
         for (const std::string_view word : wordsOf(value)) {
             if (!isObjectName(word)) return refuse(line, std::format("'{}' is not an actor's name", word));
-            if (!seen.insert(word).second) return refuse(line, std::format("the fitting names {} twice", word));
+            if (!seen.insert(asciiFolded(word)).second)
+                return refuse(line, std::format("the fitting names {} twice", word));
+            if (lamp.fitting.size() == FITTING_LIMIT)
+                return refuse(line, std::format("a fitting names at most {} brushes", FITTING_LIMIT));
             lamp.fitting.emplace_back(word);
         }
     } else if (key == "at") {
         UTA_TRY(lamp.at, pointOf(value, line));
+        // UTA-0718: the edge of the world, as for a [build] point.
+        if (std::ranges::any_of(lamp.at, [](float c) { return std::abs(c) > BUILD_REACH; }))
+            return refuse(line, std::format("'{}' is past the edge of the world, {} units out", value, BUILD_REACH));
     } else if (key == "yaw") {
         UTA_TRY(lamp.yaw, numberOf(value, 65535, line));
     } else if (key == "mesh") {
@@ -174,10 +180,13 @@ Result<void> setSwitchOffKey(Recipe& recipe, std::string_view key, const std::st
     if (key != "lights") return refuse(line, std::format("[switch-off] has no key '{}'", key));
     if (wordsOf(value).empty()) return refuse(line, "lights names no light");
     // A set, as for a lamp's fitting (UTA-0533); `lights` is given once.
-    std::unordered_set<std::string_view> seen;
+    std::unordered_set<std::string> seen;
     for (const std::string_view word : wordsOf(value)) {
         if (!isObjectName(word)) return refuse(line, std::format("'{}' is not an actor's name", word));
-        if (!seen.insert(word).second) return refuse(line, std::format("[switch-off] names {} twice", word));
+        if (!seen.insert(asciiFolded(word)).second)
+            return refuse(line, std::format("[switch-off] names {} twice", word));
+        if (lights.size() == SWITCH_OFF_LIMIT)
+            return refuse(line, std::format("[switch-off] names at most {} lights", SWITCH_OFF_LIMIT));
         lights.emplace_back(word);
     }
     return {};

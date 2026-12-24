@@ -19,6 +19,7 @@ using uta::uinput::Action;
 using uta::uinput::Frame;
 using uta::uinput::Input;
 using uta::uinput::Key;
+using uta::uinput::MouseButton;
 using uta::uinput::PadButton;
 using uta::uinput::PadState;
 
@@ -179,6 +180,14 @@ TEST_CASE("UTA-0019 SS 4.8: the mouse buttons fire while held and the wheel step
     CHECK_FALSE(input.frame({}, {}, 1).wasPressed(Action::PrevWeapon));
 }
 
+TEST_CASE("UTA-0716: a released mouse no longer fires", "[uinput]") {
+    uta::uinput::Input input;
+    input.mouseButton(uta::uinput::MouseButton::Left, true);
+    CHECK(input.frame({}, {}, 1).fire);
+    input.releaseMouse();
+    CHECK_FALSE(input.frame({}, {}, 1).fire);
+}
+
 TEST_CASE("UTA-0019 SS 4.8: a number key picks its weapon once a press and T drops a dummy", "[uinput]") {
     Input input;
     input.keyDown(Key::N1, false);
@@ -276,4 +285,20 @@ TEST_CASE("UTA-0564: a dead zone below zero reads as none", "[uinput]") {
     const Frame half = padFrame(PadState{.leftX = 0.5f, .rightTrigger = 0.5f}, 1, negative);
     CHECK_THAT(half.right, WithinAbs(0.5, 1e-6));
     CHECK_THAT(half.up, WithinAbs(0.5, 1e-6));
+}
+
+TEST_CASE("UTA-0696: a press let go before the next frame is still held for that frame", "[uinput]") {
+    Input input;
+    input.mouseButton(MouseButton::Left, true);
+    input.mouseButton(MouseButton::Left, false);
+    input.keyDown(Key::Space, false); // no key reads as held by the frame
+    const Frame tapped = input.frame({}, {}, 1.0 / 60);
+    CHECK(tapped.fire);
+    CHECK(tapped.up == 1);
+    const Frame after = input.frame({}, {}, 1.0 / 60);
+    CHECK_FALSE(after.fire);
+    CHECK(after.up == 0);
+    // A held key's auto-repeat is no press.
+    input.keyDown(Key::Space, true);
+    CHECK(input.frame({}, {}, 1.0 / 60).up == 0);
 }

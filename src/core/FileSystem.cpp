@@ -59,9 +59,26 @@ constexpr std::uintmax_t kMaxReadBytes =
 /// success, for detail::syncErrorRefuses to judge.
 [[nodiscard]] int syncToDevice(std::FILE* file) noexcept {
 #ifdef _WIN32
-    if (_commit(_fileno(file)) != 0) return errno;
+    // Not _commit: it says EBADF for every failure, so a failing disk read as
+    // one that has no flush (UTA-0702).
+    if (FlushFileBuffers(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(file)))) != 0) return 0;
+    switch (GetLastError()) {
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL:
+    case ERROR_DISK_QUOTA_EXCEEDED: return ENOSPC;
+    case ERROR_CRC:
+    case ERROR_DEVICE_NOT_CONNECTED:
+    case ERROR_GEN_FAILURE:
+    case ERROR_IO_DEVICE:
+    case ERROR_NOT_READY:
+    case ERROR_WRITE_FAULT: return EIO;
+    default: return EINVAL;
+    }
 #else
-    if (::fsync(::fileno(file)) != 0) return errno;
+    // Again after a signal: EINTR would read as a file that has no sync
+    // (UTA-0718).
+    while (::fsync(::fileno(file)) != 0)
+        if (errno != EINTR) return errno;
 #endif
     return 0;
 }
@@ -125,7 +142,8 @@ namespace {
 
 /// A Win32 reserved device name resolves to a device in ANY directory, and
 /// does so with an extension too -- so COM1.txt is the same device. The test
-/// is on the component's text up to its first '.', case-insensitively.
+/// is on the component's text up to its first '.', case-insensitively, less
+/// any spaces before it, which Win32 drops (UTA-0702).
 [[nodiscard]] bool isReservedDeviceName(std::string_view component) noexcept {
     static constexpr std::string_view kReserved[] = {
         "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
@@ -136,7 +154,8 @@ namespace {
         "COM\xC2\xB9", "COM\xC2\xB2", "COM\xC2\xB3", "LPT\xC2\xB9", "LPT\xC2\xB2", "LPT\xC2\xB3",
     };
 
-    const std::string_view stem = component.substr(0, component.find('.'));
+    std::string_view stem = component.substr(0, component.find('.'));
+    while (stem.ends_with(' ')) stem.remove_suffix(1);
     return std::ranges::any_of(kReserved, [stem](std::string_view reserved) {
         return equalsIgnoringAsciiCase(stem, reserved);
     });
@@ -169,6 +188,10 @@ namespace {
         // navigation, and ".." would otherwise trip the trailing-dot rule.
         // Containment, not naming, is what answers ".." -- INV-6's job.
         if (component.empty() || component == "." || component == "..") continue;
+
+        // Every open stops at a NUL, so the name checked would not be the name
+        // opened (UTA-0718).
+        if (component.find('\0') != std::string::npos) return refuse(component, "contains a NUL");
 
         // On Win32 "a.txt:s" writes an alternate data stream, which an
         // extension check cannot see, and "C:foo" is drive-relative rather
@@ -271,6 +294,8 @@ namespace {
     // `if (ec)` first would answer IoFailure for every absent path.
     if (status.type() == std::filesystem::file_type::not_found)
         return fail(ErrorCode::NotFound, "no such file: " + utf8(path));
+    if (ec == std::errc::permission_denied)
+        return fail(ErrorCode::PermissionDenied, "cannot stat " + utf8(path) + ": " + ec.message());
     if (ec) return fail(ErrorCode::IoFailure, "cannot stat " + utf8(path) + ": " + ec.message());
     if (status.type() == std::filesystem::file_type::directory)
         return fail(ErrorCode::InvalidArgument, utf8(path) + " is a directory, not a file");

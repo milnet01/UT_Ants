@@ -25,6 +25,7 @@
 #include "core/Ascii.h"
 #include "core/FileSystem.h"
 #include "ubake/Actors.h"
+#include "ubake/Bake.h"
 #include "ubake/Collision.h"
 #include "ubake/Geometry.h"
 #include "ubake/LightModel.h"
@@ -140,15 +141,16 @@ void writeRefusal(std::ostream& out, std::string_view key, std::string_view why)
 
 /// The level's Model, or why not. `Level::model` comes out of the export's
 /// DATA, which Package::open did not validate, so its range is checked rather
-/// than trusted, as ubake's findModel checks it. Each refusal names itself, as
+/// than trusted, by ubake's findModel, which also requires the class Model.
+/// Each refusal names itself, as
 /// `levelError` does in dumpPackage: a bare null cannot be told from a map with no
 /// BSP, and the first run of `surfaces` hit one of these two and could not
 /// say which.
 std::expected<uta::upkg::Model, std::string> modelOf(const uta::upkg::Package& map,
                                                      const uta::upkg::Level& level) {
-    if (level.model.kind() != uta::upkg::ObjectReferenceKind::Export || level.model.index() >= map.exports().size())
-        return std::unexpected(std::string("the level names no Model export of this map"));
-    auto model = uta::upkg::readModel(map, map.exports()[level.model.index()]);
+    const auto entry = uta::ubake::detail::findModel(map, level, "this map");
+    if (!entry.has_value()) return std::unexpected(std::string(entry.error().message()));
+    auto model = uta::upkg::readModel(map, **entry);
     if (!model.has_value())
         return std::unexpected("the level's Model did not read: " + std::string(model.error().message()));
     return std::move(*model);
@@ -543,6 +545,15 @@ std::optional<std::string> textValue(const uta::upkg::Package& origin,
     return std::nullopt;
 }
 
+/// textValue for a tag or an event: UE1's empty name, None, reads as unset
+/// (UTA-0172 SS 4.3), and still replaces a class's default.
+std::optional<std::string> tagValue(const uta::upkg::Package& origin, const uta::upkg::PropertyValue& value) {
+    auto text = textValue(origin, value);
+    if (text.has_value() && std::holds_alternative<uta::upkg::NameRef>(value) && asciiFolded(*text) == "none")
+        text->clear();
+    return text;
+}
+
 /// Fold one property into `fields`, whichever package it was read in.
 void takeWiringProperty(WiringFields& fields, const uta::upkg::Package& origin,
                         std::string_view name, const uta::upkg::Property& property) {
@@ -552,8 +563,10 @@ void takeWiringProperty(WiringFields& fields, const uta::upkg::Package& origin,
         return;
     }
     if (folded == "outevents") {
-        if (auto text = textValue(origin, property.value); text.has_value() && !text->empty())
-            fields.outEvents[property.arrayIndex] = std::move(*text);
+        if (auto text = tagValue(origin, property.value); text.has_value()) {
+            if (text->empty()) fields.outEvents.erase(property.arrayIndex);
+            else fields.outEvents[property.arrayIndex] = std::move(*text);
+        }
         return;
     }
     // Every other field is scalar; an array index above 0 is not ours.
@@ -606,7 +619,8 @@ void takeWiringProperty(WiringFields& fields, const uta::upkg::Package& origin,
         fields.warpCoords = coords;
         return;
     }
-    auto text = textValue(origin, property.value);
+    // A state is not a tag: None there names the state to start in.
+    auto text = folded == "initialstate" ? textValue(origin, property.value) : tagValue(origin, property.value);
     if (!text.has_value()) return;
     if (folded == "tag") fields.tag = std::move(*text);
     else if (folded == "event") fields.event = std::move(*text);
@@ -828,8 +842,8 @@ long long unresolvedChains(const uta::upkg::Package& map, std::string_view mapNa
 /// not read. Each is still reported -- UTA-0172 INV-8 forbids dropping one --
 /// with its class defaults, so this count and an exit's `propertiesRead` are
 /// what say those values are not the actor's own. Present without a flag, as
-/// `chainsUnresolved` is: unav's wiring graph refuses a package holding such
-/// an actor, so `wiring` is null and cannot say it (UTA-0244).
+/// `chainsUnresolved` is: unav's wiring graph skips such an actor, so
+/// `wiring` does not show it (UTA-0244).
 long long unreadProperties(const uta::upkg::Package& map, const uta::upkg::Level& level) {
     long long unread = 0;
     for (const std::uint32_t exportIndex : levelActorExports(map, level))
@@ -1370,8 +1384,10 @@ void writeScale(std::ostream& out, const ActorProperties& props, std::string_vie
 
 /// A brush's own polygons, through its Brush property's Model and that Model's
 /// Polys. Every index is file data, so each is checked; a brush that names no
-/// readable Polys writes `null` and says why.
-void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const ActorProperties& props) {
+/// readable Polys, or whose polygons and corners pass `left`, writes `null` and
+/// says why. What it prints is taken from `left`.
+void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const ActorProperties& props,
+                        std::size_t& left) {
     const auto refuse = [&out](std::string_view why) {
         out << ", \"polygons\": null, \"polygonsError\": ";
         writeJsonString(out, why);
@@ -1401,6 +1417,10 @@ void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const 
         return refuse("the brush's Model names no Polys export");
     const auto polys = uta::upkg::readPolys(map, exports[model->polys.index()]);
     if (!polys.has_value()) return refuse(polys.error().message());
+    std::size_t size = polys->polygons.size();
+    for (const uta::upkg::Polygon& polygon : polys->polygons) size += polygon.vertices.size();
+    if (size > left) return refuse("the package's brushes hold more polygons than ut-dump prints");
+    left -= size;
 
     out << ", \"polygons\": [";
     for (std::size_t i = 0; i < polys->polygons.size(); ++i) {
@@ -1426,7 +1446,7 @@ void writeBrushPolygons(std::ostream& out, const uta::upkg::Package& map, const 
 /// through the class family's defaults; where none stores a Location,
 /// Rotation, PrePivot, CsgOper or PolyFlags, UT99's zero applies.
 void writeBrushes(std::ostream& out, const uta::upkg::Package& map, std::string_view mapName,
-                  const uta::upkg::Level& level, ClassFamilies& classes) {
+                  const uta::upkg::Level& level, ClassFamilies& classes, std::size_t cornersLeft) {
     const std::map<std::uint32_t, std::uint32_t> slots = levelActorSlots(map, level);
     std::ostringstream list, blockers, others;
     bool firstList = true, firstBlocker = true, firstOther = true;
@@ -1479,7 +1499,7 @@ void writeBrushes(std::ostream& out, const uta::upkg::Package& map, std::string_
                 firstKey = false;
             }
             list << "]";
-            writeBrushPolygons(list, map, props);
+            writeBrushPolygons(list, map, props, cornersLeft);
             list << "}";
             firstList = false;
             continue;
@@ -1596,8 +1616,10 @@ void writeStanding(std::ostream& out, const uta::upkg::Package& map, std::string
         writeOptional(out, std::optional<double>{extent->bottom});
         out << ", \"meshRadius\": ";
         writeOptional(out, std::optional<double>{extent->radius});
+        out << ", \"meshTop\": ";
+        writeOptional(out, std::optional<double>{extent->top});
     } else {
-        out << "null, \"meshRadius\": null, \"meshBottomError\": ";
+        out << "null, \"meshRadius\": null, \"meshTop\": null, \"meshBottomError\": ";
         writeJsonString(out, extent.error());
     }
 }
@@ -2097,7 +2119,8 @@ void dumpPackage(std::ostream& out, const fs::path& path, const uta::upkg::Packa
     writeWaypoints(out, *package, uta::fs::utf8(path.stem()), *level, classes);
     writePlayerStarts(out, *package, uta::fs::utf8(path.stem()), *level, resolver);
     if (sections.lighting) writeLighting(out, *package, uta::fs::utf8(path.stem()), *level, resolver);
-    if (sections.brushes) writeBrushes(out, *package, uta::fs::utf8(path.stem()), *level, classes);
+    if (sections.brushes)
+        writeBrushes(out, *package, uta::fs::utf8(path.stem()), *level, classes, sections.brushCornerLimit);
     if (sections.zoneAt.has_value())
         writeZoneAt(out, *package, uta::fs::utf8(path.stem()), *level, resolver, *sections.zoneAt);
     if (sections.embedded) writeEmbedded(out, *package, uta::fs::utf8(path.stem()), *level, resolver, meshBottoms);

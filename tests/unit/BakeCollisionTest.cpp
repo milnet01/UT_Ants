@@ -569,3 +569,30 @@ TEST_CASE("INV-7: a mover Model's coplanar link naming no node refuses the bake 
     CHECK(result.error().message().find("dm-fixture.door0") != std::string_view::npos);
     CHECK(result.error().message().find("iPlane 5") != std::string_view::npos);
 }
+
+TEST_CASE("UTA-0693: hull runs that overlap past four planes an entry are refused", "[ubake][collision]") {
+    // One run of 32 planes. Every node naming its start makes one hull of it;
+    // each naming its own offset into it makes 32 + 31 + ... + 1 = 528 planes
+    // of a table of 39 entries, past 4 x 39.
+    for (const bool overlapping : {false, true}) {
+        INFO("overlapping: " << overlapping);
+        Model model;
+        model.leafHulls.assign(32, 0); // each entry names node 0's plane
+        model.leafHulls.push_back(-1);
+        addBox(model, {0, 0, 0}, {1, 1, 1});
+        for (std::int32_t n = 0; n < 32; ++n) {
+            BspNode node = nodeOn({0, 0, 1}, 0);
+            node.iCollisionBound = overlapping ? n : 0;
+            model.nodes.push_back(node);
+        }
+        const auto tree = buildCollision(model);
+        if (overlapping) {
+            REQUIRE_FALSE(tree.has_value());
+            CHECK(tree.error().code() == ErrorCode::MalformedData);
+            CHECK(tree.error().message().find("overlapping") != std::string_view::npos);
+        } else {
+            REQUIRE(tree.has_value());
+            CHECK(tree->hulls.size() == 1);
+        }
+    }
+}

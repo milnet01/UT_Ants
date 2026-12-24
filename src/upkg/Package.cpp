@@ -28,6 +28,12 @@ constexpr std::size_t MIN_IMPORT_ENTRY_BYTES = 7; // 3 indices + i32 outer
 constexpr std::size_t MIN_EXPORT_ENTRY_BYTES = 12;
 constexpr std::size_t GENERATION_BYTES = 8; // export count + name count
 
+/// The most characters a name may hold, its null not counted. A bound of this
+/// project's (UTA-0692): the engine's own names hold 64 characters at most.
+/// Readers copy a name once for each entry that names it, so without a bound
+/// a small file repeating one long name would ask for all the memory there is.
+constexpr std::size_t MAX_NAME_LENGTH = 255;
+
 using detail::malformed;
 
 /// A count is credible only if the bytes after its table's offset could hold
@@ -104,6 +110,10 @@ Result<void> checkImportOuters(const std::vector<ImportEntry>& imports) {
     return {};
 }
 
+Error nameTooLong() {
+    return malformed("a name table entry is longer than " + std::to_string(MAX_NAME_LENGTH) + " characters");
+}
+
 Result<std::string> readName(ByteReader& reader, std::uint16_t version) {
     if (version >= VERSION_LENGTH_PREFIXED_NAMES) {
         UTA_TRY(const std::int32_t length, reader.readIndex());
@@ -112,6 +122,7 @@ Result<std::string> readName(ByteReader& reader, std::uint16_t version) {
                 "name table entry declares a length of " + std::to_string(length) +
                 "; the terminating null alone makes the minimum one"));
         }
+        if (static_cast<std::size_t>(length) > MAX_NAME_LENGTH + 1) return std::unexpected(nameTooLong());
         UTA_TRY(const std::span<const std::byte> chars,
                 reader.readBytes(static_cast<std::size_t>(length)));
         // The declared length includes the terminating null.
@@ -130,6 +141,7 @@ Result<std::string> readName(ByteReader& reader, std::uint16_t version) {
         if (byte == 0) {
             return name;
         }
+        if (name.size() == MAX_NAME_LENGTH) return std::unexpected(nameTooLong());
         name.push_back(static_cast<char>(byte));
     }
 }

@@ -216,9 +216,11 @@ Result<Image> Image::create(const Gpu& gpu, const ImageDesc& desc) {
 }
 
 void transitionImage(VkCommandBuffer commands, VkImage image, VkImageAspectFlags aspect, std::uint32_t mipLevels,
-                     VkImageLayout from, VkImageLayout to) {
-    const Use before = useOf(from);
-    const Use after = useOf(to);
+                     VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 alsoReads) {
+    Use before = useOf(from);
+    Use after = useOf(to);
+    if (from == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) before.stage |= alsoReads;
+    if (to == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) after.stage |= alsoReads;
     VkImageMemoryBarrier2 barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
     barrier.srcStageMask = before.stage;
@@ -238,9 +240,9 @@ void transitionImage(VkCommandBuffer commands, VkImage image, VkImageAspectFlags
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
-void Image::transition(VkCommandBuffer commands, VkImageLayout target) {
+void Image::transition(VkCommandBuffer commands, VkImageLayout target, VkPipelineStageFlags2 alsoReads) {
     if (layout_ == target) return;
-    transitionImage(commands, handle_, aspectOf(desc_.format), desc_.mipLevels, layout_, target);
+    transitionImage(commands, handle_, aspectOf(desc_.format), desc_.mipLevels, layout_, target, alsoReads);
     layout_ = target;
 }
 

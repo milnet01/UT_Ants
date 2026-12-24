@@ -55,6 +55,7 @@
 #include <format>
 #include <iterator>
 #include <mutex>
+#include <new>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -131,17 +132,15 @@ struct TextureSite {
 };
 
 /// The names of `entry`'s outers, outermost first, then its own, joined by
-/// '.' -- UTA-0009 SS 4.6. Bounded by the export count, so a cyclic outer
-/// chain cannot hang it.
-std::string exportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
+/// '.' -- UTA-0009 SS 4.6. None where the chain loops or is deeper than
+/// MAX_OUTER_DEPTH (UTA-0692).
+std::optional<std::string> exportPath(const upkg::Package& package, const upkg::ExportEntry& entry) {
     // Innermost first, joined once: prepending at each hop cost the square of
     // the chain's length (UTA-0531).
     std::vector<std::string> names{nameOf(package, entry.objectName)};
     upkg::ObjectReference outer = entry.outer;
-    for (std::size_t depth = 0; outer.kind() == upkg::ObjectReferenceKind::Export
-                                && outer.index() < package.exports().size()
-                                && depth < package.exports().size();
-         ++depth) {
+    while (outer.kind() == upkg::ObjectReferenceKind::Export && outer.index() < package.exports().size()) {
+        if (names.size() == detail::MAX_OUTER_DEPTH) return std::nullopt;
         const upkg::ExportEntry& group = package.exports()[outer.index()];
         names.push_back(nameOf(package, group.objectName));
         outer = group.outer;
@@ -149,26 +148,6 @@ std::string exportPath(const upkg::Package& package, const upkg::ExportEntry& en
     std::string path = std::move(names.back());
     for (auto name = names.rbegin() + 1; name != names.rend(); ++name) path += "." + *name;
     return path;
-}
-
-/// Whether fold(exportPath(package, entry)) == `folded`, read from the inside
-/// out without building the path: a mismatch ends at the first name that
-/// differs, so testing every export of a package against one path stays
-/// linear in the exports rather than in their chains (UTA-0531).
-bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry, std::string_view folded) {
-    const upkg::ExportEntry* at = &entry;
-    for (std::size_t depth = 0;; ++depth) {
-        const std::string name = detail::fold(nameOf(package, at->objectName));
-        if (!folded.ends_with(name)) return false;
-        folded.remove_suffix(name.size());
-        const upkg::ObjectReference outer = at->outer;
-        const bool more = outer.kind() == upkg::ObjectReferenceKind::Export
-                          && outer.index() < package.exports().size() && depth < package.exports().size();
-        if (!more) return folded.empty();
-        if (!folded.ends_with('.')) return false;
-        folded.remove_suffix(1);
-        at = &package.exports()[outer.index()];
-    }
 }
 
 /// An import followed to the package it lives in -- used for a surface's
@@ -191,22 +170,23 @@ struct ImportedObject {
     }
 };
 
-/// Walks `import`'s outer chain in `from`, collecting names on the way. The
-/// chain is bounded by the import table.
+/// Walks `import`'s outer chain in `from`, collecting names on the way, to
+/// MAX_OUTER_DEPTH of them (UTA-0692).
 ImportedObject walkImport(const upkg::Package& from, const upkg::ImportEntry& import) {
     ImportedObject out;
     out.className = detail::fold(nameOf(from, import.className));
     const std::span<const upkg::ImportEntry> imports = from.imports();
     const upkg::ImportEntry* current = &import;
-    for (std::size_t hops = 0;; ++hops) {
+    for (;;) {
         if (current->outer.kind() == upkg::ObjectReferenceKind::Null) {
             out.package = nameOf(from, current->objectName);
             break;
         }
         out.names.push_back(nameOf(from, current->objectName));
         if (current->outer.kind() != upkg::ObjectReferenceKind::Import
-            || current->outer.index() >= imports.size() || hops > imports.size()) {
-            out.broken = "its import's outer chain does not end at a package";
+            || current->outer.index() >= imports.size() || out.names.size() > detail::MAX_OUTER_DEPTH) {
+            out.broken = "its import's outer chain does not end at a package within "
+                         + std::to_string(detail::MAX_OUTER_DEPTH) + " objects";
             break;
         }
         current = &imports[current->outer.index()];
@@ -292,7 +272,7 @@ std::expected<ObjectSite, std::string> objectAt(const upkg::Package& from, upkg:
 
 /// The object reference a property list carries under `wanted` (folded), if
 /// any. The last one, as UT99 loads a list in order, each tag over the one
-/// before (UTA-0664); makeVariant's own Palette loop keeps the last too.
+/// before (UTA-0664).
 std::optional<upkg::ObjectReference> objectProperty(const upkg::Package& holder,
                                                     std::span<const upkg::Property> properties,
                                                     std::string_view wanted) {
@@ -323,9 +303,17 @@ Result<TextureSite> siteOf(const upkg::Package& map, std::string_view mapName,
                               + ", past the map's export table";
             return site;
         }
+        const upkg::ExportEntry& entry = map.exports()[reference.index()];
+        std::optional<std::string> path = exportPath(map, entry);
+        if (!path.has_value()) {
+            site.path = "export" + std::to_string(reference.index());
+            site.unresolved = "the texture's outer chain loops, or is more than "
+                              + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep";
+            return site;
+        }
         site.holder = &map;
-        site.entry = &map.exports()[reference.index()];
-        site.path = exportPath(map, *site.entry);
+        site.entry = &entry;
+        site.path = std::move(*path);
         return site;
     }
 
@@ -392,7 +380,7 @@ Result<TextureSite> siteOfPath(const upkg::Package& map, std::string_view mapNam
     for (const upkg::ExportEntry& entry : holder->exports()) {
         if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue; // a class
         if (detail::fold(classOf(*holder, entry)) == "palette") continue;
-        if (!exportPathIs(*holder, entry, site.path)) continue;
+        if (!detail::exportPathIs(*holder, entry, site.path)) continue;
         site.holder = holder;
         site.entry = &entry;
         return site;
@@ -550,6 +538,17 @@ struct MadeVariant {
     std::string replacementSkipped{};
 };
 
+const std::string FORMAT_REFUSED = "it carries a Format property, and only palettised textures are decoded";
+
+/// Whether a texture stores a Format property, so its pixels may not be palette
+/// indices. Asked of every texture whose picture is read, a source's and a
+/// detail's included (UTA-0701).
+bool carriesFormat(const upkg::Package& holder, std::span<const upkg::Property> properties) {
+    return std::ranges::any_of(properties, [&holder](const upkg::Property& property) {
+        return detail::fold(nameOf(holder, property.nameIndex)) == "format";
+    });
+}
+
 /// The texture `holder`'s property `property` names, as a grey picture at its
 /// own size: each texel its palette colour's Rec. 709 luma, an index past the
 /// palette 0, as a missing colour. `what` names it in a lookup's message. None
@@ -564,6 +563,7 @@ std::optional<umat::Image> greyOfNamed(const upkg::Package& holder, const std::v
     if (!site.has_value()) return std::nullopt;
     const auto ownProperties = upkg::readProperties(*site->holder, *site->entry);
     if (!ownProperties.has_value()) return std::nullopt;
+    if (carriesFormat(*site->holder, *ownProperties)) return std::nullopt;
     const auto paletteReference = objectProperty(*site->holder, *ownProperties, "palette");
     if (!paletteReference.has_value() || paletteReference->kind() == upkg::ObjectReferenceKind::Null)
         return std::nullopt;
@@ -706,6 +706,7 @@ std::expected<void, std::string> choosePicture(ShownPicture& shown, const upkg::
     if (!sourceProperties.has_value())
         return std::unexpected("its SourceTexture's properties do not read: "
                                + std::string(sourceProperties.error().message()));
+    if (carriesFormat(*source->holder, *sourceProperties)) return std::unexpected("its SourceTexture: " + FORMAT_REFUSED);
     const auto sourcePaletteReference = objectProperty(*source->holder, *sourceProperties, "palette");
     if (!sourcePaletteReference.has_value() || sourcePaletteReference->kind() == upkg::ObjectReferenceKind::Null)
         return std::unexpected(std::string("its SourceTexture names no palette"));
@@ -742,7 +743,7 @@ struct ReplacedPicture {
 /// arm is why it was not used (SS 4.5); the texture then keeps `original`.
 std::expected<ReplacedPicture, std::string> replacedPicture(const Replacement& replacement,
                                                             const umat::Image& original, bool masked,
-                                                            std::uint32_t upscaleCap) {
+                                                            std::uint32_t upscaleCap) try {
     const auto bytes = fs::readFile(replacement.file);
     if (!bytes.has_value()) return std::unexpected("it does not read: " + std::string(bytes.error().message()));
     auto decoded = umat::decodePng(*bytes);
@@ -760,6 +761,10 @@ std::expected<ReplacedPicture, std::string> replacedPicture(const Replacement& r
     auto sized = umat::resized(*stretched, original.width * factor, original.height * factor);
     if (!sized.has_value()) return std::unexpected(std::string(sized.error().message()));
     return ReplacedPicture{std::move(*sized), factor};
+} catch (const std::bad_alloc&) {
+    // SS 4.5: a bad replacement never stops a bake, one too large for the
+    // memory there is included (UTA-0695).
+    return std::unexpected("there is not enough memory to read it");
 }
 
 /// One variant, or why it cannot be made. The error arm is a SKIP and never a
@@ -784,17 +789,8 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     if (!properties.has_value())
         return std::unexpected("its properties do not read: "
                                + std::string(properties.error().message()));
-    std::optional<upkg::ObjectReference> paletteReference;
-    for (const upkg::Property& property : *properties) {
-        const std::string name = detail::fold(nameOf(holder, property.nameIndex));
-        if (name == "format")
-            return std::unexpected(std::string(
-                "it carries a Format property, and only palettised textures are decoded"));
-        if (name == "palette") {
-            if (const auto* reference = std::get_if<upkg::ObjectReference>(&property.value))
-                paletteReference = *reference;
-        }
-    }
+    if (carriesFormat(holder, *properties)) return std::unexpected(FORMAT_REFUSED);
+    const auto paletteReference = objectProperty(holder, *properties, "palette");
 
     // Step 2. The palette reference is property DATA, so its range is checked.
     // UTA-0155: an import is followed into the package it names, through the
@@ -1539,7 +1535,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                               : siteOfPath(map, mapName, skin.path, resolver));
                 known = skinSites.emplace(skinKey(skin), std::move(site)).first;
             }
-            const bool masked = wantsMasked(prop.mesh.materials[m].polyFlags | prop.addedFlags);
+            const bool masked = wantsMasked(prop.mesh->materials[m].polyFlags | prop.addedFlags);
             propSkins.emplace_back(known->second, masked);
         }
     // UTA-0510: each corona light's Skin, made as a prop's skin is. The
@@ -1689,6 +1685,13 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                          rooms.map, zones.size(), propShape),
                               mapName));
     }
+    // UTA-0701: a hidden brush's flames go with its surfaces. After the lamps,
+    // whose fitting may be a brush the recipe hides where it stood.
+    for (std::size_t k = flames.flames.size(); k-- > 0;) {
+        if (!std::ranges::includes(hiding.surfaces, flames.sources[k])) continue;
+        flames.flames.erase(flames.flames.begin() + static_cast<std::ptrdiff_t>(k));
+        flames.sources.erase(flames.sources.begin() + static_cast<std::ptrdiff_t>(k));
+    }
     // UTA-0256 SS 4.7: the lights the recipe switches off leave LITE after the
     // lamps are copied, so a lamp may copy one, and come back as LAMP records
     // that restore them, after the records that add.
@@ -1815,6 +1818,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     result.skippedLiquids = std::move(materials.skippedLiquids);
     result.skippedFires = std::move(materials.skippedFires);
     result.skippedReplacements = std::move(materials.skippedReplacements);
+    std::ranges::sort(result.skippedReplacements, {}, &SkippedReplacement::file); // by path, as Bake.h says
     result.sway = sway;
     result.recipeUnused = std::move(materials.recipeUnused);
     result.tileQuestions = std::move(tileQuestions);

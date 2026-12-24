@@ -72,13 +72,16 @@ UT99's zero):
 2. `DrawType` is 2, `DT_Mesh`;
 3. `bHidden` is false;
 4. `Mesh` names a `LodMesh` export that reads (§ 4.2) and holds a frame.
-   The lookup passes over a class export of the same name: SpVale's
-   `SPWheel` is both. A mesh with `FrameVerts` but no `AnimFrames` reads,
+   The lookup passes over every export of the same path that is not a mesh:
+   SpVale's `SPWheel` is a class too. A mesh with `FrameVerts` but no `AnimFrames` reads,
    since its vertex count is their product, and has nothing to draw
    (UTA-0531).
 
 An actor failing item 4 is skipped and named in the bake report's
-`skippedProps`, with the reason. It never refuses the map.
+`skippedProps`, with the reason. It never refuses the map. So is a prop that
+would take the map past either of `PropLimits`, bytes of mesh read or
+triangles placed (UTA-0693), and a prop whose mesh places a point that is
+not finite or lies past ±`MAX_COORDINATE` (UTA-0697). Props naming one mesh share one read of it.
 
 ### 4.2 Reading a LodMesh
 

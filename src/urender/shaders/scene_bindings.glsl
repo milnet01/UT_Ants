@@ -34,7 +34,8 @@ layout(set = 0, binding = 16) readonly buffer GrassClumpBlock { GrassClump grass
 layout(set = 0, binding = 17) uniform sampler2DShadow shadowAtlas;
 layout(set = 0, binding = 18) uniform sampler3D fogVolume; // UTA-0015 SS 4.3
 layout(set = 0, binding = 19) uniform sampler2D shadowDepths; // UTA-0296: shadowAtlas's own depths
-layout(set = 0, binding = 20) uniform sampler2D textures[];
+layout(set = 0, binding = 20) uniform sampler2DShadow sunShadowAtlas; // UTA-0339: movers, seen from the sun
+layout(set = 0, binding = 21) uniform sampler2D textures[];
 
 #if defined(UTA_SHADOW_PASS)
 // ShaderTypes.h's ShadowConstants: a shadow tile's face, then the batch.

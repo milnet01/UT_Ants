@@ -236,7 +236,8 @@ namespace uta::ubake {
   naming no point;
 - `iCollisionBound` below −1 or past `leafHulls`; a run with no −1, or fewer
   than six entries after it; an entry that, with bit 30 cleared, names no
-  node;
+  node; runs that overlap until the hulls hold more than four planes for
+  each entry of `leafHulls` (UTA-0693), which no runs of their own can;
 - and, naming the `Model`, a `rootOutside` other than 0 or 1.
 
 They reach the nodes `buildGeometry` skips too, since an invisible node can

@@ -522,6 +522,21 @@ uta::umap::RoomMap twoZoneRooms() {
 
 } // namespace
 
+TEST_CASE("UTA-0697: a mover placed past the coordinate bound refuses the bake", "[ubake][movers]") {
+    // The last is flattened as placed, so only its pivot-space points pass it.
+    const std::vector<std::vector<PropertySpec>> cases{
+        {vectorProperty("Location", 1e30F, 0, 0)},
+        {scaleProperty("PostScale", 1e6F, 1, 1)},
+        {scaleProperty("MainScale", 1e6F, 1, 1), scaleProperty("PostScale", 0, 1, 1)}};
+    for (std::vector<PropertySpec> properties : cases) {
+        MapBuilder map;
+        const std::int32_t brush = map.addBrushModel(tiltedSquare(map.importTexture("TexPkg", "", "Door")));
+        properties.push_back(objectProperty("Brush", brush));
+        map.addActor("Door0", map.importClass("Engine", "Mover"), std::move(properties));
+        refusedFor(map.build(), "past the bound");
+    }
+}
+
 TEST_CASE("UTA-0156 INV-5: zoneAt gives the zone of the room at a location", "[ubake][movers][zone]") {
     const uta::umap::RoomMap rooms = twoZoneRooms();
     CHECK(int(uta::ubundle::zoneAt(rooms, {0.0F, 0.0F, 10.0F}, 3)) == 2);

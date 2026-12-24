@@ -20,6 +20,12 @@ namespace {
 /// Bit 30 of a hull entry: the plane is its node's, reversed (SS 4.5).
 constexpr std::uint32_t FLIPPED = 0x40000000u;
 
+/// The most planes a Model's hulls may decode to, for each entry of its hull
+/// table (UTA-0693). Hulls that keep to runs of their own decode to fewer
+/// planes than the table has entries. Runs that overlap could decode to its
+/// square, which no memory holds.
+constexpr std::size_t HULL_PLANES_PER_ENTRY = 4;
+
 std::unexpected<Error> refuse(std::size_t node, const std::string& what) {
     return fail(ErrorCode::MalformedData, "the Model's node " + std::to_string(node) + " " + what);
 }
@@ -79,8 +85,14 @@ Result<ubundle::CollisionTree> buildCollision(const upkg::Model& model) {
         namedBy.try_emplace(bound, n);
     }
     std::map<std::int32_t, std::int32_t> hullAt;
+    std::size_t planes = 0;
     for (const auto& [offset, node] : namedBy) {
         UTA_TRY(ubundle::CollisionHull hull, decodeHull(model, static_cast<std::size_t>(offset), node));
+        planes += hull.planes.size();
+        if (planes > HULL_PLANES_PER_ENTRY * model.leafHulls.size())
+            return refuse(node, "names a hull run overlapping others: together they hold more than "
+                                    + std::to_string(HULL_PLANES_PER_ENTRY) + " planes for each of its "
+                                    + std::to_string(model.leafHulls.size()) + " leafHulls");
         hullAt.emplace(offset, static_cast<std::int32_t>(tree.hulls.size()));
         tree.hulls.push_back(std::move(hull));
     }

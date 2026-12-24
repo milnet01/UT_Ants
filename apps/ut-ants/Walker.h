@@ -180,6 +180,8 @@ private:
     std::optional<Hit> lastHit_;
     uworld::MoveState previous_;
     bool fireAsked_ = false, altAsked_ = false; ///< held in a frame that ran no tick
+    bool jumpAsked_ = false;                    ///< the same, for a jump
+    uworld::DirectionKeys keysAsked_;           ///< the same, for a double tap
     int slotAsked_ = -1, stepAsked_ = 0;        ///< a weapon key waiting for a tick
     uui::Wheel wheel_;
     int pickAsked_ = -1;      ///< a weapon picked on the wheel, waiting for a tick
@@ -215,12 +217,15 @@ private:
 
 /// `centre` where a standing body overlaps nothing there; else a place above
 /// it, within a body's height, where one is clear of the floor and falls
-/// onto it: a walker made in a floor could never move (UTA-0472). `centre`
+/// onto it: a walker made in a floor could never move (UTA-0472); else one
+/// within about a body's width to the side, reached through no wall: a camera
+/// may be nearer a wall than a body can stand. `centre`
 /// itself where nothing that near fits.
 [[nodiscard]] std::array<double, 3> clearOf(const uworld::BodyWorld& world, std::array<double, 3> centre);
 
 /// UTA-0493 SS 4.4: each of `starts` lifted clear of the floor by `clearOf`,
-/// less any whose lifted centre `zones` puts outside the level. UT99's spawn
+/// less any whose lifted centre `zones` puts outside the level, and any where
+/// a body still does not fit, unless it fits at none. UT99's spawn
 /// fails at such a start and the engine tries another; a body placed there
 /// here would die on its first tick. Without `zones` none is dropped.
 [[nodiscard]] std::vector<Walker::Spawn> standable(const uworld::BodyWorld& world, const uworld::ZoneWorld* zones,

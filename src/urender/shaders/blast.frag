@@ -23,6 +23,7 @@ layout(location = 4) flat in uint seed;
 layout(location = 5) flat in float life;
 layout(location = 6) flat in float softness;
 layout(location = 7) flat in float gain;
+layout(location = 8) flat in uint zone;
 
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outVelocity; // 0 and alpha 0: the target keeps what lies behind
@@ -93,7 +94,8 @@ void main() {
 
     // As scene.frag fogs each surface it shades.
     vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, viewDepth), 0.0);
-    colour *= fogged.a * (frame.cameraUnderwater != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0);
+    // UTA-0215 SS 4.3: only a blast in the water fades by it, as flame.frag's.
+    colour *= fogged.a * (zones[zone].water != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0);
     outColour = vec4(colour + fogged.rgb * alpha, alpha);
     outVelocity = vec4(0.0);
     outEmission = vec4(glows ? colour : vec3(0.0), alpha);

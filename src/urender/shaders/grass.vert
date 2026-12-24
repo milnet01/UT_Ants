@@ -19,7 +19,7 @@ layout(location = 3) out vec4 currentClip;
 layout(location = 4) out vec4 previousClip;
 layout(location = 5) flat out uint clumpIndex;
 
-// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY, set by the
+// UTA-0014 SS 4.11 provision 2: Config::writesVelocity, set by the
 // pipeline. Off, the blade's previous place is not worked out.
 layout(constant_id = 0) const bool WRITES_VELOCITY = false;
 

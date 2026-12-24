@@ -239,6 +239,93 @@ Bundle bundleWith(std::vector<AddedLamp> lamps) {
     return bundle;
 }
 
+/// LPRB in SS 4.2's order; no sun, sky or reach entries.
+Bytes lprbPayload(const LightProbes& probes) {
+    Bytes out;
+    out.u32(probes.spacing);
+    out.u32(static_cast<std::uint32_t>(probes.probes.size()));
+    for (const LightProbe& probe : probes.probes) {
+        for (const std::int32_t part : probe.cell) out.i32(part);
+        for (const auto& face : probe.cube)
+            for (const float channel : face) out.f32(channel);
+    }
+    for (const auto* cubes : {&probes.added, &probes.switched}) {
+        out.u32(static_cast<std::uint32_t>(cubes->size()));
+        for (const auto& cube : *cubes)
+            for (const auto& face : cube)
+                for (const float channel : face) out.f32(channel);
+    }
+    for (int vector = 0; vector < 3; ++vector) out.u32(0);
+    return out;
+}
+
+/// SMSK in SS 4.2's order.
+Bytes smskPayload(const uta::ubundle::ShadowMask& mask) {
+    Bytes out;
+    out.f32(mask.texelSize);
+    out.u32(mask.width);
+    out.u32(mask.height);
+    out.u32(static_cast<std::uint32_t>(mask.vertexChart.size()));
+    for (const std::uint32_t chart : mask.vertexChart) out.u32(chart);
+    out.u32(static_cast<std::uint32_t>(mask.vertexTexel.size()));
+    for (const auto& texel : mask.vertexTexel) {
+        out.f32(texel[0]);
+        out.f32(texel[1]);
+    }
+    out.u32(static_cast<std::uint32_t>(mask.charts.size()));
+    for (const auto& chart : mask.charts) {
+        out.u32(chart.firstPair);
+        out.u32(chart.pairCount);
+        out.u16(chart.width);
+        out.u16(chart.height);
+    }
+    out.u32(static_cast<std::uint32_t>(mask.pairs.size()));
+    for (const auto& pair : mask.pairs) {
+        out.u32(pair.light);
+        out.u16(pair.x);
+        out.u16(pair.y);
+        out.u8(pair.moverReach);
+        for (const std::uint8_t part : pair.reserved) out.u8(part);
+    }
+    out.u32(static_cast<std::uint32_t>(mask.texels.size()));
+    for (const std::uint8_t texel : mask.texels) out.u8(texel);
+    return out;
+}
+
+/// The file `bundle` names, authored section by section in `write`'s order,
+/// for the sections these cases set.
+std::vector<std::byte> fileOf(const Bundle& bundle) {
+    std::vector<std::pair<std::string_view, Bytes>> sections = {{"MATS", matsPayload()}};
+    if (bundle.geometry) {
+        Bytes geom;
+        putShape(geom, *bundle.geometry);
+        sections.emplace_back("GEOM", geom);
+    }
+    if (bundle.lights) {
+        Bytes lite;
+        lite.u32(static_cast<std::uint32_t>(bundle.lights->size()));
+        for (const Light& light : *bundle.lights) putLight(lite, light);
+        sections.emplace_back("LITE", lite);
+    }
+    if (bundle.lightProbes) sections.emplace_back("LPRB", lprbPayload(*bundle.lightProbes));
+    if (bundle.shadowMask) sections.emplace_back("SMSK", smskPayload(*bundle.shadowMask));
+    if (bundle.lamps) sections.emplace_back("LAMP", lampPayload(*bundle.lamps));
+    return fileWith(sections);
+}
+
+/// `read` refuses the authored file and `write` the bundle, each naming `says`.
+void bothRefuse(const Bundle& bundle, std::string_view says) {
+    const auto result = read(fileOf(bundle));
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == ErrorCode::MalformedData);
+    CHECK(result.error().message().find(says) != std::string_view::npos);
+
+    const auto written = write(bundle);
+    REQUIRE_FALSE(written.has_value());
+    CHECK(written.error().code() == ErrorCode::InvalidArgument);
+    CHECK(written.error().message().find(says) != std::string_view::npos);
+}
+
 /// One refusal: its name, the text of the rule that must refuse it, and the
 /// change to a good lamp. Every rule's message starts "LAMP: lamp 1", so
 /// `says` is the rest of it too.
@@ -371,15 +458,15 @@ TEST_CASE("UTA-0256 INV-3: LPRB's added cubes are counted against LAMP", "[ubund
 
     SECTION("one cube short is refused") {
         bundle.lightProbes->added.pop_back();
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "LPRB: 1 added-lamp cubes, and LAMP's 2 adding records need 2");
     }
     SECTION("cubes with no lamp are refused") {
         bundle.lamps.reset();
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "LPRB: 2 added-lamp cubes, and LAMP's 0 adding records need 0");
     }
     SECTION("a negative added value is refused") {
         bundle.lightProbes->added[1][0][0] = -1.0f;
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "added-lamp cube 1's face 0 channel 0 is negative");
     }
 }
 
@@ -405,11 +492,10 @@ TEST_CASE("UTA-0256 INV-3: an SMSK pair may name a lamp light and nothing past i
     const auto accepted = write(bundle);
     if (!accepted.has_value()) FAIL("refused: " << accepted.error().message());
 
+    CHECK(*accepted == fileOf(bundle)); // so the refusal below is the one change's
     bundle.shadowMask->pairs.push_back(allLit(3));
     bundle.shadowMask->charts[0].pairCount = 4;
-    const auto refused = write(bundle);
-    REQUIRE_FALSE(refused.has_value());
-    CHECK(refused.error().message().find("names light 3, and LITE holds 1 and LAMP 2") != std::string_view::npos);
+    bothRefuse(bundle, "names light 3, and LITE holds 1 and LAMP 2");
 }
 
 // UTA-0256 INV-10 and the bundle half of INV-12: records that restore a
@@ -475,31 +561,39 @@ TEST_CASE("UTA-0256 INV-10: LPRB's switched cubes are counted against LAMP's res
     bundle.lightProbes = probes;
     bundle.lightProbes->added.resize(2);
     bundle.lightProbes->switched.resize(2);
-    bundle.lightProbes->switched[0][5][1] = 0.5f;
+    // Every added and switched value distinct, so a swap of the two arrays
+    // or a transposition inside a cube shows against the authored bytes.
+    float next = 0.25f;
+    for (auto* cubes : {&bundle.lightProbes->added, &bundle.lightProbes->switched})
+        for (auto& cube : *cubes)
+            for (auto& face : cube)
+                for (float& channel : face) channel = next += 0.25f;
     const auto written = write(bundle);
     if (!written.has_value()) FAIL("refused: " << written.error().message());
-    const auto back = read(*written);
+    CHECK(*written == fileOf(bundle));
+    const auto back = read(fileOf(bundle));
     REQUIRE(back.has_value());
     REQUIRE(back->lightProbes.has_value());
+    CHECK(back->lightProbes->added == bundle.lightProbes->added);
     CHECK(back->lightProbes->switched == bundle.lightProbes->switched);
 
     SECTION("one switched cube short is refused") {
         bundle.lightProbes->switched.pop_back();
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "LPRB: 1 switched-off cubes, and LAMP's 1 restoring records need 2");
     }
     SECTION("switched cubes with no restoring record are refused") {
         bundle.lamps->pop_back();
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "LPRB: 2 switched-off cubes, and LAMP's 0 restoring records need 0");
     }
     SECTION("added cubes with only restoring records are refused") {
         bundle.lamps->erase(bundle.lamps->begin(), bundle.lamps->begin() + 2);
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "LPRB: 2 added-lamp cubes, and LAMP's 0 adding records need 0");
         bundle.lightProbes->added.clear();
         CHECK(write(bundle).has_value());
     }
     SECTION("a negative switched value is refused") {
         bundle.lightProbes->switched[1][0][0] = -1.0f;
-        CHECK_FALSE(write(bundle).has_value());
+        bothRefuse(bundle, "switched-off cube 1's face 0 channel 0 is negative");
     }
 }
 
@@ -545,6 +639,11 @@ TEST_CASE("UTA-0256 INV-12: the setting keeps one kind of record and renames the
     SECTION("on: the adding records join and the restoring one goes") {
         const Bundle on = folded(true);
         REQUIRE(on.lights->size() == 3);
+        // Each lamp's flame is tied to its own light.
+        REQUIRE(on.flames.has_value());
+        REQUIRE(on.flames->size() == 2);
+        CHECK(on.flames->front().light == 1);
+        CHECK(on.flames->back().light == 2);
         CHECK(lightsOf(on) == std::vector<std::uint32_t>{0, 1, 2, 3});
         CHECK(on.lightProbes->probes[0].cube[0][0] == 5.0f); // switched 4 + added 1
         CHECK(on.shadowMask->charts[0].pairCount == 4);

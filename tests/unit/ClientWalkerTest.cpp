@@ -376,3 +376,31 @@ TEST_CASE("UTA-0065 INV-5: a death is counted and a spawn is not", "[client]") {
     // the body back at spawn 0, over the hole again.
     CHECK(walker.state().location.x < 1000);
 }
+
+TEST_CASE("UTA-0696: a jump or a direction key let go between two ticks still counts") {
+    uta::ubundle::Collision collision;
+    collision.level = solidBlocks({box({-4000, -4000, -64}, {4000, 4000, 0})});
+    const auto world = uta::uworld::BodyWorld::build(collision, {}).value();
+    // A frame far shorter than a tick, so the press's own frame runs none.
+    constexpr double SHORT = 1e-4, TICK = 1.0 / uta::uworld::TICKS_PER_SECOND;
+    Walker walker({0, 0, 100}, 0, 16384); // facing +Y
+    for (int frame = 0; frame < 240; ++frame) walker.update({}, TICK, world);
+    REQUIRE(walker.state().physics == uta::uworld::Physics::Walking);
+    Frame jump;
+    jump.up = 1;
+    walker.update(jump, SHORT, world);
+    REQUIRE(walker.state().physics == uta::uworld::Physics::Walking);
+    walker.update({}, TICK, world);
+    CHECK(walker.state().physics == uta::uworld::Physics::Falling);
+
+    Walker dodger({0, 0, 100}, 0, 16384);
+    for (int frame = 0; frame < 240; ++frame) dodger.update({}, TICK, world);
+    Frame forward;
+    forward.forward = 1;
+    for (int press = 0; press < 2; ++press) {
+        dodger.update(forward, SHORT, world);
+        dodger.update({}, TICK, world);
+        dodger.update({}, TICK, world);
+    }
+    CHECK(dodger.state().dodge != uta::uworld::DodgeState::None);
+}

@@ -502,7 +502,8 @@ TEST_CASE("missing set on Root is refused", "[ubundle][plac]") {
 TEST_CASE("a class not resolved that ends at its root is refused", "[ubundle][plac]") {
     Placements placements = golden();
     placements.classes[0].resolved = false;
-    placementsRefused(placements, "not resolved");
+    placements.classes[0].functions.clear(); // or naming functions refuses it too
+    placementsRefused(placements, "ends at its root");
 }
 
 TEST_CASE("two functions of one name in a class are refused", "[ubundle][plac]") {

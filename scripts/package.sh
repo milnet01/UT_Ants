@@ -69,7 +69,8 @@ if [[ -n $exe ]]; then
 fi
 if [[ $found != "$wanted" ]]; then
     diff <(printf '%s\n' "$wanted") <(printf '%s\n' "$found") |
-        sed -n -e 's/^</   missing:/p' -e 's/^>/   not expected:/p' >&2
+        sed -n -e 's/^</   missing:/p' -e 's/^>/   not expected:/p' >&2 ||
+        true # diff exits 1 on the difference; fail below says which archive
     fail "$archive does not hold the files it should"
 fi
 

@@ -500,6 +500,15 @@ std::vector<std::byte> goldenWithByte(std::size_t offset, std::uint8_t value) {
     return bytes;
 }
 
+/// Golden bytes with the version's low byte replaced AND a section count that
+/// overruns the file, so a reader that took the table before the version
+/// reports the count instead.
+std::vector<std::byte> goldenWithVersionAndBadCount(std::uint8_t version) {
+    std::vector<std::byte> bytes = goldenWithByte(4, version);
+    bytes[15] = std::byte{0xAA};
+    return bytes;
+}
+
 [[nodiscard]] std::uint32_t bits(float value) { return std::bit_cast<std::uint32_t>(value); }
 
 } // namespace
@@ -508,7 +517,9 @@ TEST_CASE("the header is sixteen little-endian bytes naming the file", "[ubundle
     // SS 4.3. Pinned against raw literals rather than against the writer, so
     // this is where the format's endianness is stated: a big-endian writer
     // would put 0x01 at offset 7 rather than offset 4.
-    const std::vector<std::byte> bytes = goldenBytes();
+    const auto written = write(goldenBundle());
+    REQUIRE(written.has_value());
+    const std::vector<std::byte>& bytes = *written;
     REQUIRE(bytes.size() > 16);
 
     const std::uint8_t expected[16] = {
@@ -538,24 +549,29 @@ TEST_CASE("a bad magic and an unsupported version are refused before anything el
 
     SECTION("a later version") {
         // 45, not 44: 44 is the current version since UTA-0688 made builds solid.
-        const std::vector<std::byte> bytes = goldenWithByte(4, 45);
+        const std::vector<std::byte> bytes = goldenWithVersionAndBadCount(45);
         const auto result = read(bytes);
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::UnsupportedVersion);
     }
 
     SECTION("the version before this one") {
-        // UTA-0015 SS 14: a stray version-11 file is refused rather than
-        // misread, which is what lets UTA-0011's cache check bake over it.
-        const std::vector<std::byte> bytes = goldenWithByte(4, 11);
-        const auto result = read(bytes);
-        REQUIRE_FALSE(result.has_value());
-        CHECK(result.error().code() == ErrorCode::UnsupportedVersion);
-        CHECK_FALSE(readHeader(bytes).has_value());
+        // The likeliest stale file after a bump, and UTA-0015 SS 14's stray
+        // version-11 one: each is refused rather than misread, which is what
+        // lets UTA-0011's cache check bake over it.
+        for (const std::uint32_t stale : {uta::ubundle::FORMAT_VERSION - 1, std::uint32_t{11}}) {
+            INFO("version " << stale);
+            const std::vector<std::byte> bytes =
+                goldenWithVersionAndBadCount(static_cast<std::uint8_t>(stale));
+            const auto result = read(bytes);
+            REQUIRE_FALSE(result.has_value());
+            CHECK(result.error().code() == ErrorCode::UnsupportedVersion);
+            CHECK_FALSE(readHeader(bytes).has_value());
+        }
     }
 
     SECTION("an earlier version") {
-        const std::vector<std::byte> bytes = goldenWithByte(4, 0);
+        const std::vector<std::byte> bytes = goldenWithVersionAndBadCount(0);
         const auto result = read(bytes);
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::UnsupportedVersion);

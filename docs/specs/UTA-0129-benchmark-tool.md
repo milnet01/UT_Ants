@@ -145,14 +145,19 @@ the comment beside it in `src/ubake/Bake.cpp` names.
 | `wiring` | 4, `unav::buildWiringGraph` |
 | `actors` | 5, `buildActors` |
 | `movers` | 6, the movers and their Models |
+| `props` | 6b, the placed props and their meshes |
 | `materials` | 7, `bakeMaterials` |
 | `geometry` | 8, `buildGeometry` |
 | `strips` | `markStrips`, which `UTA-0255` moved to after step 8 |
+| `lamps` | the recipe's added lamps and switched-off lights (`UTA-0256`) |
 | `mover-shapes` | 9 |
 | `collision` | 10, `buildCollision` for the level and each mover |
 | `light-probes` | 11 |
 | `occlusion` | 11b, `bakeOcclusion` |
 | `shadow-mask` | 11c, `bakeShadowMask` |
+| `grass` | 11d, `plantGrass` |
+| `prop-merge` | 11e, the props merged |
+| `sounds` | 11f, `mapSounds` |
 | `budget` | 12 |
 
 A bake that stops early carries the phases that closed before it stopped. A
@@ -296,7 +301,8 @@ unit tests link (UTA-0433).
 ```text
 ut-bench frame --cameras <file> [--tier <low|medium|high|ultra>]
                [--size <width>x<height>] [--render-scale <s>]
-               [--still <n>] [--steps <n>] [--frames-in-flight <1|2>] <bundle>
+               [--still <n>] [--steps <n>] [--frames-in-flight <1|2>]
+               [--blast <x,y,z,radius,age[,look]>] [--eye-adaptation] <bundle>
 ```
 
 It draws a baked map on the surfaceless path, as `ut-shot` does. A frame's
@@ -318,6 +324,9 @@ holds the host's work and any wait, with no present (`UTA-0653` § 4.6).
 - `--render-scale` (`UTA-0352`) is the fixed scale, above 0 and at most 1;
   it defaults to 1. The renderer raises it to the tier's floor, so the JSON's
   `renderScale` is the scale the frames were drawn at, not the one asked.
+- `--blast` (`UTA-0470`) draws an explosion in every frame, held at that
+  age; `look` is `fire`, `shock` or `slime`. `--eye-adaptation`
+  (`UTA-0300`) lets the exposure adapt.
 
 Standard output is one JSON object; standard error carries a table.
 
@@ -350,13 +359,12 @@ Standard output is one JSON object; standard error carries a table.
               "statistics": {"VGPRs": 96, "Subgroups per SIMD": 10}}]}
 ```
 
-- `schema` is 2: `UTA-0352` renamed the steps and added `host`. The bake
-  workload's stays 1.
+- `schema` is 3. The bake workload's is 1.
 - `machine` and `build` are § 4.3's.
 - `p99` is the nearest-rank 99th percentile: of `n` sorted values, the one at
   position `ceil(0.99 n)`, counting from 1. Below a hundred frames it is the
   largest. `p25` and `p75` are the 25th and 75th, found the same way
-  (`UTA-0482`). `schema` stays 2: they add keys and change none.
+  (`UTA-0482`).
 - `shadowTiles` is the mean of `FrameStats::renderedShadowTiles` over the
   frames.
 - `passes` (`UTA-0351`) is each step's median GPU time in milliseconds, from
@@ -387,8 +395,7 @@ Standard output is one JSON object; standard error carries a table.
   `disturbed` counts each view's frames against that view's own median. A
   move carries neither, and its figures include such frames: a real spike
   in a move must stay visible. The table prints each view's calm 99th and
-  slowest, and the run's share on a line starting `disturbed:`. `schema`
-  stays 2: they add keys and change none.
+  slowest, and the run's share on a line starting `disturbed:`.
 - A run with a large `disturbed` measured the machine, not the renderer.
   Compare its still views on `calm`, and run the moves again on a quieter
   machine.

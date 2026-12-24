@@ -87,6 +87,10 @@ Result<void> validateGeometry(const Geometry& geometry, ErrorCode code) {
     const std::size_t vertexCount = geometry.vertices.size();
     for (std::size_t i = 0; i < vertexCount; ++i) {
         const GeometryVertex& vertex = geometry.vertices[i];
+        // UTA-0708: readers walk a triangle's box and cast it to integers.
+        for (const float part : vertex.position)
+            if (!(std::abs(part) <= WORLD_LIMIT))
+                return fail(code, "GEOM: vertex " + std::to_string(i) + "'s position is not finite or out of range");
         // UTA-0055 SS 4.4: a caller's kind may be any byte; a still vertex has
         // no weight and no cell, and a swaying one's cell is a power of two.
         if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Water))

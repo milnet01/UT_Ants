@@ -326,16 +326,19 @@ TEST_CASE("UTA-0554: ut-export writes a number that is not finite as JSON's null
 namespace {
 
 /// Three navigation points in a row, A - B - C, joined both ways; A is a
-/// PlayerStart. Exports 10, 11 and 12, of class 0.
+/// PlayerStart of a subclass, spelled as its map might. Exports 10, 11 and
+/// 12: A of class 1, B and C of class 0.
 ub::Bundle threePointsInARow() {
     ub::Bundle b;
     b.placements.emplace();
-    b.placements->classes = {ub::ActorClass{"engine.pathnode", true, {}, ub::AncestryEnd::Root, {}, {}}};
+    b.placements->classes = {
+        ub::ActorClass{"engine.pathnode", true, {}, ub::AncestryEnd::Root, {}, {}},
+        ub::ActorClass{"mod.teamstart", true, {"engine.playerstart"}, ub::AncestryEnd::Root, {}, {}}};
     b.nav.emplace();
     for (std::uint32_t i = 0; i < 3; ++i) {
         ub::PropertyRecord location{"Location", 0, ub::ValueKind::Vector, std::array<float, 3>{400.0f * i, 0, 0}};
-        b.placements->actors.push_back({10 + i, "Point" + std::to_string(i), 0, {location}});
-        b.nav->nodes.push_back({10 + i, i == 0 ? "PlayerStart" : "PathNode", 0, 0});
+        b.placements->actors.push_back({10 + i, "Point" + std::to_string(i), i == 0 ? 1u : 0u, {location}});
+        b.nav->nodes.push_back({10 + i, i == 0 ? "teamstart" : "PathNode", 0, 0});
     }
     const auto link = [&](std::uint32_t from, std::uint32_t to) {
         b.nav->edges.push_back({from, to, 400, 100, 100, uta::unav::R_WALK, 0, 0});

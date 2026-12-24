@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace uta::uinput {
 namespace {
@@ -87,14 +88,18 @@ Input::Input(Bindings bindings, Settings settings) : bindings_(std::move(binding
 
 void Input::keyDown(Key key, bool repeat) noexcept {
     for (const auto& [bound, action] : bindings_.keys) {
-        if (bound == key && countsPresses(action) && (!repeat || repeats(action)))
-            pending_.pressed.set(index(action));
+        if (bound != key) continue;
+        if (countsPresses(action)) {
+            if (!repeat || repeats(action)) pending_.pressed.set(index(action));
+        } else if (!repeat) {
+            tapped_.set(index(action));
+        }
     }
 }
 
 void Input::padButtonDown(PadButton button) noexcept {
     for (const auto& [bound, action] : bindings_.padButtons) {
-        if (bound == button && countsPresses(action)) pending_.pressed.set(index(action));
+        if (bound == button) (countsPresses(action) ? pending_.pressed : tapped_).set(index(action));
     }
 }
 
@@ -110,7 +115,7 @@ void Input::mouseButton(MouseButton button, bool down) noexcept {
     mouseHeld_.set(at, down);
     if (!down) return;
     for (const auto& [bound, action] : bindings_.mouseButtons) {
-        if (bound == button && countsPresses(action)) pending_.pressed.set(index(action));
+        if (bound == button) (countsPresses(action) ? pending_.pressed : tapped_).set(index(action));
     }
 }
 
@@ -122,8 +127,9 @@ Frame Input::frame(std::span<const bool> keys, std::span<const PadState> pads, d
     Frame out = pending_;
     pending_ = {};
 
-    // Held actions as a set first, so two keys for one action count once.
-    std::bitset<ACTION_COUNT> held;
+    // Held actions as a set first, so two keys for one action count once. One
+    // pressed and let go since the last frame counts as held for this one.
+    std::bitset<ACTION_COUNT> held = std::exchange(tapped_, {});
     for (const auto& [key, action] : bindings_.keys) {
         const auto at = static_cast<std::size_t>(key);
         if (at < keys.size() && keys[at]) held.set(index(action));

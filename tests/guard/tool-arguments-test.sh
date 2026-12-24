@@ -49,21 +49,25 @@ expect 2 "ut-ref trace refuses a depth of 65" \
 expect 1 "ut-ref trace takes a depth of 64 on to the bundle" \
     "$ref" trace "$work/none.utab" "$work/none.txt" 1 1 1 64 "$work/ref"
 
-# One 1 x 1 view: a light-terms PFM of one pixel, and references of exactly
-# five floats, one float more, and one less.
-printf 'PF\n1 1\n-1.0\n' >"$work/shot-0-light.pfm"
-head -c 12 /dev/zero >>"$work/shot-0-light.pfm"
-head -c 20 /dev/zero >"$work/exact-0.f32"
-head -c 24 /dev/zero >"$work/long-0.f32"
-head -c 16 /dev/zero >"$work/short-0.f32"
-expect 0 "ut-ref score reads a reference of width x height x 5 floats" "$ref" score "$work/exact" "$work/shot" 1 1 1
-expect 1 "ut-ref score refuses a reference longer than its size" "$ref" score "$work/long" "$work/shot" 1 1 1
-expect 1 "ut-ref score refuses a reference shorter than its size" "$ref" score "$work/short" "$work/shot" 1 1 1
+# One 8 x 8 view, the smallest that scores, every value 1: a light-terms PFM,
+# and references of exactly five floats a pixel, one float more, and one less.
+ones() {
+    local i
+    for ((i = 0; i < $1; ++i)); do printf '\0\0\200\077'; done
+}
+printf 'PF\n8 8\n-1.0\n' >"$work/shot-0-light.pfm"
+ones 192 >>"$work/shot-0-light.pfm"
+ones 320 >"$work/exact-0.f32"
+ones 321 >"$work/long-0.f32"
+ones 319 >"$work/short-0.f32"
+expect 0 "ut-ref score reads a reference of width x height x 5 floats" "$ref" score "$work/exact" "$work/shot" 8 8 1
+expect 1 "ut-ref score refuses a reference longer than its size" "$ref" score "$work/long" "$work/shot" 8 8 1
+expect 1 "ut-ref score refuses a reference shorter than its size" "$ref" score "$work/short" "$work/shot" 8 8 1
 # UTA-0650: a light-terms PFM with bytes after its pixels is another size's.
 cp "$work/shot-0-light.pfm" "$work/trail-0-light.pfm"
 head -c 4 /dev/zero >>"$work/trail-0-light.pfm"
 expect 1 "ut-ref score refuses a light-terms PFM with bytes after its pixels" \
-    "$ref" score "$work/exact" "$work/trail" 1 1 1
+    "$ref" score "$work/exact" "$work/trail" 8 8 1
 
 rm -rf "$work"
 if [[ $failures -gt 0 ]]; then

@@ -27,6 +27,9 @@ namespace uta::urender {
 /// points fit REACTION_POINT_LIMIT, so an ocean of lava bubbles more thinly.
 inline constexpr float REACTION_SPACING = 48;
 inline constexpr std::size_t REACTION_POINT_LIMIT = std::size_t{1} << 18;
+/// The most places a pass tries, over every level triangle's box, before the
+/// spacing is doubled: past any real level, and a crafted one's would not end.
+inline constexpr std::size_t REACTION_TRY_LIMIT = std::size_t{1} << 26;
 /// A cell's side, and how far from the eye one is drawn. reaction.vert fades
 /// its points out before the second (REACH there): change both together.
 inline constexpr float REACTION_CELL = 768;
@@ -46,9 +49,11 @@ struct Reactions {
 };
 
 /// The points of `bundle`'s level, none without geometry, rooms or zones.
-/// `materialOf` gives a batch's material record.
+/// `materialOf` gives a batch's material record. `tryLimit` is
+/// REACTION_TRY_LIMIT but in a test.
 [[nodiscard]] Reactions reactionsOf(const ubundle::Bundle& bundle,
-                                    const std::function<std::uint32_t(const std::string&)>& materialOf);
+                                    const std::function<std::uint32_t(const std::string&)>& materialOf,
+                                    std::size_t tryLimit = REACTION_TRY_LIMIT);
 
 /// The cells within REACTION_REACH of `eye` that `viewProj` sees, by index.
 [[nodiscard]] std::vector<std::uint32_t> visibleReactions(std::span<const ReactionCell> cells, const gpu::Mat4& viewProj,

@@ -434,14 +434,18 @@ inline constexpr std::uint8_t LT_BACKDROP_LIGHT = 6;
 /// or a shadow tile ends before the light's falloff does.
 [[nodiscard]] constexpr double worldLightRadius(std::uint8_t radius) noexcept { return 25.0 * (radius + 1); }
 
+/// The furthest a vertex, or a mover's place or scale, may lie from zero on any
+/// axis: 2^24 (UTA-0109 SS 4.3 step 4, UTA-0708).
+inline constexpr double WORLD_LIMIT = 16777216.0;
+
 /// One mover's shape, in its pivot space -- UTA-0119 SS 4.2 and SS 4.5.
 ///
 /// `geometry` holds the brush's points with PrePivot subtracted and MainScale
 /// applied. The renderer places a point q at location + postScale * (Y P R q),
 /// that item's SS 4.5, so a mover moves by changing these three fields.
 ///
-/// SCOPE: the floats are not checked; a zero postScale is the renderer's, as a
-/// light's numbers are. This library does not check that a shape's
+/// Each part of `location` and `postScale` is finite and within WORLD_LIMIT; a
+/// zero postScale is valid, and flattens the shape. This library does not check that a shape's
 /// exportIndex has a placement; the baker guarantees it (UTA-0119 INV-3).
 struct MoverShape {
     std::uint32_t exportIndex = 0;          ///< its slot in the map's export table, as PLAC's
@@ -504,8 +508,7 @@ struct MoverCollision {
     CollisionTree tree;
 };
 
-/// What in a level is solid -- UTA-0111 SS 4.2. The floats are not checked,
-/// as GEOM's are not.
+/// What in a level is solid -- UTA-0111 SS 4.2. The floats are not checked.
 struct Collision {
     CollisionTree level;
     std::vector<MoverCollision> movers; ///< strictly ascending by exportIndex

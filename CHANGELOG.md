@@ -14,6 +14,15 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Doors, lifts and other moving parts throw shadows in sunlight** (UTA-0339)
+  On a map with a sun, a lift or gate outdoors now shades the ground and the
+  walls behind it, and the shadow moves with it. The Low quality setting
+  leaves it out.
+
+- **`ut-dump --embedded` rows say how high each prop is drawn** (UTA-0689)
+  `meshTop` stands beside `meshBottom`, so a checker can tell what a prop
+  carries.
+
 - **TheBoat's floating things are held up, and its cannons are whole** (UTA-0331)
   The sand platforms beside the ship stand on piles in the sea, the boxes in
   the hold hang on chains, and every gun port has a cannon
@@ -490,6 +499,38 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Fixed
 
+- **Playing fixes from the 2026-12-23 review** (UTA-0690, UTA-0691, UTA-0696, UTA-0703, UTA-0704, UTA-0705, UTA-0706)
+  A rocket no longer hurts what stands behind a wall. A quick tap of a key
+  or button always counts, however short. You no longer start inside a wall,
+  or stick to one beside you. A rocket launcher loaded with your last
+  rockets fires them, and ammo can no longer jump to a huge number. A weapon
+  winds up again when you change triggers. An explosion's flash lights a wall once and not
+  twice. `ut-ants --weapons` loads the weapons file you name.
+
+- **Small fixes from the 2026-12-23 review's last findings** (UTA-0718)
+  An explosion above a pool keeps its colours seen from under the water. A
+  mirror shows its reflection from the first frame after a jump. A recipe's
+  lamp past the edge of the world, and a weapon whose shots split into more
+  than 4,096 pieces, are refused with the line at fault. `ut-paths` says why
+  it could not use a map's name, and no longer lets two maps of one name
+  overwrite each other's spots.
+
+- **The map launcher keeps your notes when a save fails** (UTA-0709)
+  It says so and stays on that map. Opening a map no longer freezes the window
+  while the weapon sounds are prepared, and a map opened with smaller
+  textures opens that way again.
+
+- **Baking fixes from the 2026-12-23 review** (UTA-0701, UTA-0702)
+  A brush that a recipe hides takes its flame with it. A damaged file in the
+  texture cache is made again rather than used. A few maps with unusual text
+  in them read instead of being refused.
+
+- **Tool fixes from the 2026-12-23 review** (UTA-0710)
+  `ut-bound-scan` counts the corners it had to leave out, as `badCorners`,
+  and exits 1 when its output cannot be written. `ut-dump` prints a tag or
+  event of None as empty, and stops at a limit on one map's brush polygons.
+  `ut-ref`'s average leaves out views that compared nothing.
+
 - **Typing in the map launcher no longer stalls** (UTA-0184)
   Each letter of a note or a map's name waited for the disk, which on a busy
   one took up to half a second. The launcher now saves when you pause, and
@@ -600,12 +641,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   A crafted file could make baking hang, take far more memory than its size,
   or crash; each such case found in the 2026-12-03 review now refuses the file
   or skips the one broken part, and the rest of the map bakes as before.
-  (UTA-0530, UTA-0531, UTA-0532, UTA-0533, UTA-0534)
+  (UTA-0530, UTA-0531, UTA-0532, UTA-0533, UTA-0534) The 2026-12-23 review
+  found more, now closed the same way. (UTA-0692, UTA-0693, UTA-0694,
+  UTA-0695, UTA-0697, UTA-0698, UTA-0699, UTA-0708)
 
 - **Names inside map files can no longer play tricks on your terminal.**
   A name holding a hidden control sequence is shown escaped in messages, the
   log and the tools' JSON output, so it cannot change or clear what the
-  terminal shows. (UTA-0535, UTA-0536, UTA-0643)
+  terminal shows. (UTA-0535, UTA-0536, UTA-0643, UTA-0710)
 
 - **Security problems can be reported privately.**
   `SECURITY.md` says what UT_Ants trusts and checks, and how to report a

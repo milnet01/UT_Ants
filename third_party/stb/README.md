@@ -62,7 +62,8 @@ decoder is compiled; `STBI_NO_STDIO`, for the encoder's reason;
 `STBI_NO_HDR` and `STBI_NO_LINEAR`, which remove the only code calling the
 maths library; and `STBI_ASSERT(x) ((void)0)`, so a malformed file cannot
 `abort()` a bake. `decodePng` checks the header's size itself before any
-pixel is allocated.
+pixel is allocated, and its own `STBI_REALLOC` refuses a buffer grown past
+what that size needs.
 
 `apps/ut-ants/Font.cpp` is the one translation unit that defines
 `STB_TRUETYPE_IMPLEMENTATION`. stb_truetype does not guard against a hostile

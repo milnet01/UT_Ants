@@ -9,3 +9,4 @@ never edited.
 
 | Loop | Date | Lanes | Q1 | Q2 | Q3 | Q4 | Outcome |
 |------|------|-------|----|----|----|----|---------|
+| amend-0339 | 2026-12-23 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0339 adds movers' own sun shadows to § 4.5, and corrects § 3, § 6, § 8 and § 9 to match. |

@@ -20,7 +20,9 @@
 #include "support/UnrealPackageBuilder.h"
 #include "upkg/Package.h"
 #include "ubake/LightModel.h"
+#include "ubake/Props.h"
 #include "ut-dump/Cli.h"
+#include "ut-dump/Sections.h"
 #include "ut-paths/Seeds.h"
 #include "ut-paths/Walkable.h"
 
@@ -2209,6 +2211,9 @@ TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type an
                                 R"("meshRadius": )";
     REQUIRE(boxRow.starts_with(boxHead));
     CHECK(std::abs(std::stod(boxRow.substr(boxHead.size())) - std::hypot(33.0, 33.0)) < 0.01);
+    // UTA-0689: the top, 16, sits 20 above the origin, 10 once scaled, 20
+    // doubled, then PrePivot's 3 -- not the bottom's distance mirrored.
+    CHECK(boxRow.ends_with(R"(, "meshTop": 23})"));
 
     // UMesh::GetFrame's order, as INV-4 of BakePropsTest checks the bake's:
     // RotOrigin, then Scale times DrawScale, applied to V - Origin. No
@@ -2218,11 +2223,13 @@ TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type an
                       fcoords::Trig::Exact);
     fcoords::multiply(coords, fcoords::Scale{{tipped.scale[0], tipped.scale[1], tipped.scale[2]}});
     double lowest = std::numeric_limits<double>::max();
+    double highest = std::numeric_limits<double>::lowest();
     double widest = 0;
     for (const auto& v : tipped.vertices) {
         const auto p = fcoords::transformPointBy({v[0] - tipped.origin[0], v[1] - tipped.origin[1],
                                                   v[2] - tipped.origin[2]}, coords);
         lowest = std::min(lowest, p.z);
+        highest = std::max(highest, p.z);
         widest = std::max(widest, std::hypot(p.x, p.y));
     }
     const std::string tippedRow = tail("Tipped");
@@ -2233,20 +2240,23 @@ TEST_CASE("UTA-0666: --embedded rows carry physics - flags - base - draw type an
     const std::size_t radiusAt = tippedRow.find(R"("meshRadius": )");
     REQUIRE(radiusAt != std::string::npos);
     CHECK(std::abs(std::stod(tippedRow.substr(radiusAt + 14)) - widest) < 0.01);
+    const std::size_t topAt = tippedRow.find(R"("meshTop": )");
+    REQUIRE(topAt != std::string::npos);
+    CHECK(std::abs(std::stod(tippedRow.substr(topAt + 11)) - highest) < 0.01);
     // The stored z alone would say -16; the tipped corner is lower.
     CHECK(lowest < -16.5);
 
     // Not drawn as a mesh, or a mesh that does not resolve: null, and why.
     CHECK(tail("Sprite") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
                             R"("bCollideWorld": null, "base": null, "drawType": 1, "meshBottom": null, )"
-                            R"("meshRadius": null, "meshBottomError": "its DrawType is 1, not Mesh"})");
+                            R"("meshRadius": null, "meshTop": null, "meshBottomError": "its DrawType is 1, not Mesh"})");
     CHECK(tail("Lost").starts_with(R"("physics": 2, "bStatic": true, "bPushable": true, "bHidden": null, )"
                                    R"("bCollideWorld": null, "base": null, "drawType": 2, "meshBottom": null, )"
-                                   R"("meshRadius": null, "meshBottomError": "its Mesh's package nosuchpkg is not in the install)"));
+                                   R"("meshRadius": null, "meshTop": null, "meshBottomError": "its Mesh's package nosuchpkg is not in the install)"));
     // A class nothing resolves: every field unknown.
     CHECK(tail("Inventory4") == R"("physics": null, "bStatic": null, "bPushable": null, "bHidden": null, )"
                                 R"("bCollideWorld": null, "base": null, "drawType": null, "meshBottom": null, )"
-                                R"("meshRadius": null, "meshBottomError": "nothing sets its DrawType"})");
+                                R"("meshRadius": null, "meshTop": null, "meshBottomError": "nothing sets its DrawType"})");
 }
 
 TEST_CASE("UTA-0553: a dump whose output cannot be written exits 1 and says so", "[dump]") {
@@ -2320,4 +2330,55 @@ TEST_CASE("UTA-0553: a Brush only another package's class defaults store is repo
     REQUIRE(none != std::string::npos);
     CHECK(result.out.find(R"("polygons": [], "polygonsError": null})", none)
           < result.out.find(R"("name": ")", none + 1));
+}
+
+TEST_CASE("UTA-0710: a tag or an event of None reads as unset - over a class default too", "[dump]") {
+    const TempDir dir;
+    MapBuilder map;
+    const std::int32_t switcher =
+        map.addClass("Switcher", 0, {nameProperty("Tag", "inheritedtag"), nameAtProperty("OutEvents", 1, "Inherited")});
+    map.addActor("Switcher0", switcher,
+                 {nameProperty("Tag", "None"), nameProperty("Event", "none"), nameAtProperty("OutEvents", 1, "None"),
+                  nameProperty("InitialState", "None")});
+    const fs::path mapPath = writeMap(dir, map);
+    const Run result = run({"--system", (dir.path() / "System").string(), "--wiring-graph", mapPath.string()});
+    INFO(result.err);
+    REQUIRE(result.code == 0);
+    const std::string actor = actorNamed(actorsArray(result.out), "Switcher0");
+    INFO(actor);
+    CHECK(actor.find("\"tag\": \"\"") != std::string::npos);
+    CHECK(actor.find("\"Event\": \"\"") != std::string::npos);
+    CHECK(actor.find("Inherited") == std::string::npos);
+    CHECK(actor.find("\"initialState\": \"None\"") != std::string::npos);
+}
+
+TEST_CASE("UTA-0710: actors sharing a brush print its polygons up to the package's limit", "[dump]") {
+    const TempDir dir;
+    MapBuilder map;
+    BrushSpec square;
+    square.corners = {{{0, 0, 0}, {64, 0, 0}, {64, 64, 0}, {0, 64, 0}}};
+    square.polyTexture = map.importTexture("TexPkg", "", "Wall", "Texture");
+    const std::int32_t model = map.addBrushModel(square);
+    const std::int32_t brush = map.addClass("Brush", 0);
+    for (const char* name : {"Brush0", "Brush1", "Brush2"}) map.addActor(name, brush, {objectProperty("Brush", model)});
+    const fs::path mapPath = writeMap(dir, map);
+
+    const auto countOf = [&mapPath](std::size_t limit, std::string_view what) {
+        const uta::upkg::PackageResolver none =
+            [](std::string_view) -> uta::Result<const uta::upkg::Package*> { return nullptr; };
+        uta::ubake::MeshBottoms meshBottoms;
+        uta::dump::Sections sections;
+        sections.brushes = true;
+        sections.brushCornerLimit = limit;
+        std::ostringstream out;
+        uta::dump::dumpPackage(out, mapPath, none, meshBottoms, sections, true);
+        const std::string text = out.str();
+        std::size_t count = 0;
+        for (std::size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) ++count;
+        return count;
+    };
+    // Each square is one polygon and four corners.
+    CHECK(countOf(15, "hold more polygons than ut-dump prints") == 0);
+    CHECK(countOf(14, "hold more polygons than ut-dump prints") == 1);
+    CHECK(countOf(14, "\"vertices\"") == 2);
 }

@@ -22,3 +22,4 @@ line and in § 7, and neither is a review loop.
 |------|------|-------|----|----|----|----|---------|
 | amend-0508 | 2026-11-24 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0508 adds `--wiring-classes` to § 4.2; UTA-0509 adds `warpZone` and `teleporter` to § 4.3. |
 | amend-0508b | 2026-11-24 | none | - | - | - | - | Amendment, not a review: no reviewer dispatched. UTA-0508: § 4.2's `--wiring-classes` keeps every actor whose chain is cut short (UT_MonsterHunt, from RetroDB's review). |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0710 amended § 4.3: a tag or event of `None` is `""`. No reviewer dispatched: the gate is cancelled here. |

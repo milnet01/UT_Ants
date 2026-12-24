@@ -6,6 +6,7 @@
 #include "upkg/Class.h"
 #include "upkg/Properties.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <ostream>
@@ -19,6 +20,12 @@ class MeshBottoms;
 
 namespace uta::dump {
 
+/// The most polygons and corners, counted together, `--brushes` prints for one
+/// package. A bound of this project's (UTA-0710): each actor prints its brush
+/// whole, so a small file of many actors naming one large brush would print
+/// without end.
+inline constexpr std::size_t BRUSH_CORNER_LIMIT = std::size_t{1} << 22;
+
 /// The opt-in sections the command line asked for, one per flag.
 struct Sections {
     bool navGraph = false;
@@ -30,6 +37,7 @@ struct Sections {
     bool nodePolygons = false;
     bool lighting = false;
     bool brushes = false;
+    std::size_t brushCornerLimit = BRUSH_CORNER_LIMIT; ///< lowered by a test alone
     /// UTA-0497: the points `zoneAt` looks up; absent when neither option is given.
     std::optional<std::vector<uta::upkg::Vector3>> zoneAt;
     /// UTA-0522: `embedded`, each placed monster's, item's and decoration's

@@ -188,10 +188,9 @@ Result<ZoneProperties> readZoneProperties(ByteReader& reader) {
     return zone;
 }
 
-/// Thirty bytes at its smallest, and SS 4.5's layout for it is wrong in every
-/// part: it states two LEADING compact indices and four-byte clamps. The
-/// offsets are raw `i32` and the CLAMPS are the compact ones, in the order
-/// written here, which is the file's.
+/// Thirty bytes at its smallest, laid out as SS 4.5 states: the offsets are raw
+/// `i32` and the CLAMPS are the compact ones, in the order written here, which
+/// is the file's.
 ///
 /// Reading `dataOffset` as a compact index is what stranded the cursor for
 /// the whole second run of tables -- a first byte of 0x85 decodes to -5 and

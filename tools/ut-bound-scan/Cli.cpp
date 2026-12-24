@@ -67,6 +67,10 @@ void refuse(std::ostream& out, std::string_view map, const std::optional<std::st
     out << "}\n";
 }
 
+/// `value`, 0 or more, to the nearest whole unit; llround alone is undefined
+/// past what a long long holds, which a finite float can be (UTA-0710).
+long long wholeUnits(double value) { return std::llround(std::min(value, 1e18)); }
+
 /// A world-space figure to two decimals, never "-0.00".
 void writeFigure(std::ostream& out, double value) {
     std::string text = std::format("{:.2f}", value);
@@ -155,7 +159,7 @@ bool scanFile(const stdfs::path& file, double tolerance, std::optional<std::size
         tools::writeJsonString(out, texture);
         out << ",\"bound\":" << finding.bound;
         if (finding.kind == Kind::Miss)
-            out << ",\"excess\":" << std::llround(finding.excess);
+            out << ",\"excess\":" << wholeUnits(finding.excess);
         else
             out << ",\"valid\":" << (finding.valid ? 1 : 0);
         if (polygons && finding.kind != Kind::Invalid) {
@@ -169,7 +173,7 @@ bool scanFile(const stdfs::path& file, double tolerance, std::optional<std::size
     tools::writeJsonString(out, md5);
     out << ",\"nodes\":" << scan.nodes << ",\"checked\":" << scan.checked
         << ",\"misses\":" << scan.misses << ",\"inverted\":" << scan.inverted
-        << ",\"invalid\":" << scan.invalid << ",\"worst\":" << std::llround(scan.worst)
+        << ",\"invalid\":" << scan.invalid << ",\"badCorners\":" << scan.badCorners << ",\"worst\":" << wholeUnits(scan.worst)
         << ",\"boundsOffset\":" << (*modelEntry)->serialOffset + model->boundsAt
         << ",\"boundsCount\":" << model->bounds.size() << "}\n";
     return true;
@@ -206,6 +210,10 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     tools::OptionValues values("ut-bound-scan", args, err);
     for (std::size_t a = 0; a < args.size(); ++a) {
         if (args[a] != "--tolerance" && args[a] != "--polygons") {
+            if (args[a].starts_with("-")) {
+                err << "ut-bound-scan: unknown option " << args[a] << "\n" << USAGE;
+                return 2;
+            }
             targets.push_back(args[a]);
             continue;
         }
@@ -252,7 +260,8 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             refused = !scanFile(path, tolerance, polygons, out) || refused;
         }
     }
-    return refused ? 1 : 0;
+    const int unwritten = tools::written(out, err, "ut-bound-scan");
+    return refused ? 1 : unwritten;
 }
 
 } // namespace uta::boundscan

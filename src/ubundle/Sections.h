@@ -24,7 +24,8 @@
 // docs/specs/UTA-0293-grass.md SS 4.3 for VEGE, and BakerSection.cpp's
 // own header for BAKR (UTA-0349), and docs/specs/UTA-0478-baked-sounds.md
 // SS 4.1 for SNDS, and GradeSection.cpp's own header for GRAD (UTA-0053), and
-// docs/specs/UTA-0341-mesh-decorations.md SS 4.5 for PROP.
+// docs/specs/UTA-0341-mesh-decorations.md SS 4.5 for PROP, and
+// MistSection.cpp's own header for MIST (UTA-0313).
 
 #pragma once
 

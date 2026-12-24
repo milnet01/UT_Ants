@@ -19,6 +19,7 @@ layout(location = 2) in float blastAge;
 layout(location = 3) in uint blastLook;
 layout(location = 4) in uint blastSeed;
 layout(location = 5) in float blastGain;
+layout(location = 6) in uint blastZone;
 
 layout(location = 0) out vec2 quadUv; // -1 to 1 across the particle
 layout(location = 1) out vec3 worldPosition;
@@ -28,6 +29,7 @@ layout(location = 4) flat out uint seed;
 layout(location = 5) flat out float life;     // 0 born, 1 gone
 layout(location = 6) flat out float softness; // UT units over which it fades into what it meets
 layout(location = 7) flat out float gain;     // scene light that displays as 1, scaled by nearness
+layout(location = 8) flat out uint zone;      // the blast's centre's
 
 // These looks and timings are this item's calls: the original draws a sprite.
 const uint SMOKE = 8u;
@@ -80,6 +82,7 @@ void main() {
     uint particle = uint(gl_VertexIndex) / 6u;
     vec2 corner = CORNERS[gl_VertexIndex % 6];
     look = blastLook;
+    zone = blastZone;
     seed = pcg(blastSeed * 64u + particle);
     uint state = seed;
     // The view's right and up, its matrix's first two rows.

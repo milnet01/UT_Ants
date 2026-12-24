@@ -91,6 +91,15 @@ TEST_CASE("UTA-0555: a speech line no longer than the duck's attack is refused",
     }
 }
 
+TEST_CASE("UTA-0716: the Sounds folder and packages match in any case", "[ut-mix]") {
+    const TempDir dir;
+    writeInstall(dir.path(), 2401);
+    const fs::path sounds = dir.path() / "sounds";
+    fs::rename(dir.path() / "Sounds", sounds);
+    fs::rename(sounds / "UnrealShare.uax", sounds / "unrealshare.uax");
+    CHECK(uta::tools::mix::renderFlakAnnouncer(dir.path(), {}).has_value());
+}
+
 TEST_CASE("UTA-0555: a speech line one frame past the attack is measured", "[ut-mix]") {
     const auto rendered = render(2401);
     REQUIRE(rendered.has_value());

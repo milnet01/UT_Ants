@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -45,6 +46,18 @@ TEST_CASE("every LITE light draws but backdrop lights", "[render]") {
     REQUIRE(drawn.size() == 3u);
     CHECK(drawn[0].brightness == 200u);
     CHECK(drawn[1].shadowFace == -1);
+}
+
+TEST_CASE("UTA-0718: a light whose place is not finite does not draw", "[render]") {
+    uta::ubundle::Bundle bundle;
+    bundle.lights.emplace();
+    for (std::uint32_t i = 0; i < 4; ++i) bundle.lights->push_back(lightOfType(1, 10 + i));
+    (*bundle.lights)[0].location[2] = std::numeric_limits<float>::quiet_NaN();
+    (*bundle.lights)[1].location[0] = std::numeric_limits<float>::infinity();
+    (*bundle.lights)[2].strip = uta::ubundle::STRIP_LEADER;
+    (*bundle.lights)[2].stripTo[1] = std::numeric_limits<float>::quiet_NaN();
+    CHECK(uta::urender::directLights(bundle).size() == 1u);
+    CHECK(drawnLights(bundle, 0.0).size() == 1u);
 }
 
 TEST_CASE("UTA-0438 INV-2: special-lit lights draw after the ordinary ones", "[render]") {

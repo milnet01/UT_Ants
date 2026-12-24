@@ -79,6 +79,15 @@ class RunNames(unittest.TestCase):
     def test_a_semicolon_in_a_directive_is_refused(self):
         self.refused("run walk DM-Deck16 1 2 3 0\nweapon a;b\n0 W\nend 1\n")
 
+    def test_a_directive_without_what_it_acts_on_is_refused(self):
+        for directive in ("switch Botpack.ripper", "give Botpack.Enforcer", "incoming Botpack.rocketmk2", "side 40"):
+            with self.subTest(directive=directive):
+                self.refused(f"run walk DM-Deck16 1 2 3 0\n{directive}\n0 W\nend 1\n")
+
+    def test_a_directive_with_what_it_acts_on_is_read(self):
+        text = "run walk DM-Deck16 1 2 3 0\nswitch a\nweapon b\nside 40\ntarget 400\n0 W\nend 1\n"
+        self.assertEqual(len(self.runs(text)), 1)
+
     def test_a_malformed_number_is_refused_naming_its_line(self):
         # UTA-0556: a message with the file and line, not a traceback.
         for text in ("run walk DM-A 1 x 3 0\n0 W\nend 1\n", "run walk DM-A 1 2 3 0\naim up\n0 W\nend 1\n",

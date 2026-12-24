@@ -28,10 +28,13 @@ seen=0
 while IFS= read -r path || [[ -n $path ]]; do
     [[ -z $path ]] && continue
     seen=$((seen + 1))
+    # In any case, as scripts/quarantine-guard.sh reads one: X.UTAB is a bundle.
+    shopt -s nocasematch
     for n in "${nevers[@]}"; do
         # shellcheck disable=SC2053  # the right-hand side is a pattern on purpose
         [[ $path == $n || ${path##*/} == $n ]] && exit 1
     done
+    shopt -u nocasematch
     matched=false
     for g in "${globs[@]}"; do
         # shellcheck disable=SC2053  # the right-hand side is a pattern on purpose

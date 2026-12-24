@@ -22,6 +22,7 @@
 #include <exception>
 #include <filesystem>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -222,7 +223,7 @@ struct Entry {
 };
 
 Entry refusal(std::string map, std::string why, std::ostream& err) {
-    err << "ut-paths: " << map << ": " << why << "\n";
+    err << "ut-paths: " << uta::sanitised(map) << ": " << uta::sanitised(why) << "\n";
     return Entry{std::move(map), "refused", std::move(why)};
 }
 
@@ -295,13 +296,9 @@ std::optional<stdfs::path> foldedMap(const stdfs::path& install, std::string_vie
 
 /// Whether `name` is a plain file name: not empty, not a dot or two, and
 /// holding no separator, drive colon or NUL.
-/// Why resolveUnder refused: a name it will not take is not a plain map
-/// name, and anything else -- a folder that cannot be read -- is its own
-/// message (UTA-0650).
-std::string unresolved(const Error& error) {
-    return error.code() == ErrorCode::InvalidArgument ? std::string("not a plain map name")
-                                                       : std::string(error.message());
-}
+/// Why resolveUnder refused, in its own words: a device's name, a link that
+/// leads out of the folder, or a folder that cannot be read (UTA-0650, UTA-0718).
+std::string unresolved(const Error& error) { return std::string(error.message()); }
 
 bool plainName(const std::string& name) {
     return !name.empty() && name != "." && name != ".." &&
@@ -357,7 +354,7 @@ Entry runMap(const stdfs::path& install, std::optional<ubake::Install>& installe
     if (!stdfs::is_regular_file(file, ec))
         if (const auto folded = foldedMap(install, row.map)) file = *folded;
     if (!stdfs::is_regular_file(file, ec)) {
-        err << "ut-paths: " << row.map << ": skipped, no file in Maps/\n";
+        err << "ut-paths: " << uta::sanitised(row.map) << ": skipped, no file in Maps/\n";
         Entry skipped{row.map, "skipped", "no file in Maps/"};
         lookElsewhere(install, row, skipped);
         return skipped;
@@ -412,7 +409,7 @@ SpotsEntry runSuspects(const stdfs::path& install, std::optional<ubake::Install>
                        const stdfs::path& outDir, const stdfs::path& file, std::ostream& err) {
     SpotsEntry entry{ubake::detail::utf8(file.stem()), {}, {}};
     const auto refuse = [&](std::string why) {
-        err << "ut-paths: " << entry.map << ": " << why << "\n";
+        err << "ut-paths: " << uta::sanitised(entry.map) << ": " << uta::sanitised(why) << "\n";
         entry.why = std::move(why);
         return entry;
     };
@@ -486,14 +483,22 @@ int runSuspectsCli(const Arguments& parsed, std::ostream& out, std::ostream& err
     if (ec) err << "ut-paths: cannot create " << ubake::detail::utf8(outDir) << ": " << ec.message() << "\n";
     std::optional<ubake::Install> installed;
     std::vector<SpotsEntry> entries;
+    std::set<std::string> named; // folded: some file systems hold one file for both
     for (const std::string_view name : parsed.maps) {
         const stdfs::path file = uta::fs::pathFromUtf8(name);
+        // UTA-0718: a second map of one name would replace the first's spots.
+        if (std::string stem = ubake::detail::utf8(file.stem()); !named.insert(asciiFolded(stem)).second) {
+            const std::string why = "another map of this name was given before it";
+            err << "ut-paths: " << uta::sanitised(stem) << ": " << why << "\n";
+            entries.push_back(SpotsEntry{std::move(stem), why, {}});
+            continue;
+        }
         try {
             entries.push_back(runSuspects(install, installed, outDir, file, err));
         } catch (const std::exception& thrown) {
             // walkGraph rethrows a worker's exception; one map must not end the run.
             const std::string why = std::string("threw: ") + thrown.what();
-            err << "ut-paths: " << ubake::detail::utf8(file.stem()) << ": " << why << "\n";
+            err << "ut-paths: " << uta::sanitised(ubake::detail::utf8(file.stem())) << ": " << uta::sanitised(why) << "\n";
             entries.push_back(SpotsEntry{ubake::detail::utf8(file.stem()), why, {}});
         }
     }

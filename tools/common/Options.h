@@ -27,6 +27,15 @@ namespace uta::tools {
     return std::ranges::any_of(args, [](std::string_view arg) { return arg == "--help" || arg == "-h"; });
 }
 
+/// 0 once everything reached `out`, else 1 after saying so on `err`: a
+/// closed pipe or a full disk must not pass as a whole run (UTA-0553).
+[[nodiscard]] inline int written(std::ostream& out, std::ostream& err, std::string_view tool) {
+    out.flush();
+    if (out) return 0;
+    err << tool << ": could not write the output\n";
+    return 1;
+}
+
 /// The start every tool's runCli shares: with no `parsed` arguments, the
 /// usage on `err` and exit code 2; with arguments asking for help, the usage
 /// and 0; else nothing, and the tool goes on to run. `Arguments` has a

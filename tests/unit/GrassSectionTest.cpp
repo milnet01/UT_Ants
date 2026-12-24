@@ -152,6 +152,12 @@ const std::vector<std::pair<std::string_view, std::function<void(Grass&)>>> BAD 
      [](Grass& grass) { grass.clumps[1].base[2] = std::numeric_limits<float>::quiet_NaN(); }},
     {"a cell whose run passes the clumps", [](Grass& grass) { grass.cells[0].firstClump = 1; }},
     {"a cell whose run wraps a u32", [](Grass& grass) { grass.cells[0].firstClump = 0xFFFFFFFF; }},
+    // Their counts add up to the clumps, so only the order shows it (UTA-0698).
+    {"two cells holding one clump",
+     [](Grass& grass) {
+         grass.cells[0].clumpCount = 1;
+         grass.cells.push_back(grass.cells[0]);
+     }},
 };
 
 } // namespace

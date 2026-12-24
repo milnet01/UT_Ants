@@ -183,3 +183,23 @@ TEST_CASE("UTA-0292 INV-11: the score reads an equal renderer as no gap", "[ref]
     CHECK(twice.total == Catch::Approx(1).epsilon(1e-6));
     CHECK(twice.stops == Catch::Approx(1).epsilon(1e-6));
 }
+
+TEST_CASE("UTA-0710: a view that compared nothing is left out of the mean", "[ref]") {
+    ref::Score good;
+    good.blocks = 4;
+    good.reference = 0.5;
+    good.total = 0.25;
+    good.stops = 1;
+    ref::Score black = good; // blocks kept, but no light to compare against
+    black.reference = black.total = black.stops = 0;
+    const std::vector<ref::Score> views{good, ref::Score{}, black};
+    const ref::Mean mean = ref::meanOf(views);
+    CHECK(mean.views == 1u);
+    CHECK(mean.score.blocks == 4u);
+    CHECK(mean.score.reference == Catch::Approx(0.5));
+    CHECK(mean.score.total == Catch::Approx(0.25));
+    CHECK(mean.score.stops == Catch::Approx(1));
+
+    const std::vector<ref::Score> none{ref::Score{}};
+    CHECK(ref::meanOf(none).views == 0u);
+}

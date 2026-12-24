@@ -14,3 +14,5 @@ edited.
 | amend | 2026-12-03 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0531: § 4.1 item 4 also needs the mesh to hold a frame; a mesh with FrameVerts and no AnimFrames is skipped and named, where it crashed the bake. |
 | amend | 2026-12-07 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0611: § 4.2 names the reader's refusal of an export with no serialised data. |
 | amend | 2026-12-10 | none: no reviewer dispatched (gate cancelled for this project) | — | — | — | — | Origin UTA-0667: SS 4.2 item 6 is eight values, RemapAnchors and an int32, measured on 6,069 LodMesh exports. Baker revision 93. |
+| impl | 2026-12-23 | none | — | — | — | — | UTA-0693 amended § 4.1: the lookup passes over any export that is not a mesh, props share one read of a mesh, and a prop past PropLimits is skipped. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | — | — | — | — | UTA-0697 amended § 4.1: a prop placed past the coordinate bound is skipped. No reviewer dispatched: the gate is cancelled here. |

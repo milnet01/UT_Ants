@@ -52,6 +52,9 @@ using Bounds = std::array<std::array<float, 3>, 2>;
 /// postScale, which SS 6 draws as a collapsed plane.
 [[nodiscard]] gpu::Mat4 normalMatrixOf(const gpu::Mat4& model) noexcept;
 
+/// `local` carried by `model` and boxed again in world space.
+[[nodiscard]] Bounds worldBox(const Bounds& local, const gpu::Mat4& model) noexcept;
+
 [[nodiscard]] gpu::Mat4 multiply(const gpu::Mat4& a, const gpu::Mat4& b) noexcept;
 [[nodiscard]] gpu::Mat4 identity() noexcept;
 

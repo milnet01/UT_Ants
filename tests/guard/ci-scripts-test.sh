@@ -38,6 +38,35 @@ got=0
 (cd "$repo" && bash "$SRC/.githooks/pre-commit") >/dev/null 2>&1 || got=$?
 expect 1 "$got" "pre-commit checks a staged document with a space in its name"
 
+# --- pre-commit: a renamed document and the staged text are checked ---------
+repo=$WORK/hook-renamed
+new_repo "$repo"
+mkdir -p "$repo/sub"
+printf '[here](there.md)\n' >"$repo/sub/a.md"
+printf 'there\n' >"$repo/sub/there.md"
+git -C "$repo" add sub
+git -C "$repo" commit -q -m stand-in
+git -C "$repo" mv sub/a.md a.md
+got=0
+(cd "$repo" && bash "$SRC/.githooks/pre-commit") >/dev/null 2>&1 || got=$?
+expect 1 "$got" "pre-commit checks the links of a renamed document"
+repo=$WORK/hook-staged
+new_repo "$repo"
+printf '[gone](missing-file.md)\n' >"$repo/a.md"
+git -C "$repo" add a.md
+printf 'fixed, not staged\n' >"$repo/a.md"
+got=0
+(cd "$repo" && bash "$SRC/.githooks/pre-commit") >/dev/null 2>&1 || got=$?
+expect 1 "$got" "pre-commit checks the staged text, not the working copy"
+
+# --- commit-msg: a leading blank line does not hide the subject --------------
+repo=$WORK/message
+new_repo "$repo"
+printf '\nno prefix here.\n' >"$WORK/msg"
+got=0
+(cd "$repo" && bash "$SRC/.githooks/commit-msg" "$WORK/msg") >/dev/null 2>&1 || got=$?
+expect 1 "$got" "commit-msg checks a subject that follows a blank line"
+
 # --- ci-matrix.sh: no ssh is a broken gate, not an unreachable machine ------
 # Every tool on PATH except ssh and scp; the compilers and ci.sh are stand-ins,
 # so nothing is built.
@@ -45,12 +74,13 @@ farm=$WORK/farm
 mkdir -p "$farm"
 for d in /usr/bin /bin; do
     [[ -d $d ]] || continue
-    for t in "$d"/*; do
-        n=${t##*/}
-        case $n in ssh | scp | ccache) continue ;; esac
-        [[ -e $farm/$n || -L $farm/$n ]] || ln -s "$t" "$farm/$n"
-    done
+    # One ln for all of them: one each took most of this test's time limit.
+    # /bin is often /usr/bin again, whose names are then already there.
+    ln -s "$d"/* "$farm/" 2>/dev/null
 done
+rm -f "$farm/ssh" "$farm/scp" "$farm/ccache"
+[[ -e $farm/bash && -e $farm/git ]]
+expect 0 $? "the stand-in PATH holds the tools"
 for c in gcc-14 g++-14 clang-19 clang++-19; do
     rm -f "$farm/$c"
     printf '#!/bin/sh\nexit 0\n' >"$farm/$c"
@@ -68,6 +98,24 @@ got=0
 (cd "$repo" && env PATH="$farm" XDG_CACHE_HOME="$WORK/cache" UTA_WIN_HOST=nowhere.invalid \
     bash scripts/ci-matrix.sh) >/dev/null 2>&1 || got=$?
 expect 2 "$got" "ci-matrix refuses to run without ssh"
+
+# --- ci-matrix.sh: an ssh refusal fails the gate; a lost scp leaves no bundle
+printf '#!/bin/sh\necho "Received disconnect: Too many authentication failures" >&2\nexit 255\n' >"$farm/ssh"
+printf '#!/bin/sh\nexit 1\n' >"$farm/scp"
+chmod +x "$farm/ssh" "$farm/scp"
+matrix() {
+    (cd "$repo" && env PATH="$farm" XDG_CACHE_HOME="$WORK/cache" UTA_WIN_HOST=nowhere.invalid \
+        bash scripts/ci-matrix.sh) >/dev/null 2>&1
+}
+got=0
+matrix || got=$?
+expect 1 "$got" "ci-matrix takes an unlisted ssh error as misconfigured"
+printf '#!/bin/sh\nexit 0\n' >"$farm/ssh"
+got=0
+matrix || got=$?
+left=("$WORK"/cache/uta-gate/*.bundle)
+[[ -e ${left[0]} ]] && got=0 || got=1
+expect 1 "$got" "ci-matrix leaves no bundle behind a failed scp"
 
 # --- ccache-windows.sh: an unzip cut short leaves nothing to reuse ----------
 stubs=$WORK/stubs

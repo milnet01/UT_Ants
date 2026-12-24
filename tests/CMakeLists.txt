@@ -157,6 +157,7 @@ add_executable(uta_unit_tests
     unit/RenderMoverPlacementTest.cpp
     unit/RenderMaterialsTest.cpp
     unit/RenderShadowsTest.cpp
+    unit/RenderSunShadowsTest.cpp
     unit/RenderSkyTest.cpp
     unit/RenderOverlayTest.cpp
     unit/RenderBlastLightsTest.cpp

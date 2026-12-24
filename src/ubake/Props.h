@@ -28,6 +28,7 @@
 #include <expected>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -60,7 +61,7 @@ struct SkinSource {
 struct PropSite {
     std::uint32_t exportIndex = 0; ///< the actor's, as PLAC's
     std::string actorPath;         ///< for the bake report
-    upkg::LodMesh mesh;
+    std::shared_ptr<const upkg::LodMesh> mesh; ///< never null; one read shared by every prop of the mesh
     std::size_t frame = 0;         ///< SS 4.3: the frame drawn
     std::vector<SkinSource> skins; ///< one per mesh material, SS 4.4's first non-empty source
     std::uint32_t addedFlags = 0;  ///< SS 4.4: Style's and bUnlit's polyFlags
@@ -81,11 +82,24 @@ struct FoundProps {
     std::vector<SkippedProp> skipped;
 };
 
+/// The most a map's props may take, together (UTA-0693). Bounds of this
+/// project's: past either, a prop is skipped and named, for a small file can
+/// ask for more than any memory holds.
+struct PropLimits {
+    /// Bytes of mesh read, each mesh counted once. Distinct exports may name
+    /// the same bytes of the file, so the file's size bounds nothing.
+    std::size_t meshBytes = std::size_t{256} << 20;
+    /// Triangles placed, each prop's counted: every prop is a copy in the
+    /// world. The most measured is MH-Vale_Evelyn's 333,000 (2026-11-05).
+    std::size_t triangles = 4'000'000;
+};
+
 /// SS 4.1: every placed actor that is a prop. `map` and `mapName` (folded)
 /// resolve an object PLAC names in the map itself; others go through
 /// `resolver`. A mesh that does not resolve or read skips its prop.
 [[nodiscard]] FoundProps findProps(const ubundle::Placements& placements, const upkg::Package& map,
-                                   std::string_view mapName, const upkg::PackageResolver& resolver);
+                                   std::string_view mapName, const upkg::PackageResolver& resolver,
+                                   const PropLimits& limits = {});
 
 /// Where the mesh frame an actor draws reaches from its Location: each vertex
 /// less the mesh's Origin, times its Scale and the actor's DrawScale, turned
@@ -94,9 +108,10 @@ struct FoundProps {
 struct MeshExtent {
     double bottom = 0; ///< UTA-0666: the lowest vertex's z; below the Location where negative
     double radius = 0; ///< UTA-0681: the farthest vertex's distance in plan, by x and y alone
+    double top = 0;    ///< UTA-0689: the highest vertex's z; above the Location where positive
 };
 
-/// UTA-0666 and UTA-0681: an actor's MeshExtent.
+/// UTA-0666, UTA-0681 and UTA-0689: an actor's MeshExtent.
 ///
 /// KEPT FOR A RUN, because a library's maps place the same stock meshes: a
 /// mesh in a package the resolver holds is read once, and a failure is kept

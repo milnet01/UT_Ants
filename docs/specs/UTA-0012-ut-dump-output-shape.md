@@ -371,7 +371,8 @@ Model does not read, its zones do not build, or its actors do not build.
 
 Added by `UTA-0360`, under `--lighting` only, after `playerStarts`. It says
 where a map's light comes from. It is `{surfaces, withLightMap,
-withLightActors, lightMaps, lightBitsBytes, lightActorRefs, zones}`.
+withLightActors, lightMaps, lightBitsBytes, lightActorRefs, levelBrightness,
+zones}`.
 
 - `surfaces` is the Model's surface count.
 - `withLightMap` counts surfaces whose `iLightMap` resolves into the Model's
@@ -419,7 +420,8 @@ applies; where neither stores a scale, it is unit with no shear.
   authored `PolyFlags`, not the built surface's (§ 4.5). `texture` is an
   object name, or `null`. A brush storing no `Brush`, or a `None` one, has
   `polygons` `[]`. Where the Polys do not read, or the `Brush` comes from
-  a class default in another package, which is not read (UTA-0553),
+  a class default in another package, which is not read (UTA-0553), or
+  the package's brushes together pass `BRUSH_CORNER_LIMIT` (UTA-0710),
   `polygons` is `null` and `polygonsError` says why; otherwise
   `polygonsError` is `null`.
 - `blockers` holds every actor whose chain reaches `BlockAll`,
@@ -465,7 +467,7 @@ in the level, from the file alone.
 classDrawScale, collisionRadius, collisionHeight, centreSolid, floorGap,
 embedded, depth, ceilingGap, edgeFloorGaps, wallDistance, zone, waterZone,
 floorHit, rotation, classChain, physics, bStatic, bPushable, bHidden, bCollideWorld, base,
-drawType, meshBottom, meshRadius}]`, one per placed actor of the three families, in
+drawType, meshBottom, meshRadius, meshTop}]`, one per placed actor of the three families, in
 export order. `UTA-0666` added the keys from `physics` on.
 
 - `family` is `monster` (`UnrealShare.ScriptedPawn`), `inventory`
@@ -542,7 +544,10 @@ export order. `UTA-0666` added the keys from `physics` on.
 - `meshRadius` is how wide the actor is drawn, beside `collisionRadius`:
   the farthest of the same vertices from the `Location` in plan, by x and y
   alone, `PrePivot`'s x and y added. `UTA-0681` added it.
-- `meshBottom` and `meshRadius` are `null`, with `meshBottomError` a string after them, where
+- `meshTop` is how far the highest of the same vertices sits above the
+  `Location`, `PrePivot`'s z added; negative where it is below. `UTA-0689`
+  added it.
+- `meshBottom`, `meshRadius` and `meshTop` are `null`, with `meshBottomError` a string after them, where
   nothing sets `DrawType`, it is not Mesh (2), the `Mesh` is None, its
   package is not in the install or does not open, or the mesh does not read
   or has no frame. `meshBottomError` is present only then.
@@ -663,6 +668,7 @@ them on 2026-09-25, checked by them against § 4 and UTA-0172 § 4.3 to § 4.4.
 | GAME-0371, Map Repair's sunk check | `embedded`' `physics`, `bStatic`, `bPushable`, `bHidden`, `bCollideWorld`, `base`, `drawType` and `meshBottom`, with `null` read as no reading | It finds props stored sunk into the floor or floating, from the file alone (UTA-0666) |
 | Map Repair's floating check | `embedded`' `waterZone` and `floorHit` | It stops calling a prop floating that sits in water, on a mover or on a non-solid brush (UTA-0677) |
 | UT_MonsterHunt's floating check | `embedded`' `meshRadius` | It sizes a prop by how wide it is drawn, not by its collision cylinder (UTA-0681) |
+| UT_MonsterHunt's floating check | `embedded`' `meshTop` | It tells whether a prop's drawn top reaches the bottom of the one above it (UTA-0689) |
 | GAME-0375, Map Repair's blockers check | `brushes.blockers`' `bCollideActors` | It skips blockers that collide with no actor, which block nothing (UTA-0678) |
 | `analysis/mapcheck` checks | `nodeList`'s `name`, `class`; `edgeList`'s `from`, `to`, `reachFlags`, `collisionRadius`, `collisionHeight` (the route check); `classCounts` (paths, starts); `importedPackages` (load) | Per-map checks |
 | `analysis/pathtriage.py` | `nav.nodes`, `nav.edges`, `nav.nodesWithNoExit`; `classCounts`; `wiring.dangling` | Path triage |

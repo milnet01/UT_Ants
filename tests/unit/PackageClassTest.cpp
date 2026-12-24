@@ -23,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using uta::ErrorCode;
@@ -47,6 +48,7 @@ constexpr std::int32_t NAME_BASE = 1;
 constexpr std::int32_t NAME_DERIVED = 2;
 constexpr std::int32_t NAME_HEALTH = 3;
 constexpr std::int32_t NAME_CONFIG = 4;
+constexpr std::int32_t NAME_ARMOR = 5;
 
 /// A package holding two classes: Base with no parent, and Derived whose
 /// export-table `super` names Base. `derivedSuperField` is the IN-DATA parent,
@@ -60,11 +62,13 @@ std::vector<std::uint8_t> twoClassPackage(std::int32_t derivedSuperField,
     builder.addName("Derived");
     builder.addName("Health");
     builder.addName("DefaultConfig");
+    builder.addName("Armor");
 
     ClassExportWriter base;
     base.setFriendlyName(NAME_BASE)
         .setConfigName(NAME_CONFIG)
-        .setDefaults(TaggedPropertyWriter{}.addInt(NAME_HEALTH, 100).build(NAME_NONE));
+        .setDefaults(
+            TaggedPropertyWriter{}.addInt(NAME_HEALTH, 100).addInt(NAME_ARMOR, 50).build(NAME_NONE));
 
     ClassExportWriter derived;
     derived.setSuperField(derivedSuperField)
@@ -104,6 +108,7 @@ TEST_CASE("a class export reads its own fields and its own defaults") {
     // The class's OWN defaults, not the effective set: what the file holds is
     // a difference against the parent, and merging is effectiveDefaults' job.
     CHECK(info->defaults[0].nameIndex == static_cast<std::uint32_t>(NAME_HEALTH));
+    CHECK(std::get<std::int32_t>(info->defaults[0].value) == 250); // Base's is 100
 }
 
 TEST_CASE("INV-2: the parent comes from the export table - not from the in-data field") {

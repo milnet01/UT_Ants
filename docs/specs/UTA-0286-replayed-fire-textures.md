@@ -92,6 +92,9 @@ wrapper: it converts its `upkg::Spark`s, builds a `Fire` with `Scatter` and
 steps it `FIRE_STILL_FRAMES` times. Its xorshift sequence, particle rules and
 fade table are moved, not changed.
 
+At most `PARTICLE_LIMIT` particles, 16384, live at once, whatever
+`SparksLimit` says (UTA-0697).
+
 **`Turning::Model` adds two types**, adapted from SurrealEngine's
 `UFireTexture::UpdateFrame`, as `fireStill` already is:
 
@@ -359,8 +362,9 @@ FireTexture gains, whatever its family.
 ## 13. Resource cost
 
 - **Bundle:** about 790 bytes a fire look, plus 8 a spark.
-- **GPU:** one RGBA8 image a fire material, its size times 4 bytes, and a
-  staging buffer of the same total for each frame slot (`UTA-0653`).
+- **GPU:** a fire material's picture, 4 bytes a texel, its heat pair, 2 bytes
+  a texel, and its 256-texel palette (§ 4.6); and, for each frame slot, a
+  staging buffer for every fire's picture and heat pair (`UTA-0653`).
 - **CPU:** a step costs one pass over the field plus the sparks and
   particles; at most 60 steps a second a texture.
 - **Frame time:** measured with `ut-bench frame` at `--tier ultra --size

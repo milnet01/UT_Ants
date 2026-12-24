@@ -285,7 +285,8 @@ is what lets a caller log the difference even though both fail closed.
 `docs/design.md` rule 15 says the field is *"inherited from the most
 restrictive input"* and two implementations of "most restrictive" are two
 implementations that will one day disagree. `ubake` and `ued` decide **what
-the inputs are**; this decides what their combination is.
+the inputs are**; this decides what their combination is. Nothing calls it yet:
+`ubake` writes only `Derived`, and it waits for `ued`.
 
 `readHeader` exists as a separate entry point for one caller: the quarantine
 guard of UTA-0013, which runs inside a git hook over every tracked `.utab` and
@@ -561,7 +562,7 @@ struct Bundle {
 `write` emits sections in the fixed order `BAKR`, `ROOM`, `NAVG`, `WIRG`,
 `TEXS`, `MATS`, `GEOM`, `PLAC`, `LITE`, `MOVR`, `COLL`, `LPRB`, `ZONE`, `AOCC`,
 `FLAM`, `SMSK`, `LAMP`, `SUN `, `PSKY`, `VEGE`, `PROP`, `SNDS`, `GRAD`,
-omitting absent ones. Each section
+`MIST`, omitting absent ones. Each section
 after `WIRG` was appended after the last, so this clause is extended rather
 than contradicted. **`BAKR` is the one exception, written first** (UTA-0349):
 it holds the baker's version, and `readBaker` reads it from the file's first
@@ -907,7 +908,7 @@ cannot grade.
 | INV-12 | `tests/unit/BundleFormatTest.cpp` — all four `combine` pairs, and one refusal per header field |
 | `incoming` is a permutation of `edges` (§ 4.9) | **Partial:** only the size equality is checked. A permutation check is `O(E log E)` on every load and the wrong half of the trade while `unav` still holds UTA-0006 § 14's question about whether the field survives |
 | The format version is one of the baker's inputs | `tests/unit/BakeTest.cpp` — `bakerVersion()` carries `FORMAT_VERSION` (UTA-0011 § 4.3), and UTA-0011 INV-3 is that a changed baker version renames a bake |
-| A `.utab` outside `content/` is `authored` | **nothing** — this provides `readHeader` and fixes § 4.5's failure direction; the check itself is UTA-0013's and is tracked there |
+| A `.utab` outside `content/` is `authored` | `scripts/quarantine-guard.sh --origin-tool` (UTA-0013), which `scripts/ci.sh` runs; this provides `readHeader` and fixes § 4.5's failure direction |
 
 ## 11. Cross-doc impact
 

@@ -126,6 +126,9 @@ Geometry golden() {
     geometry.vertices[2].sway = SwayKind::Water;
     geometry.vertices[2].swayWeight = 255;
     geometry.vertices[2].swayCell = 16;
+    // One vertex whose normal and height differ, so a swapped axis shows.
+    geometry.vertices[3].position[2] = 16.0F;
+    geometry.vertices[3].normal = {0.25F, 0.5F, 0.75F};
     geometry.indices = {0, 1, 2, 0, 2, 3};
     geometry.batches = {GeometryBatch{"", 0, 0, 3},
                         GeometryBatch{"dm-fixture.floor", 0x04000000u, 3, 3, {0.5F, -0.25F}}};
@@ -295,11 +298,9 @@ TEST_CASE("GEOM batches that tile only when summed in 32 bits are refused", "[ub
 TEST_CASE("a GEOM count the section cannot hold is refused before an element is read",
           "[ubundle][geom]") {
     // SS 4.2's minimums: 36 bytes a vertex (UTA-0156's zone byte, UTA-0055's
-    // sway kind, weight and cell), 24 a batch
-    // (UTA-0269's pan rate). The batch payload holds one whole batch and eight
-    // bytes more, so a minimum of 16 would admit the count of two.
-    // Each payload declares two elements and holds one plus less than a second,
-    // so the count is refused up front. A smaller minimum admits the count and
+    // sway kind, weight and cell), 24 a batch (UTA-0269's pan rate).
+    // Each payload declares two elements and holds one byte less than two, so
+    // the count is refused up front. A smaller minimum admits the count and
     // fails later on a short read -- a different refusal, which is what these
     // tell apart.
     Bytes vertices;
@@ -311,6 +312,7 @@ TEST_CASE("a GEOM count the section cannot hold is refused before an element is 
     vertices.u8(0); // and its cell
     vertices.u32(0); // indices
     vertices.u32(0); // batches
+    for (int i = 0; i < 27; ++i) vertices.u8(0); // 71 bytes after the count
     const auto tooManyVertices = read(fileWith(vertices));
     REQUIRE_FALSE(tooManyVertices.has_value());
     CHECK(tooManyVertices.error().message().find("exceeds the bytes remaining")
@@ -328,6 +330,7 @@ TEST_CASE("a GEOM count the section cannot hold is refused before an element is 
     batches.f32(0.0F);
     batches.u32(0);
     batches.u32(0);
+    for (int i = 0; i < 15; ++i) batches.u8(0); // 47 bytes after the count
     const auto tooManyBatches = read(fileWith(batches));
     REQUIRE_FALSE(tooManyBatches.has_value());
     CHECK(tooManyBatches.error().message().find("exceeds the bytes remaining")
@@ -339,6 +342,14 @@ TEST_CASE("UTA-0269: a GEOM batch whose pan rate is not finite is refused", "[ub
                     "pan rate is not finite");
     refusedBothWays(shaped({0, 1, 2}, {GeometryBatch{"a", 0, 0, 3, {0, std::numeric_limits<float>::quiet_NaN()}}}),
                     "pan rate is not finite");
+}
+
+TEST_CASE("UTA-0708: a GEOM vertex position that is not finite or out of range is refused", "[ubundle][geom]") {
+    for (const float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -1e30F}) {
+        Geometry geometry = shaped({0, 1, 2}, {GeometryBatch{"a", 0, 0, 3, {}}});
+        geometry.vertices[1].position[2] = bad;
+        refusedBothWays(geometry, "position is not finite or out of range");
+    }
 }
 
 TEST_CASE("UTA-0269: GEOM batches of one material and flags ascend by pan rate", "[ubundle][geom]") {

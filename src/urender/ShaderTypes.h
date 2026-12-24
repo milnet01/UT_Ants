@@ -70,7 +70,8 @@ enum Binding : std::uint32_t {
     SHADOW_ATLAS = 17,
     FOG_VOLUME = 18, ///< UTA-0015 SS 4.4: the integrated fog image, as a sampler3D
     SHADOW_DEPTHS = 19, ///< UTA-0296: the shadow atlas read as depths, uncompared
-    TEXTURES = 20,   ///< last: it is the variable-count binding
+    SUN_SHADOW_ATLAS = 20, ///< UTA-0339: the movers' tiles, seen from the sun
+    TEXTURES = 21,   ///< last: it is the variable-count binding
 };
 
 /// UTA-0015 SS 4.4: the fog set's (set 1) bindings. fog_scatter.comp,
@@ -193,9 +194,15 @@ struct FrameData {
     std::array<float, 4> seaU;
     std::array<float, 4> seaV;
     float edgeMist; ///< UTA-0313: ubundle::Mist's strength, or 0 for none
-    std::array<float, 3> pad; ///< to the struct's 16-byte alignment
+    /// UTA-0339: the range of SHADOW_FACES that is the movers' tiles in
+    /// SUN_SHADOW_ATLAS, which every sunlit fragment asks; none at Low.
+    std::uint32_t sunFirstFace;
+    std::uint32_t sunFaceCount;
+    float pad; ///< to the struct's 16-byte alignment
 };
 static_assert(sizeof(FrameData) == 880);
+static_assert(offsetof(FrameData, sunFirstFace) == 868); // UTA-0339
+static_assert(offsetof(FrameData, sunFaceCount) == 872);
 static_assert(offsetof(FrameData, edgeMist) == 864); // UTA-0313
 static_assert(offsetof(FrameData, seaMaterial) == 824); // UTA-0330
 static_assert(offsetof(FrameData, seaHeight) == 828);
@@ -718,6 +725,9 @@ struct ReactionPoint {
     std::uint32_t unlit = 0; ///< 1 where the liquid's surface takes no light
 };
 static_assert(sizeof(ReactionPoint) == 20);
+static_assert(offsetof(ReactionPoint, location) == 0);
+static_assert(offsetof(ReactionPoint, material) == 12);
+static_assert(offsetof(ReactionPoint, unlit) == 16);
 /// reaction.vert's particles -- a bubble or its ring, 3 drops and the steam --
 /// six corners each.
 inline constexpr std::uint32_t REACTION_VERTICES = 6 * (1 + 3 + 1);
@@ -731,17 +741,19 @@ struct BlastInstance {
     std::uint32_t look; ///< Blast::Look
     std::uint32_t seed;
     float gain;         ///< the scene light that displays as 1
+    std::uint32_t zone = 0; ///< its centre's: only a blast in the water fades by it (UTA-0215 SS 4.3)
 };
 /// blast.vert's particles -- 8 of smoke, 11 of fire, a ring and 20 sparks --
 /// six vertices each.
 inline constexpr std::uint32_t BLAST_VERTICES = 6 * (8 + 11 + 1 + 20);
-static_assert(sizeof(BlastInstance) == 32);
+static_assert(sizeof(BlastInstance) == 36);
 static_assert(offsetof(BlastInstance, centre) == 0);
 static_assert(offsetof(BlastInstance, radius) == 12);
 static_assert(offsetof(BlastInstance, age) == 16);
 static_assert(offsetof(BlastInstance, look) == 20);
 static_assert(offsetof(BlastInstance, seed) == 24);
 static_assert(offsetof(BlastInstance, gain) == 28);
+static_assert(offsetof(BlastInstance, zone) == 32);
 
 /// UTA-0333: shadow_reduce.comp's push constants, the atlas tile just drawn.
 /// Pushed through the fog layout, whose range FogConstants sizes.

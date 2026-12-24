@@ -142,10 +142,9 @@ struct ZoneProperties {
 ///
 /// This reader returns the table's indices and offsets; what the lightmap
 /// DATA means is a renderer question and out of scope (UTA-0069 SS 9).
-/// The members are in the order the file writes them, which is not the order
-/// SS 4.5 states. That section has the compact fields the wrong way round:
-/// `dataOffset` and `iLightActors` are raw `i32`, and the two clamps are the
-/// compact ones. UTA-0069's ROADMAP bullet carries the derivation.
+/// The members are in the order the file writes them, SS 4.5's: `dataOffset`
+/// and `iLightActors` are raw `i32`, and the two clamps are the compact ones.
+/// UTA-0069's ROADMAP bullet carries the derivation.
 struct LightMapIndex {
     std::int32_t dataOffset = 0; // an offset INTO lightBits, not a compact index
     Vector3 pan;
