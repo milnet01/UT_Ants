@@ -27048,11 +27048,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-24.
   Lanes: umat, ubake.
 
-- 🚧 [UTA-0721] **TheBoat: lanterns hang on chains, and the sails are cloth that moves in the wind.**
+- ✅ [UTA-0721] **TheBoat: lanterns hang on chains, and the sails are cloth that moves in the wind.**
   The user's two captures of MH-()mG-TheBoat-V2mini-BP, 2026-12-24: the
   added lanterns below deck hang on nothing, and the sails are solid blocks.
   Chains from the recipe hold the lanterns. A recipe gains a sail, a thin
   sheet that bellies and sways, and hides a free-standing brush with no cover.
+  Shipped 24 Dec 2026: a3a2bff1, in 0e319381, green on GitHub (Clang on
+  its second try; the first ran out of time). A copy without the canvas
+  picture shows the straw picture the map had on its sails, since a
+  recipe carries no picture.
   **Layman:** On the ship map the lanterns now hang from chains, and the thick sail blocks become real sails that move in a light wind.
   Kind: enhancement.
   Source: user-request-2026-12-24.
