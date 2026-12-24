@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=719 -->
+<!-- ants-roadmap-id-high-water: UTA=720 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26600,10 +26600,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Split from UTA-0280, which holds the user's words (2026-10-03):
   dangerous liquids and lava cast light on their surroundings, skipped or
   faded out where the liquid is in sunlight.
-  Waiting-on: user (should a map that already places its own lights over
-  its lava get ours on top as well?, 2026-12-23)
-  Recommendation: no. Ours only where the map has none near the pool, so
-  no room is lit twice.
+  Decided by the user (2026-12-24): our glow only where the map has no
+  light of its own near the pool, so no room is lit twice.
   **Layman:** Lava and acid pools glow onto the walls and floor beside them, except where the sun is shining on them.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -26977,6 +26975,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   review's 96 LOW findings are neither checked nor filed; 13 of its
   findings are faults in documents. Records:
   docs/reviews/local/review-code-2026-12-23*.md.
+  The user (2026-12-24): carry on after 31 December 2026, when the
+  weekly allowance resets. Serious findings already made are still fixed.
   **Layman:** The night's big check of the project stopped part-way to save allowance; this finishes it.
   Kind: chore.
   Source: review-code-2026-12-23.
@@ -27010,6 +27010,19 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 4.
+
+- 📋 [UTA-0720] **umat: mark more metal and polished textures shiny, so highlights and room reflections show on more maps.**
+  The user (2026-12-24): yes, after UTA-0301 and UTA-0054 are in, and not
+  left for UTA-0104. Of 17 current bakes only DM-Eagles had a shiny
+  surface that a room picture serves (2026-12-24). What makes a surface
+  shiny is umat's curated table (CuratedMaterials.cpp, seeded by group
+  name and footstep sound) or a roughness map below umat's default.
+  Affected maps bake again: raise the baker revision, and take UTA-0719's
+  small baker findings with it.
+  **Layman:** More metal and polished floors and walls will shine and reflect their room.
+  Kind: enhancement.
+  Source: user-request-2026-12-24.
+  Lanes: umat, ubake.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
