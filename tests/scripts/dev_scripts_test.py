@@ -144,6 +144,25 @@ class ProbeVerdicts(unittest.TestCase):
                 state = probe.probe("build", {"target": "t"}, "l", "a.cpp", "old", "new", ["test"], {}, 7)
         self.assertEqual(state, "TIMED-OUT")
 
+    def test_a_failed_final_rebuild_is_not_a_pass(self):
+        subject = sorted(probe.SUBJECTS)[0]
+        label = probe.SUBJECTS[subject]["mutations"][0][1]
+        green = subprocess.CompletedProcess([], 0, stdout="3 test cases", stderr="")
+        red = subprocess.CompletedProcess([], 1, stdout="", stderr="")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "build").mkdir()
+            with mock.patch.object(probe, "ROOT", Path(folder)), \
+                    mock.patch.object(probe, "run", side_effect=[green, green, red]), \
+                    mock.patch.object(probe, "probe", return_value="KILLED"), \
+                    mock.patch.object(probe, "reconcile", return_value=({}, [], [], [], [])), \
+                    mock.patch.object(probe, "per_invariant"), \
+                    mock.patch.object(probe.signal, "signal"), \
+                    mock.patch.object(sys, "argv", ["mutation-probe.py", subject, "--only", label]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as ended:
+                    probe.main()
+        self.assertIn("holds a mutant", str(ended.exception.code))
+
     def test_a_selection_of_nothing_is_not_a_pass(self):
         subject = sorted(probe.SUBJECTS)[0]
         green = subprocess.CompletedProcess([], 0, stdout="3 test cases", stderr="")
