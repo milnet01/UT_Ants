@@ -112,13 +112,13 @@ Each vertex carries a **weight**, a byte, 0 (pinned) to 255 (free).
 `GeometryVertex` gains three bytes after `zone`:
 
 ```
-SwayKind sway = None;         ///< 0 None, 1 Cloth, 2 Water
+SwayKind sway = None;         ///< 0 None, 1 Cloth, 2 Water, 3 Sail (UTA-0721)
 std::uint8_t swayWeight = 0;  ///< 0 pinned .. 255 free; 0 where sway is None
 std::uint8_t swayCell = 0;    ///< S / 16: 1, 2, 4, 8 or 16; 0 where sway is None
 ```
 
 On the wire the three follow the zone byte, so a vertex is 36 bytes
-(`MIN_GEOMETRY_VERTEX`). A `sway` byte past 2 is refused, as MATS refuses
+(`MIN_GEOMETRY_VERTEX`). A `sway` byte past 3 is refused, as MATS refuses
 a liquid byte past 3. So is a None vertex with a weight or a cell, and a
 swaying vertex whose cell is not a power of two up to 16.
 `FORMAT_VERSION` becomes 29 and `BAKER_REVISION` 57.
@@ -138,6 +138,12 @@ float cell, float seconds)`, returning the offset and the moved normal:
 - **Water** — four Gerstner waves of steepness at most 0.3, wavelengths
   600, 340, 220 and 150 units, amplitude `WATER_AMPLITUDE · w` (3 units),
   along the plane's normal and within it.
+
+- **Sail** (UTA-0721) — a ship's sail, built by a recipe's `[build]` and
+  never tagged by § 4.1: three waves of 2600, 1500 and 900 units along the
+  normal under one slow rise and fall of the whole sheet, amplitude
+  `SAIL_AMPLITUDE · w` (110 units). Its `worldPosition` stays at rest, so its
+  light and shadow are read where the shadows hold it.
 
 A wave shorter than three cells of its surface's spacing fades out by
 two cells, so a coarsened surface does not alias.
@@ -195,10 +201,10 @@ test pins the table's digest to say so.
   per patch.
 
 - **INV-5** — GEOM's codec writes and reads all three bytes, and refuses
-  a sway byte past 2, a None vertex with a weight or cell, and a swaying
+  a sway byte past 3, a None vertex with a weight or cell, and a swaying
   cell that is not a power of two up to 16.
   *Test:* `tests/unit/BundleGeometryTest.cpp`, round trip and refusals.
-  *Breaks when:* the reader skips the bytes or accepts 3.
+  *Breaks when:* the reader skips the bytes or accepts 4.
 
 - **INV-6** — The budget holds: no map writes more than 524288 sliced
   vertices, and a coarsened or dropped map says so in its bake report.

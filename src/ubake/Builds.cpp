@@ -4,6 +4,7 @@
 
 #include "core/Angles.h"
 #include "ubake/Props.h"
+#include "ubake/Sway.h"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +37,7 @@ Vec placed(const std::array<float, 3>& point, const urecipe::BuildPlace& place) 
 struct Corner {
     Vec position{}, normal{};
     double u = 0, v = 0; ///< in texels
+    std::uint8_t sailWeight = 0; ///< UTA-0721: on a sail, 0 pinned .. 255 free
 };
 
 /// Adds convex polygons, each a fan over vertices of its own, as buildGeometry
@@ -45,7 +47,7 @@ public:
     Drawer(ubundle::Geometry& out, const SurfaceMaterial& wears, std::uint8_t zone)
         : out_(out), wears_(wears), zone_(zone) {}
 
-    void polygon(const std::vector<Corner>& corners) {
+    void polygon(const std::vector<Corner>& corners, ubundle::SwayKind sway = ubundle::SwayKind::None) {
         const auto first = static_cast<std::uint32_t>(out_.vertices.size());
         for (const Corner& corner : corners) {
             ubundle::GeometryVertex vertex;
@@ -56,6 +58,11 @@ public:
             vertex.u = static_cast<float>(corner.u / wears_.uSize);
             vertex.v = static_cast<float>(corner.v / wears_.vSize);
             vertex.zone = zone_;
+            if (sway != ubundle::SwayKind::None) {
+                vertex.sway = sway;
+                vertex.swayWeight = corner.sailWeight;
+                vertex.swayCell = static_cast<std::uint8_t>(SAIL_CELL / SWAY_CELL_UNITS);
+            }
             out_.vertices.push_back(vertex);
         }
         for (std::uint32_t k = 1; k + 1 < corners.size(); ++k)
@@ -141,6 +148,79 @@ void drawPrism(const Prism& prism, Drawer& drawer) {
     }
 }
 
+double lengthOf(const Vec& v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+
+/// UTA-0721: a sail's surface, `s` across from its first side and `t` down
+/// from its head, each 0 to 1.
+struct Sheet {
+    std::array<Vec, 4> corners{};
+    std::array<double, 3> belly{};
+    Vec out{};                    ///< the way it bellies, unit
+    double width = 0, height = 0; ///< the longer of each pair of edges
+
+    /// How far the middle of the sail stands out at `t`: the curve through
+    /// the recipe's three depths, at the head, half way and the foot.
+    [[nodiscard]] double depthAt(double t) const {
+        return belly[0] * (1 - t) * (1 - 2 * t) + belly[1] * 4 * t * (1 - t) + belly[2] * t * (2 * t - 1);
+    }
+    [[nodiscard]] Vec pointAt(double s, double t) const {
+        const Vec head = sum(scaled(corners[0], 1 - s), scaled(corners[1], s));
+        const Vec foot = sum(scaled(corners[2], 1 - s), scaled(corners[3], s));
+        return sum(sum(scaled(head, 1 - t), scaled(foot, t)), scaled(out, depthAt(t) * 4 * s * (1 - s)));
+    }
+    [[nodiscard]] Vec normalAt(double s, double t) const {
+        const auto span = [](const Vec& from, const Vec& to) { return sum(to, scaled(from, -1)); };
+        const double slope = belly[0] * (4 * t - 3) + belly[1] * (4 - 8 * t) + belly[2] * (4 * t - 1);
+        const Vec across = sum(sum(scaled(span(corners[0], corners[1]), 1 - t), scaled(span(corners[2], corners[3]), t)),
+                               scaled(out, depthAt(t) * (4 - 8 * s)));
+        const Vec down = sum(sum(scaled(span(corners[0], corners[2]), 1 - s), scaled(span(corners[1], corners[3]), s)),
+                             scaled(out, slope * 4 * s * (1 - s)));
+        const Vec normal = cross(across, down);
+        return lengthOf(normal) > 1e-6 ? unit(normal) : out;
+    }
+    /// Held along its head and at its foot's two corners, free between.
+    [[nodiscard]] static std::uint8_t weightAt(double s, double t) {
+        const double free = std::min(1.0, 2 * t) * (1 - t * t * (1 - 4 * s * (1 - s)));
+        return static_cast<std::uint8_t>(std::lround(255 * free));
+    }
+};
+
+Sheet sheetOf(const urecipe::Sail& sail, const urecipe::BuildPlace& place) {
+    Sheet sheet;
+    for (std::size_t k = 0; k < 4; ++k) sheet.corners[k] = placed(sail.corners[k], place);
+    for (std::size_t k = 0; k < 3; ++k) sheet.belly[k] = sail.belly[k];
+    const auto edge = [&sheet](std::size_t a, std::size_t b) { return sum(sheet.corners[b], scaled(sheet.corners[a], -1)); };
+    const Vec left = edge(0, 2), right = edge(1, 3);
+    sheet.out = unit(cross(edge(0, 1), sum(left, right)));
+    sheet.width = std::max(lengthOf(edge(0, 1)), lengthOf(edge(2, 3)));
+    sheet.height = std::max(lengthOf(left), lengthOf(right));
+    return sheet;
+}
+
+void drawSail(const urecipe::Sail& sail, const urecipe::BuildPlace& place, ubundle::Geometry& shape,
+              const SurfaceMaterial& wears, const umap::RoomMap& rooms, std::size_t zoneCount) {
+    const Sheet sheet = sheetOf(sail, place);
+    const auto cutsOver = [](double length) {
+        return std::max<std::uint32_t>(2, static_cast<std::uint32_t>(std::ceil(length / SAIL_CELL)));
+    };
+    const std::uint32_t columns = cutsOver(sheet.width), rows = cutsOver(sheet.height);
+    const auto cornerAt = [&](std::uint32_t column, std::uint32_t row) {
+        const double s = static_cast<double>(column) / columns, t = static_cast<double>(row) / rows;
+        return Corner{sheet.pointAt(s, t), sheet.normalAt(s, t), s * sheet.width / double{sail.scale},
+                      t * sheet.height / double{sail.scale}, Sheet::weightAt(s, t)};
+    };
+    for (std::uint32_t row = 0; row < rows; ++row)
+        for (std::uint32_t column = 0; column < columns; ++column) {
+            const Vec at = sheet.pointAt((column + 0.5) / columns, (row + 0.5) / rows);
+            const std::array<float, 3> middle{static_cast<float>(at[0]), static_cast<float>(at[1]),
+                                              static_cast<float>(at[2])};
+            Drawer drawer(shape, wears, ubundle::zoneAt(rooms, middle, zoneCount));
+            drawer.polygon({cornerAt(column, row), cornerAt(column + 1, row), cornerAt(column + 1, row + 1),
+                            cornerAt(column, row + 1)},
+                           ubundle::SwayKind::Sail);
+        }
+}
+
 /// The prism as UT99 would hold a solid brush of its own: each face a node
 /// whose front is empty and whose back is the next face, so what is behind
 /// them all is solid (UTA-0111 SS 4.5).
@@ -189,8 +269,17 @@ Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
             if (found.material == nullptr)
                 return fail(ErrorCode::MalformedData,
                             std::format("recipe build {}: no surface of the map wears {}", build.name, part.texture));
-            ubundle::Geometry shape;
-            for (const urecipe::BuildPlace& place : build.places)
+            const std::uint32_t masked = found.masked ? PF_MASKED : 0;
+            const auto finish = [&parts, &found](ubundle::Geometry& shape, std::uint32_t polyFlags) {
+                if (shape.indices.empty()) return;
+                shape.batches.push_back({.material = found.material->id,
+                                         .polyFlags = polyFlags,
+                                         .firstIndex = 0,
+                                         .indexCount = static_cast<std::uint32_t>(shape.indices.size())});
+                parts.push_back(std::move(shape));
+            };
+            ubundle::Geometry shape, sails;
+            for (const urecipe::BuildPlace& place : build.places) {
                 for (const urecipe::Beam& beam : part.beams) {
                     const Prism prism = prismOf(beam, place);
                     std::array<float, 3> middle{};
@@ -199,11 +288,11 @@ Result<ubundle::Geometry> buildShapes(const std::vector<urecipe::Build>& builds,
                     Drawer drawer(shape, *found.material, ubundle::zoneAt(rooms, middle, zoneCount));
                     drawPrism(prism, drawer);
                 }
-            shape.batches.push_back({.material = found.material->id,
-                                     .polyFlags = found.masked ? PF_MASKED : 0,
-                                     .firstIndex = 0,
-                                     .indexCount = static_cast<std::uint32_t>(shape.indices.size())});
-            parts.push_back(std::move(shape));
+                for (const urecipe::Sail& sail : part.sails)
+                    drawSail(sail, place, sails, *found.material, rooms, zoneCount);
+            }
+            finish(shape, masked);
+            finish(sails, masked | PF_TWO_SIDED);
         }
     std::vector<const ubundle::Geometry*> pointers;
     for (const ubundle::Geometry& part : parts) pointers.push_back(&part);

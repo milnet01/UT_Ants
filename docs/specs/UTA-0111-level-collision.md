@@ -228,6 +228,13 @@ namespace uta::ubake {
   `iCollisionBound`'s hull, or −1.
 - **`outside`** is `rootOutside`.
 
+**A brush the recipe hides with no cover is opened** (UTA-0721,
+`openSpace`), so nothing stops on what is not drawn. Each solid leaf the
+brush reaches gains nodes, at the end of `nodes`, on the brush's own planes:
+inside them all is empty, outside stays solid. No node already there moves.
+The hulls still describe the `Model`. A brush that is not convex, or has
+fewer than four planes, stays solid.
+
 **Refusals**, each `MalformedData` naming the node:
 
 - a link neither −1 nor a node, or § 4.2 item 2 broken;

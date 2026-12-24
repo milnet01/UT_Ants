@@ -348,7 +348,9 @@ brush = <actor>        ; the brush whose surfaces are not drawn
 cover = <actor> <n>    ; the surface drawn over the opening: polygon n of that brush
 ```
 
-Both keys are required, and the recipe must give the map's `sha256`.
+Both keys are required, except that from version 13 a section may leave
+`cover` out (UTA-0721): the brush stood free and left no opening, so steps 2
+to 4 below are skipped. The recipe must give the map's `sha256`.
 `write` emits each section after the sky, in file order. `bakeDigest`
 hashes each after the sky: `hide\n`, the three names each ended by a line
 break, then `n` as four little-endian bytes. A recipe without one keeps its
@@ -374,7 +376,8 @@ version and its digest.
    `iSurf` leaves its table, is refused (UTA-0542).
 
 Only drawing changes: collision, zones and the bakes' rays read the
-`Model` unchanged. A bake without a `[hide]` is unchanged, so
+`Model` unchanged. A brush hidden with no cover also stops nothing: its
+space is opened (UTA-0111 § 4.3). A bake without a `[hide]` is unchanged, so
 `BAKER_REVISION` stays.
 
 ## 5. Invariants

@@ -47,7 +47,9 @@ void main() {
         previousPosition += swayAt(inPosition, inNormal, inSway.y, weight, cell, frame.previousFlameSeconds).offset;
     }
     vec4 world = object.model * vec4(position, 1.0);
-    worldPosition = world.xyz;
+    // UTA-0721: shadows are held for the sheet at rest, and a sail moves too far
+    // for their bias to hide it, so it is lit where it hangs.
+    worldPosition = inSway.y == SWAY_SAIL ? (object.model * vec4(inPosition, 1.0)).xyz : world.xyz;
     worldNormal = mat3(object.normalMatrix) * normal;
     uv = inUv + draw.panOffset; // UTA-0269
     zone = inZone;

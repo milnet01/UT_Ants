@@ -287,6 +287,21 @@ TEST_CASE("placement", "[ubake][probes]") {
                 for (std::int32_t i = 1; i <= 3; ++i)
                     if (!(i == 2 && j == 2 && k == 2)) expected.push_back({i, j, k});
         CHECK(cellsOf(*baked) == expected);
+
+        // UTA-0721: none stands in a solid given beside the tree, here all of
+        // space up to z = 200.
+        uta::ubundle::CollisionTree solid;
+        solid.outside = true;
+        uta::ubundle::CollisionNode ground;
+        ground.normal = {0, 0, 1};
+        ground.distance = 200;
+        ground.outlineCount = 3;
+        solid.nodes = {ground};
+        const auto filled = bakeLightProbes(geometryOf(triangles), tree, {}, grey, jobs, std::nullopt, {}, std::nullopt,
+                                            std::nullopt, uta::ubake::PROBE_CELL_LIMIT, {&solid, 1});
+        REQUIRE(filled.has_value());
+        std::erase_if(expected, [](const Cell& cell) { return cell[2] == 1; });
+        CHECK(cellsOf(*filled) == expected);
     }
 
     SECTION("a sloped triangle in a room of sky") {

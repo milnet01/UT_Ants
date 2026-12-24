@@ -57,6 +57,13 @@ uta::ubundle::Bundle swayingSquare(SwayKind kind, std::uint8_t weight) {
     return bundle;
 }
 
+/// UTA-0721: a square that hangs as a ship's sail, cut as the baker cuts one.
+uta::ubundle::Bundle sail(std::uint8_t weight) {
+    uta::ubundle::Bundle bundle = swayingSquare(SwayKind::Sail, weight);
+    for (auto& vertex : bundle.geometry->vertices) vertex.swayCell = 16;
+    return bundle;
+}
+
 /// The colour frame of `bundle` at light time `seconds`, from a fresh renderer.
 std::vector<std::byte> frameAt(const uta::ubundle::Bundle& bundle, double seconds) {
     Config config;
@@ -99,6 +106,18 @@ TEST_CASE("UTA-0055 INV-7: a swaying surface moves and a still one does not", "[
         CHECK(moved(swayingSquare(kind, 0)) == 0);
     }
     CHECK(moved(swayingSquare(SwayKind::None, 0)) == 0);
+}
+
+TEST_CASE("UTA-0721: a sail moves on long waves and its wrap is seamless", "[device][sway]") {
+    removeDisplay();
+    const std::uint64_t quarter = moved(sail(255));
+    REQUIRE(quarter > 0);
+    CHECK(moved(sail(0)) == 0);
+    CHECK(difference(frameAt(sail(255), WRAP - 0.001), frameAt(sail(255), WRAP)) * 20 < quarter);
+    // Cut this coarsely, cloth's own waves are all too short to draw.
+    uta::ubundle::Bundle cloth = sail(255);
+    for (auto& vertex : cloth.geometry->vertices) vertex.sway = SwayKind::Cloth;
+    CHECK(moved(cloth) == 0);
 }
 
 TEST_CASE("UTA-0055 INV-8: the light clock's wrap moves a swaying surface no more than a moment does", "[device][sway]") {

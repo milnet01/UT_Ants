@@ -237,12 +237,13 @@ inline constexpr std::size_t PROBE_BOUNCES = 3;
 /// Each probe's `reach` (SS 4.13); where `lights` holds a sun, its `sunSeen`
 /// (UTA-0338 SS 4.4); and where the level has sky, its `skySeen` (UTA-0387).
 /// A job that throws refuses it. MalformedData where step 2 finds more than
-/// `cellLimit` different cells.
+/// `cellLimit` different cells. UTA-0721: no probe stands inside one of
+/// `filled`, solids beside the level's tree.
 [[nodiscard]] Result<ubundle::LightProbes> bakeLightProbes(
     const ubundle::Geometry& geometry, const ubundle::CollisionTree& level,
     const std::vector<ubundle::Light>& lights, const AlbedoLookup& albedo, JobSystem& jobs,
     const std::optional<ProbeReach>& reach = std::nullopt, const OwnLightLookup& own = {},
     const std::optional<Vec3>& sky = std::nullopt, const std::optional<ubundle::PaintedSky>& painted = std::nullopt,
-    std::size_t cellLimit = PROBE_CELL_LIMIT);
+    std::size_t cellLimit = PROBE_CELL_LIMIT, std::span<const ubundle::CollisionTree> filled = {});
 
 } // namespace uta::ubake

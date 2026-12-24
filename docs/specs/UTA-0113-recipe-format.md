@@ -317,13 +317,20 @@ Each is seen failing before the code it locks exists.
   map's `sha256`. It is made of straight beams, and it is drawn, lit and
   shadowed as the level's own surfaces are. Each beam is solid (UTA-0688),
   so a recipe must keep it clear of the ways the map's own paths take.
-  Its three keys may each repeat:
+  Its four keys may each repeat:
   - `place = X Y Z [YAW]`: where a copy stands. At least one.
   - `texture = PACKAGE.TEXTURE`: what the beams after it wear. The map must
     already wear it, or the bake is refused.
   - `beam = X Y Z X Y Z WIDTH [SIDES [END-WIDTH]]`: a closed prism between
     two points about the build's place. `SIDES` is 3 to 16, 4 when left out;
     8 or more draw round. `END-WIDTH` narrows or widens the far end.
+  - `sail = X Y Z X Y Z X Y Z X Y Z HEAD MIDDLE FOOT [SCALE]`, from version
+    13 (UTA-0721): a thin sheet seen from both sides, which moves in a mild
+    wind and stops nothing. The points are the two ends of its head, then the
+    two of its foot, each under its own. The next three say how far the
+    middle of the head, of the sail and of the foot stand out. `SCALE` is
+    the units one texel covers, 1 when left out. A build needs a beam or a
+    sail.
 
   `src/urecipe/Recipe.h` holds the limits and `bakeDigest`'s byte order;
   `src/ubake/Builds.h` holds how a beam is drawn.

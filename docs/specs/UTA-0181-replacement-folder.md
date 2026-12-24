@@ -60,6 +60,10 @@ maps it can reach and no others. A map's recipe can turn one replacement off.
 - `<path>` is the texture's groups, outermost first, then its name, joined
   by `.` — the `<path>` of `umat::materialId`. `GenFluid.Water.BlueWater`
   is `replacements/GenFluid/Water.BlueWater.png`.
+- **For one map only** (UTA-0721): a file in the folder named for the map,
+  itself named `<package>.<path>.png` in full, replaces that texture in that
+  map alone, and wins over a file for every map.
+  `replacements/mh-boat/motc.thunderbolt.paya.png` changes one map's sails.
 - Both are matched **folded** (ASCII `A`–`Z` to `a`–`z`, as UTA-0011 § 4.4
   folds), and `.png` is matched case-insensitively. Anything else in the
   folder — other extensions, nested folders, files in `replacements/`

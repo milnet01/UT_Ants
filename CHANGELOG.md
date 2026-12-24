@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **The ship map has real sails, and its lanterns hang on chains** (UTA-0721)
+  MH-()mG-TheBoat's sails were solid blocks. They are thin cloth now, fill and
+  move in a mild wind, and are laced to their yards; shots pass through them.
+  The lanterns below deck no longer float. Any map's recipe can hang a sail,
+  and a picture in your replacements folder can now be for one map only.
+
 - **Shiny floors and metal show the room round them** (UTA-0301)
   Chrome, polished metal and marble carry a soft picture of their own room,
   blurrier the rougher the surface. The pictures are drawn as a map loads, so

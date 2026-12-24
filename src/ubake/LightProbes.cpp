@@ -700,7 +700,8 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
                                              const std::optional<ProbeReach>& reach,
                                              const OwnLightLookup& own, const std::optional<Vec3>& sky,
                                              const std::optional<ubundle::PaintedSky>& painted,
-                                             std::size_t cellLimit) {
+                                             std::size_t cellLimit,
+                                             std::span<const ubundle::CollisionTree> filled) {
     const auto spacing = static_cast<double>(PROBE_SPACING);
     const auto pointOf = [spacing](const Cell& cell) {
         return Vec3{cell[0] * spacing, cell[1] * spacing, cell[2] * spacing};
@@ -750,8 +751,12 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
     // Step 3: a candidate is a probe where the level's tree says it is empty.
     ubundle::LightProbes out;
     out.spacing = PROBE_SPACING;
+    const auto open = [&](const Vec3& p) {
+        return isEmpty(level, p)
+               && std::ranges::all_of(filled, [&p](const ubundle::CollisionTree& solid) { return isEmpty(solid, p); });
+    };
     for (const Cell& cell : candidates.cells())
-        if (isEmpty(level, pointOf(cell))) out.probes.push_back(ubundle::LightProbe{cell, {}});
+        if (open(pointOf(cell))) out.probes.push_back(ubundle::LightProbe{cell, {}});
 
     // UTA-0338 SS 4.4: where a sun is lit, what share of it each probe sees.
     const auto sun = std::ranges::find(lights, ubundle::SUN_EFFECT, &ubundle::Light::effect);

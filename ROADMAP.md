@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=720 -->
+<!-- ants-roadmap-id-high-water: UTA=721 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -20690,7 +20690,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 🚧 [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
+- ✅ [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
   Proposed 2026-10-06 and accepted by the user as part of the realism
   work (UTA-0292). Cheap method, the standard one in modern games: at
   bake time capture small cubemaps at chosen points (per room, from
@@ -27035,6 +27035,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: enhancement.
   Source: user-request-2026-12-24.
   Lanes: umat, ubake.
+
+- 🚧 [UTA-0721] **TheBoat: lanterns hang on chains, and the sails are cloth that moves in the wind.**
+  The user's two captures of MH-()mG-TheBoat-V2mini-BP, 2026-12-24: the
+  added lanterns below deck hang on nothing, and the sails are solid blocks.
+  Chains from the recipe hold the lanterns. A recipe gains a sail, a thin
+  sheet that bellies and sways, and hides a free-standing brush with no cover.
+  **Layman:** On the ship map the lanterns now hang from chains, and the thick sail blocks become real sails that move in a light wind.
+  Kind: enhancement.
+  Source: user-request-2026-12-24.
+  Lanes: urecipe, ubake, urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 

@@ -251,9 +251,10 @@ struct MaterialRecord {
     bool pane = false;
 };
 
-/// How a vertex may move -- UTA-0055 SS 4.1. A byte past Water is refused,
-/// as the liquid byte past Wave is.
-enum class SwayKind : std::uint8_t { None = 0, Cloth = 1, Water = 2 };
+/// How a vertex may move -- UTA-0055 SS 4.1. A byte past Sail is refused,
+/// as the liquid byte past Wave is. Sail is a ship's, larger and slower than
+/// Cloth (UTA-0721); it changed no layout, so it did not bump FORMAT_VERSION.
+enum class SwayKind : std::uint8_t { None = 0, Cloth = 1, Water = 2, Sail = 3 };
 
 /// One corner of a triangle -- UTA-0109 SS 4.2.
 struct GeometryVertex {

@@ -5,11 +5,13 @@
 
 #include "ubake/Geometry.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -159,6 +161,95 @@ Result<ubundle::CollisionTree> buildCollision(const upkg::Model& model) {
         }
     }
     return tree;
+}
+
+bool openSpace(ubundle::CollisionTree& tree, std::span<const std::uint32_t> brushNodes) {
+    /// How far a corner may lie past a plane and still be on it: BSP corners
+    /// and planes are stored as f32.
+    constexpr double ON_PLANE = 1.0;
+    using Vec = std::array<double, 3>;
+    const auto side = [](const ubundle::CollisionNode& node, const Vec& p) {
+        return static_cast<double>(node.normal[0]) * p[0] + static_cast<double>(node.normal[1]) * p[1]
+               + static_cast<double>(node.normal[2]) * p[2] - static_cast<double>(node.distance);
+    };
+
+    // The brush's corners, and one node for each different plane.
+    std::vector<Vec> corners;
+    std::vector<ubundle::CollisionNode> planes;
+    for (const std::uint32_t n : brushNodes) {
+        const ubundle::CollisionNode& node = tree.nodes[n];
+        if (node.outlineCount == 0) continue;
+        for (std::uint32_t k = 0; k < node.outlineCount; ++k) {
+            const std::array<float, 3>& p = tree.points[tree.outline[node.firstOutline + k]];
+            corners.push_back({p[0], p[1], p[2]});
+        }
+        const bool known = std::ranges::any_of(planes, [&node](const ubundle::CollisionNode& other) {
+            double apart = std::abs(static_cast<double>(node.distance) - static_cast<double>(other.distance)) / ON_PLANE;
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                apart = std::max(apart, 1000 * std::abs(static_cast<double>(node.normal[axis])
+                                                        - static_cast<double>(other.normal[axis])));
+            return apart < 1;
+        });
+        if (!known) planes.push_back(node);
+    }
+    if (planes.size() < 4) return false;
+    for (const ubundle::CollisionNode& plane : planes)
+        for (const Vec& corner : corners)
+            if (!(side(plane, corner) <= ON_PLANE)) return false;
+
+    // The solid leaves the brush may reach. `solidBehind` is UT99's
+    // FBspNode::IsCsg, as uworld's walk reads it.
+    constexpr std::uint8_t NOT_CSG_OR_NEW = 0x21;
+    struct Place {
+        std::int32_t node = -1;
+        bool outside = false;
+    };
+    struct Leaf {
+        std::size_t node = 0;
+        bool front = false;
+    };
+    std::vector<Leaf> leaves;
+    std::vector<Place> stack;
+    if (!tree.nodes.empty()) stack.push_back({0, tree.outside});
+    while (!stack.empty()) {
+        const Place at = stack.back();
+        stack.pop_back();
+        const ubundle::CollisionNode& node = tree.nodes[static_cast<std::size_t>(at.node)];
+        const bool solidBehind = node.outlineCount > 0 && (node.nodeFlags & NOT_CSG_OR_NEW) == 0;
+        for (const bool front : {false, true}) {
+            const bool reaches = std::ranges::any_of(
+                corners, [&](const Vec& p) { return front ? side(node, p) > 0 : side(node, p) <= 0; });
+            if (!reaches) continue;
+            const bool outside = front ? at.outside || solidBehind : at.outside && !solidBehind;
+            const std::int32_t next = front ? node.front : node.back;
+            if (next >= 0) stack.push_back({next, outside});
+            else if (!outside) leaves.push_back({static_cast<std::size_t>(at.node), front});
+        }
+    }
+
+    // Each leaf becomes a chain of the planes. A node of no outline leaves
+    // space as it found it, so in front of every plane but the last stays
+    // solid. The last is turned round: its front is the brush's inside, and
+    // the front of a node with an outline is empty.
+    for (const Leaf& leaf : leaves) {
+        const auto first = static_cast<std::int32_t>(tree.nodes.size());
+        for (std::size_t k = 0; k < planes.size(); ++k) {
+            ubundle::CollisionNode added;
+            added.normal = planes[k].normal;
+            added.distance = planes[k].distance;
+            if (k + 1 < planes.size()) {
+                added.back = static_cast<std::int32_t>(tree.nodes.size()) + 1;
+            } else {
+                for (float& part : added.normal) part = -part;
+                added.distance = -added.distance;
+                added.firstOutline = planes[k].firstOutline;
+                added.outlineCount = planes[k].outlineCount;
+            }
+            tree.nodes.push_back(added);
+        }
+        (leaf.front ? tree.nodes[leaf.node].front : tree.nodes[leaf.node].back) = first;
+    }
+    return true;
 }
 
 Result<ubundle::MoverCollision> buildMoverCollision(const MoverSite& mover, const upkg::Model& model,

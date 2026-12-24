@@ -1126,7 +1126,11 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
     const auto replacementOf = [&](const TextureSite& site, const urecipe::MaterialAssignment* assignment)
         -> const Replacement* {
         if (assignment != nullptr && assignment->replacement == false) return nullptr; // SS 4.6
-        const auto found = byKey.find(detail::fold(site.package) + "/" + detail::fold(site.path));
+        // UTA-0721: the map's own folder may name a texture whole, for this map
+        // alone, and that wins.
+        const std::string package = detail::fold(site.package), path = detail::fold(site.path);
+        auto found = byKey.find(detail::fold(mapName) + "/" + package + "." + path);
+        if (found == byKey.end()) found = byKey.find(package + "/" + path);
         if (found == byKey.end() || found->second.empty()) return nullptr;
         const std::vector<const Replacement*>& files = found->second;
         if (files.size() == 1 && files.front()->digest.has_value()) return files.front();
@@ -1317,6 +1321,7 @@ struct ProbeScene {
     const std::optional<ProbeReach>& reach;
     const std::optional<Vec3>& sky;
     const std::optional<ubundle::PaintedSky>& painted;
+    std::span<const ubundle::CollisionTree> filled{}; ///< bakeLightProbes'
 };
 
 /// LPRB: the map's light probes, and the two layers the recipe's lamps may
@@ -1341,7 +1346,7 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
     if (sun) probeLights.push_back(ubundle::lightOfSun(*sun)); // SS 4.4: the base layer, never `added`
     UTA_TRY(ubundle::LightProbes probes,
             withMapContext(bakeLightProbes(scene.geometry, scene.level, probeLights, scene.albedo, jobs, scene.reach,
-                                   scene.own, scene.sky, scene.painted),
+                                   scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled),
                    mapName));
     // Each further layer stands at the probes' own lattice, or the baker is at
     // fault.
@@ -1368,7 +1373,7 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
         if (sun) onLights.push_back(ubundle::lightOfSun(*sun));
         UTA_TRY(const ubundle::LightProbes layer,
                 withMapContext(bakeLightProbes(scene.geometry, scene.level, onLights, scene.albedo, jobs, scene.reach,
-                                       scene.own, scene.sky, scene.painted),
+                                       scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled),
                        mapName));
         UTA_TRY(probes.switched, cubesOf(layer, "switched-off"));
     }
@@ -1379,7 +1384,8 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
     if (!lampLights.empty()) {
         UTA_TRY(const ubundle::LightProbes layer,
                 withMapContext(bakeLightProbes(scene.geometry, scene.level, bakedLights(lampLights, actors.placements),
-                                       scene.albedo, jobs, scene.reach),
+                                       scene.albedo, jobs, scene.reach, {}, std::nullopt, std::nullopt,
+                                       PROBE_CELL_LIMIT, scene.filled),
                        mapName));
         UTA_TRY(probes.added, cubesOf(layer, "added-lamp"));
     }
@@ -1728,6 +1734,9 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
         collision.movers.push_back(std::move(tree));
     }
     if (recipe != nullptr) collision.builds = solidShapes(recipe->builds);
+    // UTA-0721: what is hidden and covers nothing stops nothing.
+    bool opened = false;
+    for (const std::vector<std::uint32_t>& nodes : hiding.freed) opened |= openSpace(collision.level, nodes);
 
     // 11. LPRB -- UTA-0112 SS 4.8: one bounce of the static lights, gathered at
     // lattice points near the level's surfaces. A batch with no material
@@ -1784,6 +1793,10 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // level's own bounding box.
     std::optional<ProbeReach> reach = probeReachOf(actors.placements);
     if (!reach) reach = levelReachOf(model);
+    // UTA-0721: a build may stand where the space was opened, so there a probe
+    // must miss it. Elsewhere builds stay unasked, as every map was baked.
+    const std::span<const ubundle::CollisionTree> filled =
+        opened ? std::span<const ubundle::CollisionTree>(collision.builds) : std::span<const ubundle::CollisionTree>{};
     UTA_TRY(ubundle::LightProbes probes,
             mapLightProbes(ProbeScene{.geometry = geometry,
                                       .level = collision.level,
@@ -1791,7 +1804,8 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                       .own = own,
                                       .reach = reach,
                                       .sky = sky,
-                                      .painted = painted},
+                                      .painted = painted,
+                                      .filled = filled},
                            actors, lamps, sun, jobs, mapName));
 
     // 11b. AOCC -- UTA-0164 SS 4.4: how enclosed each texel of each lit

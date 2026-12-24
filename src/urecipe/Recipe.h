@@ -15,7 +15,8 @@
 // map's colour grade (UTA-0053); version 10 a material's replacement picture
 // turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6); version 11
 // mist at the map's open edge (UTA-0313); version 12 shapes the map lacks,
-// built of beams (UTA-0331).
+// built of beams (UTA-0331); version 13 sails among them, and a brush hidden
+// with nothing drawn over it (UTA-0721).
 //
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
@@ -44,7 +45,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 12;
+inline constexpr std::uint32_t RECIPE_VERSION = 13;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 /// UTA-0699: the most brushes one lamp's `fitting` names, and the most lights
@@ -125,7 +126,9 @@ inline constexpr std::size_t HIDE_LIMIT = 64;
 struct HiddenBrush {
     std::string name;          ///< as AddedLamp::name
     std::string brush;         ///< the brush actor whose surfaces are not drawn, as named in the map
-    std::string coverBrush;    ///< the brush actor of the surface drawn over the opening
+    /// The brush actor of the surface drawn over the opening; empty, from
+    /// version 13, where the brush stood free and left none (UTA-0721).
+    std::string coverBrush;
     std::uint32_t coverPolygon = 0; ///< that surface's polygon in its brush, from 0
 
     friend bool operator==(const HiddenBrush&, const HiddenBrush&) = default;
@@ -178,10 +181,32 @@ struct Beam {
     friend bool operator==(const Beam&, const Beam&) = default;
 };
 
-/// Beams wearing one texture.
+/// UTA-0721: the longest edge of a sail, and the sails one recipe draws in
+/// all, each copy counted.
+inline constexpr float SAIL_SPAN_MAX = 16384;
+inline constexpr std::size_t BUILT_SAIL_LIMIT = 64;
+inline constexpr float SAIL_SCALE_MAX = 64;
+
+/// A thin sheet of cloth hung from its head, seen from both sides and moving
+/// in the wind. Nothing stops on it.
+struct Sail {
+    /// The head's two ends, then the foot's, each under its own, about the
+    /// build's own origin.
+    std::array<std::array<float, 3>, 4> corners{};
+    /// How far the middle of the head, of the sail and of the foot stand out
+    /// from the straight line between their edges. Above 0 is to the right of
+    /// a walk from the head's first end to its second, seen from above.
+    std::array<float, 3> belly{};
+    float scale = 1; ///< units one texel covers, above 0
+
+    friend bool operator==(const Sail&, const Sail&) = default;
+};
+
+/// Beams and sails wearing one texture.
 struct BuildPart {
     std::string texture; ///< as MaterialAssignment::texture; the map must wear it
     std::vector<Beam> beams;
+    std::vector<Sail> sails = {}; ///< version 13
 
     friend bool operator==(const BuildPart&, const BuildPart&) = default;
 };
@@ -194,12 +219,12 @@ struct BuildPlace {
     friend bool operator==(const BuildPlace&, const BuildPlace&) = default;
 };
 
-/// A shape the map lacks, drawn at each of its places -- UTA-0331. Nothing
-/// collides with it.
+/// A shape the map lacks, drawn at each of its places -- UTA-0331. Its beams
+/// are solid (UTA-0688).
 struct Build {
     std::string name; ///< as AddedLamp::name
     std::vector<BuildPlace> places; ///< in file order, at least one
-    std::vector<BuildPart> parts;   ///< in file order; at least one beam among them
+    std::vector<BuildPart> parts;   ///< in file order; at least one beam or sail among them
 
     friend bool operator==(const Build&, const Build&) = default;
 };
@@ -230,12 +255,13 @@ struct Recipe {
 /// a `[switch-off]` or a lamp with no `fitting` version 4, a `[sky]`
 /// version 5, a lamp's `mesh` version 6, a sky's `haze` version 7, a
 /// `[hide]` version 8, a `[grade]` version 9, a material's
-/// `replacement` version 10, a `[mist]` version 11, and a `[build]`
-/// version 12.
+/// `replacement` version 10, a `[mist]` version 11, a `[build]`
+/// version 12, and a build's `sail` or a `[hide]` with no `cover` version 13.
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
-/// header is the lowest version that holds the recipe -- 12 with a build, 11
+/// header is the lowest version that holds the recipe -- 13 with a sail or a
+/// hidden brush with no cover, 12 with a build, 11
 /// with mist, 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade, 8
 /// with a hidden brush, 7 with a sky's haze
@@ -278,7 +304,9 @@ struct Recipe {
 ///      a line; its places' count as a word, then each place's three
 ///      coordinates and yaw as words; its parts' count as a word, then each
 ///      part's texture as a line, its beams' count as a word, and each beam's
-///      from, to, width, sides and end width as words.
+///      from, to, width, sides and end width as words; then, only when the
+///      part has sails, the line `sails`, their count as a word, and each
+///      sail's four corners, three bellies and scale as words (UTA-0721).
 [[nodiscard]] std::array<std::byte, 32> bakeDigest(const Recipe& recipe);
 
 } // namespace uta::urecipe

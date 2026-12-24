@@ -309,12 +309,12 @@ SUBJECT = {
          "                              + \" is not a finite, non-negative number\");",
          "    // removed"),
         ("UTA-0055 INV-5", "the GEOM sway byte bound is removed", "src/ubundle/GeometrySection.cpp",
-         "    if (sway > static_cast<std::uint8_t>(SwayKind::Water))\n"
-         "        return fail(ErrorCode::MalformedData, \"GEOM: sway byte \" + std::to_string(sway) + \" is not 0 to 2\");",
+         "    if (sway > static_cast<std::uint8_t>(SwayKind::Sail))\n"
+         "        return fail(ErrorCode::MalformedData, \"GEOM: sway byte \" + std::to_string(sway) + \" is not 0 to 3\");",
          "    // removed"),
         ("UTA-0055 INV-5", "the GEOM sway kind bound is removed", "src/ubundle/GeometrySection.cpp",
-         "        if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Water))\n"
-         "            return fail(code, \"GEOM: vertex \" + std::to_string(i) + \"'s sway kind is not 0 to 2\");",
+         "        if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Sail))\n"
+         "            return fail(code, \"GEOM: vertex \" + std::to_string(i) + \"'s sway kind is not 0 to 3\");",
          "        // removed"),
         ("UTA-0055 INV-5", "the GEOM still-vertex weight rule is removed", "src/ubundle/GeometrySection.cpp",
          "        if (vertex.sway == SwayKind::None && (vertex.swayWeight != 0 || vertex.swayCell != 0))\n"
