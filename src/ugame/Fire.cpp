@@ -179,15 +179,33 @@ SegmentHit traceSegment(const Tick& tick, const Vec3& from, const Vec3& to, int 
     return first;
 }
 
+namespace {
+
+/// How far short of a blast a sight line may meet the level and still see it:
+/// a shot that struck a surface blasts on it, not off it.
+constexpr double SIGHT_SLACK = 1;
+
+/// Whether a blast at `at` of `radius` meets a target at `target`, as
+/// HurtRadius's VisibleCollidingActors does: the target's own radius `own`
+/// comes within the blast's, and nothing solid is between them.
+bool blastMeets(const Tick& tick, const Vec3& at, double radius, const Vec3& target, double own) {
+    const double distance = uworld::length(target - at);
+    if (distance >= radius + own) return false;
+    const uworld::BodyHit line = tick.world.trace(target, at);
+    return !line.startsInside && line.fraction * distance >= distance - SIGHT_SLACK;
+}
+
+} // namespace
+
 void splash(Tick& tick, const Vec3& at, double damage, double momentum, double radius, int instigator,
             double upMax) {
     if (radius <= 0) return;
     const std::vector<Body>& bodies = tick.game.bodies;
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         if (!bodies[i].alive()) continue;
+        if (!blastMeets(tick, at, radius, bodies[i].move.location, bodies[i].size.radius)) continue;
         const Vec3 away = bodies[i].move.location - at;
         const double distance = uworld::length(away);
-        if (distance >= radius) continue;
         const double scale = 1 - std::max(0.0, (distance - bodies[i].size.radius) / radius);
         Vec3 direction = distance > 0 ? away * (1 / distance) : Vec3{0, 0, 1};
         direction.z = std::min(direction.z, upMax);
@@ -199,9 +217,9 @@ void splash(Tick& tick, const Vec3& at, double damage, double momentum, double r
     for (std::size_t i = 0; i < tick.game.shots.size(); ++i) {
         const Projectile& kind = tick.set.projectiles[tick.game.shots[i].kind];
         if (tick.shotGone[i] || !canBeHit(kind)) continue;
+        if (!blastMeets(tick, at, radius, tick.game.shots[i].location, kind.radius)) continue;
         const Vec3 away = tick.game.shots[i].location - at;
         const double distance = uworld::length(away);
-        if (distance >= radius) continue;
         const double scale = 1 - std::max(0.0, (distance - kind.radius) / radius);
         Vec3 direction = distance > 0 ? away * (1 / distance) : Vec3{0, 0, 1};
         if (isTarget(kind)) {

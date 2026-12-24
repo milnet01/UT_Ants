@@ -90,6 +90,7 @@ struct MapResult {
     std::filesystem::path bundle; ///< UTA-0220: where the bake was written; empty when unknown
     std::string mapStamp;         ///< UTA-0220: mapStampOf the map when it was baked
     std::string recipeStamp;      ///< UTA-0287: recipeStampOf the map when it was baked
+    bool fitted = false;          ///< UTA-0245: opened with --fit-budget, which finds this bake again
 };
 
 /// UTA-0220: the map file's size and modification time, as one string, or
@@ -117,7 +118,8 @@ enum class BakeState {
 /// The state of a successful bake of `map`, checked in that order. An unknown
 /// value on either side is never Current: nothing then says the bake is. A
 /// changed IMPORT with the map unchanged is not seen; the baker still rebakes
-/// it, since its bake name hashes the imports.
+/// it, since its bake name hashes the imports. Added or changed replacement
+/// pictures (UTA-0181 § 4.2) are not seen either, and are rebaked the same way.
 [[nodiscard]] BakeState bakeState(const MapResult& result, std::string_view currentBaker,
                                   const std::filesystem::path& map,
                                   const urecipe::Sources& recipes = urecipe::standardSources(std::nullopt));

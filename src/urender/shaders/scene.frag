@@ -66,7 +66,7 @@ layout(constant_id = 6) const bool LIGHT_TERMS = false;
 // UTA-0451: on only in the pipelines glossy materials draw with
 // (Pipelines::sceneFor), as compiling it in costs every fragment registers.
 layout(constant_id = 7) const bool SPECULAR = false;
-// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
+// UTA-0014 SS 4.11 provision 2: Config::writesVelocity. Off, the velocity
 // written is zero, the target's clear.
 layout(constant_id = 8) const bool WRITES_VELOCITY = false;
 // UTA-0296: Feature::SoftShadows, from Medium.
@@ -769,7 +769,7 @@ void main() {
             vec3 f0 = metal ? reflectance : vec3(DIELECTRIC_F0);
             float nv = max(dot(n, view), 0.0);
             vec3 grazing = max(vec3(1.0 - roughness), f0);
-            vec3 fresnel = f0 + (grazing - f0) * pow(1.0 - nv, 5.0);
+            vec3 fresnel = f0 + (grazing - f0) * pow(max(1.0 - nv, 0.0), 5.0); // nv rounds past 1 head-on
             vec3 lobe = fresnel * specularShare(n, view, roughness, direct);
             // UTA-0301: what the surface mirrors of the room, where a picture of
             // it was taken. A non-metal shows it in the room's own colours, over

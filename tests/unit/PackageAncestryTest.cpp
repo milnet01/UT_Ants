@@ -338,7 +338,14 @@ TEST_CASE("INV-8 and INV-9: a child overrides its parent across a package bounda
     const auto package = Package::open(asBytes(bytes));
     REQUIRE(package.has_value());
 
-    const std::vector<std::uint8_t> parentBytes = packageHolding("Actor", 100);
+    // The parent also sets Armor, which the child does not.
+    UnrealPackageBuilder base;
+    base.addName("None");   // 0
+    base.addName("Actor");  // 1
+    base.addName("Health"); // 2
+    base.addName("Armor");  // 3
+    addClass(base, 1, 0, TaggedPropertyWriter{}.addInt(2, 100).addInt(3, 50).build(0));
+    const std::vector<std::uint8_t> parentBytes = base.build();
     const auto parent = Package::open(asBytes(parentBytes));
     REQUIRE(parent.has_value());
 
@@ -351,13 +358,15 @@ TEST_CASE("INV-8 and INV-9: a child overrides its parent across a package bounda
 
     const auto merged = effectiveDefaults(*ancestry);
     REQUIRE(merged.has_value());
-    REQUIRE(merged->size() == 1);
+    REQUIRE(merged->size() == 2);
     CHECK((*merged)[0].name == "Health");
     CHECK(std::get<std::int32_t>((*merged)[0].property.value) == 250);
     // INV-9: the value came from the child, so its indices are relative to the
     // child's package. An object-valued default carrying the wrong origin
     // cannot be resolved at all.
     CHECK((*merged)[0].origin == &*package);
+    CHECK((*merged)[1].name == "Armor");
+    CHECK((*merged)[1].origin == &*parent);
 }
 
 TEST_CASE("INV-8: a child spelling a property differently in case still overrides") {

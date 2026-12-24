@@ -36,7 +36,8 @@ share: how a light's UT99 numbers become light at a point.
    numbers in `LITE` and leaves turning them into colour to UTA-0014. A bake of
    bounced light needs that conversion now. The bake and the renderer must use
    the same one, or bounced light will not match direct light.
-4. **UT99's own model is in no source this spec draws on.** The public UT 432
+4. **No published source holds UT99's own model.** What § 4.3 takes from it
+   was read from the game's binaries later (UTA-0165, UTA-0187). The public UT 432
    source, <https://github.com/FaultyRAM/Ut99PubSrc>, has no `Render`
    directory, and its `Engine/Src` holds no files:
    `gh api "repos/FaultyRAM/Ut99PubSrc/git/trees/HEAD?recursive=1" --jq '.tree[].path' | grep -c '^Engine/Src/'`
@@ -331,7 +332,8 @@ The spacing `S` is `128`.
    Model marks invalid, or one not finite, gives no reach. Every box is also
    clipped to `262144` from the origin on each axis, so the walk stays
    finite at any coordinate the baker accepts. A triangle with a coordinate
-   that is not finite seeds nothing.
+   that is not finite seeds nothing. More than `PROBE_CELL_LIMIT` different
+   candidates refuse the bake with `MalformedData` (UTA-0694).
 3. **A candidate is a probe when `isEmpty` accepts it** against `COLL`'s level
    tree.
 4. **The probes are ordered by `k`, then `j`, then `i`**, each once.
@@ -853,7 +855,7 @@ the matching `COLL` tree from `PathFixture.h`'s `worldOf`, one region per box.
 | INV-10 | `tests/unit/BakeLightProbesTest.cpp`; **Partial:** `tests/unit/BakeGoldenTest.cpp` grades only the probes its fixture places |
 | INV-11 | `tests/unit/PathTraceTest.cpp` |
 | INV-18 | `tests/unit/BakeLightProbesTest.cpp`, `tests/unit/BundleLightProbesTest.cpp` and `tests/device/RenderProbeTest.cpp`. Whether it lowers the error on real maps: **nothing** in CI — `ut-ref`, run by hand |
-| § 4.3's model looking like UT99's | **nothing** — UT99's model is in no source this spec draws on; § 15 |
+| § 4.3's model looking like UT99's | **nothing**; § 15 |
 | § 4.9, and UTA-0014's copy of § 4.3 | **nothing** until the renderer draws; tracked by UTA-0014, whose test compares its lights with `ubake`'s |
 | The bake's cost on real maps | **Partial:** `tests/real/RealLightProbesTest.cpp` prints it; no CI leg runs it |
 
@@ -903,8 +905,8 @@ version-`7` file is refused and baked over (UTA-0011 § 4.7).
 ## 15. Open questions
 
 - **Whether § 4.3 looks like UT99.** Partly settled. The colour and intensity
-  are UT99's own `FGetHSV`, read from its binary (UTA-0165), and the falloff and
-  the two reshaping effects are SurrealEngine's (UTA-0156). The cone is still
+  are UT99's own `FGetHSV`, read from its binary (UTA-0165), and so is the
+  falloff (UTA-0187). The two reshaping effects are SurrealEngine's (UTA-0156). The cone is still
   this spec's. A change re-bakes every map, which costs nothing before `0.1.0`.
 - **Whether 128 units and 162 rays are enough.** Neither was measured. The real
   tier prints the cost; the quality waits for the renderer.

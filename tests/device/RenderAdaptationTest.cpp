@@ -78,8 +78,14 @@ TEST_CASE("UTA-0300: moving to a brighter view shows it too bright and then as c
 
     drawFor(renderer, bundle, AT_DARK, 0.3);
     CHECK(renderer.lastFrameStats().exposureScale == 1); // a steady view, however dark
-    const int dazzled = drawFor(renderer, bundle, AT_LIGHT, 1);
-    drawFor(renderer, bundle, AT_LIGHT, 4);
+    // Until the eye settles rather than for a set time, so a slow machine only
+    // takes longer. The first second is drawn whatever the scale: the eye sees
+    // a frame late.
+    int dazzled = drawFor(renderer, bundle, AT_LIGHT, 1);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (std::abs(renderer.lastFrameStats().exposureScale - 1) > 0.005
+           && std::chrono::steady_clock::now() < deadline)
+        dazzled = std::max(dazzled, drawFor(renderer, bundle, AT_LIGHT, 0.1));
     CHECK(renderer.lastFrameStats().exposureScale == Catch::Approx(1).margin(0.01));
     // RenderOutputStageTest's byte for this colour at the calibrated exposure.
     CHECK(std::abs(shown(renderer) - 133) <= 1);

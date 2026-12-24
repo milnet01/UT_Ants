@@ -523,7 +523,8 @@ TEST_CASE("UTA-0330: the open sea is drawn past the sky's wall and only below th
 
 TEST_CASE("UTA-0313: mist hides a sky window at the horizon and not high above it", "[device][water]") {
     removeDisplay();
-    // A dark horizon under a bright green top, so the mist shows as darker.
+    // A dark horizon under a bright green top. The mist takes its light from
+    // the sky round it, so it stands brighter than the dark it hides.
     uta::ubundle::Bundle clear = seaLevel(false);
     clear.paintedSky->horizon = {0.02f, 0.02f, 0.02f};
     uta::ubundle::Bundle misty = clear;
@@ -534,7 +535,9 @@ TEST_CASE("UTA-0313: mist hides a sky window at the horizon and not high above i
         camera.rotation = {static_cast<std::int32_t>(std::lround(degreesUp / 360.0 * 65536.0)), 0, 0};
         return centreOf(frameOf(bundle, camera));
     };
-    CHECK(pixel(clear, 2) != pixel(misty, 2));
+    const Rgba bare = pixel(clear, 2), hidden = pixel(misty, 2);
+    CAPTURE(bare, hidden);
+    CHECK(hidden.g > bare.g + 40);
     CHECK(pixel(clear, 70) == pixel(misty, 70));
 }
 

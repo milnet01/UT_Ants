@@ -8,6 +8,7 @@
 #include "common/Options.h"
 #include "core/FileSystem.h"
 #include "core/Jobs.h"
+#include "core/Log.h"
 #include "core/Sha256.h"
 #include "ubake/Bake.h"
 #include "ubake/Name.h"
@@ -331,6 +332,10 @@ MapSummary summarise(const std::vector<Run>& runs) {
 int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostream& err, const BuildInfo& build) {
     // SS 4.4: the frame workload has its own arguments, after its name.
     if (!args.empty() && args.front() == "frame") {
+        if (tools::asksForHelp(args)) {
+            usage(err);
+            return 0; // UTA-0555: --help anywhere
+        }
         const int code = runFrame(args.subspan(1), out, err, build);
         if (code == EXIT_USAGE) usage(err);
         return code;
@@ -364,7 +369,8 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
             out << ", \"error\": ";
             writeJsonString(out, report.error);
             out << '}';
-            err << "ut-bench: " << report.map << ": " << report.error << "\n";
+            err << "ut-bench: " << uta::sanitised(report.map) << ": " << uta::sanitised(report.error)
+                << "\n";
             continue;
         }
         const detail::MapSummary summary = detail::summarise(report.runs);

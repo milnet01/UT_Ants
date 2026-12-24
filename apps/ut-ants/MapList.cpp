@@ -349,7 +349,7 @@ std::optional<MapResult> readResult(const std::filesystem::path& results, std::s
     const std::string text = readText(fileFor(results, map)).value_or(std::string());
     if (text.starts_with("baked")) {
         // Line 2 names the baker (UTA-0208), line 3 the bundle and line 4 the
-        // map's stamp (UTA-0220), line 5 the recipe's (UTA-0287). A file
+        // map's stamp (UTA-0220), line 5 the recipe's (UTA-0287) and line 6 "fitted" where it was. A file
         // written before any of them lacks it; with no line 5 the bake had no
         // recipe, as every bake before UTA-0113 did.
         std::vector<std::string> lines;
@@ -367,7 +367,8 @@ std::optional<MapResult> readResult(const std::filesystem::path& results, std::s
         return MapResult{.bakerVersion = at(1),
                          .bundle = std::filesystem::path(std::u8string(bundle.begin(), bundle.end())),
                          .mapStamp = at(3),
-                         .recipeStamp = at(4)};
+                         .recipeStamp = at(4),
+                         .fitted = at(5) == "fitted"};
     }
     if (!text.starts_with("failed")) return std::nullopt;
     std::string why = text.substr(std::min(text.size(), std::string_view("failed\n").size()));
@@ -380,7 +381,8 @@ Result<void> writeResult(const std::filesystem::path& results, std::string_view 
     const std::u8string bundle = result.bundle.u8string();
     return writeText(fileFor(results, map), "baked\n" + result.bakerVersion + "\n" +
                                                 std::string(bundle.begin(), bundle.end()) + "\n" +
-                                                result.mapStamp + "\n" + result.recipeStamp + "\n");
+                                                result.mapStamp + "\n" + result.recipeStamp + "\n" +
+                                                (result.fitted ? "fitted\n" : ""));
 }
 
 std::string mapStampOf(const std::filesystem::path& map) {

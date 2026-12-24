@@ -174,6 +174,8 @@ constexpr double TIME_MAX = 600;
 constexpr double AMOUNT_MAX = 1e6;
 constexpr std::uint32_t AMMO_MAX = 10000;
 constexpr std::uint32_t COUNT_MAX = 64;
+/// The most pieces a chain of splits may make of one shot: two full splits.
+constexpr std::uint64_t SPLIT_PIECES_MAX = std::uint64_t{COUNT_MAX} * COUNT_MAX;
 constexpr std::uint32_t SPREAD_MAX = 16384; // a quarter turn
 constexpr double OFFSET_MAX = 1000;
 
@@ -327,6 +329,14 @@ Result<void> readFire(FireMode& mode, Keys& keys) {
         mode.doubleSpreadMax = max.value_or(std::max(mode.spreadMax, mode.doubleSpread));
     }
     UTA_CHECK(readCharge(mode, keys));
+    // What the tick has no rule for is refused here, not half done there.
+    const bool hops = mode.archetype == Archetype::Throw || mode.archetype == Archetype::Teleport;
+    const bool shoots = !hops && mode.archetype != Archetype::Beam && mode.archetype != Archetype::Guide;
+    if (mode.windUp > 0 && (mode.charge || !shoots))
+        return refuse(archetype->line, "wind-up is for a shot or a melee without a charge");
+    if (mode.charge && !shoots) return refuse(archetype->line, "only a shot or a melee charges");
+    if (hops && (mode.ammo > 0 || mode.pressAmmo > 0))
+        return refuse(archetype->line, "a throw or a teleport spends no ammo");
     UTA_TRY(const std::optional<Entry> rule, keys.take("rule", false));
     if (rule) {
         UTA_TRY(const std::size_t named, choiceOf(RULE_NAMES, *rule));
@@ -783,12 +793,17 @@ Result<WeaponSet> parse(std::string_view text) {
     // still splitting after as many steps as there are kinds has come back.
     for (const Projectile& first : set.projectiles) {
         const Projectile* at = &first;
+        std::uint64_t pieces = 1; // UTA-0718: all in one tick, where each strikes as it is born
         for (std::size_t steps = 0; at->strike == Strike::Split; ++steps) {
             if (steps == set.projectiles.size())
                 return refuse(*projectileLines.find(first.name),
                               std::format("[projectile {}] splits into a chain that comes back round", first.name));
+            pieces = std::min<std::uint64_t>(pieces * at->splitCount, SPLIT_PIECES_MAX + 1);
             at = set.projectile(at->splitInto);
         }
+        if (pieces > SPLIT_PIECES_MAX)
+            return refuse(*projectileLines.find(first.name),
+                          std::format("[projectile {}] splits into more than {} pieces", first.name, SPLIT_PIECES_MAX));
     }
     // SS 4.10: a throw's disc settles, and a teleport goes to a throw's disc.
     for (const Weapon& weapon : set.weapons) {

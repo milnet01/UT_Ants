@@ -123,18 +123,30 @@ def _start_weston(weston, socket, err):
     except OSError as exc:
         return None, f"weston did not start: {exc}"
     deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if (Path(runtime) / socket).exists():
-            return proc, None
-        if proc.poll() is not None:
-            return None, f"weston exited with {proc.returncode} before its socket appeared"
-        time.sleep(0.1)
+    try:
+        while time.monotonic() < deadline:
+            if (Path(runtime) / socket).exists():
+                return proc, None
+            if proc.poll() is not None:
+                return None, f"weston exited with {proc.returncode} before its socket appeared"
+            time.sleep(0.1)
+    except BaseException:  # a signal lands here, before the caller holds proc
+        _stop(proc)
+        raise
     _stop(proc)
     return None, "weston's socket did not appear within 10 seconds"
 
 
-def _commit(out_dir):
-    for details in sorted(Path(out_dir, "state").rglob("details.txt")):
+def _captures(out_dir):
+    """Every capture's details file under `out_dir` -> when it was written."""
+    return {p: p.stat().st_mtime_ns for p in Path(out_dir, "state").rglob("details.txt")}
+
+
+def _commit(out_dir, before):
+    """The commit a capture of this run records; `before` is _captures at its start."""
+    for details, written in sorted(_captures(out_dir).items()):
+        if before.get(details) == written:
+            continue  # a reused --out keeps an older run's captures
         match = re.search(r"commit\W+([0-9a-fA-F]{7,40})", details.read_text(errors="replace"))
         if match:
             return match.group(1)
@@ -165,9 +177,13 @@ class _Session:
             self.game.stdin.flush()
         except OSError:
             pass  # the game is gone; the read below says so
+        deadline = time.monotonic() + self.timeout  # one a sent line, however chatty the game
         while True:
             try:
-                raw = self.lines.get(timeout=self.timeout)
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise queue.Empty
+                raw = self.lines.get(timeout=left)
             except queue.Empty:
                 self.reasons.append(f"no reply for {self.timeout:g} seconds after `{line}`")
                 return None
@@ -175,7 +191,9 @@ class _Session:
                 self.reasons.append(f"the game exited before replying to `{line}`")
                 return None
             parsed = parse_reply(raw)
-            if parsed is None:
+            # `help` replies once a command (UTA-0067) and one reply is taken a line,
+            # so its others arrive under the lines after it.
+            if parsed is None or parsed[1] == "help" != line.split()[0].lower():
                 self.stdout_other.append(raw if raw.endswith("\n") else raw + "\n")
                 continue
             rec = {"step": len(self.records), "sent": line, "ok": parsed[0],
@@ -212,6 +230,7 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
     """Run the tour. Returns (summary dict, exit code); writes the four files under out_dir."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    before = _captures(out)
     socket = f"ut-tour-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     env = game_env(out, socket, os.environ if parent_env is None else parent_env)
     session = _Session(timeout)
@@ -280,7 +299,7 @@ def run_tour(bundle, out_dir, route_text, game_command, weston="weston",
         verdict, code = "fail", EXIT_FAIL
     else:
         verdict, code = "pass", EXIT_PASS
-    summary = {"bundle": str(bundle), "bundleName": Path(bundle).name, "commit": _commit(out),
+    summary = {"bundle": str(bundle), "bundleName": Path(bundle).name, "commit": _commit(out, before),
                "exitCode": exit_code, "checks": results, "verdict": verdict,
                "reasons": reasons, "lastSent": sent[-1] if sent else None}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -315,6 +334,11 @@ def main(argv):
         except OSError as exc:
             print(f"ut-tour: cannot read the route: {exc}", file=sys.stderr)
             return EXIT_USAGE
+        for line in filter(route_module.is_check, route_module.read_route(route_text)):
+            if route_module.check_name(line) not in checks_module.CHECKS:
+                print(f"ut-tour: no such check: `{line}`; the checks are "
+                      + ", ".join(checks_module.CHECKS), file=sys.stderr)
+                return EXIT_USAGE
     try:
         command = split_command(args.game_command) if args.game_command else \
             game_command_line(args.ut_ants, args.install, args.bundle)

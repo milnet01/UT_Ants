@@ -154,6 +154,13 @@ TEST_CASE("UTA-0539: a map with no MonsterEnd gets its suspect spots; routing st
     CHECK(spots.find("{\"map\": \"DM-Fixture\", \"status\": \"written\"") != std::string::npos);
     CHECK(fs::exists(outDir / "DM-Fixture.spots.ini"));
 
+    // UTA-0718: a second map of that name would replace the first's file.
+    std::string twice;
+    CHECK(run({"--install", install.string(), "--out", outDir.string(), "--suspect-spots", file.string(),
+               file.string()}, twice)
+          == 1);
+    CHECK(twice.find("another map of this name was given before it") != std::string::npos);
+
     std::string routed;
     const int routedCode = run({"--install", install.string(), "--out", outDir.string(), "--map-file",
                                 file.string(), "--group", "PARTITIONED"},

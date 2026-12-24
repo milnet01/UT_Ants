@@ -18,6 +18,7 @@
 #include <expected>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -63,11 +64,17 @@ struct MeshFound {
     const upkg::Package* holder = nullptr;
     std::string holderName;
     upkg::LodMesh mesh;
+    std::size_t bytes = 0; ///< the export's, as stored
 };
 
-/// SS 4.1 item 4: the LodMesh `path` names, or why not.
+/// Each package's exports by path, by the package's folded name.
+using Finders = std::map<std::string, detail::ExportFinder>;
+
+/// SS 4.1 item 4: the mesh `path` names, or why not. One stored in more than
+/// `bytesLeft` bytes is not read.
 std::expected<MeshFound, std::string> meshAt(const std::string& path, const upkg::Package& map,
-                                             std::string_view mapName, const upkg::PackageResolver& resolver) {
+                                             std::string_view mapName, const upkg::PackageResolver& resolver,
+                                             Finders& finders, std::size_t bytesLeft) {
     const auto dot = path.find('.');
     if (dot == std::string::npos) return std::unexpected("its Mesh " + path + " names a package, not a mesh");
     const std::string package = path.substr(0, dot);
@@ -79,23 +86,25 @@ std::expected<MeshFound, std::string> meshAt(const std::string& path, const upkg
             return std::unexpected("its Mesh's package " + package + " is not in the install, or does not open");
         holder = *found;
     }
-    for (const upkg::ExportEntry& entry : holder->exports()) {
-        // UTA-0662: an export whose outer chain loops or crosses into the
-        // import table has no path, so it cannot be the one named.
-        const auto exportPath = detail::pathOfExport(*holder, package, entry);
-        if (!exportPath.has_value() || *exportPath != path) continue;
-        // A class export of the same name -- SpVale's SPWheel is both -- has
-        // no class of its own; the mesh is another export.
-        if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue;
-        const auto className = holder->objectName(entry.objectClass);
-        const std::string folded = className.has_value() ? asciiFolded(*className) : std::string{};
-        if (folded == "texture" || folded == "palette") continue; // a namesake, not the mesh
-        if (folded != "lodmesh" && folded != "mesh") // UTA-0450: the older Mesh too
-            return std::unexpected("its Mesh " + path + " is a " + folded + ", not a mesh");
-        auto mesh = upkg::readLodMesh(*holder, entry);
+    // A package may hold other objects of the mesh's path, a class or a sound
+    // among them -- SpVale's SPWheel is a class too -- so every one that is not
+    // a mesh is passed over.
+    std::string other; // the class of the first one passed over
+    for (const upkg::ExportEntry* const entry : finders.try_emplace(package, *holder).first->second.at(rest)) {
+        const auto className = holder->objectName(entry->objectClass);
+        const std::string folded = entry->objectClass.kind() == upkg::ObjectReferenceKind::Null ? "class"
+                                   : className.has_value() ? asciiFolded(*className) : std::string{};
+        if (folded != "lodmesh" && folded != "mesh") { // UTA-0450: the older Mesh too
+            if (other.empty()) other = folded;
+            continue;
+        }
+        if (entry->serialSize > bytesLeft)
+            return std::unexpected("its Mesh " + path + " takes the map's meshes past their limit of bytes");
+        auto mesh = upkg::readLodMesh(*holder, *entry);
         if (!mesh.has_value()) return std::unexpected("its Mesh " + path + " did not read: " + std::string{mesh.error().message()});
-        return MeshFound{holder, package, std::move(*mesh)};
+        return MeshFound{holder, package, std::move(*mesh), entry->serialSize};
     }
+    if (!other.empty()) return std::unexpected("its Mesh " + path + " is a " + other + ", not a mesh");
     return std::unexpected("its Mesh's package " + package + " holds no " + rest);
 }
 
@@ -140,24 +149,63 @@ std::expected<std::size_t, std::string> drawnFrame(const upkg::LodMesh& mesh, co
                    animFrame == nullptr ? 0.0F : std::get<float>(animFrame->value));
 }
 
+/// Reads each mesh a map's props name once, whatever number of props name it.
+class MeshShelf {
+public:
+    MeshShelf(const upkg::Package& map, std::string_view mapName, const upkg::PackageResolver& resolver,
+              std::size_t byteLimit)
+        : map_(map), mapName_(mapName), resolver_(resolver), bytesLeft_(byteLimit) {}
+
+    struct Kept {
+        const upkg::Package* holder = nullptr;
+        std::string holderName;
+        std::shared_ptr<const upkg::LodMesh> mesh;
+    };
+
+    /// meshAt's answer for `path`, kept.
+    const std::expected<Kept, std::string>& at(const std::string& path) {
+        const auto known = kept_.find(path);
+        if (known != kept_.end()) return known->second;
+        auto found = meshAt(path, map_, mapName_, resolver_, finders_, bytesLeft_);
+        if (!found.has_value()) return kept_.emplace(path, std::unexpected(std::move(found).error())).first->second;
+        bytesLeft_ -= found->bytes;
+        return kept_
+            .emplace(path, Kept{found->holder, std::move(found->holderName),
+                                std::make_shared<const upkg::LodMesh>(std::move(found->mesh))})
+            .first->second;
+    }
+
+private:
+    const upkg::Package& map_;
+    std::string_view mapName_;
+    const upkg::PackageResolver& resolver_;
+    std::size_t bytesLeft_;
+    Finders finders_;
+    std::map<std::string, std::expected<Kept, std::string>> kept_;
+};
+
 /// SS 4.1 item 4 and SS 4.3: the mesh an actor's Mesh names and the frame it
 /// draws, or why not.
 struct DrawnMesh {
-    MeshFound found;
+    MeshShelf::Kept found;
     std::size_t frame = 0;
 };
 
 std::expected<DrawnMesh, std::string> drawnMesh(const ubundle::ActorPlacement& actor,
-                                                const ubundle::ActorClass& actorClass, const upkg::Package& map,
-                                                std::string_view mapName, const upkg::PackageResolver& resolver) {
-    auto meshPath = meshPathOf(actor, actorClass);
-    if (!meshPath.has_value()) return std::unexpected(std::move(meshPath).error());
-    auto found = meshAt(*meshPath, map, mapName, resolver);
-    if (!found.has_value()) return std::unexpected(std::move(found).error());
-    const auto frame = drawnFrame(found->mesh, *meshPath, actor, actorClass);
+                                                const ubundle::ActorClass& actorClass, MeshShelf& meshes) {
+    const auto meshPath = meshPathOf(actor, actorClass);
+    if (!meshPath.has_value()) return std::unexpected(meshPath.error());
+    const auto& found = meshes.at(*meshPath);
+    if (!found.has_value()) return std::unexpected(found.error());
+    const auto frame = drawnFrame(*found->mesh, *meshPath, actor, actorClass);
     if (!frame.has_value()) return std::unexpected(frame.error());
-    return DrawnMesh{std::move(*found), *frame};
+    return DrawnMesh{*found, *frame};
 }
+
+/// What one material slot of a prop counts for among PropLimits::triangles: a
+/// slot keeps a picture's path, which a crafted map can make far larger than
+/// a triangle.
+constexpr std::size_t TRIANGLES_PER_MATERIAL = 16;
 
 /// The actor's DrawScale. Actor.uc's own default is 1; absent means Actor's
 /// defaults did not resolve, and a zero would draw nothing. One that is not
@@ -185,6 +233,21 @@ Vec inActorFrame(const upkg::LodMesh& mesh, const Vec& scale, const std::array<s
     return core::rotated(local, {mesh.rotOrigin.pitch, mesh.rotOrigin.yaw, mesh.rotOrigin.roll});
 }
 
+/// SS 4.3: every vertex of `prop`'s frame in the world.
+std::vector<Vec> worldFrame(const PropSite& prop) {
+    const upkg::LodMesh& mesh = *prop.mesh;
+    const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
+    const std::size_t first = prop.frame * frameVerts;
+    const Vec scale = scaleOf(mesh, prop.drawScale);
+    std::vector<Vec> world(frameVerts);
+    for (std::size_t i = 0; i < frameVerts; ++i) {
+        const Vec turned = core::rotated(inActorFrame(mesh, scale, mesh.vertices[first + i]), prop.rotation);
+        for (std::size_t k = 0; k < 3; ++k)
+            world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
+    }
+    return world;
+}
+
 Vec minus(const Vec& a, const Vec& b) noexcept { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
 
 Vec cross(const Vec& a, const Vec& b) noexcept {
@@ -196,8 +259,10 @@ Vec cross(const Vec& a, const Vec& b) noexcept {
 bool wantsMasked(std::uint32_t polyFlags) noexcept { return (polyFlags & PF_MASKED) != 0; }
 
 FoundProps findProps(const ubundle::Placements& placements, const upkg::Package& map, std::string_view mapName,
-                     const upkg::PackageResolver& resolver) {
+                     const upkg::PackageResolver& resolver, const PropLimits& limits) {
     FoundProps out;
+    MeshShelf meshes(map, mapName, resolver, limits.meshBytes);
+    std::size_t trianglesLeft = limits.triangles;
     for (const ubundle::ActorPlacement& actor : placements.actors) {
         if (actor.classIndex >= placements.classes.size()) continue;
         const ubundle::ActorClass& actorClass = placements.classes[actor.classIndex];
@@ -212,34 +277,41 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         if (hidden != nullptr && std::get<bool>(hidden->value)) continue;
 
         // SS 4.1 item 4.
-        auto drawn = drawnMesh(actor, actorClass, map, mapName, resolver);
+        auto drawn = drawnMesh(actor, actorClass, meshes);
         if (!drawn.has_value()) {
             out.skipped.push_back({actor.path, std::move(drawn).error()});
             continue;
         }
-        MeshFound& found = drawn->found;
+        const MeshShelf::Kept& found = drawn->found;
+        const std::size_t triangles = found.mesh->faces.size() + found.mesh->materials.size() * TRIANGLES_PER_MATERIAL;
+        if (triangles > trianglesLeft) {
+            out.skipped.push_back({actor.path, "it takes the map's props past their limit of "
+                                                   + std::to_string(limits.triangles) + " triangles"});
+            continue;
+        }
+        trianglesLeft -= triangles;
 
         PropSite prop;
         prop.exportIndex = actor.exportIndex;
         prop.actorPath = actor.path;
-        prop.mesh = std::move(found.mesh);
+        prop.mesh = found.mesh;
         prop.frame = drawn->frame;
 
         // SS 4.4: each material slot's first source.
         const std::string skin = objectPath(get("skin", ubundle::ValueKind::Object));
         const std::string texture = objectPath(get("texture", ubundle::ValueKind::Object));
-        for (const upkg::MeshMaterial& material : prop.mesh.materials) {
+        for (const upkg::MeshMaterial& material : prop.mesh->materials) {
             const std::int32_t slot = material.textureIndex;
             SkinSource source;
             if (slot >= 0 && slot < MULTI_SKINS)
                 source.path = objectPath(
                     recordAt("multiskins", ubundle::ValueKind::Object, static_cast<std::uint32_t>(slot), actor, actorClass));
             if (source.path.empty()) source.path = skin;
-            if (source.path.empty() && slot >= 0 && std::cmp_less(slot, prop.mesh.textures.size())
-                && prop.mesh.textures[static_cast<std::size_t>(slot)].kind() != upkg::ObjectReferenceKind::Null) {
+            if (source.path.empty() && slot >= 0 && std::cmp_less(slot, prop.mesh->textures.size())
+                && prop.mesh->textures[static_cast<std::size_t>(slot)].kind() != upkg::ObjectReferenceKind::Null) {
                 source.holder = found.holder;
                 source.holderName = found.holderName;
-                source.reference = prop.mesh.textures[static_cast<std::size_t>(slot)];
+                source.reference = prop.mesh->textures[static_cast<std::size_t>(slot)];
             }
             if (source.empty()) source.path = texture;
             prop.skins.push_back(std::move(source));
@@ -258,6 +330,16 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
         const auto* const rotation = get("rotation", ubundle::ValueKind::Rotator);
         if (rotation != nullptr) prop.rotation = std::get<std::array<std::int32_t, 3>>(rotation->value);
         prop.drawScale = drawScaleOf(actor, actorClass);
+        // UTA-0697: a mesh's Scale and Origin are unchecked, and the bakes that
+        // follow cast placed points to integers.
+        const auto placedWithin = [](const Vec& point) {
+            return std::ranges::all_of(point, [](double part) { return std::abs(part) <= MAX_COORDINATE; });
+        };
+        if (!std::ranges::all_of(worldFrame(prop), placedWithin)) {
+            out.skipped.push_back({actor.path, "its Mesh places a point that is not finite or lies past the bound of "
+                                                   + std::to_string(MAX_COORDINATE)});
+            continue;
+        }
         out.props.push_back(std::move(prop));
     }
     return out;
@@ -265,18 +347,10 @@ FoundProps findProps(const ubundle::Placements& placements, const upkg::Package&
 
 ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& materials, const umap::RoomMap& rooms,
                             std::size_t zoneCount) {
-    const upkg::LodMesh& mesh = prop.mesh;
+    const upkg::LodMesh& mesh = *prop.mesh;
     const auto frameVerts = static_cast<std::size_t>(mesh.frameVerts);
-    const std::size_t first = prop.frame * frameVerts;
-
-    // SS 4.3: every vertex of the frame in the world.
     const Vec scale = scaleOf(mesh, prop.drawScale);
-    std::vector<Vec> world(frameVerts);
-    for (std::size_t i = 0; i < frameVerts; ++i) {
-        const Vec turned = core::rotated(inActorFrame(mesh, scale, mesh.vertices[first + i]), prop.rotation);
-        for (std::size_t k = 0; k < 3; ++k)
-            world[i][k] = turned[k] + static_cast<double>(prop.location[k]) + static_cast<double>(prop.prePivot[k]);
-    }
+    const std::vector<Vec> world = worldFrame(prop);
     // A mirror -- an odd number of negative scale components -- turns each
     // triangle's winding inside out; swapping two corners turns it back.
     const bool mirrored = (scale[0] < 0) != ((scale[1] < 0) != (scale[2] < 0));
@@ -352,7 +426,8 @@ std::expected<upkg::LodMesh, std::string> MeshBottoms::read(const std::string& p
                                                             std::string_view mapName,
                                                             const upkg::PackageResolver& resolver) {
     ++reads_;
-    auto found = meshAt(path, map, mapName, resolver);
+    Finders finders;
+    auto found = meshAt(path, map, mapName, resolver, finders, PropLimits{}.meshBytes);
     if (!found.has_value()) return std::unexpected(std::move(found).error());
     return std::move(found->mesh);
 }
@@ -432,7 +507,7 @@ std::expected<MeshExtent, std::string> MeshBottoms::operator()(const ubundle::Ac
             const Vec at = inActorFrame(shape.mesh, scale, v);
             low = std::min(low, at[2]);
             high = std::max(high, at[2]);
-            wide = std::max(wide, std::hypot(at[0] + prePivot[0], at[1] + prePivot[1]));
+            wide = std::max(wide, std::sqrt((at[0] + prePivot[0]) * (at[0] + prePivot[0]) + (at[1] + prePivot[1]) * (at[1] + prePivot[1])));
         }
         const double lift = prePivot[2];
         extent->second = MeshExtent{.bottom = low + lift, .radius = wide, .top = high + lift};

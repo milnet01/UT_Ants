@@ -25,6 +25,8 @@ expect 1 "a code path makes it a code change" 'README.md\nsrc/a.cpp\n'
 expect 1 "a code path on a last line with no newline still counts" 'README.md\nsrc/a.cpp'
 expect 0 "a documentation path on a last line with no newline is read" 'README.md\ndocs/a.md'
 expect 1 "no paths at all is unknown, so not documentation" ''
+expect 1 "a bundle under docs/ is never documentation, in any case" 'docs/x.UTAB\n'
+expect 1 "documentation's own patterns keep their case" 'x.MD\n'
 expect 1 "a build file under docs/ is never documentation" 'docs/CMakeLists.txt\n'
 
 if [[ $failures -gt 0 ]]; then

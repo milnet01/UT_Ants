@@ -175,6 +175,14 @@ TEST_CASE("UTA-0280: an ocean of lava stays under the limit and its cells hold e
     CHECK(inside);
 }
 
+TEST_CASE("UTA-0708: a level too wide to try is laid more thinly", "[render][reactions]") {
+    Bundle bundle = pool(40);
+    addSheet(bundle, 480, 0, 0);
+    // Some 840 places to try at REACTION_SPACING and 220 at twice it.
+    const Reactions reactions = reactionsOf(bundle, [](const std::string&) { return 7u; }, 500);
+    CHECK(reactions.points.size() == 100);
+}
+
 TEST_CASE("UTA-0280: only the cells near the eye and in view are drawn", "[render][reactions]") {
     const std::array<ReactionCell, 3> cells{ReactionCell{0, 1, {-0.5f, -0.5f, 0}, {0.5f, 0.5f, 1}},
                                             ReactionCell{1, 1, {3, -0.5f, 0}, {4, 0.5f, 1}},

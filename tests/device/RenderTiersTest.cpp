@@ -3,6 +3,7 @@
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
 
 #include "device/DeviceFixture.h"
+#include "urender/Tiers.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -159,6 +160,15 @@ TEST_CASE("UTA-0653 INV-6: the controller steers on the GPU's time of the newest
     CHECK(stats.frameMilliseconds == finished.back().milliseconds);
     CHECK(stats.frameMilliseconds > 0);
     CHECK(stats.frameMilliseconds == Catch::Approx(steps).epsilon(1e-9));
+    // The controller is given those two frames' times, smoothed, and the next
+    // frame is drawn at the scale it chose from them.
+    const double smoothed = finished[0].milliseconds * 0.8 + finished[1].milliseconds * 0.2;
+    CHECK(stats.steeringMilliseconds == Catch::Approx(smoothed).epsilon(1e-9));
+    const uta::urender::TierSettings& settings = uta::urender::settingsOf(Tier::Low);
+    const double chosen = uta::urender::nextRenderScale(
+        uta::urender::nextRenderScale(1, finished[0].milliseconds, settings), smoothed, settings);
+    requireOk(renderer.draw(halves(), Camera{}));
+    CHECK(renderer.lastFrameStats().renderScale == chosen);
 }
 
 TEST_CASE("UTA-0440: a pinned render scale does nothing without dynamic resolution", "[device]") {

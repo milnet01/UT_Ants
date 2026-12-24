@@ -375,6 +375,9 @@ export:
   `UTA-0176` after the build: by name alone a FireTexture import found its
   Palette of the same name first.
 
+A texture whose outer chain loops, or is deeper than UTA-0110 § 4.3's
+`MAX_OUTER_DEPTH`, does not resolve and is skipped (UTA-0692).
+
 **Which variants.** A surface is masked where its own `PF_MASKED` is set or
 its texture's own `bMasked` property is true (UTA-0314). The bake sets
 `PF_MASKED` on the second kind before any step reads a surface's flags, so
@@ -387,7 +390,9 @@ Source: <https://wiki.beyondunreal.com/Legacy:PolyFlags>.
 
 1. The texture's properties, by `upkg::readProperties`. **A `Format`
    property skips the texture** — UTA-0010 § 4.2's rule, and nothing here
-   decodes a format other than palettised.
+   decodes a format other than palettised. A `SourceTexture` carrying one
+   skips the texture that shows it; a detail or glass texture carrying one is
+   left out (`UTA-0701`).
 2. Its `Palette` property must name a palette, read by `upkg::readPalette`.
    An import is followed into the package it names through the same
    resolver the textures take (`UTA-0155`): many textures keep their palette
@@ -561,6 +566,7 @@ A bake prints:
                      "used": "<file>", "shadowed": ["<file>"]}],
  "error": "<a sentence>",
  "rooms": {"withoutFootprint": [0], "refusedZones": [0]},
+ "wiring": {"propertiesUnread": 0},
  "budget": {"workingSetBytes": 0, "budgetBytes": 0,
             "byTexture": [{"name": "<map name>", "bytes": 0}],
             "byTextureOmitted": 0},
@@ -580,7 +586,7 @@ A bake prints:
 - `error` appears on `refused`, and on `written` when `--light-materials`
   could not write its file (UTA-0292 § 4.2).
 - `name` and `path` appear on `written`, `cached` and `over-budget`.
-- `rooms`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
+- `rooms`, `wiring`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
   `skippedLiquids`, `skippedFires`, `skippedReplacements`, `props`, `sounds`
   and `tileQuestions` appear on `written` and `over-budget`.
 - The example leaves out `recipe` and `recipeUnused` (above), `sway`

@@ -175,6 +175,8 @@ other package the name the resolver was asked for: `upkg::Package` carries
 no name of its own, so `buildActors` records each package's name as its
 resolver returns it. A class's path in § 4.4 takes the same form. It is
 `umat::materialId`'s path form without the variant suffix (UTA-0009 § 4.6).
+An object more than `MAX_OUTER_DEPTH` deep in its package, or whose outer
+chain loops, has no path and is `MalformedData` (UTA-0692).
 
 Both paths refuse, `read` as `MalformedData` and `write` as
 `InvalidArgument`: a `kind` above `10`; a `Raw` type outside `1` to `15`,

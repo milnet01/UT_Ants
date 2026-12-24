@@ -14,6 +14,8 @@
 
 #include <array>
 #include <functional>
+#include <map>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -69,10 +71,43 @@ namespace detail {
 [[nodiscard]] Result<ubundle::ActorClass> classRecord(const std::string& path,
                                                       const upkg::PackageResolver& resolver);
 
+/// The most exports, or the most imports, an object path may be made of. A
+/// bound of this project's (UTA-0692): the engine nests a function's local in
+/// a function, a state, a class and a package. A path is built for each
+/// reference to an object, so without a bound a file whose exports each sit
+/// inside the one before would ask for the square of its size.
+inline constexpr std::size_t MAX_OUTER_DEPTH = 16;
+
 /// UTA-0110 SS 4.3's path of one export of `package`, which goes by
 /// `packageName` -- the spelling PLAC gives a reference to it.
 [[nodiscard]] Result<std::string> pathOfExport(const upkg::Package& package, std::string_view packageName,
                                                const upkg::ExportEntry& entry);
+
+/// Whether `folded` is `entry`'s path inside `package`: pathOfExport's without
+/// the package's name. Read from the inside out without building the path, so
+/// a mismatch ends at the first name that differs (UTA-0531). False for an
+/// export that has no path.
+[[nodiscard]] bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry,
+                                std::string_view folded);
+
+/// Finds a package's exports by path. Making one passes over the export table
+/// once; a lookup then tries only the exports whose own name ends as the path
+/// does, so many lookups do not walk the table each (UTA-0693). It keeps no
+/// path, only names. `package` must outlive it.
+class ExportFinder {
+public:
+    explicit ExportFinder(const upkg::Package& package);
+
+    /// Every export exportPathIs matches to `folded`, in the table's order: a
+    /// package can hold several objects of one path, of different classes.
+    [[nodiscard]] std::vector<const upkg::ExportEntry*> at(std::string_view folded) const;
+
+private:
+    const upkg::Package* package_;
+    /// By the part of each folded name after its last dot, for a name may
+    /// hold a dot itself.
+    std::map<std::string, std::vector<const upkg::ExportEntry*>, std::less<>> byLastPart_;
+};
 
 } // namespace detail
 

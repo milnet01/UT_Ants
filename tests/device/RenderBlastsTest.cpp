@@ -123,6 +123,27 @@ TEST_CASE("UTA-0470: a blast lights the level and its flash goes out", "[device]
     CHECK(drawn(renderer, bundle, {blastAt(-150, 0.6f, 220)}) == none);
 }
 
+TEST_CASE("UTA-0706: a flash lights a wall with no shadow chart once", "[device][blasts]") {
+    // A wall with no chart is lit from its cluster, which must leave the flash
+    // out: flashLight adds it to every surface. A PF_SpecialLit wall reads no
+    // cluster, and with no special light in the level shows the flash alone.
+    removeDisplay();
+    Renderer renderer = requireRenderer(frame());
+    renderer.pinLightSeconds(0);
+    const uta::ubundle::Bundle bare = wall(0);
+    const uta::ubundle::Bundle special = wall(PF_SPECIAL_LIT);
+
+    const std::vector<Blast> behind = {blastAt(-150, 0, 220)};
+    const Rgba once = centre(drawn(renderer, special, behind));
+    const Rgba dark = centre(drawn(renderer, special, {}));
+    const Rgba shown = centre(drawn(renderer, bare, behind));
+    INFO("dark " << dark << " once " << once << " shown " << shown);
+    REQUIRE(once.r > dark.r + 10);
+    REQUIRE(once.r < 200); // room for twice the light to show
+    CHECK(shown.r <= once.r + 1);
+    CHECK(shown.r + 1 >= once.r);
+}
+
 TEST_CASE("UTA-0470: a dummy behind a blast does not paint over it", "[device][blasts]") {
     removeDisplay();
     Renderer renderer = requireRenderer(frame());

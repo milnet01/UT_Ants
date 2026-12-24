@@ -466,7 +466,14 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   Enforcer's alt turns the gun first (`Enforcer.AltFiring`; recorded
   0.185 s at 30, 85 and 120 fps, a tap too). The Minigun's press uses a
   round and its first bullet follows a 0.13 s sleep (`Minigun2.Fire`,
-  `NormalFire`, `AltFiring`; recorded).
+  `NormalFire`, `AltFiring`; recorded). The other trigger, down as a
+  refire ends, winds up the same way from that moment, and the same
+  trigger fires on without (`TournamentWeapon.Finish`,
+  `Enforcer.AltFiring`; read from the scripts, UTA-0705). A round the second gun spends
+  meanwhile is gone: the wind-up then ends with no shot. Only an
+  instant-hit, projectile or melee mode without a charge may have one;
+  a charge is refused on a throw, a teleport and a guided mode, and any
+  ammo on a throw or a teleport.
 - **Hammer:** charge grows 0.75 a second, capped at 1.5. On release it
   traces 120: a body within 90 takes 60 × charge and 66000 × charge;
   the level costs the firer 36 and pushes back 69000 × charge, with
@@ -558,8 +565,10 @@ Botpack `DeathMatchPlus.ReduceDamage`):
   and 35000; elsewhere 45 and 30000. Alt zooms (§ 3 item 7).
 
 **Explosions** (Engine `Actor.HurtRadius`): damage and momentum fall off
-linearly from the victim's edge, not its centre, as `Fire.cpp`'s
-`splash` already does.
+linearly from the victim's edge, not its centre. A blast meets a victim
+whose own radius comes within the blast's, and only in sight of its centre
+(`VisibleCollidingActors`, its `bAddOtherRadius` set): never through a
+wall.
 
 ### 4.10 The Translocator (UTA-0466)
 

@@ -66,6 +66,11 @@ SHA=$(git rev-parse HEAD)
 # (UTA-0371). In a fresh worktree nothing changes it.
 tree_state() { git rev-parse HEAD && git status --porcelain --untracked-files=all; }
 state_before=$(tree_state)
+# The Linux legs build the files on disk and Windows builds HEAD, so say when
+# the two differ.
+if [[ -n $(git status --porcelain --untracked-files=all) ]]; then
+    printf '\n\033[1;33mci-matrix: uncommitted changes: Linux checks them, Windows checks %s.\033[0m\n' "${SHA:0:12}" >&2
+fi
 
 # One gate at a time (UTA-0222). Two share the Windows machine's checkout, so
 # a second run's `checkout -f` could land mid-build of the first -- a false
@@ -75,6 +80,7 @@ if ! flock -n 9; then
     printf '== another gate is running; waiting for it to finish\n'
     flock 9
 fi
+find "$STATE" -maxdepth 1 -name 'windows-*.log' -mtime +30 -delete # one a commit
 WIN_LOG="$STATE/windows-${SHA:0:12}.log"
 WIN_DONE=UTA-GATE-DONE # the remote script's completion marker (UTA-0233)
 
@@ -128,8 +134,9 @@ trap 'stop_windows; exit 143' TERM
 # Unreachable is not misconfigured (UTA-0222). A machine that is off or away
 # lets the push go (user decision, 2026-09-25); an alias, key or host key that
 # is wrong would drop MSVC from every push in silence, so it fails the gate.
+# Only ssh's network errors count as unreachable: any other one fails.
 probe_err=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$WIN_HOST" exit 2>&1 >/dev/null) && reachable=true || reachable=false
-if ! $reachable && grep -qiE 'permission denied|host key verification failed|could not resolve hostname|no such identity|bad configuration|unknown option' <<<"$probe_err"; then
+if ! $reachable && ! grep -qiE 'timed out|connection refused|no route to host|network is unreachable|host is down|connection reset|connection closed' <<<"$probe_err"; then
     banner "WINDOWS LEG MISCONFIGURED: ssh $WIN_HOST refused, not unreachable: $probe_err"
     exit 1
 fi
@@ -143,6 +150,7 @@ if $reachable; then
     (
         set -e
         bundle="$STATE/push-${SHA:0:12}.bundle"
+        trap 'rm -f "$bundle"' EXIT # a failed scp must not leave the history behind
         git bundle create "$bundle" HEAD
         # set -e exits with scp's own status: 255 is a lost link (measured
         # 2026-10-16), and anything else -- a full disk, a permission -- is RED,

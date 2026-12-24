@@ -34,11 +34,18 @@ struct FoundSounds {
     std::vector<SkippedSound> skipped;
 };
 
+/// The most bytes of sound one bake stores (UTA-0693). A bound of this
+/// project's: many exports may name the same bytes of a package, so a small
+/// file can ask for SOUND_LIMIT copies of a large one.
+inline constexpr std::size_t SOUND_BYTES_LIMIT = std::size_t{256} << 20;
+
 /// SS 4.3: every sound an actor's own properties or its class's defaults
 /// name. `map` goes by `mapName` (folded), which heads the path of a sound
-/// the map itself holds.
+/// the map itself holds. A sound that would take the total past `byteLimit`
+/// is skipped and reported.
 [[nodiscard]] Result<FoundSounds> mapSounds(const ubundle::Placements& placements, const upkg::Package& map,
-                                            std::string_view mapName, const upkg::PackageResolver& resolver);
+                                            std::string_view mapName, const upkg::PackageResolver& resolver,
+                                            std::size_t byteLimit = SOUND_BYTES_LIMIT);
 
 struct SoundSetRequest {
     std::filesystem::path install;

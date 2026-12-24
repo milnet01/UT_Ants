@@ -26,10 +26,12 @@ bool reactsAt(const ubundle::Bundle& bundle, const Point& at) {
 }
 
 /// Lays points `spacing` apart over `bundle`'s harmful liquids; nothing when
-/// there are more than the limit.
+/// there are more than the limit, or more than `tryLimit` places to try.
 std::optional<std::vector<gpu::ReactionPoint>>
-laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf, double spacing) {
+laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf, double spacing,
+     std::size_t tryLimit) {
     std::vector<gpu::ReactionPoint> points;
+    std::size_t tried = 0;
     // One point a place: a pool drawn as two sheets bubbles once.
     std::set<std::tuple<std::int64_t, std::int64_t, std::int64_t>> taken;
     const ubundle::Geometry& geometry = *bundle.geometry;
@@ -52,6 +54,11 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
             const auto last = [&](int axis) {
                 return static_cast<std::int64_t>(std::floor(double(std::max({a[axis], b[axis], c[axis]})) / spacing - INSET));
             };
+            // UTA-0708: counted before the box is walked, rows as well as places.
+            const std::int64_t rows = std::max<std::int64_t>(last(1) - first(1) + 1, 0);
+            const std::int64_t wide = std::max<std::int64_t>(last(0) - first(0) + 1, 0);
+            tried += static_cast<std::size_t>(rows * (wide + 1));
+            if (tried > tryLimit) return std::nullopt;
             for (std::int64_t iy = first(1); iy <= last(1); ++iy)
                 for (std::int64_t ix = first(0); ix <= last(0); ++ix) {
                     const double x = (double(ix) + INSET) * spacing, y = (double(iy) + INSET) * spacing;
@@ -73,12 +80,13 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
 
 } // namespace
 
-Reactions reactionsOf(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf) {
+Reactions reactionsOf(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf,
+                      std::size_t tryLimit) {
     Reactions out;
     if (!bundle.geometry || !bundle.rooms || !bundle.zones || std::ranges::none_of(*bundle.zones, harmfulLiquid))
         return out;
     std::optional<std::vector<gpu::ReactionPoint>> points;
-    for (double spacing = REACTION_SPACING; !points; spacing *= 2) points = laid(bundle, materialOf, spacing);
+    for (double spacing = REACTION_SPACING; !points; spacing *= 2) points = laid(bundle, materialOf, spacing, tryLimit);
 
     std::map<std::array<int, 3>, std::vector<gpu::ReactionPoint>> cells;
     for (const gpu::ReactionPoint& point : *points) {

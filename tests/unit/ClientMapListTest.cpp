@@ -312,6 +312,11 @@ TEST_CASE("UTA-0287: a bake whose recipe was added or edited or removed is not c
     const auto read = readResult(results, "MH-A");
     REQUIRE(read.has_value());
     CHECK(read->recipeStamp == result.recipeStamp);
+    CHECK_FALSE(read->fitted);
+    MapResult shrunk = result; // UTA-0709: so the next Enter asks for the same bake
+    shrunk.fitted = true;
+    REQUIRE(writeResult(results, "DM-Shrunk", shrunk).has_value());
+    CHECK(readResult(results, "DM-Shrunk")->fitted);
     stdfs::remove(recipes.shipped / "mh-a.recipe");
     std::ofstream(results / "MH-B.txt") << "baked\nr21-f14-l0a\n" << bundle.string() << "\n" << mapStampOf(map) << "\n";
     const auto old = readResult(results, "MH-B");

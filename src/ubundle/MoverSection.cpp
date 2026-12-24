@@ -8,6 +8,7 @@
 #include "Sections.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 
@@ -59,6 +60,11 @@ Result<void> validateMovers(const std::vector<MoverShape>& movers, ErrorCode cod
         if (movers[i].still > 1)
             return fail(code, "MOVR: shape " + std::to_string(i) + "'s still is "
                                   + std::to_string(movers[i].still) + ", above 1");
+        // UTA-0708: a NaN or a vast number here would reach Jolt.
+        const auto within = [](float part) { return std::abs(part) <= WORLD_LIMIT; };
+        if (!std::ranges::all_of(movers[i].location, within) || !std::ranges::all_of(movers[i].postScale, within))
+            return fail(code, "MOVR: shape " + std::to_string(i)
+                                  + "'s location or postScale is not finite or out of range");
         const Result<void> geometry = validateGeometry(movers[i].geometry, code);
         if (!geometry.has_value())
             return fail(code, "MOVR: shape " + std::to_string(i) + "'s geometry: "

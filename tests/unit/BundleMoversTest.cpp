@@ -16,6 +16,7 @@
 #include "Bytes.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <limits>
 
 #include <bit>
 #include <cstddef>
@@ -266,6 +267,15 @@ TEST_CASE("UTA-0439 INV-2: a shape whose still byte is above 1 is refused", "[ub
     std::vector<MoverShape> shapes = golden();
     shapes[1].still = 2;
     refusedBothWays(shapes, "shape 1's still");
+}
+
+TEST_CASE("UTA-0708: a shape placed or scaled out of range is refused", "[ubundle][movr]") {
+    std::vector<MoverShape> shapes = golden();
+    shapes[1].location[0] = std::numeric_limits<float>::quiet_NaN();
+    refusedBothWays(shapes, "shape 1's location or postScale");
+    shapes = golden();
+    shapes[1].postScale[2] = -1e30F;
+    refusedBothWays(shapes, "shape 1's location or postScale");
 }
 
 TEST_CASE("a shape whose geometry has an index past its vertices is refused", "[ubundle][movr]") {

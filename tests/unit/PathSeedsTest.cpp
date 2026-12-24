@@ -457,7 +457,8 @@ TEST_CASE("UTA-0362: a census map name that is a Windows device name is refused"
     const Run result = run({"--install", install.string(), "--census", census.string(), "--out", out.string()});
     INFO(result.err);
     INFO(result.out);
-    CHECK(result.out.find("\"status\": \"refused\", \"why\": \"not a plain map name\"") != std::string::npos);
+    CHECK(result.out.find("\"status\": \"refused\"") != std::string::npos);
+    CHECK(result.out.find("is a reserved device name") != std::string::npos);
 }
 
 TEST_CASE("UTA-0372: a census map is found under another case - as a package is", "[paths][seeds]") {
@@ -981,4 +982,17 @@ TEST_CASE("UTA-0495: --map-file needs a group of the two - and takes no census o
                (dir.path() / "c.tsv").string()})
               .code == 2);
     CHECK(run({"--install", install, "--out", out, "--map-file", file, "--group", "PARTITIONED", "MH-Y"}).code == 2);
+}
+
+TEST_CASE("UTA-0710: a census map's name is escaped before it reaches the terminal", "[paths][seeds]") {
+    const uta::test::bake::TempDir dir;
+    const fs::path install = dir.path() / "install";
+    fs::create_directories(install / "Maps");
+    const fs::path census = dir.path() / "census.tsv";
+    uta::test::bake::writeFile(census, bytesOf("map\tgroup\nMH-\x1b[2JX\tPARTITIONED\n"));
+    const Run result = run({"--install", install.string(), "--census", census.string(), "--out",
+                            (dir.path() / "out").string()});
+    INFO(result.err);
+    CHECK(result.err.find("MH-\\x1b[2JX") != std::string::npos);
+    CHECK(result.err.find('\x1b') == std::string::npos);
 }

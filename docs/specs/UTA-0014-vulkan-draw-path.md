@@ -301,8 +301,8 @@ public:
     /// for Colour, two floats per pixel for Velocity, four for Emission
     /// (added by UTA-0263, whose INV-7 reads it). BOTH PATHS -- the
     /// presenting path draws into this same colour target and blits THAT into
-    /// the acquired swapchain image, and both submit and wait before
-    /// presenting, so the pixels are here and finished either way.
+    /// the acquired swapchain image. It waits for the frame to finish first
+    /// (UTA-0653), as draw returns once the frame is submitted.
     [[nodiscard]] Result<std::vector<std::byte>> readback(Target target = Target::Colour);
 
     /// The last frame's SS 6 counts.
@@ -504,7 +504,7 @@ translucent batch gets drawn with the opaque state.
 (`docs/specs/UTA-0011-map-baker.md` § 4.10: *"Its maps are the TEXS entries
 named `<id>:<map>`"*). The first five suffixes and their formats are
 `src/umat/Generate.cpp`'s `MAPS` table, read rather than recalled; `:detail`
-is the bake's own (`src/ubake/Bake.cpp`):
+and `:glass` are the bake's own (`src/ubake/Bake.cpp`):
 
 | TEXS name | `BlockFormat` | Sampled as |
 |---|---|---|
@@ -514,6 +514,7 @@ is the bake's own (`src/ubake/Bake.cpp`):
 | `<id>:height` | `BC4` | `VK_FORMAT_BC4_UNORM_BLOCK` |
 | `<id>:emit` | `BC7` | `VK_FORMAT_BC7_SRGB_BLOCK` — absent unless the material is emissive |
 | `<id>:detail` | `BC4` | `VK_FORMAT_BC4_UNORM_BLOCK` — absent unless the texture names a DetailTexture (UTA-0275, below) |
+| `<id>:glass` | `BC4` | `VK_FORMAT_BC4_UNORM_BLOCK` — absent unless an Ice texture names a GlassTexture (UTA-0270) |
 
 **A texture's DetailTexture (UTA-0275).** The bake stores it as `<id>:detail`:
 its palette grey (Rec. 709 luma), at the detail's own size, with its whole mip
@@ -737,7 +738,8 @@ crosses, and INV-7's fixture evaluates at a probe stored past its hash slot.
 One depth atlas for every shadowing light, each tile sized by the light's
 reach, not its size on screen (`Shadows.cpp` `shadowTileSize`, `UTA-0166`).
 A point light takes six tiles, one per cube face; a
-spotlight takes one.
+spotlight takes one, or six where its cone is too wide for one
+(`Shadows.cpp` `isSpot`).
 
 **`UTA-0326` changes who reads it**: a level surface reads a baked shadow mask
 instead, except where moving geometry can come between it and the light
@@ -991,7 +993,7 @@ upscaler:
    to 32-bit floats. `PF_Translucent` batches write none, per § 4.5: a blended surface has no
    single depth, so its velocity would be whatever drew last. **The writes are
    off until a consumer reads them**, the temporal upscaler `UTA-0076` or a
-   TAA pass (`Renderer::WRITES_VELOCITY`); off, the target holds its clear,
+   TAA pass (`Config::writesVelocity`); off, the target holds its clear,
    zero.
 3. **A composite seam after the post stage**, so a UI pass can draw at output
    resolution into the presented image rather than into the image an upscaler

@@ -12,6 +12,7 @@ rather than lands; a tool checks changed_since after its run.
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -35,8 +36,17 @@ def fail(message):
 
 
 def prepare_copy(install, copy):
-    """A copy of `install` made of links, except what the client writes."""
+    """A copy of `install` made of links, except what the client writes. One made
+    from another install is made again, so no run mixes the two."""
     copy.mkdir(parents=True, exist_ok=True)
+    system = copy / "System64"
+    for folder, source in ((copy, install), (system, install / "System64")):
+        links = [p for p in folder.iterdir() if p.is_symlink()] if folder.is_dir() else []
+        strays = [p for p in links if p.readlink().parent != source]
+        if strays and folder == system:
+            shutil.rmtree(system)  # its real files are copies from there too
+        for link in strays:
+            link.unlink(missing_ok=True)
     for entry in install.iterdir():
         target = copy / entry.name
         if entry.name in WRITTEN_DIRS:
@@ -48,7 +58,6 @@ def prepare_copy(install, copy):
             if target.is_symlink():
                 target.unlink()
             target.symlink_to(entry)
-    system = copy / "System64"
     for entry in (install / "System64").iterdir():
         target = system / entry.name
         if entry.suffix.lower() == ".log":
@@ -110,7 +119,8 @@ def read_only(install):
     (its programs, its libraries, its ini saves), so the copy alone did not
     keep its writes out. Under this, such a write fails instead of landing.
     """
-    prefix = ["bwrap", "--dev-bind", "/", "/", "--ro-bind", str(install), str(install)]
+    # --die-with-parent: stopping bwrap alone would leave the game running.
+    prefix = ["bwrap", "--die-with-parent", "--dev-bind", "/", "/", "--ro-bind", str(install), str(install)]
     # And no route to the user's desktop: the Wayland socket reads as empty.
     runtime, wayland = os.environ.get("XDG_RUNTIME_DIR"), os.environ.get("WAYLAND_DISPLAY")
     if runtime and wayland and Path(runtime, wayland).exists():
@@ -169,6 +179,12 @@ def changed_since(install, since):
             for p in (install / d).iterdir() if p.is_file() and since < p.stat().st_mtime < time.time() + 60]
 
 
+def _stop_on_sigterm(signum, frame):
+    """SystemExit, so run_client's cleanup runs as it does for Ctrl+C."""
+    signal.signal(signum, signal.SIG_IGN)  # one stop; a second must not cut the cleanup
+    sys.exit(128 + signum)
+
+
 def run_client(copy, system, install, url, log, width, height, deadline_seconds, step):
     """Run the client at `url` on a private display, headless and under
     read_only, logging to `log`, and stop it and the display afterwards.
@@ -178,6 +194,7 @@ def run_client(copy, system, install, url, log, width, height, deadline_seconds,
     time.time(), and returns True to stop it; any wait the tool wants before
     the stop is the step's own."""
     display = free_display()
+    previous = signal.signal(signal.SIGTERM, _stop_on_sigterm)
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{width}x{height}x24", "+extension", "GLX"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     client = None
@@ -204,6 +221,7 @@ def run_client(copy, system, install, url, log, width, height, deadline_seconds,
                     process.wait(5)
                 except subprocess.TimeoutExpired:
                     process.kill()
+        signal.signal(signal.SIGTERM, previous)
 
 
 def free_display():

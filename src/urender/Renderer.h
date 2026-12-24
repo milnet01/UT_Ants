@@ -105,6 +105,11 @@ struct Config {
     /// UTA-0301, UTA-0297: shiny surfaces show the room they are in, from the
     /// tier that has it (Feature::RoomReflections). Nothing without `specular`.
     bool roomReflections = true;
+    /// UTA-0014 SS 4.11 provision 2: the opaque pass writes motion vectors. Off
+    /// until a consumer reads them (UTA-0076's temporal upscaler or a TAA
+    /// pass); a test turns it on to grade them. Off, the shaders skip the work
+    /// and write zero.
+    bool writesVelocity = false;
     /// UTA-0300, UTA-0297: the view adapts to brightness as eyes do. Off unless
     /// asked for, so tests, captures and comparisons draw at the calibrated
     /// exposure; the viewer asks. No effect on a frame drawn at a pinned light
@@ -184,9 +189,11 @@ struct FrameStats {
     double exposureScale = 1;     ///< UTA-0300: what this frame multiplied the calibrated exposure by
     /// UTA-0653 SS 4.4: the GPU's own time for frame `gpuFrame`, the newest
     /// finished frame, from its first timestamp to its last -- what UTA-0051
-    /// SS 4.4's controller steers on. On a queue that keeps no timestamps, the
-    /// wall time of this frame's submit and wait, one frame being in flight.
+    /// SS 4.4's controller steers on, smoothed as steeringMilliseconds. On a
+    /// queue that keeps no timestamps, the wall time of this frame's submit
+    /// and wait, one frame being in flight.
     double frameMilliseconds = 0;
+    double steeringMilliseconds = 0; ///< what the controller was last given; 0 before any frame finished
     /// UTA-0352: the host's own steps, wall time. `prepareMilliseconds` is
     /// draw's work before the GPU is given the frame -- the bundle check, the
     /// lights, the shadow plan, the fires' advance, the buffer writes.
@@ -241,11 +248,6 @@ public:
     /// this header (INV-2) and a test can name a target without holding one.
     enum class Target { Colour, Velocity, Emission };
 
-    /// UTA-0014 SS 4.11 provision 2: whether the opaque pass writes motion
-    /// vectors. Off until a consumer reads them (UTA-0076's temporal upscaler
-    /// or a TAA pass), and this is the one switch that turns them on. Off, the shaders skip the work and write zero.
-    static constexpr bool WRITES_VELOCITY = false;
-
     /// Copy the last frame's `target` into host memory, tightly packed: RGBA8
     /// for Colour, two floats per pixel for Velocity, and four for UTA-0053's
     /// Emission, the bloom's source (UTA-0263 INV-7 reads it).
@@ -270,7 +272,8 @@ public:
     [[nodiscard]] Result<void> finish();
 
     /// UTA-0653 SS 4.4: the GPU figures of each frame read since the last
-    /// call, oldest first. finish() first for every frame drawn.
+    /// call, oldest first: the newest 65536 at least, older ones dropped.
+    /// finish() first for every frame drawn.
     [[nodiscard]] std::vector<FinishedFrame> takeFinishedFrames();
 
     /// UTA-0075's sub-pixel jitter (SS 4.11 provision 1). OFF until a pass

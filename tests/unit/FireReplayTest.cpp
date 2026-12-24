@@ -146,6 +146,14 @@ TEST_CASE("UTA-0290: only the three lightnings glow", "[ufire]") {
     CHECK_FALSE(uta::ufire::electric({}));
 }
 
+TEST_CASE("UTA-0697: a fire's own spark limit does not let its particles grow without end", "[ufire]") {
+    // 4096 emitters of particles that never cool: about 1000 a step.
+    const std::vector<Spark> emitters(4096, {.type = 13, .heat = 255, .x = SPARK_AT, .y = SPARK_AT, .byteD = 0});
+    Fire fire(SIZE, SIZE, emitters, {.sparksLimit = std::numeric_limits<std::int32_t>::max()}, Turning::Scatter);
+    for (int i = 0; i < 24; ++i) fire.step();
+    CHECK(fire.particleCount() == uta::ufire::PARTICLE_LIMIT);
+}
+
 TEST_CASE("UTA-0286 INV-5: a texel takes its heat's palette entry and only masked heat 0 is see-through", "[ufire]") {
     std::array<std::array<std::uint8_t, 3>, 256> palette{};
     for (int i = 0; i < 256; ++i)

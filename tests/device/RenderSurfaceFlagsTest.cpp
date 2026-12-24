@@ -487,6 +487,8 @@ TEST_CASE("UTA-0260: a masked surface's holes show what lies behind it", "[devic
     // opaque surface in front of one still hides it.
     addSquare(geometry, 200, 0, 0, 40, "behind", PF_UNLIT);
     addSquare(geometry, 100, 0, 0, 30, "kept", PF_MASKED | PF_UNLIT);
+    addSquare(geometry, 100, 200, 0, 30, "behind", PF_UNLIT);
+    addSquare(geometry, 200, 400, 0, 40, "kept", PF_MASKED | PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
     addSolidMaterial(bundle, "behind", BEHIND);
     addSolidMaterial(bundle, "cut", CUT);
@@ -498,11 +500,14 @@ TEST_CASE("UTA-0260: a masked surface's holes show what lies behind it", "[devic
     CHECK(pixelAt(*pixels, WIDTH, columnOf(-100), HEIGHT / 2) == drawn(BEHIND));
     CHECK(pixelAt(*pixels, WIDTH, columnOf(100), HEIGHT / 2) == drawn(BEHIND));
     CHECK(pixelAt(*pixels, WIDTH, columnOf(0), HEIGHT / 2) == drawn(KEPT));
+    CHECK(pixelAt(*pixels, WIDTH, columnOf(200), HEIGHT / 2) == drawn(BEHIND));
 }
 
 TEST_CASE("INV-11: a translucent batch writes no motion vector", "[device]") {
     removeDisplay();
-    Renderer renderer = requireRenderer(smallFrame());
+    Config config = smallFrame();
+    config.writesVelocity = true;
+    Renderer renderer = requireRenderer(config);
 
     uta::ubundle::Geometry geometry;
     addSquare(geometry, 100, -100, 0, 30, "solid", PF_UNLIT);
@@ -531,10 +536,8 @@ TEST_CASE("INV-11: a translucent batch writes no motion vector", "[device]") {
     const auto translucent = velocityAt(*velocity, WIDTH, columnOf(100), HEIGHT / 2);
     CAPTURE(opaque[0], opaque[1], translucent[0], translucent[1]);
     // Five units sideways at a hundred is a fiftieth of the half-width: a
-    // hundredth of the target in UV. Velocity writes are off until a consumer
-    // reads them (Renderer::WRITES_VELOCITY): off, the opaque square writes none.
-    if constexpr (Renderer::WRITES_VELOCITY) CHECK(std::abs(opaque[0]) > 0.005f);
-    else CHECK(opaque[0] == 0.0f);
+    // hundredth of the target in UV.
+    CHECK(std::abs(opaque[0]) > 0.005f);
     CHECK(translucent[0] == 0.0f);
     CHECK(translucent[1] == 0.0f);
 }
@@ -542,7 +545,9 @@ TEST_CASE("INV-11: a translucent batch writes no motion vector", "[device]") {
 TEST_CASE("a camera that did not move produces zero motion", "[device]") {
     // SS 4.3: the previous frame's view is cached here, not supplied.
     removeDisplay();
-    Renderer renderer = requireRenderer(smallFrame());
+    Config config = smallFrame();
+    config.writesVelocity = true;
+    Renderer renderer = requireRenderer(config);
     uta::ubundle::Geometry geometry;
     addSquare(geometry, 100, 0, 0, 30, "solid", PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
@@ -559,4 +564,12 @@ TEST_CASE("a camera that did not move produces zero motion", "[device]") {
     const auto v = velocityAt(*velocity, WIDTH, columnOf(0), HEIGHT / 2);
     CHECK(v[0] == 0.0f);
     CHECK(v[1] == 0.0f);
+
+    // The control: the same pixel under a camera that did move.
+    Camera moved;
+    moved.location = {0, 5, 0};
+    requireOk(renderer.draw(bundle, moved));
+    const auto after = renderer.readback(Renderer::Target::Velocity);
+    if (!after.has_value()) FAIL(after.error().message());
+    CHECK(std::abs(velocityAt(*after, WIDTH, columnOf(0), HEIGHT / 2)[0]) > 0.005f);
 }

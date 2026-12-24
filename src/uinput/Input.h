@@ -232,6 +232,8 @@ public:
     /// A mouse button went down or came up. Its held state is kept here: SDL
     /// has no table of it to hand `frame`, as it has of the keys.
     void mouseButton(MouseButton button, bool down) noexcept;
+    /// Every mouse button reads as up, for a caller that stops passing them on.
+    void releaseMouse() noexcept { mouseHeld_.reset(); }
     /// The wheel turned: away from the player is NextWeapon, towards is
     /// PrevWeapon, as UT99 binds it.
     void mouseWheel(float away) noexcept;
@@ -246,6 +248,7 @@ private:
     Settings settings_;
     Frame pending_; ///< what the events since the last frame added
     std::bitset<4> mouseHeld_; ///< by MouseButton's number
+    std::bitset<ACTION_COUNT> tapped_; ///< held actions pressed since the last frame, let go again or not
 };
 
 } // namespace uta::uinput

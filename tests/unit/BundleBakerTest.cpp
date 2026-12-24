@@ -165,9 +165,12 @@ TEST_CASE("readBaker needs only the header and the table and BAKR", "[ubundle]")
         CHECK(found.error().code() == ErrorCode::MalformedData);
     }
     SECTION("more sections than this version defines") {
-        const auto found = readBaker(fileWith({{"BAKR", bakerPayload(BAKER)}}, 20));
+        // Far past any section total, and the message pins the bound: a
+        // larger table would also refuse BAKR as lying inside it.
+        const auto found = readBaker(fileWith({{"BAKR", bakerPayload(BAKER)}}, 1000));
         REQUIRE_FALSE(found.has_value());
         CHECK(found.error().code() == ErrorCode::MalformedData);
+        CHECK(found.error().message().find("more than this version defines") != std::string_view::npos);
     }
 }
 

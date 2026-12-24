@@ -29,6 +29,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -1144,6 +1145,26 @@ LevelExportWriter levelWithSpecs(int specCount) {
 }
 
 } // namespace
+
+TEST_CASE("UTA-0702: a level whose URL holds 16-bit text reads", "[upkg]") {
+    // The portal, re-written as UT99 writes text outside Latin-1: length -7,
+    // then seven 16-bit characters.
+    std::vector<std::uint8_t> level = levelWithSpecs(10).build();
+    const std::vector<std::uint8_t> narrow{7, 'p', 'o', 'r', 't', 'a', 'l', 0};
+    const auto at = std::search(level.begin(), level.end(), narrow.begin(), narrow.end());
+    REQUIRE(at != level.end());
+    std::vector<std::uint8_t> wide{0x87};
+    for (std::size_t i = 1; i < narrow.size(); ++i) wide.insert(wide.end(), {narrow[i], 0});
+    level.insert(level.erase(at, at + static_cast<std::ptrdiff_t>(narrow.size())), wide.begin(), wide.end());
+
+    const std::vector<std::uint8_t> bytes = packageWithObject(68, "Level", level);
+    const auto package = Package::open(asBytes(bytes));
+    REQUIRE(package.has_value());
+    const auto read = uta::upkg::readLevel(*package, package->exports()[0]);
+    REQUIRE(read.has_value());
+    REQUIRE(read->reachSpecs.size() == 10);
+    CHECK(read->reachSpecs[9].distance == 1009);
+}
 
 TEST_CASE("a Level reads back its actors - its slot count and its reach specs", "[upkg]") {
     const std::vector<std::uint8_t> bytes =

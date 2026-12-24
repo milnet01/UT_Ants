@@ -151,6 +151,16 @@ ANTS_PUSH_REFS="refs/heads/main $tip refs/heads/main $(git -C "$repo" rev-parse 
 ANTS_PUSH_REFS="refs/heads/main $tip refs/heads/main 0000000000000000000000000000000000000000" \
     expect 1 "a new branch's every commit is read" --origin-tool "$TOOL"
 
+# UTA-0712: a git that fails gives no list, which is not a clean one.
+mkdir "$WORK/bin"
+# shellcheck disable=SC2016 # the written script expands them, not this one
+printf '#!/usr/bin/env bash\n[[ $1 == "$BROKEN_GIT" ]] && exit 128\nexec %q "$@"\n' "$(command -v git)" >"$WORK/bin/git"
+chmod +x "$WORK/bin/git"
+for broken in ls-files rev-list diff-tree; do
+    PATH=$WORK/bin:$PATH BROKEN_GIT=$broken ANTS_PUSH_REFS=$refs \
+        expect 2 "a git $broken that fails is not a pass" --origin-tool "$TOOL"
+done
+
 if [[ $failures -gt 0 ]]; then
     printf '%d case(s) failed\n' "$failures" >&2
     exit 1

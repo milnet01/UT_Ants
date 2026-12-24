@@ -68,6 +68,11 @@ public:
     [[nodiscard]] SunShadowPlan plan(const ubundle::Light& sun, std::span<const gpu::Mat4> models,
                                      const gpu::Mat4& viewProj, const std::array<float, 3>& eye);
 
+    /// The last plan's frame was never drawn, so no tile shows its mover.
+    void forgetTiles() noexcept {
+        for (Mover& mover : movers_) mover.drawn = false;
+    }
+
 private:
     static constexpr std::uint32_t NO_TILE = SUN_SHADOW_CASTERS;
     struct Mover {

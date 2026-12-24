@@ -227,6 +227,7 @@ TEST_CASE("UTA-0129 INV-7: wrong arguments exit 2 and print nothing on standard 
     const Ran help = run({"--help"});
     CHECK(help.code == 0);
     CHECK(help.out.empty());
+    CHECK(run({"frame", "--help"}).code == 0); // UTA-0716
 }
 
 TEST_CASE("UTA-0129 INV-10: a frame's spread is its smallest - largest - median and three percentiles", "[bench]") {
@@ -303,3 +304,16 @@ TEST_CASE("UTA-0129 INV-8: ut-bench leaves nothing in its scratch directory", "[
     CHECK(count(ran.out, "\"verdict\": \"written\"") == 1);
     CHECK(filesIn(fixture.scratch) == 0);
 }
+
+#ifndef _WIN32 // Windows allows no such file name
+TEST_CASE("UTA-0710: a map's name is escaped before it reaches the terminal", "[bench][cli]") {
+    const Install fixture;
+    const std::string missing = (fixture.dir.path() / "No-\x1b[2J.unr").string();
+    const Ran ran = run({"bake", "--install", fixture.install.string(), "--scratch", fixture.scratch.string(), "--runs",
+                         "1", missing});
+    INFO(ran.err);
+    CHECK(ran.code == 1);
+    CHECK(ran.err.find("No-\\x1b[2J") != std::string::npos);
+    CHECK(ran.err.find('\x1b') == std::string::npos);
+}
+#endif

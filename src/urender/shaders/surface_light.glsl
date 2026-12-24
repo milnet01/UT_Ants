@@ -61,8 +61,9 @@ float specularShare(vec3 n, vec3 view, float roughness, vec3 direct) {
     return a2 * visibility / (denominator * denominator);
 }
 
-// The flashlight's light at `position`, highlight included. No pair or cluster
-// names it, as it moves with the camera, so each caller adds it itself.
+// The flashlight's light at `position`, highlight included. No pair
+// names it, as it moves with the camera, so chartedLight and specialLight add it
+// themselves. The clusters do list it: added after clusterLight, it would count twice.
 vec3 flashlightLight(vec3 n, vec3 surface, vec3 position) {
     if (frame.flashlight == NONE) return vec3(0.0);
     Light light = lights[frame.flashlight];

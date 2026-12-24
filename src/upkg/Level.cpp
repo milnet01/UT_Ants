@@ -28,10 +28,9 @@ constexpr int TRAILER_INDEX_COUNT = 18;
 /// to put the cursor on the byte after them.
 Result<void> skipString(ByteReader& reader) {
     UTA_TRY(const std::int32_t length, reader.readIndex());
-    if (length < 0) {
-        return std::unexpected(
-            malformed("a string in a level's URL declares length " + std::to_string(length)));
-    }
+    // A negative length counts 16-bit characters, as a Str property's does
+    // (UTA-0702). Negated through a wider type: INT32_MIN's magnitude fits none.
+    if (length < 0) return reader.skip(2 * static_cast<std::size_t>(-static_cast<std::int64_t>(length)));
     return reader.skip(static_cast<std::size_t>(length));
 }
 

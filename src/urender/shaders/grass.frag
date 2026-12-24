@@ -9,7 +9,7 @@
 // lights, plus the probes' indirect light (surface_light.glsl, as scene.frag).
 // Lit from both sides: the face turned to the eye is the one shaded, its normal
 // bent toward up. Opaque: it writes colour, an emission of none, and velocity
-// (zero while Renderer::WRITES_VELOCITY is off).
+// (zero while Config::writesVelocity is off).
 //
 // Left out against scene.frag, for a first iteration: the baked occlusion (a
 // clump carries no AOCC coordinate), the caustics (no grass grows under water)
@@ -36,7 +36,7 @@ layout(location = 2) out vec4 outEmission;
 
 // A coarse mip of the ground's picture: its colour around the clump, not a
 // texel's. First values, SS 13.
-// UTA-0014 SS 4.11 provision 2: Renderer::WRITES_VELOCITY. Off, the velocity
+// UTA-0014 SS 4.11 provision 2: Config::writesVelocity. Off, the velocity
 // written is zero, the target's clear.
 layout(constant_id = 0) const bool WRITES_VELOCITY = false;
 

@@ -1,15 +1,20 @@
 """UTA-0558: the developer scripts agree with the code they read or mutate.
 Run: python3 -I -B tests/scripts/dev_scripts_test.py"""
 
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import re
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
@@ -24,6 +29,17 @@ def load(name, path):
 
 analyser = load("map_analyser", ROOT / "scripts" / "map-analyser.py")
 probe = load("mutation_probe", ROOT / "scripts" / "mutation-probe.py")
+census = load("class_census", ROOT / "scripts" / "class-census.py")
+
+
+class ShortIntTag(unittest.TestCase):
+    def test_an_int_declared_under_four_bytes_is_read_as_four(self):
+        # UTA-0247: name 1, an Int of size code 0, four value bytes, name None.
+        data = bytes([1, 0x02, 7, 0, 0, 0, 0])
+        cursor = census.Cursor(data)
+        package = mock.Mock(names=["None", "Health"])
+        self.assertEqual(census.skip_properties(package, cursor, len(data)), 1)
+        self.assertEqual(cursor.pos, len(data))
 
 
 class ZoneRecordSize(unittest.TestCase):
@@ -100,6 +116,66 @@ class HangUp(unittest.TestCase):
             self.assertIn("hanging up", child.stdout, child.stderr)
             self.assertNotEqual(child.returncode, 0, child.stdout + child.stderr)
             self.assertEqual(target.read_text(), "original\n", child.stdout + child.stderr)
+
+
+class DamagedMaps(unittest.TestCase):
+    def test_one_damaged_map_does_not_end_the_batch(self):
+        for error in (struct.error("short"), KeyError("map"), FileNotFoundError("gone"), ValueError("bad")):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as out:
+                with mock.patch.object(analyser, "analyse", side_effect=error) as analyse, \
+                        contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(analyser.main(["map-analyser.py", "/ut", out, "a.json", "b.json"]), 0)
+                self.assertEqual(analyse.call_count, 2)
+                self.assertEqual(json.loads(printed.getvalue().splitlines()[-1])["errors"], 2)
+
+
+class ProbeVerdicts(unittest.TestCase):
+    def test_a_test_that_runs_out_of_time_is_its_own_verdict(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "a.cpp").write_text("old\n")
+
+            def run(cmd, timeout=900, env=None):
+                if cmd[0] == "cmake":
+                    return subprocess.CompletedProcess(cmd, 0)
+                self.assertEqual(timeout, 7)
+                raise subprocess.TimeoutExpired(cmd, timeout)
+
+            with mock.patch.object(probe, "ROOT", Path(folder)), mock.patch.object(probe, "run", run):
+                state = probe.probe("build", {"target": "t"}, "l", "a.cpp", "old", "new", ["test"], {}, 7)
+        self.assertEqual(state, "TIMED-OUT")
+
+    def test_a_failed_final_rebuild_is_not_a_pass(self):
+        subject = sorted(probe.SUBJECTS)[0]
+        label = probe.SUBJECTS[subject]["mutations"][0][1]
+        green = subprocess.CompletedProcess([], 0, stdout="3 test cases", stderr="")
+        red = subprocess.CompletedProcess([], 1, stdout="", stderr="")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "build").mkdir()
+            with mock.patch.object(probe, "ROOT", Path(folder)), \
+                    mock.patch.object(probe, "run", side_effect=[green, green, red]), \
+                    mock.patch.object(probe, "probe", return_value="KILLED"), \
+                    mock.patch.object(probe, "reconcile", return_value=({}, [], [], [], [])), \
+                    mock.patch.object(probe, "per_invariant"), \
+                    mock.patch.object(probe.signal, "signal"), \
+                    mock.patch.object(sys, "argv", ["mutation-probe.py", subject, "--only", label]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as ended:
+                    probe.main()
+        self.assertIn("holds a mutant", str(ended.exception.code))
+
+    def test_a_selection_of_nothing_is_not_a_pass(self):
+        subject = sorted(probe.SUBJECTS)[0]
+        green = subprocess.CompletedProcess([], 0, stdout="3 test cases", stderr="")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "build").mkdir()
+            with mock.patch.object(probe, "ROOT", Path(folder)), \
+                    mock.patch.object(probe, "run", return_value=green), \
+                    mock.patch.object(probe.signal, "signal"), \
+                    mock.patch.object(sys, "argv", ["mutation-probe.py", subject, "--only", "no such label"]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as ended:
+                    probe.main()
+        self.assertIn("no mutation", str(ended.exception.code))
 
 
 if __name__ == "__main__":

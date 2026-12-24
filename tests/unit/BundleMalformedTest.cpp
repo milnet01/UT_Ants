@@ -356,6 +356,17 @@ TEST_CASE("a count is never allowed to size an allocation before it is checked",
 TEST_CASE("the section table is validated whole before any section is decoded",
           "[ubundle]") {
     // INV-11.
+    SECTION("a table fault is reported before an earlier bad payload is decoded") {
+        // The first section runs out of bytes when decoded, and the second
+        // descriptor reaches past the file.
+        Bytes rooms;
+        rooms.u32(4); // four rooms, and nothing after this
+        std::vector<std::byte> bytes = file({{"ROOM", rooms}, {"NAVG", navPayload({})}});
+        // The second descriptor's `size` begins at offset 16 + 24 + 12.
+        bytes[16 + 24 + 13] = static_cast<std::byte>(0xFF);
+        refused(bytes, "byte range lies outside the file");
+    }
+
     SECTION("an undefined section id is refused rather than skipped") {
         // Under SS 4.3's exact version match there is no such thing as a file
         // from a later version this reader should tolerate, so an unknown id
@@ -377,12 +388,9 @@ TEST_CASE("the section table is validated whole before any section is decoded",
         // ordering rule, keep the linear pass, and let an out-of-order table
         // with overlapping sections decode cleanly.
         //
-        // MEASURED: with the tiling rule in place this case is graded by
-        // tiling rather than by the ordering check -- an out-of-order table
-        // cannot also have each section beginning where the last ended.
-        // Deleting the ordering check alone leaves every case here green. It
-        // is SS 4.4's rule and it stays; this note is what stops a later
-        // session reading the case as proof of it.
+        // The tiling rule would refuse this file too -- an out-of-order table
+        // cannot also have each section beginning where the last ended -- so
+        // the message asserted below is what grades the ordering check.
         const Bytes room = roomPayload({});
         const Bytes nav = navPayload({});
 
@@ -581,13 +589,10 @@ TEST_CASE("a ROOM section that decodes cleanly must still satisfy its own rules"
     }
 
     SECTION("a room naming zone 0") {
-        // MEASURED as graded by another rule and kept anyway. A room naming
-        // zone 0 needs roomForZone[0] to be its own position for the
-        // agreement rule to hold, and that is exactly what the index-0 rule
-        // forbids -- so no fixture can isolate this rule, and deleting the
-        // zone-zero check from the reader leaves every case here green. It is
-        // SS 4.9's rule and it stays; this comment is what stops a later
-        // session reading the case as proof of it.
+        // Another rule would refuse this file too: a room naming zone 0 needs
+        // roomForZone[0] to be its own position, which the index-0 rule
+        // forbids. The message asserted below is what grades the zone-zero
+        // check.
         RoomParts parts;
         parts.zoneIndex = 0;
         refused(file({{"ROOM", roomPayload(parts)}}), "ROOM: a room names zone 0");

@@ -80,6 +80,19 @@ TEST_CASE("UTA-0181 INV-5: decodePng refuses what is not a usable PNG", "[umat][
         REQUIRE_FALSE(image.has_value());
         CHECK(image.error().code() == ErrorCode::InvalidArgument);
     }
+    SECTION("UTA-0695: data unpacking to far more than the header's size needs") {
+        // A megabyte of texels packed small, its header then saying 1 x 1. stb
+        // checks no CRC, and takes surplus data for a picture of that size.
+        std::vector<std::byte> bomb = pngOf(512, 512, 4, {0, 0, 0, 0});
+        REQUIRE(bomb.size() < 100'000);
+        REQUIRE(decodePng(bomb).has_value());
+        putWord(bomb, 16, 1);
+        putWord(bomb, 20, 1);
+        const auto image = decodePng(bomb);
+        REQUIRE_FALSE(image.has_value());
+        CHECK(image.error().code() == ErrorCode::MalformedData);
+        CHECK(image.error().message().find("unpacks to far more") != std::string_view::npos);
+    }
     SECTION("a truncated file") {
         const std::vector<std::byte> cut(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(good.size() / 2));
         const auto image = decodePng(cut);

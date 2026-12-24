@@ -19,6 +19,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace uta::urender {
@@ -30,6 +31,10 @@ struct SurfaceVertex {
     std::uint32_t maskChart = ubundle::MASK_NO_CHART;
     std::array<float, 2> maskTexel{};
 };
+
+/// InvalidArgument for a batch or an index of `geometry` that leaves it;
+/// `what` names it in the message.
+[[nodiscard]] Result<void> checkIndices(const ubundle::Geometry& geometry, std::string_view what);
 
 /// One batch, ready to draw.
 struct DrawItem {

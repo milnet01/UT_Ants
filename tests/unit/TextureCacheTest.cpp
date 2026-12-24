@@ -145,6 +145,18 @@ TEST_CASE("UTA-0148: a damaged cache file is a miss - never a wrong material", "
         grow.put('\0');
     }
     CHECK_FALSE(cache.find(key, "pkg.wall").has_value());
+
+    // UTA-0701: one byte of a block changed, every length as it was.
+    cache.store(key, material("pkg.wall", std::byte{7}));
+    REQUIRE(cache.find(key, "pkg.wall").has_value());
+    std::vector<char> bytes(fs::file_size(files[0]));
+    std::ifstream(files[0], std::ios::binary).read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    const std::vector<char> block(16, 7);
+    const auto at = std::search(bytes.begin(), bytes.end(), block.begin(), block.end());
+    REQUIRE(at != bytes.end());
+    *at = 8;
+    std::ofstream(files[0], std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    CHECK_FALSE(cache.find(key, "pkg.wall").has_value());
 }
 
 TEST_CASE("UTA-0148: trim removes the least recently used files until under the cap", "[ubake]") {
@@ -228,6 +240,26 @@ TEST_CASE("UTA-0148: trim removes only the cache's own entries", "[ubake]") {
         INFO(path.string());
         CHECK(fs::exists(path));
     }
+}
+
+TEST_CASE("UTA-0718: trim removes an old half-written entry and leaves a new one", "[ubake]") {
+    const TempDir dir;
+    const fs::path root = dir.path() / "cache";
+    TextureCache cache(root);
+    cache.store(textureCacheKey("a", picture(1), {}), material("a", std::byte{1}));
+    const fs::path entry = filesUnder(root).at(0);
+    const fs::path killed = entry.string() + ".tmp-12-0", writing = entry.string() + ".tmp-13-0",
+                   foreign = entry.parent_path() / "notes.tex.tmp-12-0";
+    for (const fs::path& path : {killed, writing, foreign}) std::ofstream(path, std::ios::binary) << "half";
+    const auto old = fs::file_time_type::clock::now() - std::chrono::hours(100);
+    fs::last_write_time(killed, old);
+    fs::last_write_time(foreign, old);
+
+    cache.trim();
+    CHECK_FALSE(fs::exists(killed));
+    CHECK(fs::exists(writing));
+    CHECK(fs::exists(foreign));
+    CHECK(fs::exists(entry));
 }
 
 TEST_CASE("UTA-0148: a stored map whose blocks do not fit its fields is not served", "[ubake]") {

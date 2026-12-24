@@ -603,13 +603,51 @@ std::array<Rgb, 6> bounceProbe(const Vec3& p, const SurfaceRays& rays, const ubu
 
 namespace {
 
+/// SS 4.6 step 4's order: by z, then y, then x.
+bool beforeZyx(const Cell& p, const Cell& q) {
+    return std::tie(p[2], p[1], p[0]) < std::tie(q[2], q[1], q[0]);
+}
+
+/// UTA-0694: the cells found so far. Triangles over one place find the same
+/// cells, so repeats are dropped as they gather, not once at the end, and what
+/// is held stays near twice `limit` however many triangles there are.
+class Candidates {
+public:
+    explicit Candidates(std::size_t limit) : limit_(limit), sortAt_(std::min(FIRST_SORT, 2 * limit)) {}
+
+    void add(const Cell& cell) {
+        cells_.push_back(cell);
+        if (cells_.size() > sortAt_) sortOnce();
+    }
+    /// Orders the cells by beforeZyx, each once.
+    void sortOnce() {
+        std::sort(cells_.begin(), cells_.end(), beforeZyx);
+        cells_.erase(std::unique(cells_.begin(), cells_.end()), cells_.end());
+        // Doubling keeps the sorts' whole cost near one sort of every cell.
+        sortAt_ = std::max(sortAt_, 2 * cells_.size());
+        pastLimit_ = cells_.size() > limit_;
+    }
+    /// Whether the last sort left more different cells than the limit.
+    [[nodiscard]] bool pastLimit() const noexcept { return pastLimit_; }
+    [[nodiscard]] const std::vector<Cell>& cells() const noexcept { return cells_; }
+
+private:
+    /// Below this many cells, 12 MiB, a sort saves nothing worth its time.
+    static constexpr std::size_t FIRST_SORT = std::size_t{1} << 20;
+
+    std::vector<Cell> cells_;
+    std::size_t limit_;
+    std::size_t sortAt_;
+    bool pastLimit_ = false;
+};
+
 /// SS 4.6 step 2 for one triangle: every lattice cell in the box `low`..`high`
-/// within one spacing of its plane -- through `a`, facing `n` -- appended
-/// to `out`. UTA-0375: along the axis the plane faces most (d), it walks only
+/// within one spacing of its plane -- through `a`, facing `n` -- added
+/// to `out`, until `out` is past its limit. UTA-0375: along the axis the plane faces most (d), it walks only
 /// the cells near the plane's slab, so a sloped triangle costs its area and
 /// not its box's volume. The slab is widened by a cell each side and every
 /// cell still meets the distance test, so the cells are the whole box's.
-void candidatesOf(const Vec3& a, const Vec3& n, const Vec3& low, const Vec3& high, std::vector<Cell>& out) {
+void candidatesOf(const Vec3& a, const Vec3& n, const Vec3& low, const Vec3& high, Candidates& out) {
     const auto spacing = static_cast<double>(PROBE_SPACING);
     const std::size_t d = std::abs(n.x) >= std::abs(n.y) && std::abs(n.x) >= std::abs(n.z) ? 0
                           : std::abs(n.y) >= std::abs(n.z)                                ? 1
@@ -647,8 +685,9 @@ void candidatesOf(const Vec3& a, const Vec3& n, const Vec3& low, const Vec3& hig
                 candidate[u] = cu;
                 candidate[v] = cv;
                 const Vec3 point{candidate[0] * spacing, candidate[1] * spacing, candidate[2] * spacing};
-                if (std::abs(dot(n, point - a)) <= spacing) out.push_back(candidate);
+                if (std::abs(dot(n, point - a)) <= spacing) out.add(candidate);
             }
+            if (out.pastLimit()) return;
         }
 }
 
@@ -660,7 +699,8 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
                                              const AlbedoLookup& albedo, JobSystem& jobs,
                                              const std::optional<ProbeReach>& reach,
                                              const OwnLightLookup& own, const std::optional<Vec3>& sky,
-                                             const std::optional<ubundle::PaintedSky>& painted) {
+                                             const std::optional<ubundle::PaintedSky>& painted,
+                                             std::size_t cellLimit) {
     const auto spacing = static_cast<double>(PROBE_SPACING);
     const auto pointOf = [spacing](const Cell& cell) {
         return Vec3{cell[0] * spacing, cell[1] * spacing, cell[2] * spacing};
@@ -678,7 +718,11 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
     const Vec3 reachHigh = reach ? Vec3{std::fmin(reach->high.x, limit), std::fmin(reach->high.y, limit),
                                         std::fmin(reach->high.z, limit)}
                                  : Vec3{limit, limit, limit};
-    std::vector<Cell> candidates;
+    const auto tooMany = [cellLimit] {
+        return fail(ErrorCode::MalformedData, "light probes: the level's surfaces reach past "
+                                                  + std::to_string(cellLimit) + " places for a probe");
+    };
+    Candidates candidates(cellLimit);
     for (const ubundle::GeometryBatch& batch : geometry.batches) {
         if ((batch.polyFlags & PF_FAKE_BACKDROP) != 0) continue;
         for (std::uint32_t i = batch.firstIndex; i + 3 <= batch.firstIndex + batch.indexCount;
@@ -696,19 +740,17 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
                             std::min(std::max({a.y, b.y, c.y}) + spacing, reachHigh.y),
                             std::min(std::max({a.z, b.z, c.z}) + spacing, reachHigh.z)};
             candidatesOf(a, n, low, high, candidates);
+            if (candidates.pastLimit()) return tooMany();
         }
     }
     // Step 4: ordered by z, then y, then x, each once.
-    const auto zyx = [](const Cell& p, const Cell& q) {
-        return std::tie(p[2], p[1], p[0]) < std::tie(q[2], q[1], q[0]);
-    };
-    std::sort(candidates.begin(), candidates.end(), zyx);
-    candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+    candidates.sortOnce();
+    if (candidates.pastLimit()) return tooMany();
 
     // Step 3: a candidate is a probe where the level's tree says it is empty.
     ubundle::LightProbes out;
     out.spacing = PROBE_SPACING;
-    for (const Cell& cell : candidates)
+    for (const Cell& cell : candidates.cells())
         if (isEmpty(level, pointOf(cell))) out.probes.push_back(ubundle::LightProbe{cell, {}});
 
     // UTA-0338 SS 4.4: where a sun is lit, what share of it each probe sees.

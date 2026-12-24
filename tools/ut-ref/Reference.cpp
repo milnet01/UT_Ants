@@ -259,4 +259,22 @@ Score scoreView(std::span<const float> reference, std::span<const float> terms, 
     return score;
 }
 
+namespace {
+constexpr std::array FIGURES{&Score::reference, &Score::renderer, &Score::total, &Score::direct,
+                             &Score::indirect,  &Score::sky,      &Score::later, &Score::stops};
+} // namespace
+
+Mean meanOf(std::span<const Score> views) {
+    Mean mean;
+    for (const Score& view : views) {
+        if (view.blocks == 0 || !(view.reference > 0)) continue;
+        ++mean.views;
+        mean.score.blocks += view.blocks;
+        for (double Score::*figure : FIGURES) mean.score.*figure += view.*figure;
+    }
+    if (mean.views != 0)
+        for (double Score::*figure : FIGURES) mean.score.*figure /= static_cast<double>(mean.views);
+    return mean;
+}
+
 } // namespace uta::ref

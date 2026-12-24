@@ -604,6 +604,7 @@ TEST_CASE("a Win32 reserved device name is refused - on every platform", "[core]
     // resolves to a device in ANY directory on Win32, extension included.
     for (const char* relative : {"CON", "NUL", "COM1", "LPT9",
                                  "COM1.txt", "com1", "lpt9.log",
+                                 "COM1 .txt", "nul  .json", // UTA-0702
                                  "maps/AUX", "maps/PRN.unr"}) {
         const auto result = uta::fs::resolveUnder(dir.path(), relative);
         INFO("relative = " << relative);
@@ -617,6 +618,17 @@ TEST_CASE("a Win32 reserved device name is refused - on every platform", "[core]
         INFO("relative = " << relative);
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().code() == ErrorCode::InvalidArgument);
+    }
+}
+
+TEST_CASE("UTA-0718: a component holding a NUL is refused", "[core][fs]") {
+    // Every open stops at it, so the name checked would not be the one opened.
+    const TempDir dir;
+    for (const std::string& relative : {std::string("COM1\0x", 6), std::string("maps/a.unr\0.txt", 15)}) {
+        const auto result = uta::fs::resolveUnder(dir.path(), uta::fs::pathFromUtf8(relative));
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == ErrorCode::InvalidArgument);
+        CHECK(result.error().message().find("contains a NUL") != std::string::npos);
     }
 }
 

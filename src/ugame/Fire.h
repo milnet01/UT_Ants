@@ -100,7 +100,8 @@ void hurtShot(Tick& tick, int shot, double damage, const Vec3& at);
 /// unscaled, into its disruption, and `momentum` knocks it into flight.
 void knockDisc(Tick& tick, int shot, double damage, const Vec3& momentum);
 
-/// UT99's HurtRadius: every live body within `radius` of `at` takes
+/// UT99's HurtRadius: every live body in sight of `at` whose own radius
+/// comes within `radius` of it takes
 /// `damage` and `momentum`, less with distance past its own radius; so does
 /// every disc (SS 4.10) and every shell that can be shot down (SS 4.11). The
 /// push direction's upward part is at most `upMax`, left unnormalised, as

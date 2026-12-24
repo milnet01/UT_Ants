@@ -78,6 +78,7 @@ struct SwaySlicing {
     bool clothStill = false;         ///< and cloth too
     std::size_t vertices = 0;        ///< the points over every piece
     std::size_t clothVertices = 0;   ///< of them, cloth's
+    std::size_t cuts = 0;            ///< the times a polygon was split by a plane
 };
 
 /// SS 4.2 and SS 4.3. A polygon whose kind is None is passed over and gets
