@@ -14,6 +14,10 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Walls keep their detail up close** (UTA-0054)
+  Stand against a wall or floor and small bumps catch the light, where the old
+  pictures went smooth and blurry. On Medium and above.
+
 - **Doors, lifts and other moving parts throw shadows in sunlight** (UTA-0339)
   On a map with a sun, a lift or gate outdoors now shades the ground and the
   walls behind it, and the shadow moves with it. The Low quality setting

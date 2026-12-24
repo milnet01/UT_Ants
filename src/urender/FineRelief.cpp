@@ -21,7 +21,7 @@ struct Octave {
 };
 constexpr std::array<Octave, 4> OCTAVES{{{16, 1.0}, {32, 0.6}, {64, 0.4}, {128, 0.25}}};
 /// The normals' mean tilt, as the root mean square of x and y together.
-constexpr double MEAN_TILT = 0.2;
+constexpr double MEAN_TILT = 0.35;
 
 /// 0 to 1, the same on every machine.
 double hashed(std::uint32_t x, std::uint32_t y, std::uint32_t seed) noexcept {

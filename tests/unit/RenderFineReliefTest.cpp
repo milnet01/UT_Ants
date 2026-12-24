@@ -46,7 +46,7 @@ TEST_CASE("UTA-0054: the fine relief holds every mip and leans no way on the who
             REQUIRE(u * u + v * v < 1);
             squares += u * u + v * v;
         }
-    CHECK_THAT(std::sqrt(squares / (double{FINE_RELIEF_SIZE} * FINE_RELIEF_SIZE)), WithinAbs(0.2, 0.01));
+    CHECK_THAT(std::sqrt(squares / (double{FINE_RELIEF_SIZE} * FINE_RELIEF_SIZE)), WithinAbs(0.35, 0.02));
     // The last mip is the mean of all: flat, so far away it changes nothing.
     CHECK_THAT(component(bytes[expected - 2]), WithinAbs(0, 0.005));
     CHECK_THAT(component(bytes[expected - 1]), WithinAbs(0, 0.005));
