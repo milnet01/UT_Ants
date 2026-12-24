@@ -7,6 +7,9 @@
 // second vertex stream lines up with the first, and that occlusion darkens the
 // light from all around and never a light's own.
 //
+// UTA-0054: and the frame's own, contact.frag's, which darkens the background
+// light beside something the bake did not see.
+//
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
 
 #include "device/DeviceFixture.h"
@@ -15,6 +18,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <optional>
 
 using namespace uta::test::render;
 using uta::urender::Camera;
@@ -116,4 +120,59 @@ TEST_CASE("UTA-0164 INV-8: occlusion leaves a light's own contribution alone", "
     CAPTURE(int(open), int(occluded));
     CHECK(open > 0);
     CHECK(int(occluded) == int(open));
+}
+
+namespace {
+
+constexpr float NEAR_PLATE = 170; ///< 30 units before the wall
+constexpr float FAR_PLATE = 100;  ///< 100 before it, out of contact.frag's reach
+
+/// A white wall 200 units off, with `plate` the distance of a second square
+/// before its left half, whose right edge is seen at the frame's middle. The
+/// wall is lit by an even field, or by a lamp nearer it than NEAR_PLATE.
+uta::ubundle::Bundle besidePlate(std::optional<float> plate, bool lamp) {
+    uta::ubundle::Geometry geometry;
+    addSquare(geometry, 200, 0, 0, 200, "white", 0);
+    if (plate) addSquare(geometry, *plate, -60, 0, 60, "white", 0);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "white", WHITE);
+    if (lamp)
+        bundle.lights = std::vector{steadyLight({180, 60, 0}, 128, 8)};
+    else
+        addEvenProbes(bundle, {90, -200, -200}, {200, 200, 200}, BOUNCE);
+    return bundle;
+}
+
+/// How much the plate darkens the wall at `column`, in displayed steps.
+int darkenedBy(uta::urender::Tier tier, bool lamp, std::uint32_t column, float plate = NEAR_PLATE) {
+    Config config = linearFrame();
+    config.tier = tier;
+    Renderer renderer = requireRenderer(config);
+    const std::uint8_t alone = redAt(renderer, besidePlate(std::nullopt, lamp), column);
+    const std::uint8_t beside = redAt(renderer, besidePlate(plate, lamp), column);
+    CAPTURE(int(alone), int(beside));
+    CHECK(alone > 40);
+    return int(alone) - int(beside);
+}
+
+constexpr std::uint32_t BESIDE = 81; ///< a few units past the plate's edge
+constexpr std::uint32_t CLEAR = 104; ///< past contact.frag's reach of it, and still on the wall
+
+} // namespace
+
+TEST_CASE("UTA-0054: a thing the bake did not see darkens the background light beside it", "[device]") {
+    removeDisplay();
+    const int beside = darkenedBy(uta::urender::Tier::Medium, false, BESIDE);
+    const int clear = darkenedBy(uta::urender::Tier::Medium, false, CLEAR);
+    CAPTURE(beside, clear);
+    CHECK(beside >= 12);
+    CHECK(std::abs(clear) <= 1);
+    // Nor does a thing far before the wall leave a dark edge on it.
+    CHECK(std::abs(darkenedBy(uta::urender::Tier::Medium, false, BESIDE, FAR_PLATE)) <= 1);
+}
+
+TEST_CASE("UTA-0054: contact shade leaves a lamp's own light alone and Low draws none", "[device]") {
+    removeDisplay();
+    CHECK(std::abs(darkenedBy(uta::urender::Tier::Medium, true, BESIDE)) <= 1);
+    CHECK(std::abs(darkenedBy(uta::urender::Tier::Low, false, BESIDE)) <= 1);
 }

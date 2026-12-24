@@ -282,8 +282,8 @@ TEST_CASE("UTA-0352: shader statistics come only when asked and only from a devi
     // up), and Pipelines::named's twenty others (UTA-0019 added the two shape
     // ones, UTA-0321 the corona, UTA-0053 the two FXAA ones, UTA-0585 the solid
     // shadow one, UTA-0470 the blast), and from Medium UTA-0291's ember,
-    // UTA-0280's reaction and UTA-0054's four cut-out edges.
-    CHECK(pipelines.size() == 43);
+    // UTA-0280's reaction and UTA-0054's four cut-out edges and contact pass.
+    CHECK(pipelines.size() == 44);
     const auto sceneFragment = std::ranges::find_if(stats, [](const uta::urender::ShaderStatistics& stage) {
         return stage.pipeline == "scene opaque" && stage.stage == "fragment";
     });

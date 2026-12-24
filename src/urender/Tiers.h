@@ -66,6 +66,7 @@ enum class Feature : std::uint8_t {
     RoomReflections,   ///< UTA-0301's pictures of the room on shiny surfaces; needs Specular's pipelines
     FineRelief,        ///< UTA-0054's small bumps on a surface seen close up
     SoftCutouts,       ///< UTA-0054's blended edges on fences, grates and other masked pictures
+    ContactShade,      ///< UTA-0054's darker background light where a prop or door meets the floor
 };
 
 /// The lowest tier that switches `feature` on: one case per enumerator, and no
@@ -147,6 +148,10 @@ enum class Feature : std::uint8_t {
     case Feature::FineRelief: return Tier::Medium;
     // UTA-0054: each masked surface drawn again, shading its holes' edges alone.
     case Feature::SoftCutouts: return Tier::Medium;
+    // UTA-0054: one half-size pass of a dozen depth reads, and four reads a lit
+    // pixel. 0.40 to 0.52 ms a frame at High on twelve views of four maps, RX
+    // 6600, 3840x2160 at render scale 0.6667, 2026-12-24.
+    case Feature::ContactShade: return Tier::Medium;
     }
     return Tier::Low; // unreachable
 }

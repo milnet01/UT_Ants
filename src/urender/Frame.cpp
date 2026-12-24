@@ -87,6 +87,9 @@ constexpr VkFormat HDR_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
 /// extra pass cost 0.32 ms over HDR_FORMAT as a plain copy (2026-11-28). A
 /// format every Vulkan device draws to and samples.
 constexpr VkFormat DISPLAY_FORMAT = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+/// UTA-0054: contact.frag's open share and distance. Every Vulkan device
+/// draws to it.
+constexpr VkFormat CONTACT_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat VELOCITY_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT;
 /// UTA-0333: atlas texels per texel of the haze's copy, on each axis --
@@ -110,18 +113,20 @@ struct TextureSlots {
     std::uint32_t occlusion = gpu::NONE;
     std::uint32_t shadowMask = gpu::NONE;
     std::uint32_t mirror = gpu::NONE; ///< UTA-0299's mirrored view
+    std::uint32_t contact = gpu::NONE; ///< UTA-0054's contact.frag picture
     std::uint32_t firstSkyLayerLight = 0; ///< the lights take [firstSkyLayerLight, count)
     std::uint32_t count = 0;
 };
 
 TextureSlots textureSlotsOf(std::size_t materialTextures, bool sky, bool occlusion, bool shadowMask, bool mirror,
-                            std::size_t skyLayerLights) {
+                            bool contact, std::size_t skyLayerLights) {
     TextureSlots slots;
     auto next = static_cast<std::uint32_t>(materialTextures);
     if (sky) slots.sky = next++;
     if (occlusion) slots.occlusion = next++;
     if (shadowMask) slots.shadowMask = next++;
     if (mirror) slots.mirror = next++;
+    if (contact) slots.contact = next++;
     slots.firstSkyLayerLight = next;
     slots.count = next + static_cast<std::uint32_t>(skyLayerLights);
     return slots;
@@ -693,6 +698,13 @@ struct Renderer::Impl {
     Image upscaleInput, upscaled;
     /// UTA-0053: FXAA's copy of the upscale input, for EASU; made where both are.
     Image antialiased;
+    /// UTA-0054: contact.frag's, at half the output's size, from Medium up.
+    Image contact;
+    /// Whether this view draws `contact`. The sky holds nothing it would
+    /// show on, and a mirrored view is small.
+    [[nodiscard]] bool drawsContact() const noexcept {
+        return contact.view() != VK_NULL_HANDLE && !skyCapturing && !mirrorView;
+    }
     Image shadowAtlas;
     /// UTA-0053: the forward pass's emission, and the bloom chain built from it.
     Image emission;
@@ -968,7 +980,8 @@ struct Renderer::Impl {
     [[nodiscard]] TextureSlots textureSlots() const {
         return textureSlotsOf(materials->textures().size(), sky.view() != VK_NULL_HANDLE,
                               occlusion.view() != VK_NULL_HANDLE, shadowMask.view() != VK_NULL_HANDLE,
-                              mirrorImage.view() != VK_NULL_HANDLE, skyLayerLights.size());
+                              mirrorImage.view() != VK_NULL_HANDLE, contact.view() != VK_NULL_HANDLE,
+                              skyLayerLights.size());
     }
     /// UTA-0452: overlayPixels holds exactly `pixels` black texels, then `pixels` white.
     [[nodiscard]] Result<void> holdOverlayPixels(std::uint64_t pixels);
@@ -1021,6 +1034,7 @@ struct Renderer::Impl {
     void recordFogVolume(VkCommandBuffer commands, const gpu::FogConstants& fog);
     [[nodiscard]] SceneTargets prepareSceneTargets(VkCommandBuffer commands, VkExtent2D region);
     void recordDepthPrePass(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
+    void recordContact(VkCommandBuffer commands, VkExtent2D region);
     void recordOpaque(VkCommandBuffer commands, const SceneTargets& targets, VkExtent2D region);
     void recordGrass(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordTranslucent(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
@@ -1066,6 +1080,10 @@ Result<void> Renderer::Impl::createTargets() {
     if (refracting) {
         UTA_TRY(sceneCopy, Image::create(*gpu, {HDR_FORMAT, w, h, 1,
                                                 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}));
+    }
+    if (enabled(Feature::ContactShade, tier)) {
+        UTA_TRY(contact, Image::create(*gpu, {CONTACT_FORMAT, (w + 1) / 2, (h + 1) / 2, 1,
+                                              VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}));
     }
     UTA_TRY(output, Image::create(*gpu, {OUTPUT_FORMAT, w, h, 1,
                                          VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}));
@@ -1616,7 +1634,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     UTA_CHECK(createMirrorImage());
     const std::uint32_t textureCount = textureSlotsOf(materials->textures().size(), skyView.has_value(), occluded,
                                                       bundle.shadowMask.has_value(),
-                                                      mirrorImage.view() != VK_NULL_HANDLE, skyLayers.layers.size())
+                                                      mirrorImage.view() != VK_NULL_HANDLE,
+                                                      contact.view() != VK_NULL_HANDLE, skyLayers.layers.size())
                                            .count;
     if (textureCount > pipelines->textureCapacity())
         return fail(ErrorCode::InvalidArgument,
@@ -1885,6 +1904,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     if (slots.occlusion != gpu::NONE) textureInfos[slots.occlusion] = sampled(occlusion);
     if (slots.shadowMask != gpu::NONE) textureInfos[slots.shadowMask] = sampled(shadowMask);
     if (slots.mirror != gpu::NONE) textureInfos[slots.mirror] = sampled(mirrorImage);
+    if (slots.contact != gpu::NONE) textureInfos[slots.contact] = sampled(contact);
     for (std::size_t i = 0; i < skyLayerLights.size(); ++i)
         textureInfos[slots.firstSkyLayerLight + i] = sampled(skyLayerLights[i]);
     for (std::size_t s = 0; s < FRAMES_IN_FLIGHT; ++s) {
@@ -2079,6 +2099,8 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     SceneTargets targets = prepareSceneTargets(commands, region);
     recordDepthPrePass(commands, targets, region);
     stampPassEnd(commands, GpuPass::Depth);
+    recordContact(commands, region);
+    stampPassEnd(commands, GpuPass::Contact);
     recordOpaque(commands, targets, region);
     stampPassEnd(commands, GpuPass::Opaque);
 
@@ -2335,6 +2357,36 @@ void Renderer::Impl::recordDepthPrePass(VkCommandBuffer commands, SceneTargets& 
                   VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                   VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+}
+
+/// UTA-0054: contact.frag over the pre-pass's depth, at half the region's size.
+void Renderer::Impl::recordContact(VkCommandBuffer commands, VkExtent2D region) {
+    if (!drawsContact()) return;
+    depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL);
+    contact.transition(commands, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    VkRenderingAttachmentInfo attachment{};
+    attachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    attachment.imageView = contact.view();
+    attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    const VkExtent2D drawn{(region.width + 1) / 2, (region.height + 1) / 2};
+    VkRenderingInfo pass{};
+    pass.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    pass.renderArea = {{0, 0}, drawn};
+    pass.layerCount = 1;
+    pass.colorAttachmentCount = 1;
+    pass.pColorAttachments = &attachment;
+    vkCmdBeginRendering(commands, &pass);
+    setViewportTo(commands, drawn);
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->contact());
+    const std::array sets = {slot().sceneSet, refractSet};
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0,
+                            static_cast<std::uint32_t>(sets.size()), sets.data(), 0, nullptr);
+    vkCmdDraw(commands, 3, 1, 0, 0);
+    vkCmdEndRendering(commands);
+    contact.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
 }
 
 /// Every opaque, masked and sky batch, writing colour, velocity (zero while
@@ -2923,7 +2975,7 @@ Result<Renderer> Renderer::create(const Config& config) {
                 tierName(impl->tier), impl->gpu->deviceLocalBytes() / (1024u * 1024u));
     }
     UTA_TRY(impl->pipelines,
-            Pipelines::create(*impl->gpu, {HDR_FORMAT, VELOCITY_FORMAT, DEPTH_FORMAT, OUTPUT_FORMAT, HDR_FORMAT, DISPLAY_FORMAT},
+            Pipelines::create(*impl->gpu, {HDR_FORMAT, VELOCITY_FORMAT, DEPTH_FORMAT, OUTPUT_FORMAT, HDR_FORMAT, DISPLAY_FORMAT, CONTACT_FORMAT},
                               impl->tier, config.lightTerms, config.specular, config.writesVelocity));
     if (presenting) {
         UTA_TRY(impl->swapchain, Swapchain::create(*impl->gpu, config.width, config.height));
@@ -3283,6 +3335,7 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     frame.shadowMaskTexture = slots.shadowMask; // UTA-0326 SS 4.5
     frame.mirrorView = mirrorView ? 1u : 0u;    // UTA-0299
     frame.mirrorTexture = mirrorShown ? slots.mirror : gpu::NONE;
+    frame.contactTexture = drawsContact() ? slots.contact : gpu::NONE; // UTA-0054
     if (mirrorShown) {
         const std::array<std::uint32_t, 2> drawnPart{mirrorRegion.width, mirrorRegion.height};
         const std::array<std::uint32_t, 2> whole{mirrorImage.desc().width, mirrorImage.desc().height};

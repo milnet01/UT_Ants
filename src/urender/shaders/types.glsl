@@ -124,6 +124,8 @@ struct FrameData {
     uint sunFirstFace;          // UTA-0339: the movers' faces, in shadowFaces
     uint sunFaceCount;
     uint roomCount;             // UTA-0301: how many rooms hold a picture
+    uint contactTexture;        // UTA-0054: contact.frag's picture, or NONE
+    uint frameReserved0, frameReserved1, frameReserved2;
     RoomView rooms[ROOM_CAPACITY];
 };
 

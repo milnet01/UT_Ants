@@ -166,12 +166,12 @@ struct Camera {
 /// shapes and UTA-0470's blasts; Post the output stage, upscaling included.
 /// Only the blit out is in none.
 enum class GpuPass : std::uint8_t {
-    Fires, Shadows, Clusters, Fog, Depth, Opaque, Grass, Translucent, Flames, Bloom, Post
+    Fires, Shadows, Clusters, Fog, Depth, Contact, Opaque, Grass, Translucent, Flames, Bloom, Post
 };
-inline constexpr std::size_t GPU_PASS_COUNT = 11;
+inline constexpr std::size_t GPU_PASS_COUNT = 12;
 /// Each step's name, lower case, indexed by GpuPass.
 inline constexpr std::array<std::string_view, GPU_PASS_COUNT> GPU_PASS_NAMES{
-    "fires", "shadows", "clusters", "fog", "depth", "opaque", "grass", "translucent", "flames", "bloom", "post"};
+    "fires", "shadows", "clusters", "fog", "depth", "contact", "opaque", "grass", "translucent", "flames", "bloom", "post"};
 // A name left off compiles as an empty last name.
 static_assert(!GPU_PASS_NAMES.back().empty(), "every GpuPass has a name");
 
