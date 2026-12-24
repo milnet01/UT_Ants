@@ -20001,6 +20001,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   light was a median 16 to 68% of the light at props' feet on the lit
   maps measured, so it shows most on bright maps. It leaves grass,
   mirrored views and the sky out. Window interiors are what is left.
+  Contact shadows pushed (24 Dec 2026). Window interiors, census of the same
+  day: 340 of 1378 maps have opaque surfaces whose texture is named for glass or
+  a window, 144 textures. By eye, the most used 62 are stained glass, lit or
+  frosted panes and plain dark glass, which no room shows through; clear panes
+  are a handful, two of them (redbrickwindows, js_cinderblock_3_wndw) on two or
+  three maps each, and each picture's panes would need marking by hand. Put to
+  the user, recommending the part be left out. No answer yet.
   **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
   Kind: implement.
   Source: user-request-2026-09-04.
