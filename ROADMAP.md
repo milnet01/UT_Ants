@@ -26643,7 +26643,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-03.
   Lanes: urender, ubake.
 
-- 📋 [UTA-0686] **urecipe: a recipe can say which liquids are acid.**
+- ✅ [UTA-0686] **urecipe: a recipe can say which liquids are acid.**
   UTA-0280 decides a liquid's look from its zone and its texture. A map it
   reads wrongly has no way to be put right. A recipe field would carry it
   into the bundle. Best built with the editor (UTA-0034), which would set it.
@@ -26652,6 +26652,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   re-bakes every map. No map is on record as read wrongly yet. Do it with
   the next format change that has its own reason, or with the editor
   (UTA-0034), or as soon as a map is found that needs it.
+  Shipped 24 Dec 2026, commit 8b69839a, GitHub run 51637215317 green,
+  recipe version 14: acid = true or false in a [material] section,
+  heeded for a WetTexture alone. No shipped recipe uses it yet.
   **Layman:** When the game guesses wrongly whether a pool is acid, a map's settings file can correct it.
   Kind: enhancement.
   Source: in-session-2026-12-23.
@@ -26818,11 +26821,17 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: core, urecipe.
 
-- 📋 [UTA-0700] **The sky zone is chosen by export order, not the level's actor order.**
+- ✅ [UTA-0700] **The sky zone is chosen by export order, not the level's actor order.**
   L02-03. ubundle/Sky.h promises the last SkyZoneInfo in the level's actor
   order, but placements are sorted by export. Needs the choice stored in
   the bundle, so a format change. Count the maps it affects first.
   Checked against the code 2026-12-23 (finding-checker).
+  Shipped 24 Dec 2026, commit 8b69839a, GitHub run 51637215317 green,
+  bundle format 45: each placement keeps its slot in the level's own
+  actor list and the last sky in it wins. Census: 94 of 1378 maps have
+  two or more skies, 24 drew the wrong one. Pictured on MH-BeastWars,
+  which was black and now has its sky; the views taken of MH-Steel_Hell
+  and MH-Ruins_Of_Naz-Mar showed too little sky to tell.
   **Layman:** A map with two skies may show the wrong one.
   Kind: fix.
   Source: review-code-2026-12-23.
@@ -27040,14 +27049,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: review-code-2026-12-23.
   Priority: 4.
 
-- 📋 [UTA-0719] **The 2026-12-23 review's small baker findings that need a library count or a re-bake.**
+- ✅ [UTA-0719] **The 2026-12-23 review's small baker findings that need a library count or a re-bake.**
   Left out of UTA-0718. Details: docs/reviews/local/, the rows named here. First count the maps each touches over the library. L01-04: a Name property whose index is outside the table comes back as raw bytes with no error. L01-05: a name with no terminating null, or with an earlier one, is taken as it is. L05-05: a package that shares the map's name is left out of the bake name. L05-06: a repeated DrawScale or liquid byte keeps the first value where the engine keeps the last. L06-04: a light flush on a surface casts hard shadows. L06-05: a row of lights dropped for its size is not charged to any budget of work. L07-10: a tiny DrawScale gives an infinite texture place. Take them with the next change that raises the baker revision.
+  Shipped 24 Dec 2026, commit 8b69839a, GitHub run 51637215317 green.
+  L01-04 and L01-05 were left alone on purpose, for the reasons above.
   **Layman:** A few small faults in how maps are read and baked; fixing them means re-baking every map, so they wait for a change that does that anyway.
   Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 4.
 
-- 📋 [UTA-0720] **umat: mark more metal and polished textures shiny, so highlights and room reflections show on more maps.**
+- ✅ [UTA-0720] **umat: mark more metal and polished textures shiny, so highlights and room reflections show on more maps.**
   The user (2026-12-24): yes, after UTA-0301 and UTA-0054 are in, and not
   left for UTA-0104. Of 17 current bakes only DM-Eagles had a shiny
   surface that a room picture serves (2026-12-24). What makes a surface
@@ -27055,6 +27066,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   name and footstep sound) or a roughness map below umat's default.
   Affected maps bake again: raise the baker revision, and take UTA-0719's
   small baker findings with it.
+  Shipped 24 Dec 2026, commit 8b69839a, GitHub run 51637215317 green. 66
+  textures marked, 800 of 1378 maps use one; +0.07 to +1.37 ms a frame
+  at High on 12 views of 4 maps, slowest view 8.68 ms.
   **Layman:** More metal and polished floors and walls will shine and reflect their room.
   Kind: enhancement.
   Source: user-request-2026-12-24.
