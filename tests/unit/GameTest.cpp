@@ -1867,7 +1867,8 @@ TEST_CASE("INV-5: a scripted fight is the same at every frame rate and on every 
     // UTA-0465 the Redeemer, carried but never raised, and the steering and wave fields: with them
     // out, the old pin returned. UTA-0563 the aim, held triggers, size and hit inset.
     // UTA-0090 treadLeft and breathLeft: with them out, the old pin returned.
-    CHECK(reference.back() == 3427844565839908450u);
+    // UTA-0705: the script's alt press meets a primary's refire, and now winds up after it.
+    CHECK(reference.back() == 10079522575864746094u);
 }
 
 // UTA-0020: the weapon wheel's time scale, and what it lists and picks.
