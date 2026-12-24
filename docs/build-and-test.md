@@ -59,8 +59,8 @@ push go** (user decision, 2026-09-25), so a green push can still lack the
 MSVC leg.
 
 **A `cancelled` CI run is not a failure.** `.github/workflows/ci.yml`
-sets `cancel-in-progress`, so each push cancels the run still in flight
-and its jobs render as ✗. Check the run whose `headSha` is HEAD:
+cancels a branch's run still in flight when that branch is pushed again,
+and its jobs render as ✗. On main nothing is cancelled. Check the run whose `headSha` is HEAD:
 
 ```sh
 gh run list --limit 5 --json headSha,conclusion

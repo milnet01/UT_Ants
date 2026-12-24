@@ -371,7 +371,8 @@ Model does not read, its zones do not build, or its actors do not build.
 
 Added by `UTA-0360`, under `--lighting` only, after `playerStarts`. It says
 where a map's light comes from. It is `{surfaces, withLightMap,
-withLightActors, lightMaps, lightBitsBytes, lightActorRefs, zones}`.
+withLightActors, lightMaps, lightBitsBytes, lightActorRefs, levelBrightness,
+zones}`.
 
 - `surfaces` is the Model's surface count.
 - `withLightMap` counts surfaces whose `iLightMap` resolves into the Model's

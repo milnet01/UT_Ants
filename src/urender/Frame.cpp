@@ -25,9 +25,8 @@
 //      the _SRGB target;
 //   5. the UI composite seam, after the output stage (SS 4.11 provision 3).
 //
-// THE SURFACELESS PATH SUBMITS AND WAITS. draw returns when the frame is
-// finished, so readback needs no synchronisation of its own. The presenting
-// path does the same and then presents -- and it acquires before the frame is
+// DRAW RETURNS ONCE THE FRAME IS SUBMITTED (UTA-0653), on both paths; readback
+// waits for it. The presenting path then presents -- and it acquires before the frame is
 // planned, so a frame skipped for an out-of-date surface leaves no shadow tile
 // believed drawn (Swapchain.h).
 

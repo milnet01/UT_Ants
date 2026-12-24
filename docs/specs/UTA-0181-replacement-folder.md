@@ -252,8 +252,8 @@ not use it keeps its version and digest (UTA-0113 § 4.4).
 - **The folder is huge**: every PNG in a counted package's folder is read and
   hashed on every bake of a map reaching it. § 13.
 - **A replacement changes between the name and the bake**: the name hashed
-  the old bytes and the bake reads the new. The same holds for the map and
-  the install today; nothing guards it.
+  the old bytes and the bake reads the new. The same holds for the
+  install's packages; nothing guards it. The map is read once, for both.
 - **Block compression damages a picture**: no per-picture way to store one
   uncompressed. § 9.
 - **Two players' bakes of one map get different names** when one has

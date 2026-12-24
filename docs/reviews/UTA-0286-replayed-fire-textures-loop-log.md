@@ -10,3 +10,4 @@ row is never edited.
 | Loop | Date | Lanes | Q1 | Q2 | Q3 | Q4 | Outcome |
 |------|------|-------|----|----|----|----|---------|
 | impl | 2026-12-24 | none | – | – | – | – | UTA-0697 amended § 4.1: a fire holds at most `PARTICLE_LIMIT` live particles. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0717, corrected to the code: § 13 counts every image and buffer a fire takes. No reviewer dispatched: the gate is cancelled here. |

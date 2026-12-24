@@ -18,3 +18,4 @@ is never edited.
 | impl | 2026-12-03 | none | – | – | – | – | UTA-0542 amended § 4.6 step 4: a cover naming a node past the Model's, or one whose `iSurf` leaves its table, is refused. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-24 | none | – | – | – | – | UTA-0708 amended § 4.2: a vertex position that is not finite or out of range is refused. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-24 | none | – | – | – | – | UTA-0701 amended § 4.6: a hidden brush's flame leaves `FLAM`. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0717, corrected to the code: §§ 4.3 and 6 bound the surface vectors, as the code has since UTA-0531. No reviewer dispatched: the gate is cancelled here. |

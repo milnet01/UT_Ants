@@ -214,8 +214,8 @@ UT 4.32's public headers.
    those points, `P0` to `Pn-1`, in the pool's order. The surface's `pBase`
    must index `points`, and its `vNormal`, `vTextureU` and `vTextureV` must
    index `vectors`. Call them `Base`, `N`, `TU` and `TV`. Every coordinate
-   of every `Pk` must be finite and within ±`MAX_COORDINATE`, 2^24
-   (UTA-0217): past it an f32 holds no whole units, and the probe and
+   of every `Pk`, and of `Base`, `N`, `TU` and `TV` (UTA-0531), must be
+   finite and within ±`MAX_COORDINATE`, 2^24 (UTA-0217): past it an f32 holds no whole units, and the probe and
    occlusion bakes cast positions to integers.
 5. **Its orientation.** `s` is the sum over `k` from 1 to `n-2` of
    `((Pk - P0) × (Pk+1 - P0)) · N`, in `double`. Where `s` is zero, skip the
@@ -531,6 +531,7 @@ Only drawing changes: collision, zones and the bakes' rays read the
 |---|---|
 | A drawn node's index leaves its table | The bake is refused, naming the map and the node |
 | A drawn point is not finite or lies past ±2^24 | The bake is refused, naming the map, the node and the value |
+| A drawn node's surface vector is not finite or lies past ±2^24 | The bake is refused, naming the map and the node |
 | A skipped node's indices are bad | Nothing. A node of fewer than three vertices is not read at all, and an invisible one is read only as far as `iSurf` |
 | A node has no area | It emits nothing |
 | A surface's texture was skipped, or is null | Its triangles are drawn with no material and `u = v = 0` |

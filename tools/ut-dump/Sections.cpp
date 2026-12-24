@@ -840,8 +840,8 @@ long long unresolvedChains(const uta::upkg::Package& map, std::string_view mapNa
 /// not read. Each is still reported -- UTA-0172 INV-8 forbids dropping one --
 /// with its class defaults, so this count and an exit's `propertiesRead` are
 /// what say those values are not the actor's own. Present without a flag, as
-/// `chainsUnresolved` is: unav's wiring graph refuses a package holding such
-/// an actor, so `wiring` is null and cannot say it (UTA-0244).
+/// `chainsUnresolved` is: unav's wiring graph skips such an actor, so
+/// `wiring` does not show it (UTA-0244).
 long long unreadProperties(const uta::upkg::Package& map, const uta::upkg::Level& level) {
     long long unread = 0;
     for (const std::uint32_t exportIndex : levelActorExports(map, level))

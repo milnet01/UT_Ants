@@ -1,8 +1,8 @@
 // ut-bench's frame workload -- docs/specs/UTA-0129-benchmark-tool.md SS 4.4.
 //
 // Draws a baked map on the surfaceless path from given cameras, still and then
-// moving between them, and says how long a frame took. The time is the
-// renderer's own: submit and wait, with no present.
+// moving between them, and says how long a frame took: the time from one draw
+// returning to the next, with no present (SS 4.4).
 //
 // Compiled into ut-bench, the unit tests and the device tests. Only the device
 // tests draw a frame; the unit tests grade the arguments and the arithmetic.
