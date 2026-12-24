@@ -85,6 +85,10 @@ enum FogBinding : std::uint32_t {
     FOG_HISTORY = 4,       ///< sampler: UTA-0356's previous frame's scattering
 };
 
+/// UTA-0054: the shared fine relief's texture, which MaterialSet uploads after
+/// its four built-in maps. scene.frag states the same.
+inline constexpr std::uint32_t FINE_RELIEF_TEXTURE = 4;
+
 /// UTA-0337: at most this many of the sky zone's panned sheets are replayed.
 /// types.glsl states the same.
 inline constexpr std::uint32_t SKY_LAYER_CAPACITY = 4;

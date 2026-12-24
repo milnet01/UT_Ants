@@ -2,6 +2,8 @@
 
 #include "urender/Materials.h"
 
+#include "urender/FineRelief.h"
+
 #include "core/Log.h"
 
 #include <algorithm>
@@ -318,6 +320,14 @@ Result<MaterialSet> MaterialSet::upload(Gpu& gpu, const ubundle::Bundle& bundle,
     sources.push_back(defaultSource(DEFAULT_NORMAL, VK_FORMAT_R8G8B8A8_UNORM));
     sources.push_back(defaultSource(DEFAULT_ROUGH, VK_FORMAT_R8G8B8A8_UNORM));
     sources.push_back(defaultSource(DEFAULT_HEIGHT, VK_FORMAT_R8G8B8A8_UNORM));
+    // UTA-0054: gpu::FINE_RELIEF_TEXTURE; its bytes outlive the staging copy below.
+    const std::vector<std::byte> relief = fineRelief();
+    Source shared;
+    shared.desc = {VK_FORMAT_R8G8_UNORM, FINE_RELIEF_SIZE, FINE_RELIEF_SIZE, FINE_RELIEF_MIPS, SAMPLED};
+    shared.bytes = relief;
+    for (std::uint32_t side = FINE_RELIEF_SIZE; side > 0; side /= 2)
+        shared.levelSizes.push_back(VkDeviceSize{side} * side * 2);
+    sources.push_back(std::move(shared));
     const gpu::Material defaults{.base = 0, .normal = 1, .rough = 2, .height = 3, .emit = gpu::NONE,
                                  .metallic = 0, .parallaxDepth = 0, .flame = gpu::NONE, .liquid = gpu::NONE,
                                  .glass = gpu::NONE, .detail = gpu::NONE, .detailRepeats = {0, 0},

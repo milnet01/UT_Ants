@@ -71,6 +71,8 @@ layout(constant_id = 7) const bool SPECULAR = false;
 layout(constant_id = 8) const bool WRITES_VELOCITY = false;
 // UTA-0296: Feature::SoftShadows, from Medium.
 layout(constant_id = 9) const bool SOFT_SHADOWS = false;
+// UTA-0054: Feature::FineRelief, from Medium.
+layout(constant_id = 10) const bool FINE_RELIEF = false;
 // UTA-0298: a non-metal's reflectance face-on.
 const float DIELECTRIC_F0 = 0.04;
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
@@ -391,6 +393,25 @@ vec3 farSeaSkyAt(vec3 d) {
 const float DETAIL_FAR = 520.0;
 const float DETAIL_SCALE = 8.0;
 
+// UTA-0054: ShaderTypes.h's FINE_RELIEF_TEXTURE; how many of a picture's own
+// texels one repeat of the relief spans, which makes its texels four times
+// finer than theirs; and how much of its tilt a metal takes, being smoother.
+const uint FINE_RELIEF_TEXTURE = 4u;
+const float FINE_RELIEF_SPAN = 64.0;
+const float FINE_RELIEF_ON_METAL = 0.4;
+
+// UTA-0054: the tilt the shared fine relief adds to a surface's own, fading out
+// with distance as a detail texture does. Nothing on a picture smaller than one
+// repeat of it, a flat colour being the usual one.
+vec2 fineRelief(Material material, vec2 uv, vec2 duv1, vec2 duv2, float distanceToEye) {
+    float weight = clamp(1.0 - distanceToEye / DETAIL_FAR, 0.0, 1.0);
+    vec2 repeats = floor(vec2(textureSize(textures[nonuniformEXT(material.base)], 0)) / FINE_RELIEF_SPAN);
+    if (weight <= 0.0 || min(repeats.x, repeats.y) < 1.0) return vec2(0.0);
+    if (material.metallic != 0u) weight *= FINE_RELIEF_ON_METAL;
+    vec2 stored = textureGrad(textures[FINE_RELIEF_TEXTURE], uv * repeats, duv1 * repeats, duv2 * repeats).rg;
+    return vec2(normalComponent(stored.x), normalComponent(stored.y)) * weight;
+}
+
 // UTA-0275: `colour` (linear) with its detail multiplied in, as UT99 does on
 // displayed values: twice the detail's grey, so 128 leaves it as it was. The
 // detail's coordinates are the base's, scaled by how many detail repeats one
@@ -664,6 +685,8 @@ void main() {
         vec2 stored = tiled(material.normal, shadingUv, duv1, duv2, shuffled, tile, tileMix).rg;
         // A clear liquid has no picture, so none of its relief.
         vec2 relief = body != LIQUID_PAINTED ? vec2(0.0) : vec2(normalComponent(stored.x), normalComponent(stored.y));
+        if (FINE_RELIEF && !liquid && !skyFlat)
+            relief += fineRelief(material, shadingUv, duv1, duv2, distance(frame.eye, worldPosition));
         vec2 tilt = skyFlat ? vec2(0.0) : relief + wet.tilt;
         vec3 n = perturbed(surface, axes, vec3(tilt, sqrt(max(0.0, 1.0 - dot(tilt, tilt)))));
         // UTA-0215: UT99 lights a liquid's sheet once, as its front, and shows
