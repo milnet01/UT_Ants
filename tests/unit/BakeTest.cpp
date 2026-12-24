@@ -219,6 +219,17 @@ TEST_CASE("the name changes when any one input changes", "[ubake][name]") {
         CHECK(nameIn(dir.path(), map) != before);
     }
 
+    SECTION("a byte of a closure package that shares the map's name") {
+        // UTA-0719: it was taken for the map itself and left out. The map is
+        // outside the install, or it would shadow the package.
+        const TempDir dir, elsewhere;
+        const fs::path map = elsewhere.path() / "TexPkg.unr";
+        fs::copy_file(writeInstall(dir.path(), fixture), map);
+        const std::string before = nameIn(dir.path(), map);
+        changeOneByte(dir.path() / "Textures" / "TexPkg.utx", "PlatePal");
+        CHECK(nameIn(dir.path(), map) != before);
+    }
+
     SECTION("the baker version") {
         NameInputs inputs;
         inputs.bakerVersion = uta::ubake::bakerVersion();
@@ -1099,10 +1110,11 @@ TEST_CASE("a texture's DrawScale sets how far one repeat of it spans", "[ubake][
     // UTA-0109 INV-11. The floor texture is four texels wide and its square 64
     // units, so the far corner lands at u = 64 / (4 * scale). A DrawScale that
     // is not a finite positive number counts as 1.
-    const auto farU = [](float drawScale) {
+    const auto farU = [](float drawScale, float then = 0) {
         Fixture fixture;
         TextureSpec floor{"Floor", "", picture(2), false};
         floor.drawScale = drawScale;
+        floor.drawScaleThen = then;
         fixture.map.addSurface(fixture.map.addTexture(floor));
         MemoryPackages packages = memoryPackagesFor(fixture);
         JobSystem jobs(1);
@@ -1117,6 +1129,8 @@ TEST_CASE("a texture's DrawScale sets how far one repeat of it spans", "[ubake][
     CHECK(farU(2) == 8.0F);
     CHECK(farU(-1) == 16.0F);
     CHECK(farU(std::numeric_limits<float>::quiet_NaN()) == 16.0F);
+    CHECK(farU(4, 2) == 8.0F); // UTA-0719: the last of two, as the engine keeps
+    CHECK(farU(1e-38F) == 16.0F * 1024); // and no scale so small that a place overflows
 }
 
 TEST_CASE("UTA-0277 INV-9: tileQuestions lists every Unsure material once with most surfaces first",

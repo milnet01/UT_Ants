@@ -149,8 +149,8 @@ alone, so a bake stays deterministic.
 **Bounds.** A group of rule-1 lights larger than `STRIP_GROUP_LIMIT` (1024)
 makes no strip. Nor does a group whose candidate rows, added to those of the
 groups before it in key order, would hold more than `STRIP_MEMBER_BUDGET`
-(2^26) members. The search is cubic in a group's size, so a crafted map could
-otherwise exhaust memory (`UTA-0363`). No library map reaches either bound:
+(2^26) members, and no group after such a one makes a strip. The search is
+cubic in a group's size, so a crafted map could otherwise exhaust memory (`UTA-0363`). No library map reaches either bound:
 measured 2026-10-15, MH-OrticanMH's 186-light group holds 39082 members, the
 most of the five maps with the most `LE_Cylinder` lights, and no map stores
 more than 1001 of them.

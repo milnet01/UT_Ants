@@ -58,6 +58,7 @@ Bytes matsPayload() {
     out.u8(0); // tile kind: Fixed
     for (int i = 0; i < 32; ++i) out.u8(0);
     out.u8(0); // pane: no -- UTA-0272
+    out.u8(0); // acid: not said -- UTA-0686
     out.str("b");
     out.u8(0);
     out.u8(0);
@@ -68,6 +69,7 @@ Bytes matsPayload() {
     out.u8(0);
     for (int i = 0; i < 32; ++i) out.u8(0);
     out.u8(0); // pane: no
+    out.u8(0); // acid: not said -- UTA-0686
     return out;
 }
 
@@ -211,7 +213,7 @@ Bytes lampPayload(const std::vector<AddedLamp>& lamps) {
 std::vector<std::byte> fileWith(const std::vector<std::pair<std::string_view, Bytes>>& sections) {
     Bytes out;
     out.id("UTAB");
-    out.u32(44); // formatVersion -- 44 since UTA-0688 made builds solid
+    out.u32(45); // formatVersion -- 45 since UTA-0700 kept each actor's slot
     out.u8(1);   // origin: Authored
     out.u8(0);   // kind: Map
     out.u16(0);  // reserved

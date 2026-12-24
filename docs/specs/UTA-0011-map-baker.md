@@ -257,7 +257,7 @@ where its outermost outer is null — `ut-dump`'s `importedPackages` rule,
 which walks the outer chain rather than stopping at the immediate outer.
 Names are folded: ASCII `A`–`Z` become `a`–`z`, every other byte is
 kept, and a name is hashed as its UTF-8 bytes. The map's stem in item 4 is
-folded the same way. The map itself is left out. A package the resolver returns none for contributes its name and `0x00`,
+folded the same way. The map itself is left out; another package under its name is not (UTA-0719). A package the resolver returns none for contributes its name and `0x00`,
 so installing or repairing it later renames the bake.
 
 **Why the closure, and why before the bake.** *"Every other bake input must
@@ -714,6 +714,9 @@ making it 8 and the format version 16. `UTA-0286` § 4.2's fire look and
 **`UTA-0272` appends the `pane` byte last**, making the minimum 43 and the
 format version 34: `1` where the bake judged the material a glass pane by its
 texture's name (`ubake/Panes.h`), `0` otherwise. Any other byte is refused.
+**`UTA-0686` appends the `acid` byte last**, making the minimum 44 and the
+format version 45: `0` where the recipe does not say, `1` for a Wet liquid
+that is not acid, `2` for one that is. Any other byte is refused.
 
 **Validation, in UTA-0008 § 4.9's manner.** A `metallic` byte other than `0`
 or `1` is `MalformedData`, never defaulted. The `id`s are in strictly

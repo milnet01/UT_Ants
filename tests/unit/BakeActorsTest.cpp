@@ -355,6 +355,8 @@ TEST_CASE("actors and lights are written in export order whatever the level's or
     REQUIRE(actors->placements.actors.size() == 2);
     CHECK(actors->placements.actors[0].exportIndex == 0);
     CHECK(actors->placements.actors[1].exportIndex == 1);
+    CHECK(actors->placements.actors[0].slot == 1); // UTA-0700: the level's own order is kept beside it
+    CHECK(actors->placements.actors[1].slot == 0);
     REQUIRE(actors->lights.size() == 2);
     CHECK(actors->lights[0].exportIndex == 0);
     CHECK(actors->lights[1].exportIndex == 1);

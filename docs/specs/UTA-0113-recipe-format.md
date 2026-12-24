@@ -142,7 +142,9 @@ upscale = 2
 - **`[material <texture>]`:** `<texture>` is `<package>.<path>`, with no
   space and no `#`, and is lower-cased as `file` is. The keys `metallic`, `emissive` (`true` or
   `false`), `base-roughness`, `emissive-threshold`, `parallax-depth` (0 to
-  255) and `upscale` (`1`, `2` or `4`), each at most once.
+  255) and `upscale` (`1`, `2` or `4`), each at most once. From version 14,
+  `acid` (`true` or `false`) says whether a `WetTexture` is drawn as acid,
+  where the game guesses wrongly; no other texture heeds it (UTA-0686).
 - **A heading** ends at the last `]` before any `#`, so a texture name may
   hold brackets (UTA-0699).
 - **Strict.** An unknown section, an unknown key, a repeated key, a repeated

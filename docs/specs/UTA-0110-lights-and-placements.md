@@ -214,6 +214,7 @@ struct ActorPlacement {
     std::string path;                      ///< its own object path, § 4.3's form
     std::uint32_t classIndex = 0;          ///< into Placements::classes
     std::vector<PropertyRecord> properties;///< its own list, in file order
+    std::uint32_t slot = 0;                ///< its place in the level's own actor list; from format 45 (UTA-0700)
 };
 
 struct Placements {
@@ -246,8 +247,9 @@ then `vector<ActorPlacement>`. An `ActorClass` is its `path` as `string`,
 `resolved` as `u8`, `ancestry` as `vector<string>`, `end` as `u8`, `missing`
 as `string`, `defaults` as `vector<PropertyRecord>`, then **from format 41**
 `functions` as `vector<string>` (UTA-0527). An `ActorPlacement` is
-`exportIndex` as `u32`, `path` as `string`, `classIndex` as `u32`, then
-`properties`. Minimum sizes: `ActorClass` 22, `ActorPlacement` 16.
+`exportIndex` as `u32`, `path` as `string`, `classIndex` as `u32`, `properties`, then
+**from format 45** `slot` as `u32` (UTA-0700). Minimum sizes: `ActorClass` 22,
+`ActorPlacement` 20.
 
 **`LITE`** is the bytes `L`, `I`, `T`, `E`. Its payload is `vector<Light>`.
 A `Light` is `exportIndex` as `u32`, `location` as three `f32`, `rotation`

@@ -504,10 +504,12 @@ static_assert(offsetof(Liquid, bump) == 32);
 static_assert(offsetof(Liquid, ramp) == 48);
 static_assert(offsetof(Liquid, place) == 176);
 /// What a liquid is where it lies (LiquidPlaces.h): one that hurts (UTA-0280),
-/// or water to swim in (UTA-0279). types.glsl copies them.
+/// or water to swim in (UTA-0279); or acid by its recipe's word (UTA-0686).
+/// types.glsl copies them.
 inline constexpr std::uint32_t LIQUID_PLACE_NONE = 0;
 inline constexpr std::uint32_t LIQUID_PLACE_HARMFUL = 1;
 inline constexpr std::uint32_t LIQUID_PLACE_WATER = 2;
+inline constexpr std::uint32_t LIQUID_PLACE_ACID = 3;
 
 /// One entry of a flame's ramp, linear RGB and an unused fourth -- UTA-0263
 /// SS 4.2. A look is eight in a row, coldest first.

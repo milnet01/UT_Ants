@@ -24,8 +24,9 @@ constexpr std::uint64_t MIN_PROPERTY_RECORD = 10;
 /// an empty `missing`, no defaults and no functions.
 constexpr std::uint64_t MIN_ACTOR_CLASS = 22;
 
-/// SS 4.4: the export index, an empty path, the class index and no properties.
-constexpr std::uint64_t MIN_ACTOR_PLACEMENT = 16;
+/// SS 4.4: the export index, an empty path, the class index, no properties and
+/// the level slot.
+constexpr std::uint64_t MIN_ACTOR_PLACEMENT = 20;
 
 /// A string's own framing: its u32 length.
 constexpr std::uint64_t MIN_STRING = 4;
@@ -145,6 +146,7 @@ template <class T>
     UTA_TRY(actor.classIndex, cursor.readU32());
     UTA_TRY(actor.properties,
             readVector<PropertyRecord>(cursor, MIN_PROPERTY_RECORD, "properties", readRecord));
+    UTA_TRY(actor.slot, cursor.readU32());
     return actor;
 }
 
@@ -232,6 +234,7 @@ void putActorPlacement(Sink& sink, const ActorPlacement& actor) {
     sink.putString(actor.path);
     sink.putU32(actor.classIndex);
     sink.putVector(actor.properties, putRecord);
+    sink.putU32(actor.slot);
 }
 
 } // namespace

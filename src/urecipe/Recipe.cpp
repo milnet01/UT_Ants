@@ -441,6 +441,9 @@ std::uint32_t versionOf(const Recipe& recipe) {
     const auto hasSail = [](const Build& build) {
         return std::ranges::any_of(build.parts, [](const BuildPart& part) { return !part.sails.empty(); });
     };
+    if (std::ranges::any_of(recipe.materials,
+                            [](const MaterialAssignment& material) { return material.acid.has_value(); }))
+        return 14;
     if (std::ranges::any_of(recipe.builds, hasSail)
         || std::ranges::any_of(recipe.hidden, [](const HiddenBrush& hide) { return hide.coverBrush.empty(); }))
         return 13;
@@ -496,6 +499,9 @@ Result<void> setMaterialKey(Recipe& recipe, std::string_view key, const std::str
     } else if (key == "replacement") {
         if (version < 10) return refuse(line, "`replacement` needs `ut-ants recipe 10`");
         UTA_TRY(material.replacement, boolOf(value, line));
+    } else if (key == "acid") {
+        if (version < 14) return refuse(line, "`acid` needs `ut-ants recipe 14`");
+        UTA_TRY(material.acid, boolOf(value, line));
     } else {
         return refuse(line, std::format("[material] has no key '{}'", key));
     }
@@ -761,6 +767,7 @@ std::string write(const Recipe& recipe) {
         if (material.parallaxDepth) out += std::format("parallax-depth = {}\n", *material.parallaxDepth);
         if (material.upscale) out += std::format("upscale = {}\n", *material.upscale);
         if (material.replacement) out += std::format("replacement = {}\n", boolean(*material.replacement));
+        if (material.acid) out += std::format("acid = {}\n", boolean(*material.acid));
     }
     for (const AddedLamp& lamp : recipe.lamps) {
         out += std::format("\n[lamp {}]\nlight = {}\n", lamp.name, lamp.light);
@@ -859,6 +866,7 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
         // UTA-0181 SS 4.6: only from version 10, so an older recipe keeps its
         // digest, and there in every material, so each stays one length.
         if (version >= 10) addField(material.replacement);
+        if (version >= 14) addField(material.acid); // UTA-0686, the same
     }
     // UTA-0256 SS 4.1: each lamp in file order, every text ended by a line
     // break and every number as four little-endian bytes.

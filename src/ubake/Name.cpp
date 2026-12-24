@@ -172,8 +172,10 @@ Result<std::string> bakeName(std::span<const std::byte> mapBytes, std::string_vi
     std::vector<std::span<const std::byte>> bytes;
     std::vector<std::size_t> hashed; // into inputs.closure, an entry per span
     for (const std::string& name : names) {
-        if (name == mapName) continue; // SS 4.4: the map itself is left out
         UTA_TRY(const upkg::Package* const opened, resolver(name));
+        // SS 4.4: the map itself is left out. UTA-0719: another package under
+        // the map's name is not the map, and what it holds reaches the bake.
+        if (name == mapName && (opened == nullptr || std::ranges::equal(install.bytesOf(name), mapBytes))) continue;
         if (opened != nullptr) {
             hashed.push_back(inputs.closure.size());
             bytes.push_back(install.bytesOf(name));

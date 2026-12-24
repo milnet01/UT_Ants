@@ -50,11 +50,11 @@ uta::ubundle::Geometry floorGeometry() {
     return geometry;
 }
 
-/// The floor wearing GREY with every texel's roughness `rough`, of 255; with
+/// The floor wearing `colour` with every texel's roughness `rough`, of 255; with
 /// no roughness map, so it draws on the built-in one, when `rough` is empty.
-uta::ubundle::Bundle room(std::optional<std::uint8_t> rough, bool metal = false) {
+uta::ubundle::Bundle room(std::optional<std::uint8_t> rough, bool metal = false, Rgba colour = GREY) {
     uta::ubundle::Bundle bundle = bundleOf(floorGeometry());
-    addSolidMaterial(bundle, "floor", GREY);
+    addSolidMaterial(bundle, "floor", colour);
     bundle.materials->back().metallic = metal;
     bundle.lights.emplace();
     bundle.lights->push_back(steadyLight({240, 0, FLOOR_Z + 60}, 160, 20));
@@ -146,6 +146,20 @@ TEST_CASE("UTA-0298: a metal floor takes the probes' light as its reflection", "
     INFO("sum off " << off.second << ", on " << on.second);
     CHECK(on.second < off.second - off.second / 100);
     CHECK(on.second > off.second * 8 / 10);
+}
+
+TEST_CASE("UTA-0720: a dull metal floor keeps its colour far off", "[device][specular]") {
+    // A red metal under the probes' white light alone, seen 7 degrees off its
+    // plane. Schlick's term scaled by smoothness took a quarter of the light
+    // white there, and green reached 0.88 of red; the lobe's own share is near
+    // a tenth.
+    uta::ubundle::Bundle bundle = room(140, true, Rgba{127, 1, 1, 255});
+    bundle.lights->clear();
+    const Rgba far = pixelAt(frameOf(bundle, true), SIZE, SIZE / 2, 71);
+    CAPTURE(far);
+    CHECK(far.r > 60);
+    CHECK(far.g < far.r * 7 / 10);
+    CHECK(far.g > far.r * 3 / 10); // it still turns toward a mirror
 }
 
 TEST_CASE("UTA-0451: a floor at the default roughness draws without highlights", "[device][specular]") {

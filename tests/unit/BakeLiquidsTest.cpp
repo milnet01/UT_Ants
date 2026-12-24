@@ -16,6 +16,7 @@
 #include "ubake/LightModel.h"
 #include "ubundle/Bundle.h"
 #include "upkg/Package.h"
+#include "urecipe/Recipe.h"
 
 #include "ubake/Liquids.h"
 
@@ -27,6 +28,8 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace uta::test::bake;
@@ -70,7 +73,7 @@ std::array<float, 3> linear(const std::array<std::uint8_t, 4>& colour) {
 
 /// The fixture: one texture of each liquid class, a second Wet storing no
 /// WaveAmp, a plain texture, one named for water and a FireTexture, each on one surface.
-BakeResult bakeLiquids(bool withFire) {
+BakeResult bakeLiquids(bool withFire, const uta::urecipe::Recipe* recipe = nullptr) {
     Fixture fixture;
     MapBuilder& map = fixture.map;
     TextureSpec ripple = procedural("Ripple", "WaveTexture", 7,
@@ -110,7 +113,7 @@ BakeResult bakeLiquids(bool withFire) {
     const auto opened = uta::upkg::Package::open(bytes);
     REQUIRE(opened.has_value());
     auto baked = detail::bake(*opened, MAP_NAME, packages.resolver(), jobs, nothingCurated,
-                              uta::umat::TEXTURE_BUDGET_BYTES, nullptr, noFlames);
+                              uta::umat::TEXTURE_BUDGET_BYTES, nullptr, noFlames, recipe);
     if (!baked.has_value()) FAIL("the bake was refused: " << baked.error().message());
     for (const auto& skipped : baked->skipped) UNSCOPED_INFO("skipped " << skipped.material << ": " << skipped.reason);
     REQUIRE(baked->skipped.empty());
@@ -118,6 +121,21 @@ BakeResult bakeLiquids(bool withFire) {
 }
 
 } // namespace
+
+TEST_CASE("UTA-0686: a recipe's word on acid reaches a Wet texture's record alone", "[ubake][bake][liquids]") {
+    uta::urecipe::Recipe recipe;
+    recipe.map = MAP_NAME;
+    for (const auto& [texture, acid] : {std::pair{"pool", true}, std::pair{"drip", false}, std::pair{"wall", true}})
+        recipe.materials.push_back({.texture = std::string(MAP_NAME) + "." + texture, .acid = acid});
+    const BakeResult result = bakeLiquids(true, &recipe);
+    const auto acidOf = [&](std::string_view texture) {
+        return recordNamed(result, std::string(MAP_NAME) + "." + std::string(texture)).acid;
+    };
+    CHECK(acidOf("pool") == true);
+    CHECK(acidOf("drip") == false);
+    CHECK_FALSE(acidOf("wall").has_value());
+    CHECK_FALSE(acidOf("ripple").has_value());
+}
 
 TEST_CASE("UTA-0105 INV-2: each liquid class carries its own settings over its class defaults",
           "[ubake][bake][liquids]") {

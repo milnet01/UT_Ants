@@ -1051,6 +1051,24 @@ const std::string V10_HEAD = "ut-ants recipe 10\n[map]\nfile = dm-x\n\n";
 
 } // namespace
 
+TEST_CASE("UTA-0686: the acid key", "[urecipe][format][acid]") {
+    const Recipe old = parsed(V10_HEAD + "[material a.b]\nreplacement = true\n");
+    Recipe acid = old, plain = old;
+    acid.materials.front().acid = true;
+    plain.materials.front().acid = false;
+    const std::string text = urecipe::write(acid);
+    CHECK(text.starts_with("ut-ants recipe 14\n"));
+    CHECK(text.find("replacement = true\nacid = true\n") != std::string::npos);
+    CHECK(parsed(text) == acid);
+    CHECK(parsed(urecipe::write(plain)) == plain);
+    CHECK(urecipe::bakeDigest(acid) != urecipe::bakeDigest(old));
+    CHECK(urecipe::bakeDigest(acid) != urecipe::bakeDigest(plain));
+
+    const auto early = urecipe::parse("ut-ants recipe 13\n[map]\nfile = dm-x\n\n[material a.b]\nacid = true\n");
+    REQUIRE_FALSE(early.has_value());
+    CHECK(std::string(early.error().message()).starts_with("recipe line 6: "));
+}
+
 TEST_CASE("UTA-0181: the replacement key", "[urecipe][format][replacement]") {
     // A recipe without it keeps its version and its digest.
     const Recipe old = parsed(V9_MATERIAL);

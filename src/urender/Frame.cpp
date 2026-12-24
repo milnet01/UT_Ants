@@ -276,6 +276,7 @@ BundleShape shapeOf(const ubundle::Bundle& bundle) {
             fnv.addValue(record.parallaxDepth); // uploaded, so a change must re-upload
             fnv.addValue(record.tileKind);      // UTA-0277 SS 4.1, uploaded too
             fnv.addValue(record.pane);          // UTA-0272, uploaded too
+            fnv.addValue(record.acid ? (*record.acid ? 2 : 1) : 0); // UTA-0686, uploaded too
             if (record.flame) fnv.addValue(record.flame->ramp); // UTA-0263 SS 4.2, uploaded too
             if (record.liquid) { // UTA-0105 SS 4.2, uploaded too
                 const ubundle::LiquidLook& look = *record.liquid;
@@ -1615,6 +1616,15 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     std::unordered_map<std::string, std::uint32_t> liquidPlaces;
     for (const std::string& id : safeWaters(bundle)) liquidPlaces[id] = gpu::LIQUID_PLACE_WATER;
     for (const std::string& id : reacting) liquidPlaces[id] = gpu::LIQUID_PLACE_HARMFUL;
+    // UTA-0686: a recipe's word on a liquid goes before the rule. Not acid
+    // keeps its paint, or stays water where it is that.
+    if (bundle.materials)
+        for (const ubundle::MaterialRecord& record : *bundle.materials) {
+            if (!record.acid) continue;
+            std::uint32_t& place = liquidPlaces[record.id];
+            if (*record.acid) place = gpu::LIQUID_PLACE_ACID;
+            else if (place == gpu::LIQUID_PLACE_HARMFUL) place = gpu::LIQUID_PLACE_NONE;
+        }
     UTA_TRY(MaterialSet uploadedMaterials,
             MaterialSet::upload(*gpu, bundle, config.showMissingMaterials, liquidPlaces));
     materials.emplace(std::move(uploadedMaterials));
