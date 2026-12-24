@@ -73,6 +73,9 @@ layout(constant_id = 8) const bool WRITES_VELOCITY = false;
 layout(constant_id = 9) const bool SOFT_SHADOWS = false;
 // UTA-0054: Feature::FineRelief, from Medium.
 layout(constant_id = 10) const bool FINE_RELIEF = false;
+// UTA-0054: Feature::SoftCutouts' own pipelines, from Medium. On, a masked
+// surface draws only the edges of its holes, by how much of the pixel they cover.
+layout(constant_id = 11) const bool CUTOUT_EDGE = false;
 // UTA-0298: a non-metal's reflectance face-on.
 const float DIELECTRIC_F0 = 0.04;
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
@@ -501,6 +504,32 @@ vec3 specialLight(vec3 n, vec3 surface, bool skyFlat) {
     return direct + flashlightLight(n, surface, worldPosition);
 }
 
+// UTA-0054: how much of a pixel past the edge of a masked surface is covered,
+// `alpha` there falling by `step` a pixel. The opaque pass drew all at the
+// threshold and over, so this is 1 there and nothing one pixel further out. A
+// picture drawn smaller than its texels has no edge left to follow: its alpha
+// is the share of the holes that is filled, and a far fence is a thin veil
+// rather than bars that come and go.
+float edgeCover(float alpha, float step, vec2 duv1, vec2 duv2, vec2 texels) {
+    if (alpha >= MASK_THRESHOLD) return 0.0; // drawn already
+    float edge = 1.0 - (MASK_THRESHOLD - alpha) / max(step, 1e-4);
+    float veil = alpha * (1.0 + alpha / MASK_THRESHOLD);
+    float shrunk = log2(max(max(length(duv1 * texels), length(duv2 * texels)), 1.0));
+    return clamp(mix(edge, veil, min(shrunk, 1.0)), 0.0, 1.0);
+}
+
+// UTA-0054: the alpha of the picture `base` at `at`, read no nearer the edge
+// of its tile than half a texel. Filtering there takes in the row on the far
+// side, so a hill's clear sky would be edged with the solid foot of the
+// picture: a thin line where nothing is.
+float alphaInTile(uint base, vec2 at, vec2 duv1, vec2 duv2) {
+    vec2 texels = vec2(textureSize(textures[nonuniformEXT(base)], 0));
+    float level = ceil(log2(max(max(length(duv1 * texels), length(duv2 * texels)), 1.0)));
+    vec2 margin = min(0.5 * exp2(level) / texels, vec2(0.5));
+    vec2 inside = floor(at) + clamp(fract(at), margin, 1.0 - margin);
+    return textureGrad(textures[nonuniformEXT(base)], inside, duv1, duv2).a;
+}
+
 void main() {
     Material material = materials[draw.materialIndex];
 
@@ -578,6 +607,10 @@ void main() {
     if (material.detail != NONE && !liquid)
         base.rgb = detailOver(base.rgb, material, shadingUv, duv1, duv2, distance(frame.eye, worldPosition));
 
+    if (CUTOUT_EDGE && !shuffled) base.a = min(base.a, alphaInTile(material.base, shadingUv, duv1, duv2));
+    // UTA-0054: how far the alpha moves in one pixel, while the flow is uniform.
+    float alphaStep = CUTOUT_EDGE ? length(vec2(dFdx(base.a), dFdy(base.a))) : 0.0;
+
     // UTA-0337: while a sky layer's light is captured, its sheet is painted
     // white and whole, and only on the layer's own plane -- another sheet of
     // the batch is another layer. The light this leaves is what skyAt lays
@@ -597,7 +630,11 @@ void main() {
 
     // Bit by bit, never by equality: PF_Masked | PF_TwoSided is still masked.
     // A masked flame's holes are where it is cold, not where its still was.
-    if ((draw.polyFlags & PF_MASKED) != 0u && (flaming ? heat <= 0.0 : base.a < MASK_THRESHOLD)) discard;
+    float cover = 1.0;
+    if (CUTOUT_EDGE) {
+        cover = flaming ? 0.0 : edgeCover(base.a, alphaStep, duv1, duv2, vec2(textureSize(textures[nonuniformEXT(material.base)], 0)));
+        if (cover < 0.02) discard; // shows nothing
+    } else if ((draw.polyFlags & PF_MASKED) != 0u && (flaming ? heat <= 0.0 : base.a < MASK_THRESHOLD)) discard;
 
     // UTA-0271: UT99 multiplies what is behind a modulated surface by twice
     // its displayed colour, so mid-grey leaves it as it was. Raised to 2.2,
@@ -873,6 +910,6 @@ void main() {
     // UTA-0273 SS 4.4: refracting water draws unblended, over the scene copy.
     colour = seeThrough(colour, ripple, body == LIQUID_ACID);
 #endif
-    outColour = vec4(colour, 1.0);
+    outColour = vec4(colour, cover);
     outVelocity = velocity;
 }

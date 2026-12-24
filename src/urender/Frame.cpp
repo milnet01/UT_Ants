@@ -475,7 +475,8 @@ void setViewportTo(VkCommandBuffer commands, VkExtent2D extent) {
 
 /// Which of the scene's passes recordBatches draws for. UTA-0273: Refract is
 /// the translucent pass's second half, the refracting water alone.
-enum class ScenePass : std::uint8_t { Depth, Opaque, Translucent, Refract };
+/// CutoutEdge (UTA-0054) is the edges of masked surfaces' holes, before the rest of it.
+enum class ScenePass : std::uint8_t { Depth, Opaque, CutoutEdge, Translucent, Refract };
 
 /// The scene's targets -- colour, velocity, emission and depth -- over the
 /// drawn region. Each pass after the first loads what the one before stored.
@@ -2396,6 +2397,9 @@ void Renderer::Impl::recordTranslucent(VkCommandBuffer commands, SceneTargets& t
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     const VkRenderingInfo rendering = targets.rendering(1);
     vkCmdBeginRendering(commands, &rendering);
+    // UTA-0054: first, so water and glass in front of a fence draw over its
+    // edges too. A captured sky is a still picture, with no edge to shimmer.
+    if (enabled(Feature::SoftCutouts, tier) && !skyCapturing) recordBatches(commands, ScenePass::CutoutEdge, region);
     recordBatches(commands, ScenePass::Translucent, region);
     vkCmdEndRendering(commands);
     recordRefraction(commands, targets, region);
@@ -2668,12 +2672,16 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
         if (blended != blendedPass) continue;
         // UTA-0273 SS 4.2: refracting water draws in the second half alone.
         if (blendedPass && refracts(item) != (pass == ScenePass::Refract)) continue;
+        constexpr std::uint32_t NOT_CUT_OUT = gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_FAKE_BACKDROP;
+        if (pass == ScenePass::CutoutEdge && (item.polyFlags & (gpu::PF_MASKED | NOT_CUT_OUT)) != gpu::PF_MASKED) continue;
         // A masked surface's holes are its shader's to cut, so its depth is
         // not drawn ahead; it is tested and written in the forward pass.
         if (pass == ScenePass::Depth && (item.polyFlags & gpu::PF_MASKED) != 0) continue;
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
                           pass == ScenePass::Depth     ? pipelines->depthFor(drawnFlags)
                           : pass == ScenePass::Refract ? pipelines->refractFor(item.polyFlags)
+                          : pass == ScenePass::CutoutEdge
+                              ? pipelines->cutoutEdgeFor(drawnFlags, materials->isGlossy(item.materialIndex))
                                                        : pipelines->sceneFor(drawnFlags,
                                                                              materials->isGlossy(item.materialIndex)));
         // A mirrored mover winds the other way on screen, so its front face is the other one.
@@ -2692,7 +2700,7 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
         vkCmdPushConstants(commands, pipelines->sceneLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, sizeof(constants), &constants);
         // UTA-0299: whether anything hides this part of a mirror.
-        const bool asks = pass != ScenePass::Depth && !mirrorView && !skyCapturing
+        const bool asks = pass != ScenePass::Depth && pass != ScenePass::CutoutEdge && !mirrorView && !skyCapturing
                           && item.mirrorQuery < MIRROR_QUERIES && mirrorImage.view() != VK_NULL_HANDLE;
         if (asks) {
             mirrorsAsked |= std::uint64_t{1} << item.mirrorQuery;

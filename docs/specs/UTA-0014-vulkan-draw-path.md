@@ -560,7 +560,7 @@ with it exactly, which is what makes the rest of the enum trustworthy here.
 | Flag | Value | What this item does |
 |---|---|---|
 | `PF_Invisible` | `0x00000001` | Cannot appear — UTA-0109's INV-5 emits no geometry for it |
-| `PF_Masked` | `0x00000002` | Alpha cutout: `discard` where sampled alpha is below **0.5**, opaque otherwise. Writes depth and velocity |
+| `PF_Masked` | `0x00000002` | Alpha cutout: `discard` where sampled alpha is below **0.5**, opaque otherwise. Writes depth and velocity. **Amended by `UTA-0054`, recording what was built:** from Medium, the batch is drawn again ahead of the translucent ones, blending the pixels just past a hole's edge by how much of each the surface covers, and a picture drawn smaller than its texels as a veil of its alpha. That draw writes colour alone |
 | `PF_Translucent` | `0x00000004` | Blended, drawn after every opaque batch, depth-tested and not depth-written. **Writes no velocity** — § 4.11. A Wet or Wave liquid in it adds its reflection (`UTA-0089` § 4.3) |
 | `PF_Modulated` | `0x00000040` | **Added by `UTA-0271`, recording what was built.** Without `PF_Translucent`, which wins over it as in UT99's renderers: drawn with the translucent batches, multiplying what lies behind by `(2 × its displayed colour)^2.2` — UT99's `dst × src × 2` on displayed values, carried into linear light. Unlit, unfogged and unreflected, writing no velocity, and casting no shadow |
 | `PF_TwoSided` | `0x00000100` | `VK_CULL_MODE_NONE` |

@@ -19,6 +19,11 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   blurrier the rougher the surface. The pictures are drawn as a map loads, so
   no map needs baking again. On High and above.
 
+- **Fences and grates no longer shimmer** (UTA-0054)
+  The edges of see-through pictures, such as fences, grates and trees, are
+  smooth, and a far fence stays whole instead of flickering as you move. On
+  Medium and above.
+
 - **Walls keep their detail up close** (UTA-0054)
   Stand against a wall or floor and small bumps catch the light, where the old
   pictures went smooth and blurry. On Medium and above.
