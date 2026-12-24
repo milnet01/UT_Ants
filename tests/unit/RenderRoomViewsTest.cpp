@@ -5,6 +5,7 @@
 
 #include "urender/RoomViews.h"
 #include "urender/ShaderTypes.h"
+#include "urender/Tiers.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -169,4 +170,15 @@ TEST_CASE("UTA-0301: a level takes no more pictures than the shaders hold", "[ur
     for (std::uint32_t i = 0; i < rooms; ++i) addRoom(bundle, static_cast<float>(i) * 2048, "chrome");
     settle(bundle, 100000);
     CHECK(roomViewsOf(bundle, shiny).rooms.size() == gpu::ROOM_CAPACITY);
+}
+
+TEST_CASE("UTA-0301: the room on shiny surfaces is drawn from High and never without highlights", "[render]") {
+    using uta::urender::enabled;
+    using uta::urender::Feature;
+    using uta::urender::Tier;
+    CHECK_FALSE(enabled(Feature::RoomReflections, Tier::Medium));
+    CHECK(enabled(Feature::RoomReflections, Tier::High));
+    for (const Tier tier : {Tier::Low, Tier::Medium, Tier::High}) {
+        if (enabled(Feature::RoomReflections, tier)) CHECK(enabled(Feature::Specular, tier));
+    }
 }
