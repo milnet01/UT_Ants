@@ -11,9 +11,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace uta::tools::mix {
@@ -32,10 +34,19 @@ constexpr double ATTACK_SECONDS = 0.05; // the duck's, SS 4.4
 
 std::size_t frameAt(double seconds) { return static_cast<std::size_t>(std::llround(seconds * Mixer::RATE)); }
 
+/// The entry of `folder` named `name` ignoring case, as ubake::Install matches;
+/// else `folder` / `name`, which the read then refuses.
+std::filesystem::path childIgnoringCase(const std::filesystem::path& folder, std::string_view name) {
+    std::error_code error;
+    for (std::filesystem::directory_iterator entry(folder, error), end; !error && entry != end; entry.increment(error))
+        if (equalsIgnoringAsciiCase(fs::utf8(entry->path().filename()), name)) return entry->path();
+    return folder / name;
+}
+
 /// `sound`, a Sound export of `package` in `install`'s Sounds/, decoded.
 Result<Clip> loadSound(const std::filesystem::path& install, std::string_view package, std::string_view sound) {
     const std::string where = std::string(package) + "'s " + std::string(sound);
-    auto bytes = fs::readFile(install / "Sounds" / package);
+    auto bytes = fs::readFile(childIgnoringCase(childIgnoringCase(install, "Sounds"), package));
     if (!bytes) return std::unexpected(bytes.error().withContext(std::string(package)));
     auto opened = upkg::Package::open(*bytes);
     if (!opened) return std::unexpected(opened.error().withContext(std::string(package)));

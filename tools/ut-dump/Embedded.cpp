@@ -148,7 +148,7 @@ std::optional<double> gapTo(const FloorPolygon& polygon, const Vec3& centre) {
     }
     const double z = c[0].z - (n.x * (centre.x - c[0].x) + n.y * (centre.y - c[0].y)) / n.z;
     const double gap = centre.z - z;
-    if (gap < 0 || gap > FLOOR_REACH) return std::nullopt;
+    if (!(gap >= 0 && gap <= FLOOR_REACH)) return std::nullopt; // NaN fails both
     return gap;
 }
 

@@ -108,6 +108,16 @@ TEST_CASE("UTA-0316: a Screenshot texture the map exports is its preview", "[map
     CHECK(preview->image->pixels == opaque(picture(3)));
 }
 
+TEST_CASE("UTA-0716: a LevelInfo class spelled in another case is found", "[mappic]") {
+    Fixture fixture;
+    const std::int32_t shot = fixture.map.addTexture(spec("Shot", "Screens", 3));
+    fixture.map.addActorOfClass("Engine", "levelinfo", {objectProperty("Screenshot", shot)});
+
+    const auto preview = previewOf(fixture);
+    REQUIRE(preview.has_value());
+    CHECK(preview->image.has_value());
+}
+
 TEST_CASE("UTA-0316: a Screenshot texture imported from another package is its preview", "[mappic]") {
     Fixture fixture;
     fixture.packageTextures = {spec("Shot", "Screens", 6)};

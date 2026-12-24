@@ -25,6 +25,7 @@
 #include "core/Ascii.h"
 #include "core/FileSystem.h"
 #include "ubake/Actors.h"
+#include "ubake/Bake.h"
 #include "ubake/Collision.h"
 #include "ubake/Geometry.h"
 #include "ubake/LightModel.h"
@@ -140,15 +141,16 @@ void writeRefusal(std::ostream& out, std::string_view key, std::string_view why)
 
 /// The level's Model, or why not. `Level::model` comes out of the export's
 /// DATA, which Package::open did not validate, so its range is checked rather
-/// than trusted, as ubake's findModel checks it. Each refusal names itself, as
+/// than trusted, by ubake's findModel, which also requires the class Model.
+/// Each refusal names itself, as
 /// `levelError` does in dumpPackage: a bare null cannot be told from a map with no
 /// BSP, and the first run of `surfaces` hit one of these two and could not
 /// say which.
 std::expected<uta::upkg::Model, std::string> modelOf(const uta::upkg::Package& map,
                                                      const uta::upkg::Level& level) {
-    if (level.model.kind() != uta::upkg::ObjectReferenceKind::Export || level.model.index() >= map.exports().size())
-        return std::unexpected(std::string("the level names no Model export of this map"));
-    auto model = uta::upkg::readModel(map, map.exports()[level.model.index()]);
+    const auto entry = uta::ubake::detail::findModel(map, level, "this map");
+    if (!entry.has_value()) return std::unexpected(std::string(entry.error().message()));
+    auto model = uta::upkg::readModel(map, **entry);
     if (!model.has_value())
         return std::unexpected("the level's Model did not read: " + std::string(model.error().message()));
     return std::move(*model);
