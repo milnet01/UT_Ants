@@ -74,9 +74,21 @@ if [[ ${#EXTENSIONS[@]} -eq 0 ]]; then
     exit 2
 fi
 
+SCRATCH=$(mktemp -d)
+trap 'rm -rf "$SCRATCH"' EXIT
+# Runs git with its output in $SCRATCH/list. A list read straight from a
+# process substitution looks empty when git fails, and an empty list passes.
+list_from_git() {
+    if ! git "$@" >"$SCRATCH/list"; then
+        printf 'quarantine-guard: git %s failed, so NOTHING WAS CHECKED.\n' "$1" >&2
+        exit 2
+    fi
+}
+
 # -z: without it git quotes a path holding a non-ASCII byte, and a quoted path
 # matches none of the checks below (review-code 2026-09-26).
-mapfile -d '' -t TRACKED < <(git ls-files -z --cached)
+list_from_git ls-files -z --cached
+mapfile -d '' -t TRACKED <"$SCRATCH/list"
 
 # An extension's case does not make it a different format: Foo.UNR is a map.
 shopt -s nocasematch
@@ -131,17 +143,15 @@ else
         else
             range=("$local_sha" --not --remotes)
         fi
-        if ! mapfile -t commits < <(git rev-list "${range[@]}"); then
-            printf 'quarantine-guard: the pushed commits of %s could not be listed, so NOTHING WAS CHECKED.\n' \
-                "$local_sha" >&2
-            exit 2
-        fi
+        list_from_git rev-list "${range[@]}"
+        mapfile -t commits <"$SCRATCH/list"
         for commit in "${commits[@]}"; do
             commits_read=$((commits_read + 1))
             # -m: a merge's paths against each parent; --root: a first commit's.
+            list_from_git diff-tree -r -m --root --no-commit-id --name-only --no-renames --diff-filter=d -z "$commit"
             while IFS= read -r -d '' path; do
                 check_path "$path" "$commit:$path" "${commit:0:12}"
-            done < <(git diff-tree -r -m --root --no-commit-id --name-only --no-renames --diff-filter=d -z "$commit")
+            done <"$SCRATCH/list"
         done
     done <<<"$ANTS_PUSH_REFS"
     history_note="$commits_read pushed commit(s) read"
@@ -155,9 +165,8 @@ else
         printf 'quarantine-guard: %s does not exist, so NOTHING WAS CHECKED.\n' "$ORIGIN_TOOL" >&2
         exit 2
     fi
-    blob=$(mktemp)
-    reason=$(mktemp)
-    trap 'rm -f "$blob" "$reason"' EXIT
+    blob=$SCRATCH/blob
+    reason=$SCRATCH/reason
     for object in "${bundles[@]}"; do
         # The STAGED or COMMITTED bytes, never the working tree's: those are
         # what is about to be published.

@@ -559,11 +559,25 @@ TEST_CASE("SS 6: lights the shadow atlas cannot hold are lit unshadowed and coun
     std::vector<uta::ubundle::Light> lights;
     for (std::uint32_t i = 0; i < fit + 3; ++i)
         lights.push_back(steadyLight({10.0f + static_cast<float>(i), 0, 0}, 10, 200));
+    // Those that fit share one sum of light, so however many they are the
+    // square stays short of white and the three more can show.
+    for (uta::ubundle::Light& light : lights) light.levelBrightness = 3.6f / static_cast<float>(fit);
     bundle.lights = lights;
 
     requireOk(renderer.draw(bundle, Camera{}));
     CHECK(renderer.lastFrameStats().unshadowedLights == 3u);
     const auto pixels = renderer.readback();
     if (!pixels.has_value()) FAIL(pixels.error().message());
-    CHECK(pixelAt(*pixels, WIDTH, 80, 32).r > 0); // lit all the same
+
+    // Lit all the same: brighter than by the lights that fit alone.
+    lights.resize(fit);
+    bundle.lights = lights;
+    requireOk(renderer.draw(bundle, Camera{}));
+    CHECK(renderer.lastFrameStats().unshadowedLights == 0u);
+    const auto fitted = renderer.readback();
+    if (!fitted.has_value()) FAIL(fitted.error().message());
+    const int with = pixelAt(*pixels, WIDTH, 80, 32).r, without = pixelAt(*fitted, WIDTH, 80, 32).r;
+    CAPTURE(with, without);
+    REQUIRE(without < 250); // room to be brighter
+    CHECK(with > without + 3);
 }

@@ -302,7 +302,9 @@ std::string moverEntries(const std::vector<MoverTrack>& tracks, double time, Pat
             Vec3 location{};
             for (std::size_t k = 0; k < 3; ++k) {
                 location[k] = mover.location[k] + shift.move[k];
-                rotation[k] = mover.rotation[k] + static_cast<std::int32_t>(std::llround(shift.turn[k]));
+                // Added in 64 bits and kept within a turn: both come from the bundle.
+                rotation[k] = static_cast<std::int32_t>(
+                    (static_cast<std::int64_t>(mover.rotation[k]) + std::llround(shift.turn[k])) % 65536);
             }
             entry = "\"translation\":" + list(toGltf(location)) +
                     ",\"rotation\":" + list(quaternionOf(toGltf(rotationOf(rotation))));
@@ -324,7 +326,9 @@ Result<std::string> writeCameraPath(const ubundle::Bundle& bundle, const Scene& 
     for (std::uint32_t i = 0; i < at.size(); ++i) {
         if (!at[i]) continue;
         placed.push_back(i);
-        if (bundle.nav->nodes[i].className == "PlayerStart") starts.push_back(i);
+        const ubundle::ActorPlacement* const actor = placementOf(bundle, bundle.nav->nodes[i].exportIndex);
+        if (ubundle::isOrDescendsFrom(bundle.placements->classes[actor->classIndex], "engine.playerstart"))
+            starts.push_back(i);
     }
     report.locatedNodes = placed.size();
     if (placed.empty()) return fail(ErrorCode::InvalidArgument, "no navigation point has a Location");

@@ -19,6 +19,9 @@ namespace uta::umat {
 /// 8-bit RGBA, the pixels taken as sRGB. MalformedData for bytes that are not
 /// a PNG or do not decode; InvalidArgument for a header wider or taller than
 /// ubundle::MAX_TEXTURE_EDGE, refused before any pixel is allocated.
+/// MalformedData too for data that unpacks to more than about twice what the
+/// header's size needs, refused as it passes that; OutOfMemory where a block
+/// the picture does need is not to be had (UTA-0695).
 [[nodiscard]] Result<Image> decodePng(std::span<const std::byte> bytes);
 
 } // namespace uta::umat

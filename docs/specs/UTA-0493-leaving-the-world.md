@@ -125,8 +125,8 @@ This kills at once where UT99 was seen to take 5 s. The player is already
 past every wall, so a delay shows nothing but a fall.
 
 **A start a body cannot stand at is never used.** `ut-ants` lifts each
-player start clear of the floor (`client::clearOf`), then drops any whose
-lifted centre is Outside (`client::standable`). UT99's spawn fails at a start
+player start clear of the floor, or failing that a little aside of a wall
+(`client::clearOf`), then drops any whose moved centre is Outside (`client::standable`). UT99's spawn fails at a start
 in solid space and tries another. Measured 2026-11-21 over the reference
 library: 11 of 20213 starts are Outside as placed. Three of them sit just
 below a floor and the lift saves them; the rest are in the void.

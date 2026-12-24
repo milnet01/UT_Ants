@@ -95,4 +95,13 @@ struct Score {
 [[nodiscard]] Score scoreView(std::span<const float> reference, std::span<const float> terms, std::uint32_t width,
                               std::uint32_t height);
 
+/// Each figure's mean over the views that scored. A view with no block kept,
+/// or whose reference is black, compared nothing: its zeroes are no perfect
+/// match, so it is left out (UTA-0710).
+struct Mean {
+    Score score;           ///< `blocks` is their sum
+    std::size_t views = 0; ///< how many scored
+};
+[[nodiscard]] Mean meanOf(std::span<const Score> views);
+
 } // namespace uta::ref

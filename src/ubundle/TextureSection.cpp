@@ -188,6 +188,12 @@ static_assert(std::uint64_t{MAX_TEXTURE_EDGE / 4} * (MAX_TEXTURE_EDGE / 4) * byt
             if (isStored && storedBytes != size)
                 return fail(ErrorCode::MalformedData, where(level) + " stores " + std::to_string(storedBytes)
                                                           + " bytes; its dimensions require " + std::to_string(size));
+            // UTA-0718: nor does one store more than LZ4's worst case, which also
+            // keeps the length within the int the decoder takes.
+            if (!isStored && storedBytes > size + size / 255 + 16)
+                return fail(ErrorCode::MalformedData, where(level) + " stores " + std::to_string(storedBytes)
+                                                          + " LZ4 bytes, more than its " + std::to_string(size)
+                                                          + " could need");
             if (!isStored && static_cast<std::uint64_t>(size) > static_cast<std::uint64_t>(storedBytes) * LZ4_MAX_RATIO)
                 return fail(ErrorCode::MalformedData,
                             where(level) + " needs " + std::to_string(size) + " bytes, and its "

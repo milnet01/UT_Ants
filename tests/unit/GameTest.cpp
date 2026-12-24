@@ -545,6 +545,28 @@ TEST_CASE("SS 4.9: a blast's push rises at most its splash-up-max - unnormalised
     CHECK(std::abs(t.owed[0].momentum.z / t.owed[0].momentum.x - 0.8 / 0.6) < 1e-12);
 }
 
+TEST_CASE("UTA-0690: a blast never hurts through a wall - and reaches a body's edge", "[ugame][game]") {
+    const BodyWorld world = arena();
+    const WeaponSet& set = stock();
+    const auto owed = [&](const Vec3& body, const Vec3& at, double radius) {
+        Game game;
+        game.bodies.push_back(bodyAt(set, body, 0));
+        detail::Tick t{world, set, RULES, game, DT, {}, {}, {}};
+        detail::splash(t, at, 100, 1000, radius, -1);
+        return t.owed.empty() ? 0.0 : t.owed[0].damage;
+    };
+    // The wall at x = 2000 stands between the first pair, 200 apart.
+    CHECK(owed({2100, 0, STANDING}, {1900, 0, STANDING}, 400) == 0);
+    CHECK(owed({1700, 0, STANDING}, {1900, 0, STANDING}, 400) > 0);
+    // A blast on the wall itself, or on the floor, is seen.
+    CHECK(owed({1900, 0, STANDING}, {2000, 0, STANDING}, 400) > 0);
+    CHECK(owed({1900, 0, STANDING}, {1800, 0, 0}, 400) > 0);
+    // Its centre outside the blast and its edge inside; then all of it outside.
+    const double own = bodyAt(set, {0, 0, STANDING}, 0).size.radius;
+    CHECK(owed({100 + own / 2, 0, STANDING}, {0, 0, STANDING}, 100) > 0);
+    CHECK(owed({100 + own + 1, 0, STANDING}, {0, 0, STANDING}, 100) == 0);
+}
+
 TEST_CASE("SS 4.9: a charged glob's blast widens by its charge - up to splash-radius-max", "[ugame][game]") {
     const BodyWorld world = arena();
     const WeaponSet& set = stock();
@@ -1845,7 +1867,8 @@ TEST_CASE("INV-5: a scripted fight is the same at every frame rate and on every 
     // UTA-0465 the Redeemer, carried but never raised, and the steering and wave fields: with them
     // out, the old pin returned. UTA-0563 the aim, held triggers, size and hit inset.
     // UTA-0090 treadLeft and breathLeft: with them out, the old pin returned.
-    CHECK(reference.back() == 3427844565839908450u);
+    // UTA-0705: the script's alt press meets a primary's refire, and now winds up after it.
+    CHECK(reference.back() == 10079522575864746094u);
 }
 
 // UTA-0020: the weapon wheel's time scale, and what it lists and picks.
@@ -3197,4 +3220,74 @@ TEST_CASE("UTA-0548: a body moved onto a tall shot is met where the shot's own h
     const double back = (30 - detail::halfHeightOf(kind)) / 25;
     const double z = previous.z - 25 * (back - 0.001) - body.hitInset * body.size.radius;
     CHECK(std::abs(blast->from.z - z) < 1e-3); // 7 off with the shot's radius in its height's place
+}
+
+TEST_CASE("UTA-0703: a press that loads the last rocket fires it while still held", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "rocket-launcher", 1900);
+    game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)].ammo = 1;
+    hold(world, stock(), game, 3);
+    CHECK(game.shots.size() == 1);
+    CHECK(game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)].ammo == 0);
+}
+
+TEST_CASE("UTA-0703: a wind-up whose round is spent meanwhile fires nothing", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "enforcer", 400);
+    Carried& carried = game.bodies[0].weapons[static_cast<std::size_t>(game.bodies[0].weapon)];
+    carried.ammo = 1;
+    hold(world, stock(), game, 1, true);
+    REQUIRE(game.bodies[0].winding == 1);
+    carried.ammo = 0; // as the second gun's shot leaves it
+    const double health = game.bodies[1].health;
+    hold(world, stock(), game, 100, true);
+    CHECK(carried.ammo == 0);
+    CHECK(game.bodies[1].health == health);
+    CHECK(game.bodies[0].winding == -1);
+}
+
+TEST_CASE("UTA-0703: a steerer killed by a shot blows up its shell in the same tick", "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = redeemer();
+    step(world, game, firing(false, true));
+    idleFor(world, game, 0.5);
+    REQUIRE(steered(game) != nullptr);
+    game.bodies[0].health = 1;
+    const Vec3 at = game.bodies[0].move.location;
+    const Projectile& rocket = *stock().projectile("rocket");
+    const Vec3 from{at.x, at.y + 22, at.z};
+    game.shots.push_back(Shot{.kind = static_cast<std::uint32_t>(&rocket - stock().projectiles.data()),
+                              .owner = 1, .location = from, .velocity = {0, -900, 0}, .previous = from,
+                              .lifetime = rocket.lifetime, .age = DT});
+    step(world, game, MoveCommand{});
+    CHECK(game.bodies[0].health <= 0);
+    CHECK(game.shots.empty());
+    CHECK(game.waves.size() == 1);
+}
+
+TEST_CASE("UTA-0705: alt held as a primary's refire ends winds up first - the same trigger pressed again does not",
+          "[ugame][game]") {
+    const BodyWorld world = arena();
+    Game game = duel(stock(), "enforcer", 400);
+    const Body& body = game.bodies[0];
+    const Weapon& gun = *std::ranges::find(stock().weapons, "enforcer", &Weapon::name);
+    const std::uint32_t& ammo = body.weapons[static_cast<std::size_t>(body.weapon)].ammo;
+    const auto ticksToShot = [&](bool alt) {
+        const std::uint32_t before = ammo;
+        int ticks = 0;
+        for (; ammo == before && ticks < 1000; ++ticks) hold(world, stock(), game, 1, alt);
+        return ticks;
+    };
+    hold(world, stock(), game, 1);
+    const double wound = body.refireLeft + gun.alt->windUp;
+    const int first = ticksToShot(true);
+    CHECK(first * DT >= wound - 1e-9);
+    CHECK(first * DT < wound + DT + 1e-9);
+
+    // Let go for a moment inside the refire: Enforcer.AltFiring repeats.
+    step(world, game, MoveCommand{});
+    const double cooled = body.refireLeft;
+    const int second = ticksToShot(true);
+    CHECK(second * DT >= cooled - 1e-9);
+    CHECK(second * DT < cooled + DT + 1e-9);
 }

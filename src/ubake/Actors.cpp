@@ -51,7 +51,7 @@ Result<std::string_view> nameOf(const PackageNames& names, const upkg::Package& 
 /// names, joined by '.' and folded; empty for null. `package` goes by
 /// `packageName`, which heads the path of each of its exports. A reference
 /// read from object data is unvalidated, so each hop is checked, and the
-/// walk is bounded by its table.
+/// walk is bounded by MAX_OUTER_DEPTH.
 Result<std::string> objectPath(const upkg::Package& package, std::string_view packageName,
                                upkg::ObjectReference reference) {
     std::vector<std::string_view> names; // what it names first, outermost last
@@ -60,10 +60,11 @@ Result<std::string> objectPath(const upkg::Package& package, std::string_view pa
     if (reference.kind() == upkg::ObjectReferenceKind::Export) {
         const auto exports = package.exports();
         for (std::size_t hops = 0; current.kind() == upkg::ObjectReferenceKind::Export; ++hops) {
-            if (current.index() >= exports.size() || hops >= exports.size())
+            if (current.index() >= exports.size() || hops >= detail::MAX_OUTER_DEPTH)
                 return std::unexpected(malformed(
                     "reference " + std::to_string(reference.raw())
-                    + " leads outside the export table, or around it"));
+                    + " leads outside the export table, or sits more than "
+                    + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep"));
             const upkg::ExportEntry& entry = exports[current.index()];
             UTA_TRY(const std::string_view name, package.name(entry.objectName));
             names.push_back(name);
@@ -73,10 +74,12 @@ Result<std::string> objectPath(const upkg::Package& package, std::string_view pa
     } else if (reference.kind() == upkg::ObjectReferenceKind::Import) {
         const auto imports = package.imports();
         for (std::size_t hops = 0; current.kind() == upkg::ObjectReferenceKind::Import; ++hops) {
-            if (current.index() >= imports.size() || hops >= imports.size())
+            // One more than an export's: an import's root is its package.
+            if (current.index() >= imports.size() || hops > detail::MAX_OUTER_DEPTH)
                 return std::unexpected(malformed(
                     "reference " + std::to_string(reference.raw())
-                    + " leads outside the import table, or around it"));
+                    + " leads outside the import table, or sits more than "
+                    + std::to_string(detail::MAX_OUTER_DEPTH) + " objects deep"));
             const upkg::ImportEntry& entry = imports[current.index()];
             UTA_TRY(const std::string_view name, package.name(entry.objectName));
             names.push_back(name);
@@ -324,6 +327,46 @@ Result<ubundle::ActorClass> classRecord(const std::string& path, const upkg::Pac
 Result<std::string> pathOfExport(const upkg::Package& package, std::string_view packageName,
                                  const upkg::ExportEntry& entry) {
     return objectPath(package, packageName, referenceTo(package, entry));
+}
+
+bool exportPathIs(const upkg::Package& package, const upkg::ExportEntry& entry, std::string_view folded) {
+    const upkg::ExportEntry* at = &entry;
+    for (std::size_t depth = 0; depth < MAX_OUTER_DEPTH; ++depth) {
+        const std::string name = fold(package.name(at->objectName).value_or(""));
+        if (!folded.ends_with(name)) return false;
+        folded.remove_suffix(name.size());
+        const upkg::ObjectReference outer = at->outer;
+        if (outer.kind() == upkg::ObjectReferenceKind::Null) return folded.empty();
+        if (outer.kind() != upkg::ObjectReferenceKind::Export || outer.index() >= package.exports().size()) return false;
+        if (!folded.ends_with('.')) return false;
+        folded.remove_suffix(1);
+        at = &package.exports()[outer.index()];
+    }
+    return false;
+}
+
+namespace {
+
+/// `path` after its last dot; all of it where it has none.
+std::string_view lastPart(std::string_view path) {
+    const auto dot = path.rfind('.');
+    return dot == std::string_view::npos ? path : path.substr(dot + 1);
+}
+
+} // namespace
+
+ExportFinder::ExportFinder(const upkg::Package& package) : package_(&package) {
+    for (const upkg::ExportEntry& entry : package.exports())
+        byLastPart_[std::string(lastPart(fold(package.name(entry.objectName).value_or(""))))].push_back(&entry);
+}
+
+std::vector<const upkg::ExportEntry*> ExportFinder::at(std::string_view folded) const {
+    std::vector<const upkg::ExportEntry*> out;
+    const auto named = byLastPart_.find(lastPart(folded));
+    if (named == byLastPart_.end()) return out;
+    for (const upkg::ExportEntry* const entry : named->second)
+        if (exportPathIs(*package_, *entry, folded)) out.push_back(entry);
+    return out;
 }
 
 } // namespace detail

@@ -371,7 +371,8 @@ Model does not read, its zones do not build, or its actors do not build.
 
 Added by `UTA-0360`, under `--lighting` only, after `playerStarts`. It says
 where a map's light comes from. It is `{surfaces, withLightMap,
-withLightActors, lightMaps, lightBitsBytes, lightActorRefs, zones}`.
+withLightActors, lightMaps, lightBitsBytes, lightActorRefs, levelBrightness,
+zones}`.
 
 - `surfaces` is the Model's surface count.
 - `withLightMap` counts surfaces whose `iLightMap` resolves into the Model's
@@ -419,7 +420,8 @@ applies; where neither stores a scale, it is unit with no shear.
   authored `PolyFlags`, not the built surface's (§ 4.5). `texture` is an
   object name, or `null`. A brush storing no `Brush`, or a `None` one, has
   `polygons` `[]`. Where the Polys do not read, or the `Brush` comes from
-  a class default in another package, which is not read (UTA-0553),
+  a class default in another package, which is not read (UTA-0553), or
+  the package's brushes together pass `BRUSH_CORNER_LIMIT` (UTA-0710),
   `polygons` is `null` and `polygonsError` says why; otherwise
   `polygonsError` is `null`.
 - `blockers` holds every actor whose chain reaches `BlockAll`,

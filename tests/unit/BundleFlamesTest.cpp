@@ -107,7 +107,7 @@ std::vector<std::byte> fileWith(const Bytes& flam) {
     return out.data();
 }
 
-/// Two flames of material 1, every field different, so a swap shows.
+/// Two flames of material 1 that name no light; their other fields differ.
 std::vector<Flame> golden() {
     return {Flame{1, {10.5f, -20.25f, 30.0f}, 16.0f, 48.0f, 7, -1},
             Flame{1, {-1.0f, 2.0f, -3.5f}, 8.5f, 24.25f, 1234567, -1}};

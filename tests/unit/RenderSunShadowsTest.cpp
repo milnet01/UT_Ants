@@ -106,6 +106,16 @@ TEST_CASE("UTA-0339: a mover fills its tile and its shadow lies straight down th
     CHECK(shaded[2] > 1);
 }
 
+TEST_CASE("UTA-0718: a frame never drawn leaves no tile believed drawn", "[render]") {
+    SunShadowPlanner planner;
+    planner.reset(cubes(2, 4), {CUBE, CUBE});
+    const std::vector<gpu::Mat4> models{urender::identity(), standingAt(0, 0, 0), standingAt(200, 0, 0)};
+    REQUIRE(planned(planner, models).draws.size() == 2);
+    REQUIRE(planned(planner, models).draws.empty());
+    planner.forgetTiles();
+    CHECK(planned(planner, models).draws.size() == 2);
+}
+
 TEST_CASE("UTA-0339: a mover's tile is drawn when it moves and otherwise kept", "[render]") {
     SunShadowPlanner planner;
     planner.reset(cubes(2, 4), {CUBE, CUBE});

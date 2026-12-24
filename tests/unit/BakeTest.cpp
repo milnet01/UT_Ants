@@ -783,6 +783,29 @@ TEST_CASE("a texture carrying a Format property is skipped and named", "[ubake][
     }
 }
 
+TEST_CASE("UTA-0692: a texture whose outer chain loops or runs past 16 objects is skipped", "[ubake][bake]") {
+    // A surface may name any export, so a chain of plain objects stands in for
+    // a texture and its groups. 16 deep is walked, and refused only for being
+    // no texture; 17 deep, and a loop, are refused for the chain.
+    enum class Chain { Sixteen, Seventeen, Loop };
+    for (const Chain chain : {Chain::Sixteen, Chain::Seventeen, Chain::Loop}) {
+        INFO("chain " << static_cast<int>(chain));
+        MapBuilder map;
+        std::int32_t last = map.addMember("Function", 0, "Link");
+        if (chain == Chain::Loop) {
+            last = map.addMember("Function", last + 1, "Link"); // its own outer
+        } else {
+            for (int depth = 1; depth < (chain == Chain::Sixteen ? 16 : 17); ++depth)
+                last = map.addMember("Function", last, "Link");
+        }
+        map.addSurface(last);
+        JobSystem jobs(2);
+        const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+        REQUIRE(result.skipped.size() == 1);
+        CHECK((result.skipped[0].reason.find("outer chain loops") != std::string::npos) == (chain != Chain::Sixteen));
+    }
+}
+
 TEST_CASE("a cached bake is served and force or a bad header bakes over it", "[ubake][cache]") {
     // INV-10.
     const TempDir dir;
@@ -1222,4 +1245,33 @@ TEST_CASE("UTA-0181 INV-1: replacements enter the byte string counted - after th
 
     const auto digest = uta::sha256(std::as_bytes(std::span<const char>(expected.data(), expected.size())));
     CHECK(detail::bakeNameOf(inputs) == hexOf(digest));
+}
+
+TEST_CASE("UTA-0701: a source or a detail texture carrying a Format property is not read", "[ubake][bake]") {
+    for (const bool format : {false, true}) {
+        INFO("Format property: " << format);
+        MapBuilder map;
+        const std::int32_t other = map.addTexture(TextureSpec{"Other", "", picture(4), format});
+        TextureSpec goo{"Goo", "", picture(8), false};
+        goo.className = "WetTexture";
+        goo.emptyLevel = true;
+        goo.sourceTexture = other;
+        TextureSpec wall{"Wall", "", picture(6), false};
+        wall.detailTexture = other;
+        map.addSurface(map.addTexture(goo));
+        map.addSurface(map.addTexture(wall));
+        JobSystem jobs(2);
+        const BakeResult result = baked(map.build(), NOTHING_AVAILABLE, jobs);
+        const std::vector<std::string> ids = idsOf(result);
+        CHECK(std::ranges::count(ids, "dm-fixture.goo") == (format ? 0 : 1));
+        CHECK(std::ranges::count(ids, "dm-fixture.wall") == 1);
+        REQUIRE(result.bundle.textures.has_value());
+        CHECK(std::ranges::count(*result.bundle.textures, std::string("dm-fixture.wall:detail"),
+                                 &uta::ubundle::CompressedTexture::name)
+              == (format ? 0 : 1));
+        if (!format) continue;
+        REQUIRE(result.skipped.size() == 1);
+        CHECK(result.skipped[0].material == "dm-fixture.goo");
+        CHECK(result.skipped[0].reason.find("Format") != std::string::npos);
+    }
 }

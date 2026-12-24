@@ -134,7 +134,8 @@ A step of `detail::bake` in `src/ubake/Bake.cpp`, in a new
 3. `upkg::readSound` the export. A sound that fails to read, or whose
    payload is empty, is left out and listed in
    `BakeResult::skippedSounds` with its path and the reason. So is each
-   sound past `SOUND_LIMIT`, in path order.
+   sound past `SOUND_LIMIT`, in path order, and each that would take the
+   total past `SOUND_BYTES_LIMIT` bytes (UTA-0693).
 4. The rest, sorted by path, are the bundle's `sounds`. A map with none
    carries an empty `SNDS`.
 

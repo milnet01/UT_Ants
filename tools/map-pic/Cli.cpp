@@ -38,7 +38,7 @@ const upkg::ExportEntry* levelInfoOf(const upkg::Package& map, const upkg::Level
             continue;
         const upkg::ExportEntry& entry = map.exports()[slot.index()];
         const auto name = map.objectName(entry.objectClass);
-        if (name.has_value() && *name == "LevelInfo") return &entry;
+        if (name.has_value() && equalsIgnoringAsciiCase(*name, "LevelInfo")) return &entry;
     }
     return nullptr;
 }

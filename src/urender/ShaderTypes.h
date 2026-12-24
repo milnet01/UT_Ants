@@ -729,6 +729,9 @@ struct ReactionPoint {
     std::uint32_t unlit = 0; ///< 1 where the liquid's surface takes no light
 };
 static_assert(sizeof(ReactionPoint) == 20);
+static_assert(offsetof(ReactionPoint, location) == 0);
+static_assert(offsetof(ReactionPoint, material) == 12);
+static_assert(offsetof(ReactionPoint, unlit) == 16);
 /// reaction.vert's particles -- a bubble or its ring, 3 drops and the steam --
 /// six corners each.
 inline constexpr std::uint32_t REACTION_VERTICES = 6 * (1 + 3 + 1);
@@ -742,17 +745,19 @@ struct BlastInstance {
     std::uint32_t look; ///< Blast::Look
     std::uint32_t seed;
     float gain;         ///< the scene light that displays as 1
+    std::uint32_t zone = 0; ///< its centre's: only a blast in the water fades by it (UTA-0215 SS 4.3)
 };
 /// blast.vert's particles -- 8 of smoke, 11 of fire, a ring and 20 sparks --
 /// six vertices each.
 inline constexpr std::uint32_t BLAST_VERTICES = 6 * (8 + 11 + 1 + 20);
-static_assert(sizeof(BlastInstance) == 32);
+static_assert(sizeof(BlastInstance) == 36);
 static_assert(offsetof(BlastInstance, centre) == 0);
 static_assert(offsetof(BlastInstance, radius) == 12);
 static_assert(offsetof(BlastInstance, age) == 16);
 static_assert(offsetof(BlastInstance, look) == 20);
 static_assert(offsetof(BlastInstance, seed) == 24);
 static_assert(offsetof(BlastInstance, gain) == 28);
+static_assert(offsetof(BlastInstance, zone) == 32);
 
 /// UTA-0333: shadow_reduce.comp's push constants, the atlas tile just drawn.
 /// Pushed through the fog layout, whose range FogConstants sizes.

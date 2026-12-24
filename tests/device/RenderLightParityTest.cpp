@@ -289,7 +289,7 @@ TEST_CASE("UTA-0288: no light is negative just inside its radius", "[device]") {
 TEST_CASE("UTA-0350 INV-6: the shader's painted sky equals paintedSkyLight", "[device]") {
     // sky.glsl's gradient and fade, at the clouds' mean cover, against the
     // C++ the probe bake reads -- below, at and above the horizon, through the
-    // fade, and overhead, under two skies.
+    // fade, and straight up and down, under two skies.
     struct SkyCase {
         std::array<float, 4> top;
         std::array<float, 4> horizonAndClouds;
@@ -298,12 +298,12 @@ TEST_CASE("UTA-0350 INV-6: the shader's painted sky equals paintedSkyLight", "[d
     const std::array<uta::ubundle::PaintedSky, 2> skies = {
         uta::ubundle::PaintedSky{.top = {0.04f, 0.19f, 0.58f}, .horizon = {0.45f, 0.66f, 0.85f}, .clouds = 0.2f},
         uta::ubundle::PaintedSky{.top = {0.9f, 0.1f, 0.3f}, .horizon = {0.0f, 1.0f, 0.5f}, .clouds = 1.0f}};
-    const std::array<double, 9> heights = {-0.5, 0.0, 0.01, 0.05, 0.1, 0.135, 0.2, 0.6, 1.0};
+    const std::array<double, 10> heights = {-1.0, -0.5, 0.0, 0.01, 0.05, 0.1, 0.135, 0.2, 0.6, 1.0};
     std::vector<SkyCase> cases;
     std::vector<std::array<double, 3>> directions;
     for (const auto& sky : skies)
         for (const double z : heights) {
-            const std::array<float, 3> d = normalised(0.6, std::sqrt(std::max(0.0, 1.0 - z * z - 0.36)), z);
+            const std::array<float, 3> d = normalised(std::abs(z) == 1 ? 0.0 : 0.6, std::sqrt(std::max(0.0, 1.0 - z * z - 0.36)), z);
             directions.push_back({d[0], d[1], d[2]});
             cases.push_back({{sky.top[0], sky.top[1], sky.top[2], 0},
                              {sky.horizon[0], sky.horizon[1], sky.horizon[2], sky.clouds},

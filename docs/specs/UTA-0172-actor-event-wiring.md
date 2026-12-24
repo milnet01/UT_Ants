@@ -168,7 +168,8 @@ One element per emitted actor, in export-table order:
 - `chainEnd` — § 4.4.
 - `tag` — the actor's `Tag`, after the defaults merge of § 4.5. This is the
   join key: every other actor's event properties are matched against it.
-- `events` — the six naming properties. A property with no value is `""`
+- `events` — the six naming properties. A property with no value is `""`,
+  as is a tag or event of `None`, UE1's empty name (UTA-0710),
   rather than absent, so a consumer never has to distinguish "unset" from
   "key missing".
 - `OutEvents` — an **object keyed by decimal index as a string**, not an

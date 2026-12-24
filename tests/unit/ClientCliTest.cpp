@@ -208,6 +208,11 @@ TEST_CASE("UTA-0067: --commands names one script - and needs a bundle", "[client
     CHECK(std::ranges::find(inherited, "--commands") == inherited.end());
 }
 
+TEST_CASE("UTA-0716: an empty install or bundle is refused", "[client]") {
+    CHECK_FALSE(parse({"/games/UT", ""}).options.has_value());
+    CHECK_FALSE(parse({"", "map.utab"}).options.has_value());
+}
+
 TEST_CASE("UTA-0190: the launcher refuses --notes", "[client]") {
     const Parsed parsed = parse({"--notes", "a.txt", "/games/UT"});
     CHECK_FALSE(parsed.options.has_value());
@@ -232,6 +237,7 @@ TEST_CASE("UTA-0422: the launcher's viewer inherits every option it is given", "
     given.gamepads = false; // UTA-0474
     given.tier = uta::urender::Tier::Medium;
     given.fov = 72.5;
+    given.weapons = "/sets/super.weapons"; // UTA-0704
 
     std::vector<std::string> args = uta::client::inheritedArguments(given);
     args.emplace_back("/games/UT");
@@ -253,6 +259,7 @@ TEST_CASE("UTA-0422: the launcher's viewer inherits every option it is given", "
     CHECK_FALSE(parsed.options->gamepads);
     CHECK(parsed.options->tier == uta::urender::Tier::Medium);
     CHECK(parsed.options->fov == 72.5);
+    CHECK(parsed.options->weapons == std::filesystem::path("/sets/super.weapons"));
 
     // Defaults pass nothing, so the viewer chooses as it would alone.
     CHECK(uta::client::inheritedArguments(Options{}).empty());
@@ -270,4 +277,14 @@ TEST_CASE("UTA-0478: --sounds names the weapon set's bundle and needs a map bund
     CHECK_FALSE(parse({"--sounds", "", "/games/UT", "map.utab"}).options.has_value());
     CHECK_FALSE(parse({"--sounds", "a.utab", "--sounds", "b.utab", "/games/UT", "map.utab"}).options.has_value());
     CHECK_FALSE(parse({"--sounds", "a.utab", "/games/UT"}).options.has_value()); // the launcher passes its own
+}
+
+TEST_CASE("UTA-0704: --weapons names a weapon set, for a map or for the launcher", "[client]") {
+    const Parsed map = parse({"--weapons", "super.weapons", "/games/UT", "map.utab"});
+    REQUIRE(map.options.has_value());
+    CHECK(map.options->weapons == std::filesystem::path("super.weapons"));
+    CHECK(parse({"--weapons", "super.weapons", "/games/UT"}).options.has_value());
+    CHECK_FALSE(parse({"/games/UT", "map.utab", "--weapons"}).options.has_value());
+    CHECK_FALSE(parse({"--weapons", "", "/games/UT", "map.utab"}).options.has_value());
+    CHECK_FALSE(parse({"--weapons", "a", "--weapons", "b", "/games/UT", "map.utab"}).options.has_value());
 }

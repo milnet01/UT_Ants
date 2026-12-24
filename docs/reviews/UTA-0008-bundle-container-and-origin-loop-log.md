@@ -15,3 +15,5 @@ back-filled and a landed row is never edited.
 | impl | 2026-11-28 | none | – | – | – | – | UTA-0053 added `GRAD`; the order clause names it, and `PROP` and `SNDS` it had missed. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-03 | none | – | – | – | – | UTA-0530 added § 13's LZ4 multiplier: a TEXS level needing more than 255 times its stored LZ4 bytes is refused before it is sized. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-07 | none | – | – | – | – | UTA-0606: INV-12 and § 4.10's enum named only kinds 0 and 1; they now include `Sounds` = 2, as § 4.3, § 6 and `src/ubundle/Bundle.h` already did (UTA-0478). No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0717, corrected to the code: § 4.4 lists `MIST`, and § 10 names the guard that checks a bundle's origin. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0718 amended § 4.5: nothing calls `combine` yet. No reviewer dispatched: the gate is cancelled here. |

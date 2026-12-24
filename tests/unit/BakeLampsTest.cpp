@@ -85,6 +85,8 @@ std::uint64_t fingerprintOf(const Picture& shown) {
 /// one drawn as a sprite;
 /// "Lantern6", a mesh decoration whose own Mesh is None; and "Statue7", drawn
 /// as a mesh but no Decoration.
+/// `shelf` adds a level square at z = 90 through the flame, Brush1's polygon
+/// 1, for a [hide] to cover the opening with.
 struct Room {
     Fixture fixture;
     std::uint64_t torchKey = 0;
@@ -102,7 +104,7 @@ std::vector<std::uint8_t> engineWithDecoration() {
     return packer.build();
 }
 
-Room room(bool farLightFirst = false, bool decorations = false) {
+Room room(bool farLightFirst = false, bool decorations = false, bool shelf = false) {
     Room out;
     MapBuilder& map = out.fixture.map;
     const Picture torchPicture = picture(5);
@@ -148,6 +150,10 @@ Room room(bool farLightFirst = false, bool decorations = false) {
     map.addSurface(torch, PF_NOT_SOLID | PF_TRANSLUCENT)
         .shapeSurface(acrossY(32, 16, 48, 80, 112), {1, 0, 0})
         .ownSurface(first + 2, 1);
+    if (shelf)
+        map.addSurface(wall)
+            .shapeSurface(Square{{{0, 0, 90}, {64, 0, 90}, {64, 64, 90}, {0, 64, 90}}}, {0, 0, 1})
+            .ownSurface(first + 1, 1);
     out.bytes = asByteVector(map.build());
     return out;
 }
@@ -620,4 +626,20 @@ TEST_CASE("UTA-0331: a recipe's build joins the level's drawn surfaces and is so
     const auto refused = baked(fixture, &recipe);
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().message().find("recipe build post") != std::string::npos);
+}
+
+TEST_CASE("UTA-0701: a hidden brush's flame goes with it - but a lamp may still wear it", "[ubake][lamp][hide]") {
+    const Room fixture = room(false, false, true);
+    Recipe recipe = recipeWith({quarterLamp()});
+    recipe.switchedOff = {"Lamp0"};
+    // Shown, the flame is tied to the light, which so cannot be switched off.
+    REQUIRE_FALSE(baked(fixture, &recipe).has_value());
+
+    recipe.hidden = {{.name = "torch", .brush = "Brush2", .coverBrush = "Brush1", .coverPolygon = 1}};
+    const BakeResult result = bakedOk(fixture, &recipe);
+    REQUIRE(result.bundle.flames.has_value());
+    CHECK(result.bundle.flames->empty());
+    REQUIRE(result.bundle.lamps.has_value());
+    REQUIRE_FALSE(result.bundle.lamps->empty());
+    CHECK(result.bundle.lamps->front().flames.size() == 1);
 }

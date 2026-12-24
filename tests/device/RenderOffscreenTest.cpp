@@ -103,6 +103,7 @@ TEST_CASE("UTA-0365: lights edited in place to draw more are uploaded again and 
 
     for (uta::ubundle::Light& light : *bundle.lights) light.brightness = 64;
     requireOk(renderer.draw(bundle, Camera{}));
+    requireOk(renderer.finish()); // or the GPU's error comes after the test
 }
 
 TEST_CASE("another bundle of the same sizes in the same storage is drawn and not the one before", "[device]") {

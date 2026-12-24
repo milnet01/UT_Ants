@@ -57,6 +57,9 @@ struct Scan {
     std::size_t misses = 0;
     std::size_t inverted = 0;
     std::size_t invalid = 0;
+    /// Corners of drawn polygons left out because a coordinate is not finite
+    /// (UTA-0710); the boxes round them were judged without them.
+    std::size_t badCorners = 0;
     /// The largest Miss excess; 0 when there is none.
     double worst = 0;
 };

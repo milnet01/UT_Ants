@@ -43,11 +43,8 @@ TEST_CASE("later bytes carry seven value bits each", "[compact-index]") {
 TEST_CASE("the extremes encode without overflowing", "[compact-index]") {
     // INT32_MIN is the case that catches a negation done in 32 bits.
     const Bytes encoded = encodeCompactIndex(-2147483647 - 1);
-    REQUIRE(encoded.size() == 5);
-    CHECK((encoded[0] & 0x80u) != 0);      // negative
-    CHECK((encoded.back() & 0x80u) == 0);  // and terminated
-
-    CHECK(encodeCompactIndex(2147483647).size() == 5);
+    CHECK(encoded == Bytes{0xC0, 0x80, 0x80, 0x80, 0x10});
+    CHECK(encodeCompactIndex(2147483647) == Bytes{0x7F, 0xFF, 0xFF, 0xFF, 0x0F});
 }
 
 TEST_CASE("every encoding terminates - and the two uses of bit 7 do not collide",
@@ -125,6 +122,14 @@ TEST_CASE("a sixth continuation byte is malformed - not a longer value", "[compa
     const auto decoded = reader.readIndex();
     REQUIRE_FALSE(decoded.has_value());
     CHECK(decoded.error().code() == uta::ErrorCode::MalformedData);
+
+    // This one ends after a sixth byte, so a decoder with no cap succeeds
+    // on it rather than running off the end.
+    const Bytes oneTooLong{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01};
+    uta::upkg::ByteReader longReader{uta::test::asBytes(oneTooLong)};
+    const auto tooLong = longReader.readIndex();
+    REQUIRE_FALSE(tooLong.has_value());
+    CHECK(tooLong.error().code() == uta::ErrorCode::MalformedData);
 }
 
 TEST_CASE("an index whose continuation runs off the end is malformed", "[compact-index]") {

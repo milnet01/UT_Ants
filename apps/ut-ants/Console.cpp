@@ -10,6 +10,7 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <mutex>
 #include <thread>
 #include <type_traits>
@@ -90,7 +91,8 @@ std::optional<Pose> parsePose(std::span<const std::string_view> words) {
     Pose pose;
     for (std::size_t i = 0; i < 3; ++i) {
         const auto value = numberOf<double>(words[i]);
-        if (!value) return std::nullopt;
+        // A camera holds floats, and converting past their range is undefined.
+        if (!value || std::abs(*value) > std::numeric_limits<float>::max()) return std::nullopt;
         pose.location[i] = *value;
     }
     const auto pitch = numberOf<std::int32_t>(words[3]);
@@ -333,7 +335,7 @@ bool Console::key(uinput::Key key) {
         open_ = false;
         line_.clear();
     } else if (key == Key::Return) {
-        entered_ = std::exchange(line_, {});
+        entered_.push_back(std::exchange(line_, {}));
     } else if (key == Key::Backspace && !line_.empty()) {
         line_.pop_back();
     }
@@ -349,7 +351,12 @@ void Console::text(std::string_view typed) {
     }
 }
 
-std::optional<std::string> Console::takeLine() { return std::exchange(entered_, std::nullopt); }
+std::optional<std::string> Console::takeLine() {
+    if (entered_.empty()) return std::nullopt;
+    std::string line = std::move(entered_.front());
+    entered_.pop_front();
+    return line;
+}
 
 void Console::addReply(std::string line) {
     scrollback_.push_back(std::move(line));

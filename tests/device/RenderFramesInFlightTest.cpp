@@ -73,11 +73,12 @@ Config frameConfig(std::uint32_t framesInFlight) {
     return config;
 }
 
-/// Frame `frame` of the run: the camera turns, the lights and the mover move
-/// and the fire burns on.
+/// Frame `frame` of the run: the camera turns, the lights change, the mover
+/// moves and the fire burns on. No light moves: that uploads the bundle again,
+/// which drains the frames in flight, and then none ever overlap.
 Camera step(Renderer& renderer, uta::ubundle::Bundle& bundle, int frame) {
     renderer.pinLightSeconds(0.05 * frame);
-    (*bundle.lights)[0].location = {60, -40.0f + 3.0f * static_cast<float>(frame), 20};
+    (*bundle.lights)[0].brightness = static_cast<std::uint8_t>(128 - 6 * frame);
     (*bundle.lights)[1].brightness = static_cast<std::uint8_t>(96 + 8 * frame);
     (*bundle.movers)[0].location = {90, 30, -2.0f * static_cast<float>(frame)};
     Camera camera;
@@ -114,14 +115,13 @@ TEST_CASE("UTA-0653 INV-4: every frame drawn is finished once and in order", "[d
     std::vector<FinishedFrame> finished;
     for (int frame = 0; frame < FRAMES; ++frame) {
         requireOk(renderer.draw(bundle, step(renderer, bundle, frame)));
-        // The host's steps are times, none negative, the wait included.
-        const uta::urender::FrameStats host = renderer.lastFrameStats();
-        CAPTURE(frame, host.prepareMilliseconds, host.waitMilliseconds);
-        CHECK(host.prepareMilliseconds > 0);
-        CHECK(host.waitMilliseconds >= 0);
-        // With two in flight the newest frame is still pending after its draw.
+        CAPTURE(frame);
+        CHECK(renderer.lastFrameStats().prepareMilliseconds > 0);
+        // A draw waits for the frame that last had its slot, two before it, and
+        // for no other: the one before it is still in flight.
         const std::vector<FinishedFrame> now = renderer.takeFinishedFrames();
-        for (const FinishedFrame& f : now) CHECK(f.frame < static_cast<std::uint64_t>(frame));
+        CHECK(now.size() == (frame < 2 ? 0u : 1u));
+        for (const FinishedFrame& f : now) CHECK(f.frame + 2 == static_cast<std::uint64_t>(frame));
         finished.insert(finished.end(), now.begin(), now.end());
     }
     requireOk(renderer.finish());

@@ -269,6 +269,20 @@ TEST_CASE("UTA-0462: a mover with no surface builds - keeps its index and blocks
     CHECK(world.sweep(BODY, from, {600, 0, 0}).fraction == 1);
 }
 
+TEST_CASE("UTA-0708: a mover a zero postScale flattens blocks nothing") {
+    uta::ubundle::Collision collision;
+    collision.level = solidBlocks({});
+    collision.movers.push_back({7, solidBlocks({box({-8, -64, -100}, {8, 64, 100})})});
+    uta::ubundle::MoverShape shape;
+    shape.exportIndex = 7;
+    shape.location = {300, 0, 0};
+    shape.postScale = {0, 1, 1};
+    const std::vector<uta::ubundle::MoverShape> movers{shape};
+    const auto built = BodyWorld::build(collision, movers);
+    REQUIRE(built.has_value());
+    CHECK(built->sweep(BODY, {0, 0, 0}, {600, 0, 0}).fraction == 1);
+}
+
 TEST_CASE("UTA-0457 INV-8: a fixed sequence of sweeps hashes to one constant") {
     // A room of turned walls and a pillar. Nothing here reads std::sin or
     // std::cos, which no standard promises are correctly rounded: the walls

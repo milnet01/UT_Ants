@@ -30,3 +30,4 @@ never edited.
 | impl | 2026-12-11 | none | – | – | – | – | UTA-0680: § 4.1's link block, permitted list, INV-1 and § 3 decision 3 name `uta_uworld`, linked for the corona's eye-to-light BSP check. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-15 | none | – | – | – | – | UTA-0654: § 4.5's re-upload paragraph names `releaseTextureBytes`, which frees a drawn bundle's texture bytes without a second upload. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-15 | none | – | – | – | – | UTA-0656: § 4.4 says `Config::halfPrecisionUpscale` unset keeps EASU on the 32-bit path, and that its device test unsets it. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0717, corrected to the code: § 4.3's `readback` waits and `draw` does not, § 4.5 lists `:glass`, § 4.8 gives a very wide spotlight six tiles. No reviewer dispatched: the gate is cancelled here. |

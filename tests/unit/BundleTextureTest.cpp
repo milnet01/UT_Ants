@@ -464,8 +464,15 @@ TEST_CASE("UTA-0368: write refuses a texture read would refuse", "[ubundle][text
     }
     SECTION("a mip count past its size") {
         uta::ubundle::Bundle bundle = *decoded;
-        (*bundle.textures)[0].mipCount = 40;
-        CHECK_FALSE(write(bundle).has_value());
+        // The blocks are what forty levels imply, so only the dimension rule
+        // can refuse them.
+        CompressedTexture& texture = (*bundle.textures)[0];
+        texture.mipCount = 40;
+        texture.blocks.resize(static_cast<std::size_t>(expectedBlockBytes(texture)));
+        const auto written = write(bundle);
+        REQUIRE_FALSE(written.has_value());
+        CHECK(written.error().code() == ErrorCode::InvalidArgument);
+        CHECK(written.error().message().find("mipCount 40 is outside") != std::string_view::npos);
     }
 }
 
@@ -475,8 +482,12 @@ TEST_CASE("the TEXS descriptor's compression byte is zero", "[ubundle][texture]"
     // SS 4.4: four id bytes, a u64 offset, a u64 size, then compression.
     const std::vector<std::byte> golden = goldenTextureBundle();
     constexpr std::size_t COMPRESSION = 16 + 4 + 8 + 8;
-    REQUIRE(golden.size() > COMPRESSION);
-    CHECK(golden[COMPRESSION] == std::byte{0});
+    const auto decoded = read(golden);
+    REQUIRE(decoded.has_value());
+    const auto written = write(*decoded);
+    REQUIRE(written.has_value());
+    REQUIRE(written->size() > COMPRESSION);
+    CHECK((*written)[COMPRESSION] == std::byte{0});
 
     // The part no section-level byte could express: two formats in one
     // section, round-tripping. This is the case that distinguishes a
@@ -526,6 +537,9 @@ TEST_CASE("UTA-0512: an LZ4 level decodes to the run it packs and writes back th
 TEST_CASE("UTA-0512: an LZ4 level that decodes to another length is refused", "[ubundle][texture]") {
     // INV-1 on disk: the level's length comes from its dimensions, never
     // from what the LZ4 bytes happen to hold.
+    SECTION("UTA-0718: more stored than any level of its size needs") {
+        refused(fileWithOneLevel(1, std::vector<std::uint8_t>(81, 0)), "more than its 64 could need");
+    }
     SECTION("one byte short") {
         std::vector<std::uint8_t> stored = LZ4_ZEROS_64;
         stored[4] = 0x26; // a match of 57: 63 bytes in all

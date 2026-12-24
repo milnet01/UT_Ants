@@ -54,6 +54,13 @@ TEST_CASE("The reader returns the header - headings and keys in order", "[core][
     CHECK(read.lines[4].heading == "two thing");
 }
 
+TEST_CASE("UTA-0699: a heading ends at the last ] before any comment", "[core][ini]") {
+    const Read read = readAll("ut-ants test 1\n[a]b.[c]d]  # not ]\n");
+    REQUIRE(read.refusal.empty());
+    REQUIRE(read.lines.size() == 2);
+    CHECK(read.lines[1].heading == "a]b.[c]d");
+}
+
 TEST_CASE("keysSeen holds the closed section until the next call", "[core][ini]") {
     uta::ini::Reader reader(FORMAT, "ut-ants test 1\n[s]\na = 1\n[t]\na = 2\n");
     for (int i = 0; i < 4; ++i) REQUIRE(reader.next().value());

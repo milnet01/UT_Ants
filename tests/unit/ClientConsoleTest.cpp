@@ -202,6 +202,26 @@ TEST_CASE("UTA-0067 INV-6: typing does not move the player", "[client][console]"
     CHECK_FALSE(console.isOpen());
 }
 
+TEST_CASE("UTA-0716: two Enters in one frame hand over both lines in order", "[client][console]") {
+    using uta::uinput::Key;
+    Console console;
+    console.key(Key::Grave);
+    console.text("where");
+    console.key(Key::Return);
+    console.text("help");
+    console.key(Key::Return);
+    CHECK(console.takeLine() == "where");
+    CHECK(console.takeLine() == "help");
+    CHECK_FALSE(console.takeLine().has_value());
+}
+
+TEST_CASE("UTA-0716: goto refuses a coordinate no float holds", "[client][console]") {
+    const std::vector<std::string_view> far{"0", "-1e300", "0", "0", "0"};
+    const std::vector<std::string_view> near{"0", "-1e30", "0", "0", "0"};
+    CHECK_FALSE(uta::client::parsePose(far).has_value());
+    CHECK(uta::client::parsePose(near).has_value());
+}
+
 TEST_CASE("UTA-0067 INV-7: goto returns to where", "[client][console]") {
     constexpr std::uint32_t width = 2560, height = 1440;
     const auto wordsOf = [](const std::string& line) {

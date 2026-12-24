@@ -106,16 +106,16 @@ std::uint32_t textureCapacityOf(VkPhysicalDevice physical) {
     vkGetPhysicalDeviceProperties(physical, &properties);
     const VkPhysicalDeviceLimits& limits = properties.limits;
     // A combined image sampler counts against both the sampled-image and the
-    // sampler limits; four of each are kept back, for the shadow atlas, the
-    // fog volume and UTA-0273's scene copy and depth, which the fragment stage
-    // reads beside the textures.
-    constexpr std::uint32_t RESERVED = 4;
+    // sampler limits; some of each are kept back: the scene set's fixed ones,
+    // bound between its buffers and the textures, and UTA-0273's scene copy and
+    // depth, which the fragment stage reads beside the textures.
+    constexpr std::uint32_t RESERVED = (gpu::TEXTURES - gpu::GRASS - 1) + 2;
     // maxPerStageResources counts every resource the fragment stage sees
-    // together: the scene set's storage buffers, the four kept back, the
+    // together: the scene set's storage buffers, the ones kept back, the
     // textures and the colour outputs, here bounded by maxColorAttachments
     // (review-code 2026-10-15).
     const std::uint32_t besideTextures = (gpu::GRASS - gpu::FRAME + 1) + limits.maxColorAttachments;
-    // A stage too small to hold those and the four kept back leaves room for them
+    // A stage too small to hold those and the ones kept back leaves room for them
     // alone, so the capacity is 0 and Frame.cpp refuses every bundle at load
     // rather than binding past the limit.
     const std::uint32_t stageRoom =
@@ -281,7 +281,7 @@ struct SceneConstants {
     VkBool32 tileShuffle;   ///< UTA-0277
     VkBool32 lightTerms;    ///< UTA-0292: Config::lightTerms
     VkBool32 specular;      ///< UTA-0298
-    VkBool32 writesVelocity; ///< UTA-0014 SS 4.11: Renderer::WRITES_VELOCITY
+    VkBool32 writesVelocity; ///< UTA-0014 SS 4.11: Config::writesVelocity
     VkBool32 softShadows;   ///< UTA-0296
     VkBool32 fineRelief;    ///< UTA-0054
 };
@@ -371,7 +371,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     modulating.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
 
     // The opaque pass writes colour, velocity (zero while
-    // Renderer::WRITES_VELOCITY is off) and UTA-0053's emission; the
+    // Config::writesVelocity is off) and UTA-0053's emission; the
     // translucent pass binds the colour attachment alone, which is how it writes
     // no velocity (SS 4.11).
     const std::array opaqueAttachments = {opaque, opaque, opaque};
@@ -448,9 +448,8 @@ Result<VkPipeline> flamePipeline(const Making& making, VkPipelineLayout layout, 
 /// from its clump -- both faces, opaque, writing depth and all three forward
 /// targets, as the opaque pass does.
 Result<VkPipeline> grassPipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
-                                 VkShaderModule vertex, VkShaderModule fragment) {
-    // constant_id 0 of both stages: Renderer::WRITES_VELOCITY (UTA-0014 SS 4.11).
-    const VkBool32 writesVelocity = Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE;
+                                 VkShaderModule vertex, VkShaderModule fragment, VkBool32 writesVelocity) {
+    // constant_id 0 of both stages: Config::writesVelocity (UTA-0014 SS 4.11).
     const VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
     const VkSpecializationInfo specialization{1, &entry, sizeof(writesVelocity), &writesVelocity};
     std::array stages = {stage(VK_SHADER_STAGE_VERTEX_BIT, vertex), stage(VK_SHADER_STAGE_FRAGMENT_BIT, fragment)};
@@ -590,7 +589,7 @@ Result<VkShaderModule> shaderModule(VkDevice device, std::span<const std::uint32
 }
 
 Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const TargetFormats& formats, Tier tier,
-                                                     bool lightTerms, bool specular) {
+                                                     bool lightTerms, bool specular, bool writesVelocity) {
     std::unique_ptr<Pipelines> p(new Pipelines());
     p->device_ = gpu.device();
     p->captured_ = gpu.capturesShaderStatistics();
@@ -598,7 +597,7 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     p->textureCapacity_ = textureCapacityOf(gpu.physical());
     UTA_CHECK(p->createSceneSet());
     UTA_CHECK(p->createPostSet());
-    UTA_CHECK(p->createScenePipelines(formats, tier, lightTerms, specular));
+    UTA_CHECK(p->createScenePipelines(formats, tier, lightTerms, specular, writesVelocity));
     // The output stage and the bloom chain share post.vert.
     Module postVertex{p->device_};
     UTA_TRY(postVertex.handle, shaderModule(p->device_, post_vert_spv));
@@ -682,7 +681,7 @@ Result<void> Pipelines::createPostSet() {
 /// UTA-0321's coronas; UTA-0291's embers and UTA-0280's reactions from Medium;
 /// and UTA-0293's grass from High.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
-                                             bool specular) {
+                                             bool specular, bool writesVelocity) {
     const Making making{device_, createFlags()};
     Module sceneVertex{device_}, sceneFragment{device_};
     UTA_TRY(sceneVertex.handle, shaderModule(device_, scene_vert_spv));
@@ -694,7 +693,7 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         enabled(Feature::TileShuffle, tier) ? VK_TRUE : VK_FALSE,
                                         lightTerms ? VK_TRUE : VK_FALSE,
                                         VK_FALSE,
-                                        Renderer::WRITES_VELOCITY ? VK_TRUE : VK_FALSE,
+                                        writesVelocity ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::SoftShadows, tier) ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::FineRelief, tier) ? VK_TRUE : VK_FALSE};
     // UTA-0451: highlights cost every fragment of a pipeline that compiles
@@ -800,6 +799,7 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
         VkVertexInputAttributeDescription{3, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, look)},
         VkVertexInputAttributeDescription{4, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, seed)},
         VkVertexInputAttributeDescription{5, 0, VK_FORMAT_R32_SFLOAT, offsetof(gpu::BlastInstance, gain)},
+        VkVertexInputAttributeDescription{6, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, zone)},
     };
     VkPipelineVertexInputStateCreateInfo blastInput = sharedStates().vertexInput;
     blastInput.vertexBindingDescriptionCount = 1;
@@ -816,7 +816,8 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
         Module grassVertex{device_}, grassFragment{device_};
         UTA_TRY(grassVertex.handle, shaderModule(device_, grass_vert_spv));
         UTA_TRY(grassFragment.handle, shaderModule(device_, grass_frag_spv));
-        UTA_TRY(grass_, grassPipeline(making, sceneLayout_, formats, grassVertex.handle, grassFragment.handle));
+        UTA_TRY(grass_, grassPipeline(making, sceneLayout_, formats, grassVertex.handle, grassFragment.handle,
+                                       writesVelocity ? VK_TRUE : VK_FALSE));
     }
     return {};
 }

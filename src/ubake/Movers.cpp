@@ -3,6 +3,7 @@
 
 #include "ubake/Movers.h"
 
+#include "core/Angles.h"
 #include "ubake/Actors.h"
 #include "ubake/Install.h"
 #include "upkg/Properties.h"
@@ -273,6 +274,22 @@ Result<ubundle::MoverShape> buildMover(const MoverSite& mover, const upkg::Model
     shape.location = pose.location;
     shape.rotation = pose.rotation;
     shape.postScale = pose.postScale;
+
+    // UTA-0697: the bakes that follow cast placed points to integers, so a
+    // pivot-space point, or one as placed, is bounded as a level's is.
+    const auto past = [](double part) { return !(std::abs(part) <= MAX_COORDINATE); };
+    bool outside = false;
+    for (std::size_t axis = 0; axis < 3; ++axis)
+        outside = outside || past(pose.location[axis]) || past(pose.postScale[axis]);
+    for (const ubundle::GeometryVertex& vertex : shape.geometry.vertices) {
+        const Vec3 q{vertex.position[0], vertex.position[1], vertex.position[2]};
+        const Vec3 y = core::rotated(q, pose.rotation);
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            outside = outside || past(q[axis]) || past(pose.location[axis] + pose.postScale[axis] * y[axis]);
+    }
+    if (outside)
+        return std::unexpected(malformed(where + " has a place that is not finite or lies past the bound of "
+                                         + std::to_string(MAX_COORDINATE)));
     return shape;
 }
 

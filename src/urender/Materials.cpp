@@ -630,14 +630,16 @@ void MaterialSet::recordFireUploads(VkCommandBuffer commands, std::size_t slot) 
     for (FireReplay& replay : fires_) {
         if (!replay.changed) continue;
         const auto copyTo = [&](Image& image, VkDeviceSize offset) {
-            image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            // reaction.vert takes a liquid's colour from its picture.
+            constexpr VkPipelineStageFlags2 VERTEX = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+            image.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VERTEX);
             VkBufferImageCopy copy{};
             copy.bufferOffset = offset;
             copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
             copy.imageExtent = {replay.fire.width(), replay.fire.height(), 1};
             vkCmdCopyBufferToImage(commands, fireStaging_[slot].handle(), image.handle(),
                                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-            image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VERTEX);
         };
         // addFireSources' order: the picture, then its heat pair.
         copyTo(textures_[replay.texture], replay.stagingOffset);

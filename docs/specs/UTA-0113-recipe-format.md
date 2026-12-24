@@ -143,6 +143,8 @@ upscale = 2
   space and no `#`, and is lower-cased as `file` is. The keys `metallic`, `emissive` (`true` or
   `false`), `base-roughness`, `emissive-threshold`, `parallax-depth` (0 to
   255) and `upscale` (`1`, `2` or `4`), each at most once.
+- **A heading** ends at the last `]` before any `#`, so a texture name may
+  hold brackets (UTA-0699).
 - **Strict.** An unknown section, an unknown key, a repeated key, a repeated
   material, a value out of range or a malformed line is refused with
   `MalformedData` naming the line number. A hand-written file that silently

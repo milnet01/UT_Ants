@@ -14,6 +14,7 @@ Placed place(const Listener& listener, std::array<float, 3> source, float radius
     placed.gain = std::max(0.0f, 1.0f - distance / radius);
     if (distance > 0.0f) {
         const float side = (to[0] * listener.right[0] + to[1] * listener.right[1] + to[2] * listener.right[2]) / distance;
+        if (!std::isfinite(side)) return {}; // UTA-0718: a NaN pan would silence the whole mix
         placed.pan = MAX_PAN * std::clamp(side, -1.0f, 1.0f) * std::min(1.0f, distance / PAN_NEAR);
     }
     return placed;

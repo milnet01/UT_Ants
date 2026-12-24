@@ -37,15 +37,17 @@ on:
 
 permissions:
   contents: read
-  # Deleting superseded compiler caches (UTA-0239). Nothing else writes.
-  actions: write
 
 # UTA-0240, local-gate.md § 9. The key holds the workflow, the event and the
 # ref, so a push and a manual run never cancel each other. On main nothing is
 # cancelled: a cancelled run there hides which commit broke the build, and a
 # documentation-only push now costs seconds (UTA-0236). Other branches cancel.
+# There the key holds the commit too: one group keeps a single waiting run and
+# drops the older one, so a third push would leave the second never built.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -101,9 +103,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
           AFTER: ${{ github.sha }}
           # The cache keys, per job, made once here and read by every cache
-          # step, so a restore and its save cannot spell a key differently.
+          # step, so a restore and its save cannot spell a key differently. The
+          # prune job below spells them again.
           # The library sources' keys (UTA-0243) hash the files that pin their
           # tags.
           JOB: ${{ matrix.cxx || 'msvc' }}
@@ -113,11 +117,13 @@ jobs:
           {
             echo "ccache_prefix=ccache-$JOB-"
             echo "ccache_key=ccache-$JOB-$AFTER"
-            echo "deps_prefix=deps-$JOB-"
-            echo "deps_key=deps-$JOB-$DEPS_HASH"
+            # deps2: an entry without every library ci.sh now keeps is not reused.
+            echo "deps_prefix=deps2-$JOB-"
+            echo "deps_key=deps2-$JOB-$DEPS_HASH"
           } >>"$GITHUB_OUTPUT"
           mode=full
-          if [[ $EVENT == push && $REF == refs/heads/* && -n $BEFORE && ! $BEFORE =~ ^0+$ ]] &&
+          if [[ $EVENT == push && $FORCED != true && $REF == refs/heads/* &&
+              -n $BEFORE && ! $BEFORE =~ ^0+$ ]] &&
             git fetch -q --depth=1 origin "$BEFORE" 2>/dev/null &&
             git diff --name-only --no-renames "$BEFORE" "$AFTER" >"$RUNNER_TEMP/changed.txt" &&
             ./scripts/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
@@ -191,7 +197,8 @@ jobs:
         with:
           vulkan_version: 1.4.363.1
           install_runtime: true
-          cache: true
+          # A release tag restores nothing another run left (as the caches below).
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Put the Vulkan runtime on PATH
         if: runner.os == 'Windows' && steps.mode.outputs.mode == 'full'
@@ -316,45 +323,6 @@ jobs:
           path: ~/.cache/uta-deps
           key: ${{ steps.mode.outputs.deps_key }}
 
-      # Keys are per commit, so without this they pile up past GitHub's 10 GB
-      # per repository and it evicts by age -- the Vulkan SDK's entry included.
-      # Once this commit's entry is saved, the same compiler's older ones are
-      # dead weight. Pushes to main only; a failed prune never fails the job.
-      - name: Prune older caches
-        if: >-
-          always() && steps.ccache.conclusion == 'success'
-          && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        # bash on every OS: Windows' default shell is PowerShell, which cannot
-        # parse this, and continue-on-error hid it (UTA-0239's first runs).
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # "<prefix> <key to keep>" per line: the compiler cache, and the
-          # library sources (UTA-0243), whose superseded tags are dead weight.
-          PAIRS: |
-            ${{ steps.mode.outputs.ccache_prefix }} ${{ steps.mode.outputs.ccache_key }}
-            ${{ steps.mode.outputs.deps_prefix }} ${{ steps.mode.outputs.deps_key }}
-        run: |
-          while read -r prefix KEEP; do
-            [[ -z $prefix ]] && continue
-            export KEEP
-            keys=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" \
-              --limit 100 --json id,key)
-            # Never prune down to nothing: if the entry to keep is not stored,
-            # the older ones are all the next run has.
-            if ! jq -e 'any(.[]; .key == env.KEEP)' <<<"$keys" >/dev/null; then
-              echo "$KEEP is not stored; nothing pruned."
-              continue
-            fi
-            # tr: jq on Windows ends lines with CR, which gh then reads as part
-            # of the id ("Could not find a cache matching 8220280016").
-            jq -r '.[] | select(.key != env.KEEP) | .id' <<<"$keys" | tr -d '\r' |
-              while read -r id; do
-                gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
-              done
-          done <<<"$PAIRS"
-
       # UTA-0077. Built AFTER the gate and never as part of it: this binary is
       # not run here, so it proves nothing about this commit and must not be
       # able to turn the gate red for a machine that is not this one.
@@ -385,6 +353,56 @@ jobs:
           # named, so a generator change does not silently upload nothing.
           path: build-real/tests/**/uta_real_asset_tests.exe
           if-no-files-found: error
+
+  # Keys are per commit, so without this they pile up past GitHub's 10 GB per
+  # repository and it evicts by age -- the Vulkan SDK's entry included. Once a
+  # commit's entry is saved, the same compiler's older ones are dead weight.
+  # Pushes to main only; a failed prune never fails the run. Its own job, so
+  # that nothing the gate runs may delete a cache (UTA-0716).
+  prune:
+    name: Prune older caches
+    needs: gate
+    # always(): a red gate still saved what it compiled.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write  # deleting superseded caches (UTA-0239)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Delete what this commit's caches replace
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The gate's own spelling of the keys, in "Decide the mode".
+          DEPS_HASH: >-
+            ${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+        run: |
+          prune() { # <prefix> <key to keep>
+            local prefix=$1 keys id
+            export KEEP=$2
+            keys=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" \
+              --limit 100 --json id,key)
+            # Never prune down to nothing: if the entry to keep is not stored,
+            # the older ones are all the next run has.
+            if ! jq -e 'any(.[]; .key == env.KEEP)' <<<"$keys" >/dev/null; then
+              echo "$KEEP is not stored; nothing pruned."
+              return
+            fi
+            jq -r '.[] | select(.key != env.KEEP) | .id' <<<"$keys" |
+              while read -r id; do
+                gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
+              done
+          }
+          # The compiler cache, and the library sources (UTA-0243).
+          for job in g++-14 clang++-19 msvc; do
+            prune "ccache-$job-" "ccache-$job-$GITHUB_SHA"
+            prune "deps2-$job-" "deps2-$job-$DEPS_HASH"
+          done
 
   # UTA-0454: a version's tag publishes its release, with the Linux and Windows
   # archives attached, once every leg above has passed.

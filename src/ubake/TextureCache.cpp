@@ -19,7 +19,7 @@ namespace {
 
 /// Bumped when the file's own layout changes. What the material holds is
 /// bakerVersion()'s, inside the key.
-constexpr std::uint32_t FILE_VERSION = 1;
+constexpr std::uint32_t FILE_VERSION = 2;
 constexpr std::array<char, 4> MAGIC = {'U', 'T', 'A', 'T'};
 
 /// Whether `path`, `depth` directories below the cache's, is a name pathOf
@@ -32,6 +32,14 @@ bool isEntry(const std::filesystem::path& path, int depth) {
            && std::ranges::all_of(name.substr(0, DIGITS),
                                   [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })
            && path.parent_path().filename() == name.substr(0, 2);
+}
+
+/// Whether `path` is an entry's half-written copy, as writeFileAtomically names
+/// one -- left behind where the bake was killed.
+bool isHalfWritten(const std::filesystem::path& path, int depth) {
+    const std::string name = path.filename().string();
+    const std::size_t end = name.find(".tmp-");
+    return end != std::string::npos && isEntry(path.parent_path() / name.substr(0, end), depth);
 }
 
 void addU32(Sha256& hash, std::uint32_t value) {
@@ -114,13 +122,19 @@ std::vector<std::byte> encode(const TextureCacheKey& key, const umat::Material& 
         out.u32(static_cast<std::uint32_t>(map.blocks.size()));
         out.raw(map.blocks);
     }
+    out.raw(sha256(out.bytes));
     return std::move(out.bytes);
 }
 
-/// Nothing unless every byte reads, the key and id match, and each map's
-/// blocks are the size its fields require.
+/// Nothing unless the bytes are those written, which the digest closing the
+/// file shows (UTA-0701), every byte reads, the key and id match, and each
+/// map's blocks are the size its fields require.
 std::optional<umat::Material> decode(std::span<const std::byte> bytes, const TextureCacheKey& key,
                                      std::string_view id) {
+    if (bytes.size() < std::tuple_size_v<TextureCacheKey>) return std::nullopt;
+    const auto digest = bytes.last(std::tuple_size_v<TextureCacheKey>);
+    bytes = bytes.first(bytes.size() - digest.size());
+    if (!std::ranges::equal(sha256(bytes), digest)) return std::nullopt;
     Reader in{bytes};
     const auto magic = in.raw(MAGIC.size());
     if (!in.ok || std::memcmp(magic.data(), MAGIC.data(), MAGIC.size()) != 0) return std::nullopt;
@@ -227,6 +241,14 @@ void TextureCache::trim() {
     std::error_code error;
     for (auto it = std::filesystem::recursive_directory_iterator(directory_, error);
          !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
+        // UTA-0718: a day is far longer than any write, so no bake still wants it.
+        if (isHalfWritten(it->path(), it.depth())) {
+            std::error_code ignored;
+            const auto written = it->last_write_time(ignored);
+            if (!ignored && written < std::filesystem::file_time_type::clock::now() - std::chrono::hours(24))
+                std::filesystem::remove(it->path(), ignored);
+            continue;
+        }
         if (!it->is_regular_file(error) || !isEntry(it->path(), it.depth())) continue;
         // One error_code each: file_size clears the code on success, which hid
         // a failed time read (review-code 2026-10-15).
@@ -242,7 +264,7 @@ void TextureCache::trim() {
         if (total <= capBytes_) break;
         std::error_code ignored;
         std::filesystem::remove(entry.path, ignored);
-        total -= entry.size;
+        if (!ignored) total -= entry.size; // UTA-0718: still there, still counted
     }
 }
 

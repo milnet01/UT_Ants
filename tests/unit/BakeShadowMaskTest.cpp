@@ -880,3 +880,37 @@ TEST_CASE("UTA-0326 SS 4.6: a bake writes SMSK only for a litDirectly light", "[
         CHECK(result->bundle.shadowMask.has_value() == (brightness != 0));
     }
 }
+
+TEST_CASE("UTA-0694: a chart too large for the atlas is given up before its texels are held", "[ubake][shadowmask]") {
+    // One 512-unit floor under a post, at 1 unit a texel: 512 a side against
+    // an atlas of 64. Every size down to 64 a side is given up from its first
+    // texels, so no pair holds more than the atlas does; the mask is the one
+    // a bake begun at the size that fits makes.
+    constexpr std::uint32_t limit = 64;
+    Scene scene;
+    const std::uint32_t floor = addQuad(scene, {0, 0, 0}, {512, 0, 0}, {512, 512, 0}, {0, 512, 0}, {0, 0, 1});
+    addBox(scene, {200, 200, 40}, {312, 312, 60});
+    const Geometry geometry = finish(std::move(scene));
+    JobSystem jobs(2);
+    const Bundle bundle = bundleOf(geometry, {pointLight({256, 256, 200})});
+    std::uint64_t mostHeld = 0;
+    const auto mask = bakeShadowMask(bundle, jobs, 1.0f, {}, limit, &mostHeld);
+    REQUIRE(mask.has_value());
+    CHECK(mostHeld > 0);
+    CHECK(mostHeld <= std::uint64_t{limit} * limit);
+    CHECK(mask->texelSize > 8.0f);
+    const auto begunWhereItFits = bakeShadowMask(bundle, jobs, mask->texelSize, {}, limit);
+    REQUIRE(begunWhereItFits.has_value());
+    CHECK(mask->texels == begunWhereItFits->texels);
+
+    // With nothing to cast a shadow the same floor is all lit, needs no
+    // texels, and so still bakes at the size asked for.
+    Scene open;
+    addQuad(open, {0, 0, 0}, {512, 0, 0}, {512, 512, 0}, {0, 512, 0}, {0, 0, 1});
+    const auto lit = bakeShadowMask(bundleOf(finish(std::move(open)), {pointLight({256, 256, 200})}), jobs, 1.0f, {}, limit);
+    REQUIRE(lit.has_value());
+    CHECK(lit->texelSize == 1.0f);
+    const MaskPair* const pair = pairOf(*lit, floor, 0);
+    REQUIRE(pair != nullptr);
+    CHECK(pair->x == MASK_ALL_LIT);
+}

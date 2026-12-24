@@ -317,7 +317,7 @@ struct Viewer {
     // the viewer opens, since the flying camera stops at them too (UTA-0342).
     std::optional<uta::uworld::BodyWorld> bodies;
     std::optional<Walker> walker;
-    // UTA-0019 SS 4.8: the walker carries the stock weapons, read on the first
+    // UTA-0019 SS 4.8: the walker carries the stock weapons, or --weapons' set, read on the first
     // walk; its shots and dummies are drawn as stand-in shapes.
     std::optional<uta::ugame::WeaponSet> weapons;
     StandIns standIns;
@@ -420,9 +420,11 @@ std::expected<std::filesystem::path, std::string> Viewer::writeCaptureFolder() {
 void Viewer::showOverlay() {
     // UTA-0067 SS 4.5: the open console in place of the frame-rate counter.
     std::string text = console.isOpen() ? console.overlayText() : showFrameRate ? frameRate.text() : std::string();
-    if (walker && !console.isOpen()) {
-        if (!text.empty()) text += '\n';
-        text += hudText(walker->body(), walker->set(), walker->lastHit());
+    if (walker) {
+        if (!console.isOpen()) {
+            if (!text.empty()) text += '\n';
+            text += hudText(walker->body(), walker->set(), walker->lastHit());
+        }
         // UTA-0020 SS 4.6: the wheel, every frame it is open, since its pointer moves.
         const uta::uui::Wheel& wheel = walker->wheel();
         std::vector<std::string> names;
@@ -481,12 +483,15 @@ void Viewer::toggleWalking() {
     }
     const uta::urender::Camera view = camera.camera(config.width, config.height);
     if (!weapons) {
-        const std::filesystem::path file = uta::ugame::shippedDirectory() / "stock.weapons";
+        const std::filesystem::path file =
+            options.weapons.empty() ? uta::ugame::shippedDirectory() / "stock.weapons" : options.weapons;
         auto loaded = uta::ugame::load(file);
-        if (!loaded)
-            std::cerr << "ut-ants: walking unarmed: " << uta::sanitised(uta::fs::utf8(file)) << ": "
+        if (!loaded) { // UTA-0019 SS 6: no walking with a set that does not read
+            std::cerr << "ut-ants: still flying: " << uta::sanitised(uta::fs::utf8(file)) << ": "
                       << uta::sanitised(loaded.error().message()) << "\n";
-        weapons = loaded ? std::move(*loaded) : uta::ugame::WeaponSet{};
+            return;
+        }
+        weapons = std::move(*loaded);
     }
     std::optional<uta::uworld::ZoneWorld> zones;
     if (bundle.rooms && bundle.zones) zones.emplace(*bundle.rooms, *bundle.zones);
@@ -525,12 +530,16 @@ Viewer::After Viewer::handle(const SDL_Event& event) {
         // never reaches an action.
         const auto key = static_cast<uta::uinput::Key>(event.key.scancode);
         const bool wasOpen = console.isOpen();
-        if (!console.key(key)) input.keyDown(key, event.key.repeat);
+        // A held grave repeats: taken and ignored, or the console would flicker.
+        const bool heldGrave = key == uta::uinput::Key::Grave && event.key.repeat;
+        if (!heldGrave && !console.key(key)) input.keyDown(key, event.key.repeat);
         if (console.isOpen() != wasOpen) {
-            if (console.isOpen())
+            if (console.isOpen()) {
                 SDL_StartTextInput(window);
-            else
+                input.releaseMouse(); // a button held into the console fires nothing
+            } else {
                 SDL_StopTextInput(window);
+            }
         }
     } else if (event.type == SDL_EVENT_TEXT_INPUT) {
         console.text(event.text.text);
@@ -762,7 +771,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
             if (after == Viewer::After::Quit) running = false;
         }
         // UTA-0067: the typed line, then the script, before this frame acts.
-        if (const auto typed = viewer.console.takeLine()) {
+        while (const auto typed = viewer.console.takeLine()) {
             for (const Reply& reply : viewer.commands.run(*typed, target)) {
                 viewer.console.addReply(reply.line());
                 std::cout << reply.line() << '\n';
@@ -864,7 +873,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
 
     if (options.frames.has_value()) {
         const uta::urender::FrameStats stats = viewer.renderer.lastFrameStats();
-        std::cout << "ut-ants: started at " << viewer.startedFrom << "; tier " << uta::urender::tierName(stats.tier)
+        std::cout << "ut-ants: started at " << uta::sanitised(viewer.startedFrom) << "; tier " << uta::urender::tierName(stats.tier)
                   << "; drew " << drawn << " of " << *options.frames << " frames at " << viewer.config.width << "x"
                   << viewer.config.height << " pixels; the last was drawn at scale "
                   << stats.renderScale << " in " << stats.frameMilliseconds << " ms and had "
@@ -904,8 +913,8 @@ int main(int argc, char** argv) {
     }
     auto bundle = uta::ubundle::read(*bytes);
     if (!bundle) {
-        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " did not read: " << bundle.error().message()
-                  << "\n";
+        std::cerr << "ut-ants: " << uta::sanitised(uta::fs::utf8(options->bundle)) << " did not read: "
+                  << uta::sanitised(bundle.error().message()) << "\n";
         return EXIT_FAILED;
     }
     // Before anything is applied to it, or loaded for it.

@@ -168,6 +168,11 @@ def read_runs(path):
         elif fields[0] == "end":
             if len(fields) != 2:
                 fail(f"{where}: an end line is: end <seconds>")
+            # Without it the mutator does nothing and the run records as asked.
+            for directive, needed in (("switch", "weapon"), ("give", "weapon"),
+                                      ("incoming", "target"), ("side", "target")):
+                if directive in run.directives and needed not in run.directives:
+                    fail(f"{where}: run {run.name} has {directive} without {needed}")
             run.end = as_number(where, fields[1])
             if not run.steps or run.steps[0][0] != 0:
                 fail(f"{where}: run {run.name} must start at 0")
@@ -442,19 +447,20 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     started = time.time()
-    system = prepare_copy(install, copy)
-    compile_package(PACKAGE, HERE / PACKAGE, copy, system, install)
     failed = []
-    if args.calibrate:
-        calibrate(args, install, copy, system, out)
-    elif args.starts:
-        starts(args, install, copy, system, out)
-    else:
-        failed = record(args, install, copy, system, out)
-
-    touched = changed_since(install, started)  # INV-1
-    if touched:
-        fail("the live install changed during the run, which must never happen: " + ", ".join(touched))
+    try:
+        system = prepare_copy(install, copy)
+        compile_package(PACKAGE, HERE / PACKAGE, copy, system, install)
+        if args.calibrate:
+            calibrate(args, install, copy, system, out)
+        elif args.starts:
+            starts(args, install, copy, system, out)
+        else:
+            failed = record(args, install, copy, system, out)
+    finally:  # a failed run says so too
+        touched = changed_since(install, started)  # INV-1
+        if touched:
+            fail("the live install changed during the run, which must never happen: " + ", ".join(touched))
     if failed:
         fail("these runs failed:\n  " + "\n  ".join(failed) + f"\nrecordings in {out}")
     print(f"ut-record: done; output in {out}")

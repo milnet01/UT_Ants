@@ -61,6 +61,13 @@ struct ProbeReach {
 /// 2^24 units out, where even a slab walk would not end; this keeps it short.
 inline constexpr double PROBE_WORLD_LIMIT = 262144;
 
+/// UTA-0694: the most lattice cells a level may be tried for probes at. A bound
+/// of this project's: a floor across PROBE_WORLD_LIMIT alone gives some 50
+/// million, and each cell kept becomes a probe held several times over while
+/// it is gathered. One floor across the whole of UT99's 65,536-unit world
+/// gives under a million.
+inline constexpr std::size_t PROBE_CELL_LIMIT = std::size_t{1} << 23;
+
 /// SS 4.5: the reflectance of a surface with no material, or whose material's
 /// base level has no opaque pixel.
 inline constexpr double DEFAULT_ALBEDO = 0.5;
@@ -229,11 +236,13 @@ inline constexpr std::size_t PROBE_BOUNCES = 3;
 /// there is one, nor past PROBE_WORLD_LIMIT, each holding PROBE_BOUNCES bounces.
 /// Each probe's `reach` (SS 4.13); where `lights` holds a sun, its `sunSeen`
 /// (UTA-0338 SS 4.4); and where the level has sky, its `skySeen` (UTA-0387).
-/// A job that throws refuses it.
+/// A job that throws refuses it. MalformedData where step 2 finds more than
+/// `cellLimit` different cells.
 [[nodiscard]] Result<ubundle::LightProbes> bakeLightProbes(
     const ubundle::Geometry& geometry, const ubundle::CollisionTree& level,
     const std::vector<ubundle::Light>& lights, const AlbedoLookup& albedo, JobSystem& jobs,
     const std::optional<ProbeReach>& reach = std::nullopt, const OwnLightLookup& own = {},
-    const std::optional<Vec3>& sky = std::nullopt, const std::optional<ubundle::PaintedSky>& painted = std::nullopt);
+    const std::optional<Vec3>& sky = std::nullopt, const std::optional<ubundle::PaintedSky>& painted = std::nullopt,
+    std::size_t cellLimit = PROBE_CELL_LIMIT);
 
 } // namespace uta::ubake

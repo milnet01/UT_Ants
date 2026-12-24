@@ -294,7 +294,9 @@ void writeResult(std::ostream& out, const BakeResult& result, std::size_t listed
     writeArray(out, result.rooms.roomsWithoutFootprint, writeNumber);
     out << ", \"refusedZones\": ";
     writeArray(out, result.rooms.refusedZones, writeNumber);
-    out << "}, \"budget\": {\"workingSetBytes\": " << result.budget.workingSetBytes
+    // UTA-0718: actors whose properties the wiring graph could not read.
+    out << "}, \"wiring\": {\"propertiesUnread\": " << (result.bundle.wiring ? result.bundle.wiring->propertiesUnread : 0)
+        << "}, \"budget\": {\"workingSetBytes\": " << result.budget.workingSetBytes
         << ", \"budgetBytes\": " << result.budget.budgetBytes << ", \"byTexture\": ";
     const std::vector<umat::TextureCost>& costs = result.budget.byTexture;
     const std::size_t shown = std::min(listed, costs.size());

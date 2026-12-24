@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <span>
 #include <system_error>
 #include <utility>
@@ -26,9 +27,9 @@ constexpr std::byte LF{0x0A};
 /// The part of a folded path before its first dot: the package.
 std::string packageOf(const std::string& path) { return path.substr(0, path.find('.')); }
 
-/// Finds the Sound export a folded path names. Each package's sounds are
-/// listed once, by the path PLAC would give a reference to them, so a lookup
-/// compares whole paths and never guesses at groups.
+/// Finds the Sound export a folded path names, by the path PLAC would give a
+/// reference to it, so a lookup compares whole paths and never guesses at
+/// groups.
 class SoundFinder {
 public:
     /// `map` may be null: the sound set has none.
@@ -44,52 +45,43 @@ public:
     /// object that is not there, or a package the install lacks.
     [[nodiscard]] Result<Site> find(const std::string& path) {
         const std::string package = packageOf(path);
-        auto listed = sounds_.find(package);
-        if (listed == sounds_.end()) {
-            UTA_TRY(Listing listing, list(package));
-            listed = sounds_.emplace(package, std::move(listing)).first;
+        auto listed = packages_.find(package);
+        if (listed == packages_.end()) {
+            const upkg::Package* holder = map_;
+            if (map_ == nullptr || package != mapName_) {
+                UTA_TRY(holder, resolver_(package));
+            }
+            Listing listing;
+            if (holder != nullptr) listing = {holder, detail::ExportFinder(*holder)};
+            listed = packages_.emplace(package, std::move(listing)).first;
         }
-        const auto found = listed->second.byPath.find(path);
-        if (found == listed->second.byPath.end()) return Site{};
-        return Site{listed->second.holder, found->second};
+        const auto& [holder, exports] = listed->second;
+        if (holder == nullptr || package.size() == path.size()) return Site{};
+        for (const upkg::ExportEntry* const entry : exports->at(std::string_view(path).substr(package.size() + 1))) {
+            if (entry->objectClass.kind() == upkg::ObjectReferenceKind::Null) continue; // a class
+            const auto className = holder->objectName(entry->objectClass);
+            if (className.has_value() && detail::fold(*className) == "sound") return Site{holder, entry};
+        }
+        return Site{};
     }
 
 private:
     struct Listing {
         const upkg::Package* holder = nullptr;
-        std::map<std::string, const upkg::ExportEntry*> byPath;
+        std::optional<detail::ExportFinder> exports; ///< none where `holder` is null
     };
-
-    [[nodiscard]] Result<Listing> list(const std::string& package) {
-        Listing listing;
-        if (map_ != nullptr && package == mapName_) {
-            listing.holder = map_;
-        } else {
-            UTA_TRY(listing.holder, resolver_(package));
-        }
-        if (listing.holder == nullptr) return listing;
-        for (const upkg::ExportEntry& entry : listing.holder->exports()) {
-            if (entry.objectClass.kind() == upkg::ObjectReferenceKind::Null) continue; // a class
-            const auto className = listing.holder->objectName(entry.objectClass);
-            if (!className.has_value() || detail::fold(*className) != "sound") continue;
-            // An export whose outer chain does not walk is not a sound anyone
-            // can name; it is passed over, not a refusal.
-            auto path = detail::pathOfExport(*listing.holder, package, entry);
-            if (path.has_value()) listing.byPath.emplace(std::move(*path), &entry);
-        }
-        return listing;
-    }
 
     const upkg::Package* map_;
     std::string mapName_;
     const upkg::PackageResolver& resolver_;
-    std::map<std::string, Listing> sounds_;
+    std::map<std::string, Listing> packages_;
 };
 
 /// SS 4.3 items 2 to 4, over a set so each path is read once and the result
-/// is ascending.
-Result<FoundSounds> soundsAt(const std::set<std::string>& paths, SoundFinder& finder) {
+/// is ascending. At most `byteLimit` bytes of sound are kept.
+Result<FoundSounds> soundsAt(const std::set<std::string>& paths, SoundFinder& finder, std::size_t byteLimit) {
     FoundSounds found;
+    std::size_t bytesLeft = byteLimit;
     for (const std::string& path : paths) {
         UTA_TRY(const SoundFinder::Site site, finder.find(path));
         if (site.holder == nullptr) continue;
@@ -100,7 +92,10 @@ Result<FoundSounds> soundsAt(const std::set<std::string>& paths, SoundFinder& fi
             found.skipped.push_back({path, "the sound holds no bytes"});
         } else if (found.sounds.size() == ubundle::SOUND_LIMIT) {
             found.skipped.push_back({path, "past the limit of " + std::to_string(ubundle::SOUND_LIMIT) + " sounds"});
+        } else if (sound->data.size() > bytesLeft) {
+            found.skipped.push_back({path, "past the limit of " + std::to_string(byteLimit) + " bytes of sounds"});
         } else {
+            bytesLeft -= sound->data.size();
             found.sounds.push_back({path, std::vector<std::byte>(sound->data.begin(), sound->data.end())});
         }
     }
@@ -131,13 +126,14 @@ void addByte(Sha256& hasher, std::byte value) { hasher.add(std::span<const std::
 } // namespace
 
 Result<FoundSounds> mapSounds(const ubundle::Placements& placements, const upkg::Package& map,
-                              std::string_view mapName, const upkg::PackageResolver& resolver) {
+                              std::string_view mapName, const upkg::PackageResolver& resolver,
+                              std::size_t byteLimit) {
     std::set<std::string> paths;
     for (const ubundle::ActorPlacement& actor : placements.actors) collect(actor.properties, ValueKind::Object, paths);
     for (const ubundle::ActorClass& actorClass : placements.classes)
         collect(actorClass.defaults, ValueKind::Object, paths);
     SoundFinder finder(&map, mapName, resolver);
-    return soundsAt(paths, finder);
+    return soundsAt(paths, finder, byteLimit);
 }
 
 namespace detail {
@@ -173,7 +169,7 @@ Result<SoundSet> soundSetOf(const std::vector<std::string>& classes, const std::
         if (site.holder == nullptr) set.missing.push_back(path);
         else paths.insert(path);
     }
-    UTA_TRY(set.found, soundsAt(paths, finder));
+    UTA_TRY(set.found, soundsAt(paths, finder, SOUND_BYTES_LIMIT));
     return set;
 }
 

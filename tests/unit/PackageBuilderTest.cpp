@@ -44,6 +44,15 @@ TEST_CASE("the header's name count matches the names actually written", "[packag
 
     const std::vector<std::uint8_t> bytes = builder.build();
     CHECK(readU32(bytes, NAME_COUNT_OFFSET) == 3);
+
+    // Three entries fill the table: a one-byte length, the characters and
+    // null, then four bytes of flags. The empty export table follows.
+    std::size_t offset = readU32(bytes, NAME_TABLE_OFFSET);
+    for (int entry = 0; entry < 3; ++entry) {
+        REQUIRE(offset < bytes.size());
+        offset += 1U + bytes[offset] + 4U;
+    }
+    CHECK(offset == readU32(bytes, 24));
 }
 
 TEST_CASE("the name-table offset points at the first entry's length prefix", "[package-builder]") {

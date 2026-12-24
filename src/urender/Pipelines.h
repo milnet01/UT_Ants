@@ -50,10 +50,10 @@ public:
     /// (UTA-0040 SS 4.4), water look, tile variation, tile shuffle and caustics,
     /// and whether the refracting, grass and glossy pipelines are made.
     /// `lightTerms` is Config::lightTerms (UTA-0292); `specular`,
-    /// Config::specular (UTA-0298).
+    /// Config::specular (UTA-0298); `writesVelocity`, Config::writesVelocity.
     [[nodiscard]] static Result<std::unique_ptr<Pipelines>> create(const Gpu& gpu, const TargetFormats& formats,
                                                                     Tier tier, bool lightTerms = false,
-                                                                    bool specular = true);
+                                                                    bool specular = true, bool writesVelocity = false);
 
     Pipelines(const Pipelines&) = delete;
     Pipelines& operator=(const Pipelines&) = delete;
@@ -146,7 +146,7 @@ private:
     [[nodiscard]] Result<void> createSceneSet();
     [[nodiscard]] Result<void> createPostSet();
     [[nodiscard]] Result<void> createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
-                                                    bool specular);
+                                                    bool specular, bool writesVelocity);
     [[nodiscard]] Result<void> createOutputPipelines(const TargetFormats& formats, VkShaderModule postVertex);
     [[nodiscard]] Result<void> createBloomChain(const TargetFormats& formats, VkShaderModule postVertex);
     [[nodiscard]] Result<void> createClusters();
