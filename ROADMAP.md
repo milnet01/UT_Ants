@@ -20690,7 +20690,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 🚧 [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
+- ✅ [UTA-0301] **ubake and urender: baked reflections, so shiny floors and metal reflect their surroundings everywhere.**
   Proposed 2026-10-06 and accepted by the user as part of the realism
   work (UTA-0292). Cheap method, the standard one in modern games: at
   bake time capture small cubemaps at chosen points (per room, from
