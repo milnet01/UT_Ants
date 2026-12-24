@@ -210,6 +210,17 @@ class WorkFolder(Case):
         self.assertEqual((system / "User.ini").read_text(), "the client's own")
         self.assertEqual((old / "System64" / "Botpack.u").read_text(), "old")
 
+    def test_an_install_reached_by_another_path_is_the_same_install(self):
+        install = self.install()
+        (install / "System64" / "Botpack.u").write_text("")  # linked, so the folder can look strayed
+        work = self.root / "work"
+        system = ut_original.prepare_copy(install, work)
+        (system / "User.ini").write_text("the client's own")
+        alias = self.root / "alias"
+        alias.symlink_to(install, target_is_directory=True)
+        ut_original.prepare_copy(alias, work)
+        self.assertEqual((system / "User.ini").read_text(), "the client's own")
+
     def test_the_game_ends_with_bwrap(self):
         self.assertIn("--die-with-parent", ut_original.read_only(self.root))
 

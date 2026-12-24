@@ -35,6 +35,15 @@ def fail(message):
     sys.exit(1)
 
 
+def same_folder(one, other):
+    """Whether two paths name one folder. Compared on disk, not as text: Windows
+    reads a link back in another spelling than it was made with."""
+    try:
+        return os.path.samefile(one, other)
+    except OSError:
+        return False
+
+
 def prepare_copy(install, copy):
     """A copy of `install` made of links, except what the client writes. One made
     from another install is made again, so no run mixes the two."""
@@ -42,7 +51,7 @@ def prepare_copy(install, copy):
     system = copy / "System64"
     for folder, source in ((copy, install), (system, install / "System64")):
         links = [p for p in folder.iterdir() if p.is_symlink()] if folder.is_dir() else []
-        strays = [p for p in links if p.readlink().parent != source]
+        strays = [p for p in links if not same_folder(p.readlink().parent, source)]
         if strays and folder == system:
             shutil.rmtree(system)  # its real files are copies from there too
         for link in strays:
