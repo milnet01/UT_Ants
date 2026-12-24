@@ -19996,6 +19996,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   scene.frag multiplies the probes' light by it, never the lamps'. Measure the
   floor under props first, on a prop-heavy map such as MH-Vale_Evelyn, and time
   every pass. Window interiors are not started.
+  Contact shadows are built (24 Dec 2026): contact.frag, half size, 0.40
+  to 0.52 ms a frame at High on twelve views of four maps. Background
+  light was a median 16 to 68% of the light at props' feet on the lit
+  maps measured, so it shows most on bright maps. It leaves grass,
+  mirrored views and the sky out. Window interiors are what is left.
   **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
   Kind: implement.
   Source: user-request-2026-09-04.
