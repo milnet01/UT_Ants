@@ -240,6 +240,12 @@ std::optional<Options> parseArguments(std::span<const std::string_view> args, st
         err << "ut-ants: give an install, and a bundle after it to open one map\n";
         return std::nullopt;
     }
+    // An empty one is an unset shell variable: an empty bundle would open the
+    // launcher, which waits for a person.
+    if (positional.front().empty() || positional.back().empty()) {
+        err << "ut-ants: the install and the bundle may not be empty\n";
+        return std::nullopt;
+    }
     options.install = std::filesystem::path(std::string(positional[0]));
     if (positional.size() == 2) {
         options.bundle = std::filesystem::path(std::string(positional[1]));

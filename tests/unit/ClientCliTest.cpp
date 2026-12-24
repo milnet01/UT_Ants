@@ -208,6 +208,11 @@ TEST_CASE("UTA-0067: --commands names one script - and needs a bundle", "[client
     CHECK(std::ranges::find(inherited, "--commands") == inherited.end());
 }
 
+TEST_CASE("UTA-0716: an empty install or bundle is refused", "[client]") {
+    CHECK_FALSE(parse({"/games/UT", ""}).options.has_value());
+    CHECK_FALSE(parse({"", "map.utab"}).options.has_value());
+}
+
 TEST_CASE("UTA-0190: the launcher refuses --notes", "[client]") {
     const Parsed parsed = parse({"--notes", "a.txt", "/games/UT"});
     CHECK_FALSE(parsed.options.has_value());

@@ -420,9 +420,11 @@ std::expected<std::filesystem::path, std::string> Viewer::writeCaptureFolder() {
 void Viewer::showOverlay() {
     // UTA-0067 SS 4.5: the open console in place of the frame-rate counter.
     std::string text = console.isOpen() ? console.overlayText() : showFrameRate ? frameRate.text() : std::string();
-    if (walker && !console.isOpen()) {
-        if (!text.empty()) text += '\n';
-        text += hudText(walker->body(), walker->set(), walker->lastHit());
+    if (walker) {
+        if (!console.isOpen()) {
+            if (!text.empty()) text += '\n';
+            text += hudText(walker->body(), walker->set(), walker->lastHit());
+        }
         // UTA-0020 SS 4.6: the wheel, every frame it is open, since its pointer moves.
         const uta::uui::Wheel& wheel = walker->wheel();
         std::vector<std::string> names;
@@ -528,12 +530,16 @@ Viewer::After Viewer::handle(const SDL_Event& event) {
         // never reaches an action.
         const auto key = static_cast<uta::uinput::Key>(event.key.scancode);
         const bool wasOpen = console.isOpen();
-        if (!console.key(key)) input.keyDown(key, event.key.repeat);
+        // A held grave repeats: taken and ignored, or the console would flicker.
+        const bool heldGrave = key == uta::uinput::Key::Grave && event.key.repeat;
+        if (!heldGrave && !console.key(key)) input.keyDown(key, event.key.repeat);
         if (console.isOpen() != wasOpen) {
-            if (console.isOpen())
+            if (console.isOpen()) {
                 SDL_StartTextInput(window);
-            else
+                input.releaseMouse(); // a button held into the console fires nothing
+            } else {
                 SDL_StopTextInput(window);
+            }
         }
     } else if (event.type == SDL_EVENT_TEXT_INPUT) {
         console.text(event.text.text);
@@ -765,7 +771,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
             if (after == Viewer::After::Quit) running = false;
         }
         // UTA-0067: the typed line, then the script, before this frame acts.
-        if (const auto typed = viewer.console.takeLine()) {
+        while (const auto typed = viewer.console.takeLine()) {
             for (const Reply& reply : viewer.commands.run(*typed, target)) {
                 viewer.console.addReply(reply.line());
                 std::cout << reply.line() << '\n';
@@ -867,7 +873,7 @@ int run(SDL_Window* const window, uta::ubundle::Bundle& bundle, const Options& o
 
     if (options.frames.has_value()) {
         const uta::urender::FrameStats stats = viewer.renderer.lastFrameStats();
-        std::cout << "ut-ants: started at " << viewer.startedFrom << "; tier " << uta::urender::tierName(stats.tier)
+        std::cout << "ut-ants: started at " << uta::sanitised(viewer.startedFrom) << "; tier " << uta::urender::tierName(stats.tier)
                   << "; drew " << drawn << " of " << *options.frames << " frames at " << viewer.config.width << "x"
                   << viewer.config.height << " pixels; the last was drawn at scale "
                   << stats.renderScale << " in " << stats.frameMilliseconds << " ms and had "

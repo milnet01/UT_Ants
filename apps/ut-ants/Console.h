@@ -265,7 +265,7 @@ public:
     /// Typed text while open. Only printable ASCII is kept, and not grave
     /// or tilde, which the key that opens the console also types.
     void text(std::string_view typed);
-    /// The line Enter handed over, once.
+    /// The oldest line Enter handed over that is not yet taken, once.
     [[nodiscard]] std::optional<std::string> takeLine();
     void addReply(std::string line);
     /// The scrollback, then the line being typed after a ':' prompt.
@@ -274,7 +274,7 @@ public:
 private:
     bool open_ = false;
     std::string line_;
-    std::optional<std::string> entered_;
+    std::deque<std::string> entered_; ///< more than one where a slow frame saw two Enters
     std::deque<std::string> scrollback_;
 };
 
