@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=718 -->
+<!-- ants-roadmap-id-high-water: UTA=719 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -27000,6 +27000,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
 - 🚧 [UTA-0718] **The 2026-12-23 code review's small findings in the libraries and the renderer.**
   The LOW rows of lanes L01 to L14 in docs/reviews/local/review-code-2026-12-23*.md, less those settled and those about documents. Each is checked against the code before it is fixed. Left for the next change that already re-bakes every map, as each moves baked bytes: L05-05, L05-06, L06-04, L07-10.
   **Layman:** Small faults in rarely reached places of the game's core, each fixed or shown not to be one.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 4.
+
+- 📋 [UTA-0719] **The 2026-12-23 review's small baker findings that need a library count or a re-bake.**
+  Left out of UTA-0718. Details: docs/reviews/local/, the rows named here. First count the maps each touches over the library. L01-04: a Name property whose index is outside the table comes back as raw bytes with no error. L01-05: a name with no terminating null, or with an earlier one, is taken as it is. L05-05: a package that shares the map's name is left out of the bake name. L05-06: a repeated DrawScale or liquid byte keeps the first value where the engine keeps the last. L06-04: a light flush on a surface casts hard shadows. L06-05: a row of lights dropped for its size is not charged to any budget of work. L07-10: a tiny DrawScale gives an infinite texture place. Take them with the next change that raises the baker revision.
+  **Layman:** A few small faults in how maps are read and baked; fixing them means re-baking every map, so they wait for a change that does that anyway.
   Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 4.
