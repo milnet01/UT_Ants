@@ -74,12 +74,13 @@ farm=$WORK/farm
 mkdir -p "$farm"
 for d in /usr/bin /bin; do
     [[ -d $d ]] || continue
-    for t in "$d"/*; do
-        n=${t##*/}
-        case $n in ssh | scp | ccache) continue ;; esac
-        [[ -e $farm/$n || -L $farm/$n ]] || ln -s "$t" "$farm/$n"
-    done
+    # One ln for all of them: one each took most of this test's time limit.
+    # /bin is often /usr/bin again, whose names are then already there.
+    ln -s "$d"/* "$farm/" 2>/dev/null
 done
+rm -f "$farm/ssh" "$farm/scp" "$farm/ccache"
+[[ -e $farm/bash && -e $farm/git ]]
+expect 0 $? "the stand-in PATH holds the tools"
 for c in gcc-14 g++-14 clang-19 clang++-19; do
     rm -f "$farm/$c"
     printf '#!/bin/sh\nexit 0\n' >"$farm/$c"

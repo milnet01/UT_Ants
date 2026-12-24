@@ -559,6 +559,9 @@ TEST_CASE("SS 6: lights the shadow atlas cannot hold are lit unshadowed and coun
     std::vector<uta::ubundle::Light> lights;
     for (std::uint32_t i = 0; i < fit + 3; ++i)
         lights.push_back(steadyLight({10.0f + static_cast<float>(i), 0, 0}, 10, 200));
+    // Those that fit share one sum of light, so however many they are the
+    // square stays short of white and the three more can show.
+    for (uta::ubundle::Light& light : lights) light.levelBrightness = 3.6f / static_cast<float>(fit);
     bundle.lights = lights;
 
     requireOk(renderer.draw(bundle, Camera{}));

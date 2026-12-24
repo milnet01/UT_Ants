@@ -36,6 +36,7 @@ select-sound = unrealshare.asmd.tazerselect
 [fire gun primary]
 archetype = instant-hit
 refire = 0.7
+wind-up = 0.25
 ammo = 1
 spread = 100
 spread-grow = 260
@@ -95,7 +96,6 @@ range-from = body
 archetype = beam
 refire = 0.1
 refire-lead = 0.05
-wind-up = 0.25
 ammo = 10
 press-ammo = 2
 repress = 0.8
@@ -217,7 +217,7 @@ TEST_CASE("INV-2: the small set parses and reads back from write", "[ugame][weap
     CHECK(set->weapons[1].primary.rangeFromBody);
     CHECK_FALSE(set->weapons[0].primary.rangeFromBody);
     CHECK(set->weapons[1].alt->refireLead == 0.05);
-    CHECK(set->weapons[1].alt->windUp == 0.25);
+    CHECK(set->weapons[0].primary.windUp == 0.25);
     CHECK(set->weapons[1].alt->pressAmmo == 2);
     CHECK(set->weapons[1].alt->repress == 0.8);
     CHECK(set->weapons[1].alt->spinUp == 0.5);
@@ -266,10 +266,7 @@ TEST_CASE("INV-2: the small set parses and reads back from write", "[ugame][weap
 
 TEST_CASE("UTA-0563 INV-2: repress and spin-up read back without a wind-up", "[ugame][weapons]") {
     // Each is read whether or not the mode winds up; one alone, then the other.
-    std::string repressOnly = edited("wind-up = 0.25\n", "");
-    const std::string_view spin = "spin-up = 0.5\nspin-refire = 0.2\n";
-    repressOnly.replace(repressOnly.find(spin), spin.size(), "");
-    for (const std::string& text : {edited("wind-up = 0.25\n", ""), repressOnly}) {
+    for (const std::string& text : {std::string(SMALL), edited("spin-up = 0.5\nspin-refire = 0.2\n", "")}) {
         const auto set = uta::ugame::parse(text);
         REQUIRE(set.has_value());
         REQUIRE(set->weapons[1].alt->windUp == 0);
@@ -327,6 +324,9 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
          "a projectile that strikes to stick has no key 'bounces'"},
         {"a charge on a beam", edited("ammo = 10", "ammo = 10\ncharge-time = 1"), "charge-time = 1\n",
          "a beam fire has no key 'charge-time'"},
+        // UTA-0703: the tick has no rule for a beam that winds up.
+        {"a wind-up on a beam", edited("refire-lead = 0.05", "refire-lead = 0.05\nwind-up = 0.25"), "archetype = beam",
+         "wind-up is for a shot or a melee"},
         {"a part of a charge", edited("charge-min = 0.2\n", ""), "[fire hammer primary]", "has no `charge-min`"},
         {"a count charge on a melee", edited("charge-scales = damage", "charge-scales = count"),
          "charge-scales = count\ndamage", "only a projectile fire charges its count"},
