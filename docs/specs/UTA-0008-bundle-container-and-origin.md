@@ -285,7 +285,8 @@ is what lets a caller log the difference even though both fail closed.
 `docs/design.md` rule 15 says the field is *"inherited from the most
 restrictive input"* and two implementations of "most restrictive" are two
 implementations that will one day disagree. `ubake` and `ued` decide **what
-the inputs are**; this decides what their combination is.
+the inputs are**; this decides what their combination is. Nothing calls it yet:
+`ubake` writes only `Derived`, and it waits for `ued`.
 
 `readHeader` exists as a separate entry point for one caller: the quarantine
 guard of UTA-0013, which runs inside a git hook over every tracked `.utab` and

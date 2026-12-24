@@ -366,6 +366,7 @@ TEST_CASE("UTA-0256 INV-1: every lamp refusal names its line", "[urecipe][format
         {"a quoted fitting of no names", head + "[lamp a]\nfitting = \"  \"\n", 6},
         {"a place of two numbers", head + "[lamp a]\nat = 1 2\n", 6},
         {"a place that is not finite", head + "[lamp a]\nat = 1 inf 2\n", 6},
+        {"a place past the edge of the world", head + "[lamp a]\nat = 1 2 -65537\n", 6}, // UTA-0718
         {"a lamp with no map sha256", "ut-ants recipe 2\n[map]\nfile = dm-x\n[lamp a]\n" + whole, 4},
         {"a lamp past the limit", many, 5 + 4 * urecipe::LAMP_LIMIT},
     };

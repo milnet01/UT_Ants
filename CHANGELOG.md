@@ -507,6 +507,14 @@ The `[Unreleased]` block stays at the top, always, even when empty.
   winds up again when you change triggers. An explosion's flash lights a wall once and not
   twice. `ut-ants --weapons` loads the weapons file you name.
 
+- **Small fixes from the 2026-12-23 review's last findings** (UTA-0718)
+  An explosion above a pool keeps its colours seen from under the water. A
+  mirror shows its reflection from the first frame after a jump. A recipe's
+  lamp past the edge of the world, and a weapon whose shots split into more
+  than 4,096 pieces, are refused with the line at fault. `ut-paths` says why
+  it could not use a map's name, and no longer lets two maps of one name
+  overwrite each other's spots.
+
 - **The map launcher keeps your notes when a save fails** (UTA-0709)
   It says so and stays on that map. Opening a map no longer freezes the window
   while the weapon sounds are prepared, and a map opened with smaller

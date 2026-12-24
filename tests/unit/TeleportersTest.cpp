@@ -14,6 +14,7 @@
 #include <bit>
 #include <cstdint>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <random>
 
@@ -395,6 +396,14 @@ TEST_CASE("UTA-0463: a jump pad launches nobody without a target - for bots only
     CHECK(open.touch(world, size, on, {}, 0, {}, 0.1));
 }
 
+TEST_CASE("UTA-0718: a jump pad whose angle no turn holds launches nothing") {
+    const BodyWorld world = floorWorld();
+    Teleporter wild = jumpPad({0, 0, 24}, {800, 0, 0}, 1e30);
+    wild.jumpPad->maxAngle = 1e30;
+    Teleporters teleporters({wild});
+    CHECK_FALSE(teleporters.touch(world, BodySize{}, {0, 0, 39}, {}, 0, {}, 0.1));
+}
+
 TEST_CASE("UTA-0463: AM_Extremes alternates JumpAngle + AngleRand with JumpAngle; AM_Owned takes the steep one") {
     const BodyWorld world = floorWorld();
     const BodySize size;
@@ -532,6 +541,11 @@ TEST_CASE("UTA-0463: effects-only subclasses send - jump pads read their setting
     CHECK(near(*jump.jumpPad->target, {400, 0, 0}));
     CHECK(jump.jumpPad->targetHeight == 50);
     CHECK_FALSE(teleporters.list()[0].jumpPad);
+
+    // UTA-0718: the pad alone is dropped where one of its numbers is not finite.
+    placements.actors.back().properties.push_back(
+        record("MaxAngle", ValueKind::Float, std::numeric_limits<float>::quiet_NaN()));
+    CHECK(Teleporters::fromPlacements(placements).list().size() == 2);
 }
 
 TEST_CASE("UTA-0464: map subclasses whose Touch passes the player send; those turning it away do not") {

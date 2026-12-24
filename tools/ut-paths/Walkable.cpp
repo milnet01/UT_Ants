@@ -257,9 +257,16 @@ WalkGraph walkGraph(const CollisionTree& tree) {
 }
 
 std::optional<std::uint32_t> place(const WalkGraph& graph, const Vec3& location) {
-    const auto column = static_cast<std::int32_t>(std::lround((location.x - graph.origin.x) / COLUMN));
-    const auto row = static_cast<std::int32_t>(std::lround((location.y - graph.origin.y) / COLUMN));
     const auto reach = static_cast<std::int32_t>(PLACE_ACROSS / COLUMN);
+    // UTA-0718: a map's place may be any float, and one off the grid holds no
+    // spot. Tested before the casts, which cannot take every double.
+    const double across = std::round((location.x - graph.origin.x) / COLUMN);
+    const double along = std::round((location.y - graph.origin.y) / COLUMN);
+    if (!(across >= -reach && across <= double(graph.columns) + reach && along >= -reach
+          && along <= double(graph.rows) + reach))
+        return std::nullopt;
+    const auto column = static_cast<std::int32_t>(across);
+    const auto row = static_cast<std::int32_t>(along);
 
     std::optional<std::uint32_t> best;
     double bestDistance = std::numeric_limits<double>::infinity();

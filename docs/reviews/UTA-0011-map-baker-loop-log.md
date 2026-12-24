@@ -16,3 +16,4 @@ is never edited.
 | impl | 2026-12-07 | none | – | – | – | – | UTA-0609 sweep: § 4.8's bake report example gains `props` and `sounds`, which `tools/ut-bake/Cli.cpp` prints, and names the fields it leaves out. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-23 | none | – | – | – | – | UTA-0692 amended § 4.6: a texture whose outer chain loops or is more than 16 deep is skipped. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-24 | none | – | – | – | – | UTA-0701 amended § 4.6: a source, detail or glass texture carrying a `Format` property is not read. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | – | – | – | – | UTA-0718 amended § 4.8's report: `wiring.propertiesUnread`. No reviewer dispatched: the gate is cancelled here. |

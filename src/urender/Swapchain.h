@@ -32,10 +32,12 @@ public:
     /// A swapchain over `gpu`'s surface. SS 4.3: its extent is the surface's
     /// where the surface defines one, else `width` x `height`, clamped to the
     /// surface's range. A zero extent -- a minimised window -- gives a swapchain
-    /// with no images, which presents nothing. `old`, when given, is retired.
+    /// with no images, which presents nothing. `old`, when
+    /// given, is retired, and set to none, once Vulkan has been handed it --
+    /// so a failure before then leaves it to be passed again (UTA-0718).
     [[nodiscard]] static Result<std::unique_ptr<Swapchain>> create(const Gpu& gpu, std::uint32_t width,
                                                                    std::uint32_t height,
-                                                                   VkSwapchainKHR old = VK_NULL_HANDLE);
+                                                                   VkSwapchainKHR* old = nullptr);
 
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;

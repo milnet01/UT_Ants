@@ -34,6 +34,14 @@ bool isEntry(const std::filesystem::path& path, int depth) {
            && path.parent_path().filename() == name.substr(0, 2);
 }
 
+/// Whether `path` is an entry's half-written copy, as writeFileAtomically names
+/// one -- left behind where the bake was killed.
+bool isHalfWritten(const std::filesystem::path& path, int depth) {
+    const std::string name = path.filename().string();
+    const std::size_t end = name.find(".tmp-");
+    return end != std::string::npos && isEntry(path.parent_path() / name.substr(0, end), depth);
+}
+
 void addU32(Sha256& hash, std::uint32_t value) {
     std::array<std::byte, 4> bytes{};
     for (std::size_t i = 0; i < bytes.size(); ++i) bytes[i] = static_cast<std::byte>(value >> (8 * i));
@@ -233,6 +241,14 @@ void TextureCache::trim() {
     std::error_code error;
     for (auto it = std::filesystem::recursive_directory_iterator(directory_, error);
          !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
+        // UTA-0718: a day is far longer than any write, so no bake still wants it.
+        if (isHalfWritten(it->path(), it.depth())) {
+            std::error_code ignored;
+            const auto written = it->last_write_time(ignored);
+            if (!ignored && written < std::filesystem::file_time_type::clock::now() - std::chrono::hours(24))
+                std::filesystem::remove(it->path(), ignored);
+            continue;
+        }
         if (!it->is_regular_file(error) || !isEntry(it->path(), it.depth())) continue;
         // One error_code each: file_size clears the code on success, which hid
         // a failed time read (review-code 2026-10-15).
@@ -248,7 +264,7 @@ void TextureCache::trim() {
         if (total <= capBytes_) break;
         std::error_code ignored;
         std::filesystem::remove(entry.path, ignored);
-        total -= entry.size;
+        if (!ignored) total -= entry.size; // UTA-0718: still there, still counted
     }
 }
 

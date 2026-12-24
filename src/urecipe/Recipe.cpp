@@ -137,6 +137,9 @@ Result<void> setLampKey(Recipe& recipe, std::string_view key, const std::string&
         }
     } else if (key == "at") {
         UTA_TRY(lamp.at, pointOf(value, line));
+        // UTA-0718: the edge of the world, as for a [build] point.
+        if (std::ranges::any_of(lamp.at, [](float c) { return std::abs(c) > BUILD_REACH; }))
+            return refuse(line, std::format("'{}' is past the edge of the world, {} units out", value, BUILD_REACH));
     } else if (key == "yaw") {
         UTA_TRY(lamp.yaw, numberOf(value, 65535, line));
     } else if (key == "mesh") {

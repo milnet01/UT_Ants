@@ -566,6 +566,7 @@ A bake prints:
                      "used": "<file>", "shadowed": ["<file>"]}],
  "error": "<a sentence>",
  "rooms": {"withoutFootprint": [0], "refusedZones": [0]},
+ "wiring": {"propertiesUnread": 0},
  "budget": {"workingSetBytes": 0, "budgetBytes": 0,
             "byTexture": [{"name": "<map name>", "bytes": 0}],
             "byTextureOmitted": 0},
@@ -585,7 +586,7 @@ A bake prints:
 - `error` appears on `refused`, and on `written` when `--light-materials`
   could not write its file (UTA-0292 § 4.2).
 - `name` and `path` appear on `written`, `cached` and `over-budget`.
-- `rooms`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
+- `rooms`, `wiring`, `budget`, `textureCache`, `skipped`, `skippedFlames`,
   `skippedLiquids`, `skippedFires`, `skippedReplacements`, `props`, `sounds`
   and `tileQuestions` appear on `written` and `over-budget`.
 - The example leaves out `recipe` and `recipeUnused` (above), `sway`

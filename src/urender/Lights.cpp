@@ -5,6 +5,7 @@
 #include "uworld/CollisionQuery.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -87,6 +88,13 @@ float flameFlickerOf(std::uint32_t seed, double seconds) noexcept {
 }
 
 bool drawsDirectly(const ubundle::Light& light) noexcept {
+    // UTA-0718: a bundle keeps any float (UTA-0008 INV-9), but a light nowhere
+    // cannot be drawn, and its NaN would break the shadow planner's compares
+    // and the fog's sort.
+    const auto somewhere = [](const std::array<float, 3>& at) {
+        return std::isfinite(at[0]) && std::isfinite(at[1]) && std::isfinite(at[2]);
+    };
+    if (!somewhere(light.location) || !somewhere(light.stripFrom) || !somewhere(light.stripTo)) return false;
     // Which lights light a surface is litDirectly's rule (UTA-0326 SS 4.1).
     if (ubundle::litDirectly(light)) return true;
     // UTA-0169: a light that lights nothing -- brightness 0, or a spot of cone

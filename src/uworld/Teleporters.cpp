@@ -162,6 +162,12 @@ JumpPad jumpPadOf(const Fields& fields) {
     return pad;
 }
 
+bool finite(const JumpPad& pad) noexcept {
+    return std::isfinite(pad.angle) && std::isfinite(pad.angleRand) && std::isfinite(pad.minAngle)
+           && std::isfinite(pad.maxAngle) && std::isfinite(pad.minAngleCurve) && std::isfinite(pad.minAngleFinder)
+           && std::isfinite(pad.targetZOffset) && finite(pad.targetRand) && std::isfinite(pad.wait);
+}
+
 /// UT's Teleporter.Touch tells a URL naming another level by a / or a #.
 bool namesAnotherLevel(std::string_view url) noexcept {
     return url.find('/') != std::string_view::npos || url.find('#') != std::string_view::npos;
@@ -207,6 +213,7 @@ Teleporters Teleporters::fromPlacements(const ubundle::Placements& placements) {
         if (!finite(teleporter.location) || !finite(teleporter.targetVelocity) || !std::isfinite(teleporter.radius)
             || !std::isfinite(teleporter.halfHeight))
             continue;
+        if (teleporter.jumpPad && !finite(*teleporter.jumpPad)) continue; // UTA-0718
         if (teleporter.jumpPad) padActors.push_back(a);
         list.push_back(std::move(teleporter));
     }
@@ -422,6 +429,8 @@ std::optional<Arrival> Teleporters::launch(std::size_t pad, const BodyWorld& wor
     }
 
     // The rotator's pitch, whole units: the speed is for the arc it launches on.
+    // UTA-0718: an angle no turn holds launches nothing; the cast below needs it.
+    if (!(std::abs(angle) <= 360)) return std::nullopt;
     const auto pitch = static_cast<std::int32_t>(angle * DEGREE_TO_UROT);
     const double tangent = core::sineOf(pitch) / core::cosineOf(pitch);
     double speed = distance * std::sqrt(gravity * (tangent * tangent + 1) / (2 * (distance * tangent - delta.z)));

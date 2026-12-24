@@ -13,3 +13,4 @@ never edited.
 | amend-UTA-0344 | 2026-10-19 | none | - | - | - | - | Amendment for UTA-0344: a lamp's `mesh` key, recipe version 6, in §§ 4.1 and 4.3 and INV-13 and INV-14. No reviewer was dispatched: contract reviews are cancelled for this project. |
 | amend-UTA-0599 | 2026-12-07 | none | - | - | - | - | Amendment for UTA-0599: § 4.3 step 3 now says a mesh fitting's triangles join `shape`, as UTA-0341 § 4.5 made them; it had said the mesh was checked and not copied. No reviewer was dispatched: contract reviews are cancelled for this project. |
 | impl | 2026-12-24 | none | - | - | - | - | UTA-0699 amended §§ 4.1 and 4.6: names compare folded, and both lists are capped. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-24 | none | - | - | - | - | UTA-0718 amended § 4.1: a lamp's place is bounded by the edge of the world. No reviewer dispatched: the gate is cancelled here. |

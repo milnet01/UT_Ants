@@ -374,12 +374,14 @@ arrives:
   the component's text up to its first `.`, less any spaces before it.
 - **A trailing dot or space on any component.** Win32 strips them, so
   `a.` and `a` are one file after the check has passed on two names.
+- **A NUL anywhere in a component.** Every open stops at it, so the name
+  checked would not be the name opened.
 - **A colon anywhere in a component.** On Win32 `a.txt:s` writes an
   alternate data stream, which the quarantine guard's extension check
   cannot see, and `C:foo` is drive-relative rather than absolute — so
   `is_absolute()` does not catch it.
 
-**Enforcing all three everywhere is a deliberate choice, and it is
+**Enforcing them all everywhere is a deliberate choice, and it is
 stricter than the platform requires.** Two reasons. A rule that holds on
 one platform and not the other means a Linux server and a Windows client
 disagree about which content is safe, and `unet` moves content between
@@ -684,7 +686,7 @@ with a printed reason on Windows, through the existing `skip` helper.
 - **INV-15** — `resolveUnder` returns `InvalidArgument` for any relative
   path with a component that is a Win32 reserved device name (with or
   without an extension, any case), ends in a dot or a space, or contains
-  a colon — on every platform, and before any filesystem call.
+  a colon or a NUL (UTA-0718) — on every platform, and before any filesystem call.
   *Test:* `tests/unit/CoreFileSystemTest.cpp`, one case per shape,
   including `COM1.txt` and a name differing from a safe one only by a
   trailing dot — plus one case that distinguishes the ORDER:
@@ -891,6 +893,7 @@ test is used once to confirm the leg fails, and is not committed.
 | impl-2 | 2026-09-04 | none dispatched — implementation, not a review loop | n/a | n/a | n/a | n/a | **Fold-back from building UTA-0046, UTA-0047 and UTA-0048. NO reviewer was dispatched for this row; it records what the matrix proved.** Under `CLAUDE.md` rule 14 this records what was built and does not re-arm the gate. **The contract needed one correction, and it was a fact the document itself flagged as unknown.** §4.4 said MSVC's standard library *was not measured, because this machine cannot run them*, which was true when written and stopped being true the moment INV-6's trailing-separator case ran on the matrix: MSVC strips the empty element too. libc++ is still unmeasured, and now named as the one that is — both Linux legs use libstdc++. **The invariants needed no change at all**, which is the useful half of this row: every fix satisfied them as written. **What the matrix caught was a TEST claiming more than its invariant**, not a defect in the code. INV-6's new case asserted the resolved path was a string prefix of the raw root, and the MSVC leg went red on it while `resolveUnder` had accepted the root correctly — the CI runner's temp directory is a short 8.3 path that `weakly_canonical` expands, so the prefix test failed for a reason with nothing to do with trailing separators. That is `spec-format.md` §0's third question, *does any test claim to prove more than it exercises*, answered by a compiler rather than by a reader. The case now compares the two spellings of the root against each other, which depends on no platform's idea of how a path is written. **Worth carrying forward:** the two Linux legs and ThreadSanitizer were all green on this, and only the leg that could not be run locally disagreed — which is the argument for INV-15's rules being lexical and platform-independent rather than `#ifdef _WIN32`. |
 | impl-3 | 2026-11-06 | none dispatched — implementation, not a review loop | n/a | n/a | n/a | n/a | **`UTA-0394`: INV-13's ThreadSanitizer step now runs on the Clang leg only** (user, 2026-10-22), and the INV-5, INV-13 and INV-16 rows say so. No invariant changed. **no gate.** |
 | impl-4 | 2026-12-24 | none dispatched — implementation, not a review loop | n/a | n/a | n/a | n/a | UTA-0702 amended § 4.4: a device name is matched less any spaces before its first dot. |
+| impl-5 | 2026-12-24 | none dispatched — implementation, not a review loop | n/a | n/a | n/a | n/a | UTA-0718 amended § 4.4 and INV-15: a component holding a NUL is refused. |
 
 ## 13. Resource cost
 

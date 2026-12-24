@@ -803,6 +803,8 @@ struct Renderer::Impl {
     std::optional<Camera> mirrorCamera; ///< the last frame's, to tell a cut
     double mirrorMilliseconds = 0;  ///< the mirrored view's time, for the frame it is part of
     std::array<double, GPU_PASS_COUNT> mirrorPassMilliseconds{};
+    FrameTimes mirrorTimes;         ///< the same view's host times,
+    std::uint32_t mirrorTiles = 0;  ///< and the shadow tiles it drew
     /// Each mover's box in its own pivot space, for SS 4.8's redraw test.
     std::vector<Box> moverBounds;
 
@@ -985,7 +987,7 @@ struct Renderer::Impl {
                              const SunShadowPlan& sunShadows);
     Result<void> placeShapes(const gpu::FrameData& frame, const Camera& camera, VkExtent2D region, bool skyFace);
     Result<void> placeCoronas(const ubundle::Bundle& bundle, const Camera& camera, double seconds, bool skyFace);
-    Result<void> placeBlasts(const Camera& camera, bool skyFace);
+    Result<void> placeBlasts(const ubundle::Bundle& bundle, const Camera& camera, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
     void recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region);
     void readStats(const ShadowPlan& plan, const SunShadowPlan& sunShadows, std::uint32_t droppedVolumeLights,
@@ -1496,6 +1498,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     forgetScene(); // UTA-0300
     geometry.reset();
     materials.reset();
+    // Before the walks below, which trust them.
+    if (bundle.geometry) UTA_CHECK(checkIndices(*bundle.geometry, "GEOM"));
     // UTA-0280 and UTA-0279: which liquids hurt and which are water, known
     // before the materials that say so are uploaded; each point's material is
     // its place in `reacting` until then.
@@ -2849,13 +2853,13 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
     if (impl.swapchain && (impl.resized || impl.swapchain->stale() || impl.swapchain->empty())) {
         // UTA-0653 SS 4.3: no frame may still wait on the old one's semaphores.
         UTA_CHECK(impl.finishAll());
-        // A failed create still retires `old`, and a retired swapchain may not
+        // A create that fails once handed `old` still retires it, and a retired swapchain may not
         // be passed as `old` again, so the next attempt passes none.
-        Result<std::unique_ptr<Swapchain>> rebuilt = Swapchain::create(
-            *impl.gpu, impl.config.width, impl.config.height,
-            impl.swapchainRetired ? VK_NULL_HANDLE : impl.swapchain->handle());
+        VkSwapchainKHR old = impl.swapchainRetired ? VK_NULL_HANDLE : impl.swapchain->handle();
+        Result<std::unique_ptr<Swapchain>> rebuilt =
+            Swapchain::create(*impl.gpu, impl.config.width, impl.config.height, &old);
         if (!rebuilt) {
-            impl.swapchainRetired = true;
+            impl.swapchainRetired = old == VK_NULL_HANDLE;
             return std::unexpected(rebuilt.error());
         }
         impl.swapchainRetired = false;
@@ -2870,7 +2874,8 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
         UTA_CHECK(impl.finishAll()); // UTA-0653 SS 4.4: the frames in flight draw into the old ones
         UTA_CHECK(impl.createTargets());
         UTA_CHECK(impl.createMirrorImage());
-        if (impl.materials) UTA_CHECK(impl.writeDescriptors());
+        // A level whose upload failed has no shape, and is uploaded again below.
+        if (!(impl.shape == BundleShape{})) UTA_CHECK(impl.writeDescriptors());
         impl.resized = false;
     }
     const auto checkStarted = std::chrono::steady_clock::now();
@@ -2995,6 +3000,16 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     frame.specialFirst = static_cast<std::uint32_t>(frameLights.size()) - frame.specialCount;
     std::vector<gpu::Mat4> models = placeObjects(bundle);
     refractionCopy = refractionCopyOf(models, matrices, camera, region);
+    // UTA-0718: the planners count a tile as drawn once planned, so a frame
+    // that is never submitted makes them forget.
+    struct Unsent {
+        Impl* impl;
+        ~Unsent() {
+            if (impl == nullptr) return;
+            impl->shadowPlanner.reset();
+            impl->sunShadowPlanner.forgetTiles();
+        }
+    } unsent{this};
     const ShadowPlan plan = planShadows(bundle, models);
     // UTA-0339: the sky room takes its sun whole, unshadowed.
     const SunShadowPlan sunShadows =
@@ -3007,7 +3022,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     UTA_CHECK(uploadFrame(frame, frameLights, plan, sunShadows));
     UTA_CHECK(placeShapes(frame, camera, region, aside));
     UTA_CHECK(placeCoronas(bundle, camera, seconds, aside));
-    UTA_CHECK(placeBlasts(camera, aside));
+    UTA_CHECK(placeBlasts(bundle, camera, aside));
     // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none,
     // nor does a mirror.
     grassDraws = aside ? std::vector<GrassDraw>{} : visibleGrass(grassRuns, matrices.viewProj, camera.location, tier);
@@ -3049,18 +3064,24 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         image ? frameSlot.acquired : VK_NULL_HANDLE, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
         image ? swapchain->renderedSemaphore(*image) : VK_NULL_HANDLE);
     if (!ran) return ran;
+    unsent.impl = nullptr;
     // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
     const bool steers = !aside && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
     stats.exposureScale = adapts() ? eye.exposureScale() : 1;
     frameSlot.pending =
         FrameSlot::Pending{frameIndex, steers, adapts() && !mirror, mirror.has_value(), mirrorsAsked, times.started};
-    if (image) UTA_CHECK(swapchain->present(gpu->queue(), *image));
+    // Returned last: the frame is on the GPU whatever present says, so what
+    // the next frame takes from it is kept first (UTA-0718).
+    Result<void> presented;
+    if (image) presented = swapchain->present(gpu->queue(), *image);
     // UTA-0653 SS 4.4: one frame in flight waits for it here, as before.
     if (framesInFlight == 1) UTA_CHECK(finishSlot(slotIndex));
 
     // UTA-0299: the frame this view is part of is still to come, and keeps the
     // last frame's cameras, movers and fog.
     if (mirror) {
+        mirrorTiles = static_cast<std::uint32_t>(plan.draws.size() + sunShadows.draws.size());
+        mirrorTimes = times;
         ++frameIndex;
         return {};
     }
@@ -3073,7 +3094,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     ++frameIndex;
     if (!skyFace) ++fogFrames;
     drawn = true;
-    return {};
+    return presented;
 }
 
 /// UTA-0051 SS 4.4: the scale a view draws at. A fixed scale wins over a
@@ -3423,17 +3444,20 @@ void Renderer::Impl::readStats(const ShadowPlan& plan, const SunShadowPlan& sunS
     // UTA-0653 SS 4.4: the host's figures, this frame's. The GPU's are the
     // newest finished frame's, which finishSlot writes.
     stats.unshadowedLights = plan.unshadowed;
-    stats.renderedShadowTiles = static_cast<std::uint32_t>(plan.draws.size() + sunShadows.draws.size());
+    // UTA-0299: with the mirrored view's, which is part of this frame.
+    const FrameTimes aside = std::exchange(mirrorTimes, {});
+    stats.renderedShadowTiles =
+        static_cast<std::uint32_t>(plan.draws.size() + sunShadows.draws.size()) + std::exchange(mirrorTiles, 0u);
     stats.droppedVolumeLights = droppedVolumeLights;
     stats.tier = tier;
     stats.renderScale = scale;
     // UTA-0352: a sky face's draw made no bundle check of its own.
     using Milliseconds = std::chrono::duration<double, std::milli>;
     stats.prepareMilliseconds =
-        Milliseconds(times.started - times.viewStarted + (skyFace ? std::chrono::steady_clock::duration{} : bundleCheck))
+        Milliseconds(times.started - times.viewStarted + (aside.started - aside.viewStarted) + (skyFace ? std::chrono::steady_clock::duration{} : bundleCheck))
             .count();
-    stats.recordMilliseconds = Milliseconds(times.recording).count();
-    stats.waitMilliseconds = Milliseconds(times.waiting).count();
+    stats.recordMilliseconds = Milliseconds(times.recording + aside.recording).count();
+    stats.waitMilliseconds = Milliseconds(times.waiting + aside.waiting).count();
 }
 
 Result<std::vector<std::byte>> Renderer::readback(Target target) {
@@ -3505,6 +3529,7 @@ void Renderer::cut() noexcept {
     impl_->previousViewProj.reset();
     impl_->previousFlameSeconds.reset();
     impl_->fogFrames = 0;
+    impl_->mirrorCamera.reset(); // every mirror may be seen from here
     impl_->forgetScene(); // UTA-0300
 }
 
@@ -3524,12 +3549,15 @@ void Renderer::setShapes(std::span<const Shape> shapes) { impl_->shapes.assign(s
 void Renderer::setBlasts(std::span<const Blast> blasts) { impl_->blasts.assign(blasts.begin(), blasts.end()); }
 
 /// UTA-0470: this frame's explosions into blastInstances. None in a face of the sky.
-Result<void> Renderer::Impl::placeBlasts(const Camera& camera, bool skyFace) {
+Result<void> Renderer::Impl::placeBlasts(const ubundle::Bundle& bundle, const Camera& camera, bool skyFace) {
     blastCount = 0;
     if (blasts.empty() || skyFace) return {};
-    const std::vector<gpu::BlastInstance> instances =
+    std::vector<gpu::BlastInstance> instances =
         blastInstances(blasts, camera.location, config.linearOutput ? 1.0f : 1.0f / EXPOSURE);
     if (instances.empty()) return {};
+    const std::size_t zoneCount = bundle.zones ? bundle.zones->size() : 1;
+    for (gpu::BlastInstance& blast : instances)
+        blast.zone = bundle.rooms ? ubundle::zoneAt(*bundle.rooms, blast.centre, zoneCount) : 0;
     const VkDeviceSize bytes = instances.size() * sizeof(gpu::BlastInstance);
     Buffer& held = slot().blastInstances;
     if (held.handle() == VK_NULL_HANDLE || held.size() < bytes) {

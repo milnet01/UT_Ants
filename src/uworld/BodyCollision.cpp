@@ -103,14 +103,18 @@ Matrix rotationOf(const std::array<std::int32_t, 3>& rotation) {
     return times(times(yaw, pitch), roll);
 }
 
-/// Jolt's allocator, factory and shape types, registered once a process.
-void startJolt() {
+/// Jolt's allocator, factory and shape types, registered once a process. False
+/// where the library was built with other settings than this file, which Jolt
+/// itself would end the process over (UTA-0457 SS 6).
+[[nodiscard]] bool startJolt() {
+    if (!JPH::VerifyJoltVersionID()) return false;
     static std::once_flag once;
     std::call_once(once, [] {
         JPH::RegisterDefaultAllocator();
         JPH::Factory::sInstance = new JPH::Factory();
         JPH::RegisterTypes();
     });
+    return true;
 }
 
 /// A mesh shape for `mesh`, each point placed by `place`. An empty mesh, or
@@ -388,7 +392,7 @@ BodyWorld::~BodyWorld() = default;
 Result<BodyWorld> BodyWorld::build(const ubundle::Collision& collision,
                                    std::span<const ubundle::MoverShape> movers,
                                    std::span<const Blocker> blockers) {
-    startJolt();
+    if (!startJolt()) return fail(ErrorCode::InvalidArgument, "Jolt was built with other settings than this program");
     auto state = std::make_unique<State>();
 
     state->levelTree = collision.level;

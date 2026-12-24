@@ -75,7 +75,10 @@ constexpr std::uintmax_t kMaxReadBytes =
     default: return EINVAL;
     }
 #else
-    if (::fsync(::fileno(file)) != 0) return errno;
+    // Again after a signal: EINTR would read as a file that has no sync
+    // (UTA-0718).
+    while (::fsync(::fileno(file)) != 0)
+        if (errno != EINTR) return errno;
 #endif
     return 0;
 }
@@ -186,6 +189,10 @@ namespace {
         // Containment, not naming, is what answers ".." -- INV-6's job.
         if (component.empty() || component == "." || component == "..") continue;
 
+        // Every open stops at a NUL, so the name checked would not be the name
+        // opened (UTA-0718).
+        if (component.find('\0') != std::string::npos) return refuse(component, "contains a NUL");
+
         // On Win32 "a.txt:s" writes an alternate data stream, which an
         // extension check cannot see, and "C:foo" is drive-relative rather
         // than absolute, so is_absolute() does not catch it.
@@ -287,6 +294,8 @@ namespace {
     // `if (ec)` first would answer IoFailure for every absent path.
     if (status.type() == std::filesystem::file_type::not_found)
         return fail(ErrorCode::NotFound, "no such file: " + utf8(path));
+    if (ec == std::errc::permission_denied)
+        return fail(ErrorCode::PermissionDenied, "cannot stat " + utf8(path) + ": " + ec.message());
     if (ec) return fail(ErrorCode::IoFailure, "cannot stat " + utf8(path) + ": " + ec.message());
     if (status.type() == std::filesystem::file_type::directory)
         return fail(ErrorCode::InvalidArgument, utf8(path) + " is a directory, not a file");

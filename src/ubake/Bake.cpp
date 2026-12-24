@@ -1818,6 +1818,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     result.skippedLiquids = std::move(materials.skippedLiquids);
     result.skippedFires = std::move(materials.skippedFires);
     result.skippedReplacements = std::move(materials.skippedReplacements);
+    std::ranges::sort(result.skippedReplacements, {}, &SkippedReplacement::file); // by path, as Bake.h says
     result.sway = sway;
     result.recipeUnused = std::move(materials.recipeUnused);
     result.tileQuestions = std::move(tileQuestions);

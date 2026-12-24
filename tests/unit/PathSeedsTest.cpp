@@ -457,7 +457,8 @@ TEST_CASE("UTA-0362: a census map name that is a Windows device name is refused"
     const Run result = run({"--install", install.string(), "--census", census.string(), "--out", out.string()});
     INFO(result.err);
     INFO(result.out);
-    CHECK(result.out.find("\"status\": \"refused\", \"why\": \"not a plain map name\"") != std::string::npos);
+    CHECK(result.out.find("\"status\": \"refused\"") != std::string::npos);
+    CHECK(result.out.find("is a reserved device name") != std::string::npos);
 }
 
 TEST_CASE("UTA-0372: a census map is found under another case - as a package is", "[paths][seeds]") {

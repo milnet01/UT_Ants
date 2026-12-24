@@ -621,6 +621,17 @@ TEST_CASE("a Win32 reserved device name is refused - on every platform", "[core]
     }
 }
 
+TEST_CASE("UTA-0718: a component holding a NUL is refused", "[core][fs]") {
+    // Every open stops at it, so the name checked would not be the one opened.
+    const TempDir dir;
+    for (const std::string& relative : {std::string("COM1\0x", 6), std::string("maps/a.unr\0.txt", 15)}) {
+        const auto result = uta::fs::resolveUnder(dir.path(), uta::fs::pathFromUtf8(relative));
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == ErrorCode::InvalidArgument);
+        CHECK(result.error().message().find("contains a NUL") != std::string::npos);
+    }
+}
+
 TEST_CASE("a component ending in a dot or a space is refused", "[core][fs]") {
     const TempDir dir;
 

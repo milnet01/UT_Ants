@@ -25,6 +25,10 @@ TEST_CASE("UTA-0480 INV-5: loudness falls in a straight line to nothing at the r
     CHECK(place(listener, {0, 0, 0}, -5).gain == 0.0f);
     CHECK(place(listener, {std::numeric_limits<float>::infinity(), 0, 0}, 1000).gain == 0.0f);
     CHECK(place(listener, {0, 0, 0}, std::numeric_limits<float>::quiet_NaN()).gain == 0.0f);
+    // UTA-0718: a side that is not a number is silence too, not a NaN in the mix.
+    const Listener lost{.position = {0, 0, 0}, .right = {std::numeric_limits<float>::quiet_NaN(), 0, 0}};
+    CHECK(place(lost, {500, 0, 0}, 1000).gain == 0.0f);
+    CHECK(place(lost, {500, 0, 0}, 1000).pan == 0.0f);
 }
 
 TEST_CASE("UTA-0480 INV-5: the side follows the listener's right hand", "[uaudio]") {

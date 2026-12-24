@@ -89,7 +89,8 @@ yaw = 16384                          # optional; 65536 to a turn
 - `<name>` is 1 to 32 of `a-z`, `0-9` and `-`, unique in the recipe.
 - `light`, `fitting` and `at` are required; `yaw` defaults to 0 and is an
   integer in [0, 65535]. `fitting` names one or more object names, no name
-  twice, in any case, and at most 256 of them (UTA-0699). `at` is three finite numbers.
+  twice, in any case, and at most 256 of them (UTA-0699). `at` is three finite numbers,
+  each within 65,536 of zero, the edge of the world (UTA-0718).
 - A recipe holding a lamp must carry `[map] sha256`: actor names and
   coordinates mean nothing in another file of the same name.
 - `urecipe::Recipe` gains `std::vector<AddedLamp> lamps`, in file order;

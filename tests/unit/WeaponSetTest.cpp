@@ -344,6 +344,14 @@ TEST_CASE("INV-1: each refusal names its line", "[ugame][weapons]") {
                 "bounce-gravity = 0.5",
                 "strike = split\nsplit-into = shell\nsplit-count = 2"),
          "[projectile shell]", "splits into a chain that comes back round"},
+        // UTA-0718: every piece may be made in one tick.
+        {"a chain of splits past the most pieces",
+         edited("strike = bounce\nbounces = 2\nbounce-keep = 0.6\nbounce-off = 0.3\nbounce-off-random = 0.2\n"
+                "bounce-gravity = 0.5",
+                "strike = split\nsplit-into = piece\nsplit-count = 64")
+             + "\n[projectile piece]\nspeed = 1\nradius = 0\nlifetime = 1\ndamage = 1\nmomentum = 1\nstrike = split\n"
+               "split-into = gel\nsplit-count = 64\nsplit-spread = 1\n",
+         "[projectile shell]", "splits into more than 4096 pieces"},
         {"a missing combo", edited("combo = boom", "combo = bom"), "[projectile ball]", "there is no [combo bom]"},
         {"a shot-down kind with a combo", edited("combo = boom", "combo = boom\nshot-down = 5\nshot-down-radius = 10"),
          "[projectile ball]", "both shot-down-radius and a combo"},

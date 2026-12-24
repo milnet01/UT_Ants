@@ -5,11 +5,12 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace uta::urender {
 
 Result<std::unique_ptr<Swapchain>> Swapchain::create(const Gpu& gpu, std::uint32_t width, std::uint32_t height,
-                                                     VkSwapchainKHR old) {
+                                                     VkSwapchainKHR* old) {
     std::unique_ptr<Swapchain> swapchain(new Swapchain());
     swapchain->device_ = gpu.device();
 
@@ -27,12 +28,12 @@ Result<std::unique_ptr<Swapchain>> Swapchain::create(const Gpu& gpu, std::uint32
     swapchain->extent_ = extent;
     if (extent.width == 0 || extent.height == 0) return swapchain; // a minimised window
 
-    std::uint32_t formatCount = 0;
-    UTA_CHECK(check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu.physical(), gpu.surface(), &formatCount, nullptr),
-                    "vkGetPhysicalDeviceSurfaceFormatsKHR"));
-    std::vector<VkSurfaceFormatKHR> formats(formatCount);
-    UTA_CHECK(check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu.physical(), gpu.surface(), &formatCount, formats.data()),
-                    "vkGetPhysicalDeviceSurfaceFormatsKHR"));
+    UTA_TRY(const std::vector<VkSurfaceFormatKHR> formats,
+            enumerated<VkSurfaceFormatKHR>(
+                [&](std::uint32_t* count, VkSurfaceFormatKHR* items) {
+                    return vkGetPhysicalDeviceSurfaceFormatsKHR(gpu.physical(), gpu.surface(), count, items);
+                },
+                "vkGetPhysicalDeviceSurfaceFormatsKHR"));
     // SS 4.10: an _SRGB format, so the store encodes. Either channel order --
     // the blit from the R8G8B8A8_SRGB output target reorders.
     const auto format = std::ranges::find_if(formats, [](const VkSurfaceFormatKHR& f) {
@@ -73,17 +74,17 @@ Result<std::unique_ptr<Swapchain>> Swapchain::create(const Gpu& gpu, std::uint32
     // FIFO is the one present mode every driver must offer.
     info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
     info.clipped = VK_TRUE;
-    info.oldSwapchain = old;
+    info.oldSwapchain = old != nullptr ? std::exchange(*old, VK_NULL_HANDLE) : VK_NULL_HANDLE;
     UTA_CHECK(created(vkCreateSwapchainKHR(swapchain->device_, &info, nullptr, &swapchain->handle_),
                       swapchain->handle_, "vkCreateSwapchainKHR"));
 
-    std::uint32_t count = 0;
-    UTA_CHECK(check(vkGetSwapchainImagesKHR(swapchain->device_, swapchain->handle_, &count, nullptr),
-                    "vkGetSwapchainImagesKHR"));
-    swapchain->images_.resize(count);
-    UTA_CHECK(check(vkGetSwapchainImagesKHR(swapchain->device_, swapchain->handle_, &count, swapchain->images_.data()),
-                    "vkGetSwapchainImagesKHR"));
-    swapchain->rendered_.assign(count, VK_NULL_HANDLE);
+    UTA_TRY(swapchain->images_, enumerated<VkImage>(
+                                    [&](std::uint32_t* count, VkImage* items) {
+                                        return vkGetSwapchainImagesKHR(swapchain->device_, swapchain->handle_, count,
+                                                                       items);
+                                    },
+                                    "vkGetSwapchainImagesKHR"));
+    swapchain->rendered_.assign(swapchain->images_.size(), VK_NULL_HANDLE);
     for (VkSemaphore& rendered : swapchain->rendered_) {
         VkSemaphoreCreateInfo semaphoreInfo{};
         semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;

@@ -31,6 +31,20 @@ static_assert(offsetof(SurfaceVertex, occlusionUv) == 0);
 static_assert(offsetof(SurfaceVertex, maskChart) == 8); // UTA-0326 SS 4.5
 static_assert(offsetof(SurfaceVertex, maskTexel) == 12);
 
+Result<void> checkIndices(const ubundle::Geometry& geometry, std::string_view what) {
+    for (const std::uint32_t index : geometry.indices)
+        if (index >= geometry.vertices.size())
+            return fail(ErrorCode::InvalidArgument, std::format("{} has an index {} past its {} vertices", what, index,
+                                                                geometry.vertices.size()));
+    for (const ubundle::GeometryBatch& batch : geometry.batches)
+        if (static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount > geometry.indices.size())
+            return fail(ErrorCode::InvalidArgument,
+                        std::format("{} has a batch reaching index {} of {}", what,
+                                    static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount,
+                                    geometry.indices.size()));
+    return {};
+}
+
 /// What this reads from the bundle, Frame.cpp's shapeOf samples too.
 Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bundle, MaterialSet& materials) {
     SceneGeometry scene;
@@ -61,21 +75,12 @@ Result<SceneGeometry> SceneGeometry::upload(Gpu& gpu, const ubundle::Bundle& bun
         if (vertices.size() + geometry.vertices.size() > std::numeric_limits<std::int32_t>::max()
             || indices.size() + geometry.indices.size() > std::numeric_limits<std::uint32_t>::max())
             return fail(ErrorCode::InvalidArgument, std::format("{} has too many vertices or indices to draw", what));
-        for (const std::uint32_t index : geometry.indices)
-            if (index >= geometry.vertices.size())
-                return fail(ErrorCode::InvalidArgument,
-                            std::format("{} has an index {} past its {} vertices", what, index,
-                                        geometry.vertices.size()));
+        UTA_CHECK(checkIndices(geometry, what));
 
         const auto firstVertex = static_cast<std::int32_t>(vertices.size());
         const auto firstIndex = static_cast<std::uint32_t>(indices.size());
         std::vector<std::uint32_t> ordered(geometry.indices); // UTA-0299: a mirroring batch's are regrouped
         for (const ubundle::GeometryBatch& batch : geometry.batches) {
-            if (static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount > geometry.indices.size())
-                return fail(ErrorCode::InvalidArgument,
-                            std::format("{} has a batch reaching index {} of {}", what,
-                                        static_cast<std::uint64_t>(batch.firstIndex) + batch.indexCount,
-                                        geometry.indices.size()));
             // SS 4.5: PF_Invisible cannot appear, and is not drawn if it does.
             // A PF_Portal batch is drawn: in UT99 it is the visible surface,
             // such as the water between an air zone and a water zone.

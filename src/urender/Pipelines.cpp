@@ -796,6 +796,7 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
         VkVertexInputAttributeDescription{3, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, look)},
         VkVertexInputAttributeDescription{4, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, seed)},
         VkVertexInputAttributeDescription{5, 0, VK_FORMAT_R32_SFLOAT, offsetof(gpu::BlastInstance, gain)},
+        VkVertexInputAttributeDescription{6, 0, VK_FORMAT_R32_UINT, offsetof(gpu::BlastInstance, zone)},
     };
     VkPipelineVertexInputStateCreateInfo blastInput = sharedStates().vertexInput;
     blastInput.vertexBindingDescriptionCount = 1;
