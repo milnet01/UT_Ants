@@ -2,7 +2,9 @@
 with canned lines, as UTA-0067's INV-1 says the game does. Usage: fake_ut_ants.py [mode]
 Modes: ok (default); crash (exits 1 after two replies, no quit); segv (replies error to
 the third line, then ok to quit, then dies of SIGSEGV); error (the same, but exits 1,
-EXIT_FAILED); hang (stops replying after two replies, and outlives its stdin). With FAKE_PID_FILE set, writes its pid there first."""
+EXIT_FAILED); hang (stops replying after two replies, and outlives its stdin); chatty (as hang,
+but prints lines that are not replies). `help` replies twice, as a command each.
+With FAKE_PID_FILE set, writes its pid there first."""
 
 import os
 import signal
@@ -30,6 +32,13 @@ for raw in sys.stdin:
         text = f"error {name}: no such command"
     if mode == "hang" and replies >= 2:
         continue
+    if mode == "chatty" and replies >= 2:
+        for _ in range(100):  # ten seconds, well past the test's timeout
+            print("frames 12 ms 3.4", flush=True)
+            time.sleep(0.1)
+        break
+    if name == "help":
+        print("ok help: walk (world)", flush=True)
     print(text, flush=True)
     replies += 1
     if mode == "crash" and replies == 2:

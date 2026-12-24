@@ -29,6 +29,17 @@ def load(name, path):
 
 analyser = load("map_analyser", ROOT / "scripts" / "map-analyser.py")
 probe = load("mutation_probe", ROOT / "scripts" / "mutation-probe.py")
+census = load("class_census", ROOT / "scripts" / "class-census.py")
+
+
+class ShortIntTag(unittest.TestCase):
+    def test_an_int_declared_under_four_bytes_is_read_as_four(self):
+        # UTA-0247: name 1, an Int of size code 0, four value bytes, name None.
+        data = bytes([1, 0x02, 7, 0, 0, 0, 0])
+        cursor = census.Cursor(data)
+        package = mock.Mock(names=["None", "Health"])
+        self.assertEqual(census.skip_properties(package, cursor, len(data)), 1)
+        self.assertEqual(cursor.pos, len(data))
 
 
 class ZoneRecordSize(unittest.TestCase):
