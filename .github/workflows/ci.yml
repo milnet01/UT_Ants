@@ -56,8 +56,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Sized for a COLD build (local-gate.md § 9), or a cold cache reads as a
     # hang. A release tag builds every leg cold, with no compiler cache.
-    # 30 leaves room for a slow runner.
-    timeout-minutes: 30
+    # A warm Clang run takes 23 to 28 minutes, and a slow runner took over 30
+    # on 2026-12-24.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

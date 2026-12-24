@@ -257,8 +257,9 @@ std::optional<std::string> formatted(const VkPipelineExecutableStatisticKHR& val
 }
 
 /// How a scene pipeline blends, and scene_'s first index (Pipelines.h).
-/// UTA-0273 SS 4.4: Refract is refract_'s, past scene_'s three.
-enum class Blending : std::uint8_t { Opaque, Translucent, Modulated, Refract };
+/// UTA-0273 SS 4.4: Refract is refract_'s, past scene_'s three, and
+/// UTA-0054's Edge is cutoutEdge_'s.
+enum class Blending : std::uint8_t { Opaque, Translucent, Modulated, Refract, Edge };
 constexpr std::array BLENDINGS = {Blending::Opaque, Blending::Translucent, Blending::Modulated};
 
 struct SceneVariant {
@@ -266,6 +267,7 @@ struct SceneVariant {
     /// pass: colour alone, depth tested and not written. UTA-0271: Modulated
     /// multiplies, as UT99 draws PF_Modulated. UTA-0273: Refract draws in the
     /// blended pass too, unblended: its shader blends with the scene copy.
+    /// UTA-0054: Edge draws there by its alpha, the share of the pixel covered.
     Blending blending;
     bool twoSided;
     /// UTA-0260: the vertex stage alone, writing depth and no colour.
@@ -284,6 +286,7 @@ struct SceneConstants {
     VkBool32 writesVelocity; ///< UTA-0014 SS 4.11: Config::writesVelocity
     VkBool32 softShadows;   ///< UTA-0296
     VkBool32 fineRelief;    ///< UTA-0054
+    VkBool32 cutoutEdge;    ///< UTA-0054: Blending::Edge's shader
 };
 
 Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
@@ -306,6 +309,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
         VkSpecializationMapEntry{8, offsetof(SceneConstants, writesVelocity), sizeof(VkBool32)},
         VkSpecializationMapEntry{9, offsetof(SceneConstants, softShadows), sizeof(VkBool32)}, // UTA-0296
         VkSpecializationMapEntry{10, offsetof(SceneConstants, fineRelief), sizeof(VkBool32)}, // UTA-0054
+        VkSpecializationMapEntry{11, offsetof(SceneConstants, cutoutEdge), sizeof(VkBool32)}, // UTA-0054
     };
     const VkSpecializationInfo specialization{static_cast<std::uint32_t>(entries.size()), entries.data(),
                                               sizeof(constants), &constants};
@@ -369,6 +373,9 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     VkPipelineColorBlendAttachmentState modulating = blended;
     modulating.srcColorBlendFactor = VK_BLEND_FACTOR_DST_COLOR;
     modulating.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+    VkPipelineColorBlendAttachmentState covering = blended;
+    covering.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    covering.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
 
     // The opaque pass writes colour, velocity (zero while
     // Config::writesVelocity is off) and UTA-0053's emission; the
@@ -381,6 +388,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
         states.blend.attachmentCount = 1;
         states.blend.pAttachments = variant.blending == Blending::Modulated ? &modulating
                                     : variant.blending == Blending::Refract ? &opaque
+                                    : variant.blending == Blending::Edge    ? &covering
                                                                             : &blended;
     } else {
         states.blend.attachmentCount = static_cast<std::uint32_t>(opaqueAttachments.size());
@@ -678,8 +686,8 @@ Result<void> Pipelines::createPostSet() {
 }
 
 /// The forward pass's six scene pipelines and, where highlights are on,
-/// UTA-0451's six glossy ones; UTA-0273's two refracting ones at Ultra; two
-/// depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
+/// UTA-0451's six glossy ones; UTA-0054's cut-out edges from Medium;
+/// UTA-0273's two refracting ones at Ultra; two depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
 /// UTA-0321's coronas; UTA-0291's embers and UTA-0280's reactions from Medium;
 /// and UTA-0293's grass from High.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
@@ -697,7 +705,8 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         VK_FALSE,
                                         writesVelocity ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::SoftShadows, tier) ? VK_TRUE : VK_FALSE,
-                                        enabled(Feature::FineRelief, tier) ? VK_TRUE : VK_FALSE};
+                                        enabled(Feature::FineRelief, tier) ? VK_TRUE : VK_FALSE,
+                                        VK_FALSE};
     // UTA-0451: highlights cost every fragment of a pipeline that compiles
     // them, in registers, whether or not it shows one; so only glossy
     // materials draw with them.
@@ -714,6 +723,19 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
             UTA_TRY(glossy_[std::to_underlying(blending)][twoSided],
                     scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle, shape,
                                   glossyConstants));
+        }
+    }
+    // UTA-0054: the plain one, then the glossy one where highlights are on.
+    if (enabled(Feature::SoftCutouts, tier)) {
+        for (int glossy = 0; glossy < (highlights ? 2 : 1); ++glossy) {
+            SceneConstants edgeConstants = glossy == 1 ? glossyConstants : sceneConstants;
+            edgeConstants.cutoutEdge = VK_TRUE;
+            for (int twoSided = 0; twoSided < 2; ++twoSided) {
+                UTA_TRY(cutoutEdge_[glossy][twoSided],
+                        scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle,
+                                      {.blending = Blending::Edge, .twoSided = twoSided == 1, .depthOnly = false},
+                                      edgeConstants));
+            }
         }
     }
     // UTA-0273 SS 4.5: below Ultra nothing refracts, so nothing is made.
@@ -958,6 +980,12 @@ VkPipeline Pipelines::sceneFor(std::uint32_t polyFlags, bool glossy) const noexc
                                                       : scene_[std::to_underlying(blending)][twoSided ? 1 : 0];
 }
 
+VkPipeline Pipelines::cutoutEdgeFor(std::uint32_t polyFlags, bool glossy) const noexcept {
+    const std::size_t twoSided = (polyFlags & gpu::PF_TWO_SIDED) != 0 ? 1 : 0;
+    const VkPipeline withHighlights = cutoutEdge_[1][twoSided];
+    return glossy && withHighlights != VK_NULL_HANDLE ? withHighlights : cutoutEdge_[0][twoSided];
+}
+
 VkPipeline Pipelines::refractFor(std::uint32_t polyFlags) const noexcept {
     return refract_[(polyFlags & gpu::PF_TWO_SIDED) != 0 ? 1 : 0];
 }
@@ -980,6 +1008,12 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
                 out.emplace_back(std::format("scene {}{} glossy", BLENDING_NAMES[blending],
                                              twoSided == 1 ? " two-sided" : ""),
                                  glossy_[blending][twoSided]);
+    for (std::size_t glossy = 0; glossy < 2; ++glossy)
+        for (std::size_t twoSided = 0; twoSided < 2; ++twoSided)
+            if (cutoutEdge_[glossy][twoSided] != VK_NULL_HANDLE)
+                out.emplace_back(std::format("scene cut-out edge{}{}", twoSided == 1 ? " two-sided" : "",
+                                             glossy == 1 ? " glossy" : ""),
+                                 cutoutEdge_[glossy][twoSided]);
     if (refract_[0] != VK_NULL_HANDLE) {
         out.emplace_back("scene refract", refract_[0]);
         out.emplace_back("scene refract two-sided", refract_[1]);

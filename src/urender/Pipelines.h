@@ -10,6 +10,8 @@
 // refracting water, through refractFor, and UTA-0451's glossy surfaces, through
 // sceneFor's `glossy`, which picks one of six glossy pipelines -- the six scene
 // pipelines with highlights compiled in, made where highlights are on.
+// UTA-0054's edges of masked surfaces are a second draw of the batch, with a
+// pipeline of their own (cutoutEdgeFor).
 // Masking, unlit and sky are tested bit by bit in the shaders instead, so six
 // scene pipelines -- three blends, each one- or two-sided -- their six glossy
 // twins and two depth pipelines (UTA-0260) cover every flag word.
@@ -70,6 +72,9 @@ public:
     /// UTA-0451: `glossy` (MaterialSet::isGlossy) picks the one with
     /// highlights, where they are on; the rest draw without and pay nothing.
     [[nodiscard]] VkPipeline sceneFor(std::uint32_t polyFlags, bool glossy) const noexcept;
+    /// UTA-0054: the pipeline that draws the edges of a masked batch's holes
+    /// over what sceneFor's drew; null below Medium.
+    [[nodiscard]] VkPipeline cutoutEdgeFor(std::uint32_t polyFlags, bool glossy) const noexcept;
     /// UTA-0273 SS 4.4: the pipeline a refracting batch carrying `polyFlags`
     /// is drawn with, reading set 1; null below Ultra, where none refracts.
     [[nodiscard]] VkPipeline refractFor(std::uint32_t polyFlags) const noexcept;
@@ -173,6 +178,9 @@ private:
     /// UTA-0451: the same with highlights, for glossy materials; null where
     /// highlights are off.
     std::array<std::array<VkPipeline, 2>, 3> glossy_{};
+    /// UTA-0054: indexed [glossy][twoSided]; null below Medium, and the glossy
+    /// ones where highlights are off.
+    std::array<std::array<VkPipeline, 2>, 2> cutoutEdge_{};
     /// UTA-0273: indexed [twoSided]; null below Ultra.
     std::array<VkPipeline, 2> refract_{};
     /// UTA-0260: indexed [twoSided].

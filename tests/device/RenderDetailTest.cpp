@@ -2,7 +2,8 @@
 // as twice its grey on displayed values, and fades out with distance.
 //
 // UTA-0054: and any picture of 64 texels or more wears a shared fine relief
-// near the eye, from Medium up.
+// near the eye, from Medium up; the edges of a masked picture's holes are
+// blended.
 //
 // The checks hold whatever DETAIL_FAR is fitted to: the weight falls linearly
 // from the eye, so the near square, at 16 units, takes nearly all of it; the
@@ -19,6 +20,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -155,6 +157,76 @@ TEST_CASE("UTA-0054: a picture smaller than one repeat of the relief wears none"
     const double small = grain(4, Tier::Medium), plain = grain(4, Tier::Low);
     INFO("Medium " << small << " Low " << plain);
     CHECK(small < plain + 0.5);
+}
+
+/// A white masked and unlit square, its picture repeated `repeats` times, drawn
+/// over black: the red of each pixel along the middle row, linear.
+std::vector<int> cutOut(std::vector<std::byte> picture, float repeats, Tier tier) {
+    uta::ubundle::Geometry geometry;
+    // Off centre, so a hole's edge falls between pixel centres.
+    addSquare(geometry, 100, 3.3f, 0, 60, "fence", PF_MASKED | PF_UNLIT);
+    for (uta::ubundle::GeometryVertex& vertex : geometry.vertices) {
+        vertex.u *= repeats;
+        vertex.v *= repeats;
+    }
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "fence", {255, 255, 255, 255});
+    bundle.textures->back().blocks = std::move(picture);
+
+    Config config;
+    config.width = SIZE;
+    config.height = SIZE;
+    config.linearOutput = true;
+    config.tier = tier;
+    config.hazeScale = 0;
+    Renderer renderer = requireRenderer(config);
+    requireOk(renderer.draw(bundle, Camera{}));
+    const auto pixels = renderer.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+    std::vector<int> row;
+    for (std::uint32_t x = 0; x < SIZE; ++x) row.push_back(pixelAt(*pixels, SIZE, x, SIZE / 2).r);
+    return row;
+}
+
+/// How many of `row` are neither the black behind nor the white of the fence.
+long between(const std::vector<int>& row) {
+    return std::ranges::count_if(row, [](int red) { return red > 12 && red < 243; });
+}
+
+TEST_CASE("UTA-0054: the edge of a masked picture's hole is blended from Medium up", "[device][detail]") {
+    removeDisplay();
+    // The picture's right half is a hole.
+    const std::vector<std::byte> bars = bc7TwoTone({255, 255, 255, 255}, {254, 254, 254, 0}, 0xCCCC);
+    const std::vector<int> hard = cutOut(bars, 1, Tier::Low), soft = cutOut(bars, 1, Tier::Medium);
+    CHECK(between(hard) == 0);
+    CHECK(between(soft) >= 1);
+    CHECK(between(soft) <= 4); // an edge or two, not a blur across the picture
+    // What was solid still is.
+    for (std::size_t x = 0; x < hard.size(); ++x)
+        if (hard[x] >= 243) CHECK(soft[x] >= 243);
+    // The square ends in the hole's own side. The picture repeats there, but
+    // the square does not, so nothing of the next bar shows.
+    const auto ends = [](const std::vector<int>& row) {
+        const auto shown = [](int red) { return red > 12; };
+        const auto first = std::ranges::find_if(row, shown);
+        const auto last = std::ranges::find_if(row.rbegin(), row.rend(), shown).base();
+        return last - first;
+    };
+    CHECK(ends(soft) <= ends(hard) + 2);
+}
+
+TEST_CASE("UTA-0054: a masked picture too small to see is a veil and no longer nothing", "[device][detail]") {
+    removeDisplay();
+    // Alpha under the threshold throughout, as a thin fence's smaller mips are.
+    const std::vector<std::byte> thin = bc7Solid({255, 255, 255, 77});
+    const int middle = SIZE / 2;
+    CHECK(cutOut(thin, 64, Tier::Low)[middle] <= 12);
+    const int veil = cutOut(thin, 64, Tier::Medium)[middle];
+    CAPTURE(veil);
+    CHECK(veil > 60);
+    CHECK(veil < 200);
+    // Seen large, the same alpha is a hole with no edge near.
+    CHECK(cutOut(thin, 1, Tier::Medium)[middle] <= 12);
 }
 
 TEST_CASE("UTA-0545: a material whose only map is emit or glass or detail is a material of its own",
