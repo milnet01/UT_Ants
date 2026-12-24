@@ -48,6 +48,7 @@ struct TextureSpec {
     Picture picture;
     bool format = false; ///< carries a Format property -- INV-9
     float drawScale = 0; ///< 0: carries no DrawScale property -- UTA-0109 INV-11
+    float drawScaleThen = 0; ///< not 0: a second DrawScale after it -- UTA-0719
     /// UTA-0155: empty, the palette is an export beside the texture; otherwise
     /// the package the palette `<name>Pal` is imported from, as palettePackage
     /// builds one.

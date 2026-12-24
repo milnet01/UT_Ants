@@ -222,9 +222,12 @@ namespace {
 // fixture has no mist, so only the header moved.
 // 97: UTA-0688 gave COLL a recipe's built solids and bumped the format to 44.
 // The fixture has no recipe: the header, COLL's empty count and BAKR moved.
-constexpr std::uint32_t RECORDED_UNDER = 97;
+// 98: UTA-0720 marks steel and polished stone in the curated library, and
+// UTA-0719 fixes six small readings. The fixture has none of either, so only
+// BAKR, which names the revision and the library's digest, moved.
+constexpr std::uint32_t RECORDED_UNDER = 98;
 constexpr std::string_view GOLDEN =
-    "3737b1dfaf0ddb423958804f9e430e3373e7ce7e822890baf07f6ab7a9f845e3";
+    "e120c61257d52c6f13b86c3ed7036ae1c98fc8a205e35d31e77e0934f6d36603";
 
 } // namespace
 

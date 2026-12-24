@@ -17,8 +17,8 @@ inline constexpr double STRIP_LINE_TOLERANCE = 16.0; ///< units from the row's l
 inline constexpr double STRIP_GAP_REACH = 1.5;       ///< a gap's bound, in radii
 /// A group of identical lights larger than this makes no strip, and a group
 /// whose candidate rows would hold more members than the budget makes none
-/// either: the search is cubic in a group's size, and a crafted map could
-/// exhaust memory (review-code 2026-10-15). The library's largest group is
+/// either, nor does any after it: the search is cubic in a group's size, and a
+/// crafted map could exhaust memory (review-code 2026-10-15). The library's largest group is
 /// 186 lights with 39082 members (MH-OrticanMH), and no map stores more than
 /// 1001 LE_Cylinder lights (MH-ForsakenV0), so no library bake changes.
 inline constexpr std::size_t STRIP_GROUP_LIMIT = 1024;

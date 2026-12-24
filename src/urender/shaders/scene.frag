@@ -842,16 +842,20 @@ void main() {
             // Measured on DM-ArchNemesis, 2026-11-06: a white glint raised to
             // the display power on its own lit a dark stone wall 6% brighter;
             // a white glint taken from the diffuse whole halved it.
-            // Schlick's term with roughness, so a rough surface does not turn
-            // to mirror at a grazing view.
+            // UTA-0720: how far a grazing view turns the surface to a mirror is
+            // Karis's fit of the GGX lobe summed over all directions
+            // ("Physically Based Shading on Mobile", 2014). Schlick's term
+            // scaled by smoothness gave a dull metal floor four times that
+            // share, and washed its colour out.
             // UTA-0451: the lobe's Fresnel is this one, taken at the view once
             // rather than at each light's half vector. The view is taken here,
             // after the lights, so it is not held through their loops.
             vec3 view = normalize(frame.eye - worldPosition);
             vec3 f0 = metal ? reflectance : vec3(DIELECTRIC_F0);
             float nv = max(dot(n, view), 0.0);
-            vec3 grazing = max(vec3(1.0 - roughness), f0);
-            vec3 fresnel = f0 + (grazing - f0) * pow(max(1.0 - nv, 0.0), 5.0); // nv rounds past 1 head-on
+            float smoothness = 1.0 - roughness;
+            float glance = min(smoothness * smoothness, exp2(-9.28 * nv)) * smoothness + 0.0425 - 0.0275 * roughness;
+            vec3 fresnel = mix(f0, vec3(1.0), clamp(1.04 * glance - 0.04 + 0.022 * roughness, 0.0, 1.0));
             vec3 lobe = fresnel * specularShare(n, view, roughness, direct);
             // UTA-0301: what the surface mirrors of the room, where a picture of
             // it was taken. A non-metal shows it in the room's own colours, over

@@ -122,14 +122,26 @@ void giveLamp(Site& site, At&& at) {
 
 /// UTA-0296: a light's lamp, each place pulled back to stay 1 short of the
 /// first surface on its way out, so a light close to a wall is not half
-/// inside it. The way starts 1 behind the light, for a light on a surface.
-void giveLamp(Site& site, const SurfaceRays& rays) {
+/// inside it. The way starts 1 behind the light, for a light on a surface; that
+/// surface's own back is looked past, or the half of the lamp in front of it
+/// would shrink to the light as well (UTA-0719).
+void giveLamp(Site& site, const SurfaceRays& rays, const ubundle::Geometry& geometry) {
     giveLamp(site, [&](const Vec3& offset) {
         const double far = length(offset);
         const Vec3 way = offset * (1 / far);
         const double reach = far * LAMP_SIZE;
-        const std::optional<SurfaceRays::Hit> hit = rays.first(site.from - way, way, reach + 2);
-        return site.from + way * (hit ? std::clamp(hit->t - 2, 0.0, reach) : reach);
+        const auto leaves = [&](const SurfaceRays::Hit& hit) {
+            const std::array<float, 3>& n = geometry.vertices[geometry.indices[3 * hit.triangle]].normal;
+            return dot(way, Vec3{n[0], n[1], n[2]}) > 0;
+        };
+        constexpr double PAST = 0.01; // a float place on a surface may be this far off it
+        double behind = 1;            // how far behind the light the ray starts
+        std::optional<SurfaceRays::Hit> hit = rays.first(site.from - way, way, reach + 2);
+        if (hit && hit->t < 1 + PAST && leaves(*hit)) {
+            behind = -PAST;
+            hit = rays.first(site.from + way * PAST, way, reach + 1);
+        }
+        return site.from + way * (hit ? std::clamp(hit->t - behind - 1, 0.0, reach) : reach);
     });
 }
 
@@ -615,7 +627,7 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
     // lets light through as well as LIGHT_PASSES_FLAGS.
     const SurfaceRays rays(geometry, LIGHT_PASSES_FLAGS | PF_FAKE_BACKDROP);
     for (Site& site : sites)
-        if (!site.sun && dot(site.span, site.span) == 0) giveLamp(site, rays);
+        if (!site.sun && dot(site.span, site.span) == 0) giveLamp(site, rays, geometry);
     const Holes holes(geometry, cutouts);
 
     std::vector<Chart> all = charts::chartsOf(geometry);

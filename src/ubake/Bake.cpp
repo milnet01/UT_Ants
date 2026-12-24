@@ -70,6 +70,7 @@
 #endif
 #endif
 #include <optional>
+#include <ranges>
 #include <fstream>
 #include <cstdint>
 #include <limits>
@@ -874,7 +875,7 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
         } else {
             // Array index 0 only: every setting read here is a scalar.
             const LiquidSetting setting = [&](std::string_view wanted) -> std::optional<std::uint8_t> {
-                for (const upkg::Property& property : *properties)
+                for (const upkg::Property& property : *properties | std::views::reverse) // the last, as textureScale
                     if (property.arrayIndex == 0 && detail::fold(nameOf(holder, property.nameIndex)) == wanted)
                         if (const auto* value = std::get_if<std::uint8_t>(&property.value)) return *value;
                 for (const upkg::EffectiveProperty& effective : *defaults)
@@ -1449,10 +1450,14 @@ Result<const upkg::ExportEntry*> findModel(const upkg::Package& map, const upkg:
 }
 
 double textureScale(const upkg::Package& holder, std::span<const upkg::Property> properties) {
-    for (const upkg::Property& property : properties) {
+    // UTA-0719: a repeated property keeps its last value, as the engine's
+    // loading does, and a scale under any real one (0.04 is the library's
+    // least, 2026-12-24) is held up, since a texture place is divided by it.
+    constexpr double LEAST = 1.0 / 1024;
+    for (const upkg::Property& property : properties | std::views::reverse) {
         if (fold(nameOf(holder, property.nameIndex)) != "drawscale") continue;
         const auto* const value = std::get_if<float>(&property.value);
-        return value != nullptr && std::isfinite(*value) && *value > 0 ? *value : 1.0;
+        return value != nullptr && std::isfinite(*value) && *value > 0 ? std::max<double>(*value, LEAST) : 1.0;
     }
     return 1.0;
 }

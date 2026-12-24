@@ -131,8 +131,10 @@ void markStrips(std::vector<ubundle::Light>& lights, const Blocked& blocked) {
                 }
             }
         if (over) {
+            // UTA-0719: nor does any group after it, or each could cost the
+            // whole budget again.
             candidates.resize(first);
-            continue;
+            break;
         }
         held += groupHeld;
     }

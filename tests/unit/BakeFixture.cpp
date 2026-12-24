@@ -226,6 +226,7 @@ std::int32_t Packer::addTexture(const TextureSpec& texture) {
     properties.addObject(name("Palette"), palette);
     if (texture.format) properties.addByte(name("Format"), 1);
     if (texture.drawScale != 0) properties.addFloat(name("DrawScale"), texture.drawScale);
+    if (texture.drawScaleThen != 0) properties.addFloat(name("DrawScale"), texture.drawScaleThen);
     if (texture.sourceTexture != 0) properties.addObject(name("SourceTexture"), texture.sourceTexture);
     if (texture.glassTexture != 0) properties.addObject(name("GlassTexture"), texture.glassTexture); // UTA-0270
     if (texture.moveIce) properties.addBool(name("MoveIce"), true);

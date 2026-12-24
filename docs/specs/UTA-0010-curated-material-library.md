@@ -241,6 +241,11 @@ setting they give. Its source is `MetalSound` if that rule met, else
 **A `Play` entry is added by hand, and replaces any seed entry at its
 fingerprint** — INV-4 allows one entry per fingerprint.
 
+**The shiny `Play` entries (UTA-0720).** Picked by eye from the textures most
+maps use: clean steel (`STEEL`: metallic, roughness 130) and polished stone or
+glass (`POLISHED`: roughness 70). Rusted, dirty and rough ones are left out.
+Both draw with highlights and room reflections from High.
+
 ### 4.8 As built (2026-09-10)
 
 Recorded after the build. None of it changes a contract above.

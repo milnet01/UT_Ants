@@ -14,6 +14,12 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Steel, marble and polished stone shine on many more maps** (UTA-0720)
+  Over sixty of the most used floor and wall pictures, on some 800 maps, now
+  catch the lights and reflect their room. A dull metal floor also keeps its
+  own colour in the distance instead of turning white. On High and above.
+  Baker revision 98: re-bake every map.
+
 - **The ship map has real sails, and its lanterns hang on chains** (UTA-0721)
   MH-()mG-TheBoat's sails were solid blocks. They are thin cloth now, fill and
   move in a mild wind, and are laced to their yards; shots pass through them.

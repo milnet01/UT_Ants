@@ -257,7 +257,7 @@ where its outermost outer is null — `ut-dump`'s `importedPackages` rule,
 which walks the outer chain rather than stopping at the immediate outer.
 Names are folded: ASCII `A`–`Z` become `a`–`z`, every other byte is
 kept, and a name is hashed as its UTF-8 bytes. The map's stem in item 4 is
-folded the same way. The map itself is left out. A package the resolver returns none for contributes its name and `0x00`,
+folded the same way. The map itself is left out; another package under its name is not (UTA-0719). A package the resolver returns none for contributes its name and `0x00`,
 so installing or repairing it later renames the bake.
 
 **Why the closure, and why before the bake.** *"Every other bake input must

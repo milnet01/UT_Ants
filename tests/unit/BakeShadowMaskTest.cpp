@@ -205,8 +205,9 @@ TEST_CASE("INV-2: a floor texel in the pillar's shadow stores 0 and one in the o
 TEST_CASE("UTA-0296: a shadow is sharp near what casts it and softer further off", "[ubake][shadowmask]") {
     // A plate over a floor, 256 under a light 300 up, so its edge's shadow is
     // cast from 16 above the floor or from 150.
-    const auto edgeOf = [](float height) {
+    const auto edgeOf = [](float height, bool ceiling = false) {
         Scene scene;
+        if (ceiling) addQuad(scene, {0, 0, 300}, {1024, 0, 300}, {1024, 1024, 300}, {0, 1024, 300}, {0, 0, -1});
         const std::uint32_t floor = addQuad(scene, {0, 0, 0}, {1024, 0, 0}, {1024, 1024, 0}, {0, 1024, 0}, {0, 0, 1});
         addQuad(scene, {512, 0, height}, {1024, 0, height}, {1024, 1024, height}, {512, 1024, height}, {0, 0, 1});
         const Geometry geometry = finish(std::move(scene));
@@ -230,6 +231,12 @@ TEST_CASE("UTA-0296: a shadow is sharp near what casts it and softer further off
     CHECK(std::ranges::is_sorted(high, std::greater{}));
     CHECK(high.front() == 255);
     CHECK(high.back() == 0);
+    // UTA-0719: a light flush with a ceiling keeps the half of its lamp below
+    // it. The ceiling's own back, met first, took that half as well.
+    const std::vector<int> flush = edgeOf(150, true);
+    CAPTURE(flush);
+    CHECK(softIn(flush) >= 3);
+    CHECK(softIn(flush) <= 5);
 }
 
 TEST_CASE("UTA-0296: a light close to a wall is not dimmed by it", "[ubake][shadowmask]") {
