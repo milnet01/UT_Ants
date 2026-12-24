@@ -19980,6 +19980,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   pictures of 64 texels or more. Build, tests and pictures run at the end
   of the queued job uta-sun339 (u90/feature.sh 0054 near.txt). The masked
   shimmer, contact shadows and window interiors are not started.
+  The fine relief is built (24 Dec 2026): +0.04 to +0.18 ms a frame
+  close to walls on four maps, RX 6600, 3840x2160 at render scale
+  0.6667, High. Masked shimmer, contact shadows and window interiors are
+  not started.
   **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
   Kind: implement.
   Source: user-request-2026-09-04.
@@ -20705,6 +20709,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   branch uta-0301 (worktree wt-0301), compiled by syntax check only.
   Next: build, tests, pictures and timing (u90/rooms301.sh, run at the
   end of the queued job uta-sun339).
+  Measured 24 Dec 2026 on the RX 6600, 3840x2160 at render scale 0.6667,
+  High, close-up views of shiny surfaces, with UTA-0054's relief on:
+  +0.05 to +0.32 ms a frame on DM-Eagles, +0.09 to +0.87 on
+  DM-FoT-SimpleX (the worst a 4.75 ms frame filled by metal). No cost
+  where no picture serves.
   **Layman:** Shiny surfaces show a soft reflection of the room around them, prepared ahead of time so it costs almost nothing while playing.
   Kind: feature.
   Source: user-request-2026-10-06.
