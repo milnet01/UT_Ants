@@ -93,7 +93,14 @@ TEST_CASE("UTA-0301: a room with a shiny floor has its picture taken and boxed",
     const RoomViews views = roomViewsOf(bundle, shiny);
     REQUIRE(views.rooms.size() == 1);
     REQUIRE(views.roomOf.size() == bundle.lightProbes->probes.size());
-    CHECK(std::ranges::count(views.roomOf, 0) == std::ssize(views.roomOf));
+    // The picture serves 1536 units along the lattice, and no farther.
+    for (std::size_t i = 0; i < views.roomOf.size(); ++i) {
+        float along = 0;
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            along += std::abs(static_cast<float>(bundle.lightProbes->probes[i].cell[axis]) * 128 - views.rooms[0].eye[axis]);
+        CAPTURE(i, along);
+        CHECK(views.roomOf[i] == (along <= 1536 ? 0 : -1));
+    }
     const auto& [low, high] = views.rooms[0].box;
     const std::array<float, 3> size{1024, 1024, 512};
     for (std::size_t axis = 0; axis < 3; ++axis) {

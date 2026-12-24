@@ -61,11 +61,11 @@ uta::ubundle::Bundle room() {
     addWall(geometry, "green", 0, -SIDE, 1, PF_UNLIT);
     addWall(geometry, "red", 0, SIDE, -1, PF_UNLIT);
     uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
-    addSolidMaterial(bundle, "black", {0, 0, 0, 255});
+    addSolidMaterial(bundle, "black", {1, 1, 1, 255}); // BC7 wants one parity in all four
     addSolidMaterial(bundle, "floor", {255, 255, 255, 255});
     bundle.materials->back().metallic = true;
-    addSolidMaterial(bundle, "green", {0, 255, 0, 255});
-    addSolidMaterial(bundle, "red", {255, 0, 0, 255});
+    addSolidMaterial(bundle, "green", {1, 255, 1, 255});
+    addSolidMaterial(bundle, "red", {255, 1, 1, 255});
     uta::ubundle::CompressedTexture smooth;
     smooth.name = "floor:rough";
     smooth.format = uta::ubundle::BlockFormat::BC4;

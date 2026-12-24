@@ -31,6 +31,8 @@ constexpr float SLACK = 8;
 constexpr double RAY_SPREAD = 48;
 /// A side no ray meets anything on.
 constexpr double OPEN_SIDE = 16384;
+/// An eye this near a face stands on it.
+constexpr double ON_FACE = 1e-3;
 /// The most points a triangle's side is cut into.
 constexpr int MOST_CUTS = 64;
 
@@ -57,6 +59,17 @@ public:
     [[nodiscard]] float reach(std::int32_t probe, std::size_t side) const {
         const auto i = static_cast<std::size_t>(probe);
         return i < lit_.reach.size() ? lit_.reach[i][side] : static_cast<float>(lit_.spacing);
+    }
+
+    /// Whether `probe` reaches as far as `at` along every axis: a surface
+    /// behind a wall is not beside it.
+    [[nodiscard]] bool reachesTo(std::int32_t probe, const Vec& at) const {
+        const auto& cell = lit_.probes[static_cast<std::size_t>(probe)].cell;
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            const double off = at[axis] - static_cast<double>(cell[axis]) * lit_.spacing;
+            if (std::abs(off) > static_cast<double>(reach(probe, axis * 2 + (off >= 0 ? 0 : 1)) + SLACK)) return false;
+        }
+        return true;
     }
 
     /// Every probe within `limit` of `from` along the lattice, nearest first,
@@ -123,17 +136,17 @@ std::vector<double> shinyArea(const ubundle::Bundle& bundle, const ProbeGraph& g
                         const double s = (u + (upper + 1) / 3.0) / cuts, t = (v + (upper + 1) / 3.0) / cuts;
                         std::array<std::int32_t, 3> low{};
                         bool placed = true;
+                        Vec at{};
                         for (std::size_t k = 0; k < 3; ++k) {
-                            const double at = a[k] + s * ab[k] + t * ac[k]
-                                              + static_cast<double>(first.normal[k]) * spacing / 2;
-                            placed = placed && std::abs(at / spacing) < 1e6;
-                            low[k] = placed ? static_cast<std::int32_t>(std::floor(at / spacing)) : 0;
+                            at[k] = a[k] + s * ab[k] + t * ac[k] + static_cast<double>(first.normal[k]) * spacing / 2;
+                            placed = placed && std::abs(at[k] / spacing) < 1e6;
+                            low[k] = placed ? static_cast<std::int32_t>(std::floor(at[k] / spacing)) : 0;
                         }
                         if (!placed) continue;
                         for (int corner = 0; corner < 8; ++corner) {
                             const std::int32_t probe =
                                 graph.at({low[0] + (corner & 1), low[1] + ((corner >> 1) & 1), low[2] + ((corner >> 2) & 1)});
-                            if (probe >= 0) area[static_cast<std::size_t>(probe)] += share / 8;
+                            if (probe >= 0 && graph.reachesTo(probe, at)) area[static_cast<std::size_t>(probe)] += share / 8;
                         }
                     }
                 }
@@ -178,6 +191,7 @@ void measureBoxes(const ubundle::Geometry& geometry, std::vector<RoomView>& room
             std::array<Vec, 3> t{};
             Vec low{}, high{};
             for (std::size_t k = 0; k < 3; ++k) t[k] = vecOf(geometry.vertices[geometry.indices[i + k]].position);
+            const std::array<float, 3>& normal = geometry.vertices[geometry.indices[i]].normal;
             for (std::size_t k = 0; k < 3; ++k) {
                 low[k] = std::min({t[0][k], t[1][k], t[2][k]}) - RAY_SPREAD;
                 high[k] = std::max({t[0][k], t[1][k], t[2][k]}) + RAY_SPREAD;
@@ -193,7 +207,9 @@ void measureBoxes(const ubundle::Geometry& geometry, std::vector<RoomView>& room
                         at[v] += RAYS[ray][1];
                         const std::optional<double> met = alongAxis(t, at, axis);
                         if (!met) continue;
-                        double& side = nearest[r][axis * 2 + (*met >= 0 ? 0 : 1)][ray];
+                        // A face the eye stands on is behind it, whichever way that is.
+                        const bool ahead = std::abs(*met) > ON_FACE ? *met > 0 : normal[axis] < 0;
+                        double& side = nearest[r][axis * 2 + (ahead ? 0 : 1)][ray];
                         side = std::min(side, std::abs(*met));
                     }
                 }
