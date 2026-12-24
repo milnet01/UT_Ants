@@ -12,6 +12,7 @@ rather than lands; a tool checks changed_since after its run.
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -178,6 +179,12 @@ def changed_since(install, since):
             for p in (install / d).iterdir() if p.is_file() and since < p.stat().st_mtime < time.time() + 60]
 
 
+def _stop_on_sigterm(signum, frame):
+    """SystemExit, so run_client's cleanup runs as it does for Ctrl+C."""
+    signal.signal(signum, signal.SIG_IGN)  # one stop; a second must not cut the cleanup
+    sys.exit(128 + signum)
+
+
 def run_client(copy, system, install, url, log, width, height, deadline_seconds, step):
     """Run the client at `url` on a private display, headless and under
     read_only, logging to `log`, and stop it and the display afterwards.
@@ -187,6 +194,7 @@ def run_client(copy, system, install, url, log, width, height, deadline_seconds,
     time.time(), and returns True to stop it; any wait the tool wants before
     the stop is the step's own."""
     display = free_display()
+    previous = signal.signal(signal.SIGTERM, _stop_on_sigterm)
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{width}x{height}x24", "+extension", "GLX"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     client = None
@@ -213,6 +221,7 @@ def run_client(copy, system, install, url, log, width, height, deadline_seconds,
                     process.wait(5)
                 except subprocess.TimeoutExpired:
                     process.kill()
+        signal.signal(signal.SIGTERM, previous)
 
 
 def free_display():

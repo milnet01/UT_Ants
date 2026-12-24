@@ -118,7 +118,8 @@ enum class BakeState {
 /// The state of a successful bake of `map`, checked in that order. An unknown
 /// value on either side is never Current: nothing then says the bake is. A
 /// changed IMPORT with the map unchanged is not seen; the baker still rebakes
-/// it, since its bake name hashes the imports.
+/// it, since its bake name hashes the imports. Added or changed replacement
+/// pictures (UTA-0181 § 4.2) are not seen either, and are rebaked the same way.
 [[nodiscard]] BakeState bakeState(const MapResult& result, std::string_view currentBaker,
                                   const std::filesystem::path& map,
                                   const urecipe::Sources& recipes = urecipe::standardSources(std::nullopt));

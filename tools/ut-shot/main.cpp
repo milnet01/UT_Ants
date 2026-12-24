@@ -165,7 +165,8 @@ int main(int argc, char** argv) {
     // `index` counts cameras, not lines: a blank line is skipped, as every
     // tool reading camera lines skips it (tools/common/Camera.h).
     std::string line;
-    for (int index = 0; std::getline(cameras, line);) {
+    int index = 0;
+    while (std::getline(cameras, line)) {
         if (uta::tools::isBlankCameraLine(line)) continue;
         const std::optional<uta::tools::CameraLine> read = uta::tools::readCameraLine(line);
         if (!read) {
@@ -231,6 +232,10 @@ int main(int argc, char** argv) {
             std::cout << emissionPath << "\n";
         }
         ++index;
+    }
+    if (index == 0) {
+        std::cerr << "ut-shot: the input holds no camera\n";
+        return 2;
     }
     return 0;
 }

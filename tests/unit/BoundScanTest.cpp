@@ -194,6 +194,7 @@ TEST_CASE("ut-bound-scan refuses arguments it cannot use", "[ut-bound-scan]") {
     CHECK(run({"--tolerance", "-1", "map.unr"}).code == 2);
     CHECK(run({"--tolerance", "inf", "map.unr"}).code == 2); // UTA-0668
     CHECK(run({"--tolerance", "nan", "map.unr"}).code == 2);
+    CHECK(run({"--polygon", "5", "map.unr"}).code == 2); // UTA-0716: not a map name
 }
 
 TEST_CASE("UTA-0555: ut-bound-scan answers --help with its usage", "[ut-bound-scan]") {

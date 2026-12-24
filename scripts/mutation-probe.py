@@ -249,6 +249,7 @@ def main():
     print(f"baseline green in {build_dir}/, {matched.group(1)} cases matched\n")
 
     results = []
+    mutant_left = False
     try:
         for _, label, rel, old, new in subject["mutations"]:
             if args.only and args.only not in label:
@@ -261,6 +262,7 @@ def main():
         # alone, the next test run grades the LAST mutant (UTA-0083).
         if run(["cmake", "--build", build_dir, "--target", subject["target"]]).returncode != 0:
             print(f"WARNING: rebuilding the restored tree failed; {build_dir}/ holds a mutant")
+            mutant_left = True
 
     if not results:
         sys.exit(f"--only {args.only} matched no mutation -- nothing was probed")
@@ -287,6 +289,8 @@ def main():
               "first: ask which rule makes it fail, and whether that is the rule it names.")
         sys.exit(1)
     print("\nsurvivors are exactly the declared ones")
+    if mutant_left:
+        sys.exit(f"but {build_dir}/ holds a mutant: rebuild it before trusting a test there")
 
 
 if __name__ == "__main__":

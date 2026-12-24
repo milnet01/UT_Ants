@@ -281,6 +281,7 @@ def skip_script(package, cursor, script_size):
 # A property tag's info byte, as UTA-0003 SS 4.8 lays it out: the type in bits
 # 0-3, the size code in bits 4-6, and bit 7 the array flag -- except for a
 # Bool, whose value it is.
+TYPE_INT, TYPE_FLOAT = 2, 4
 TYPE_BOOL = 3      # its value is in the info byte; no value bytes follow
 TYPE_STRUCT = 10   # a struct name (compact index) follows the info byte
 ARRAY_FLAG = 0x80
@@ -311,6 +312,10 @@ def skip_properties(package, cursor, end):
             size = cursor.u16()
         else:
             size = cursor.u32()
+        # UTA-0247, as upkg reads them: an Int or a Float is four bytes whatever
+        # its tag declares.
+        if kind in (TYPE_INT, TYPE_FLOAT) and size < 4:
+            size = 4
         if info & ARRAY_FLAG and kind != TYPE_BOOL:
             # The array index: one byte below 0x80, else two (0x80 set,
             # 0x40 clear) or four (both set), most significant first.

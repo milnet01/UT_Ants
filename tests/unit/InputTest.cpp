@@ -180,6 +180,14 @@ TEST_CASE("UTA-0019 SS 4.8: the mouse buttons fire while held and the wheel step
     CHECK_FALSE(input.frame({}, {}, 1).wasPressed(Action::PrevWeapon));
 }
 
+TEST_CASE("UTA-0716: a released mouse no longer fires", "[uinput]") {
+    uta::uinput::Input input;
+    input.mouseButton(uta::uinput::MouseButton::Left, true);
+    CHECK(input.frame({}, {}, 1).fire);
+    input.releaseMouse();
+    CHECK_FALSE(input.frame({}, {}, 1).fire);
+}
+
 TEST_CASE("UTA-0019 SS 4.8: a number key picks its weapon once a press and T drops a dummy", "[uinput]") {
     Input input;
     input.keyDown(Key::N1, false);

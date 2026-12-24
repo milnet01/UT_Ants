@@ -210,6 +210,10 @@ int runCli(std::span<const std::string_view> args, std::ostream& out, std::ostre
     tools::OptionValues values("ut-bound-scan", args, err);
     for (std::size_t a = 0; a < args.size(); ++a) {
         if (args[a] != "--tolerance" && args[a] != "--polygons") {
+            if (args[a].starts_with("-")) {
+                err << "ut-bound-scan: unknown option " << args[a] << "\n" << USAGE;
+                return 2;
+            }
             targets.push_back(args[a]);
             continue;
         }

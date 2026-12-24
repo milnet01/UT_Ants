@@ -34,6 +34,7 @@ constexpr std::string_view USAGE =
     "usage: ut-export --map <file.unr> --bundle <file.utab> --out <path stem>\n"
     "                 [--no-added-lamps] [--walkers N] [--seconds N]\n"
     "                 [--light-materials <file>]\n";
+constexpr unsigned MAX_PATH_SECONDS = 3600;
 
 } // namespace
 
@@ -58,8 +59,14 @@ int main(int argc, char** argv) {
         else if (arg == "--light-materials" && (value = values.take(at))) lightMaterials = *value;
         else if (arg == "--no-added-lamps") addedLamps = false;
         else if (arg == "--walkers" && values.takeWhole(at, whole, 1)) pathOptions.walkers = whole;
-        else if (arg == "--seconds" && values.takeWhole(at, whole, 1)) pathOptions.seconds = whole;
-        else {
+        else if (arg == "--seconds" && values.takeWhole(at, whole, 1)) {
+            // The path is built whole in memory, at 30 frames a second.
+            if (whole > MAX_PATH_SECONDS) {
+                std::cerr << "ut-export: --seconds takes at most " << MAX_PATH_SECONDS << "\n";
+                return 2;
+            }
+            pathOptions.seconds = whole;
+        } else {
             // A value-taking option lands here only after take or takeWhole
             // refused it and said why, so only another argument is unknown.
             if (arg != "--map" && arg != "--bundle" && arg != "--out" && arg != "--walkers" && arg != "--seconds" &&

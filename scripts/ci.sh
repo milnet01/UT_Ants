@@ -317,7 +317,7 @@ step "configure ($GENERATOR, $CONFIG)"
 # handed to FetchContent; anything less and FetchContent downloads as usual,
 # and the sources it fetched are copied in afterwards. Unset -- every local
 # run -- changes nothing.
-DEPS=(glm sdl3 catch2)
+DEPS=(glm sdl3 catch2 joltphysics lz4)
 deps_args=()
 # true: configure fetches the libraries, and the kept copy is refilled after.
 refill_deps=false

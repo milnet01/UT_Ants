@@ -227,6 +227,7 @@ TEST_CASE("UTA-0129 INV-7: wrong arguments exit 2 and print nothing on standard 
     const Ran help = run({"--help"});
     CHECK(help.code == 0);
     CHECK(help.out.empty());
+    CHECK(run({"frame", "--help"}).code == 0); // UTA-0716
 }
 
 TEST_CASE("UTA-0129 INV-10: a frame's spread is its smallest - largest - median and three percentiles", "[bench]") {

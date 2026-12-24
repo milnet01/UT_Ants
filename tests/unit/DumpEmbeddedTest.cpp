@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 using uta::dump::EmbeddedReading;
@@ -165,6 +166,13 @@ TEST_CASE("UTA-0677: a surface over the floor is hit first and named - if it fac
         down[0].twoSided = true;
         CHECK(floorHitBelow(level(), down, Vec3{0, 0, 80})->kind == kind);
     }
+}
+
+TEST_CASE("UTA-0716: a polygon with a NaN corner hides no floor", "[dump]") {
+    std::vector<FloorPolygon> broken{squareAt(FloorKind::Mover, 600, 0, 50)};
+    broken[0].corners[0].z = std::numeric_limits<double>::quiet_NaN();
+    const auto hit = floorHitBelow(level(), broken, Vec3{600, 0, 80});
+    CHECK_FALSE(hit.has_value()); // no level floor there, and the broken polygon is none
 }
 
 TEST_CASE("UTA-0677: a body inside a non-solid volume does not rest on its underside", "[dump][uta-0677]") {

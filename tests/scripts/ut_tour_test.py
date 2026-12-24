@@ -193,6 +193,33 @@ class UtTourTest(unittest.TestCase):
         self.assertEqual(summary["verdict"], "broken")
         self.assertTrue(game_gone, "the game outlived the driver")
 
+    def test_a_help_line_does_not_shift_later_replies(self):
+        _, _, records = run("ok", "help\nstatus\n")
+        self.assertEqual([r["name"] for r in records], ["walk", "starts", "help", "status", "quit"])
+
+    def test_lines_that_are_not_replies_do_not_restart_the_timeout(self):
+        summary, code, records = run("chatty", timeout=2)
+        self.assertEqual(code, 3, summary)
+        self.assertIn("no reply for 2 seconds", summary["reasons"][0])
+
+    def test_an_unknown_check_name_is_a_usage_error(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stderr"):
+            route_file = Path(tmp, "route.txt")
+            for text in ("check deathz\n", "check\n"):
+                route_file.write_text(text)
+                self.assertEqual(ut_tour.main(["ut-tour.py", "--out", tmp, "--no-weston", "--game-command",
+                                               "no-such-game", "--route", str(route_file), "map.utab"]), 2)
+
+    def test_an_older_runs_capture_does_not_name_the_commit(self):
+        with tempfile.TemporaryDirectory() as out:
+            old = Path(out, "state", "a", "details.txt")
+            old.parent.mkdir(parents=True)
+            old.write_text("commit: 0123456789abcdef\n")
+            summary, _ = ut_tour.run_tour("map.utab", out, None,
+                                          [sys.executable, "-I", "-B", str(FAKE), "ok"],
+                                          use_weston=False, timeout=20)
+        self.assertIsNone(summary["commit"])
+
     def test_the_games_environment_is_private(self):
         parent = {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0", "HOME": "/h",
                   "XDG_STATE_HOME": "/elsewhere"}

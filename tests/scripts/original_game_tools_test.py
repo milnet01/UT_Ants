@@ -7,6 +7,7 @@ import contextlib
 import importlib.util
 import io
 import shutil
+import signal
 import sys
 import tempfile
 import types
@@ -211,6 +212,34 @@ class WorkFolder(Case):
 
     def test_the_game_ends_with_bwrap(self):
         self.assertIn("--die-with-parent", ut_original.read_only(self.root))
+
+
+class Terminated(Case):
+    def test_a_sigterm_stops_the_client_and_the_display(self):
+        client, xvfb = mock.Mock(), mock.Mock()
+        client.poll.return_value = xvfb.poll.return_value = None
+        before = signal.getsignal(signal.SIGTERM)
+        with mock.patch.object(ut_original, "free_display", lambda: ":150"), \
+                mock.patch.object(ut_original.subprocess, "Popen", side_effect=[xvfb, client]), \
+                mock.patch.object(ut_original.time, "sleep"), self.assertRaises(SystemExit):
+            ut_original.run_client(self.root, self.root, self.root, "DM-X", "log", 64, 48, 60,
+                                   lambda *a: signal.raise_signal(signal.SIGTERM))
+        client.terminate.assert_called_once()
+        xvfb.terminate.assert_called_once()
+        self.assertEqual(signal.getsignal(signal.SIGTERM), before)
+
+
+class ChangedInstall(Case):
+    def test_a_failed_run_still_reports_a_changed_install(self):
+        install = self.install()
+        argv = ["ut-record", "--install", str(install), "--work", str(self.root / "work"),
+                "--out", str(self.root / "out"), "--starts", "DM-X"]
+        with mock.patch.object(record.sys, "argv", argv), \
+                mock.patch.object(record.shutil, "which", lambda tool: tool), \
+                mock.patch.object(record, "prepare_copy", lambda *a: self.root), \
+                mock.patch.object(record, "compile_package", lambda *a: record.fail("no DONE")), \
+                mock.patch.object(record, "changed_since", lambda *a: ["System64/Engine.u"]):
+            self.assertIn("live install changed", self.refusal(record.main))
 
 
 class StaleLog(Case):

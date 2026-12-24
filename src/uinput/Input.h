@@ -232,6 +232,8 @@ public:
     /// A mouse button went down or came up. Its held state is kept here: SDL
     /// has no table of it to hand `frame`, as it has of the keys.
     void mouseButton(MouseButton button, bool down) noexcept;
+    /// Every mouse button reads as up, for a caller that stops passing them on.
+    void releaseMouse() noexcept { mouseHeld_.reset(); }
     /// The wheel turned: away from the player is NextWeapon, towards is
     /// PrevWeapon, as UT99 binds it.
     void mouseWheel(float away) noexcept;

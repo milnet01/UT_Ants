@@ -172,14 +172,15 @@ def main():
     (out / "camera.txt").write_text("\n".join(cameras) + "\n")
 
     started = time.time()
-    system = prepare_copy(install, args.work.resolve())
-    compile_package(MUTATOR, HERE / MUTATOR, args.work.resolve(), system, install)
-    poses = capture_original(args.work.resolve(), system, install, map_name, cameras, width, height,
-                             not args.no_volumetric, out)
-
-    touched = changed_since(install, started)
-    if touched:
-        fail("the live install changed during the run, which must never happen: " + ", ".join(touched))
+    try:
+        system = prepare_copy(install, args.work.resolve())
+        compile_package(MUTATOR, HERE / MUTATOR, args.work.resolve(), system, install)
+        poses = capture_original(args.work.resolve(), system, install, map_name, cameras, width, height,
+                                 not args.no_volumetric, out)
+    finally:  # a failed run says so too
+        touched = changed_since(install, started)
+        if touched:
+            fail("the live install changed during the run, which must never happen: " + ", ".join(touched))
 
     bundle = bake(args.build, install, map_name)
     subprocess.run([str(args.build / "tools/ut-shot/ut-shot"), "--tier", tier, "--light-time", "0", bundle,

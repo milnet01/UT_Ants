@@ -144,7 +144,8 @@ int trace(std::vector<std::string_view> args) {
     // skips it, so <out prefix>-<n> and ut-shot's <shot prefix>-<n> are the
     // same view.
     std::string line;
-    for (int index = 0; std::getline(std::cin, line);) {
+    int index = 0;
+    while (std::getline(std::cin, line)) {
         if (tools::isBlankCameraLine(line)) continue;
         const std::optional<tools::CameraLine> read = tools::readCameraLine(line);
         if (!read) {
@@ -168,6 +169,10 @@ int trace(std::vector<std::string_view> args) {
         }
         std::cout << path << "\n";
         ++index;
+    }
+    if (index == 0) {
+        std::cerr << "ut-ref: the input holds no camera\n";
+        return 1;
     }
     return 0;
 }
