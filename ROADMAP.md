@@ -21083,7 +21083,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-06.
   Lanes: urender.
 
-- 🚧 [UTA-0339] **urender: doors, lifts and other movers cast sun shadows, after 0.1.0.**
+- ✅ [UTA-0339] **urender: doors, lifts and other movers cast sun shadows, after 0.1.0.**
   The user, 2026-10-09: movers cast no sun shadow in 0.1.0; this comes
   after it. UTA-0338 ships the sun with level shadows from SMSK and
   players and movers lit by the probes' baked sunSeen, which cannot
@@ -21102,6 +21102,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   (b6a245e3), with its own tests green on lavapipe and the GPU. Still to
   do: the whole suite, a red proof, and the time a moving mover costs
   (queued job uta-sun339), then the merge and push.
+  Measured 24 Dec 2026 on the RX 6600, 3840x2160 at render scale 0.6667,
+  every mover moved each frame, six maps: +0.00 to +0.37 ms a frame,
+  worst on aliens_xmas, nearly all in the opaque step.
   **Layman:** Moving parts of a map, such as doors and lifts, throw a shadow in sunlight.
   Kind: feature.
   Source: user-decision-2026-10-09.
@@ -26657,7 +26660,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-10-07.
   Lanes: ubake, uworld.
 
-- 🚧 [UTA-0689] **ut-dump --embedded: each row says how high its mesh is drawn.**
+- ✅ [UTA-0689] **ut-dump --embedded: each row says how high its mesh is drawn.**
   Asked by UT_MonsterHunt (2026-12-23): its floating check guesses a
   prop's drawn top as its bottom mirrored, which is wrong for a statue or a
   plant. Add meshTop beside meshBottom: the highest drawn vertex above the
@@ -26667,7 +26670,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: ut-dump.
 
-- 🚧 [UTA-0690] **ugame: an explosion must not hurt through a wall, and must reach a body whose edge it touches.**
+- ✅ [UTA-0690] **ugame: an explosion must not hurt through a wall, and must reach a body whose edge it touches.**
   L10-02, src/ugame/Fire.cpp splash. Engine.u's Actor.HurtRadius uses
   VisibleCollidingActors with bAddOtherRadius set, read 2026-12-23: a
   victim must be in sight of the blast's centre, and its own radius counts
@@ -26679,7 +26682,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2 — Every splash weapon, in ordinary play.
   Lanes: ugame.
 
-- 🚧 [UTA-0691] **ut-ants: walking mode started beside a wall must not leave the player stuck.**
+- ✅ [UTA-0691] **ut-ants: walking mode started beside a wall must not leave the player stuck.**
   L09-01, apps/ut-ants/Walker.cpp clearOf, which only lifts a body that
   does not fit. It now also tries up to about a body's width to the side,
   never through a wall. Written on branch uta-review; not yet built or
@@ -26692,7 +26695,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2 — The player cannot move at all until respawning.
   Lanes: ut-ants.
 
-- 🚧 [UTA-0692] **upkg, ubake and unav: a crafted map's names and outer chains must not exhaust memory.**
+- ✅ [UTA-0692] **upkg, ubake and unav: a crafted map's names and outer chains must not exhaust memory.**
   L01-01, L05-01, L08-03. A name of any length is copied for each mesh
   sequence and each wiring edge; an export's outer chain is walked up to
   the export count and its path kept for each surface. Refuse a name past
@@ -26704,7 +26707,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: upkg, ubake, unav.
 
-- 🚧 [UTA-0693] **ubake: collision hulls, prop meshes and sounds must not multiply a map's bytes without limit.**
+- ✅ [UTA-0693] **ubake: collision hulls, prop meshes and sounds must not multiply a map's bytes without limit.**
   L07-01, L07-04, L07-05, L07-06, L07-09. Hull runs may overlap; each
   prop keeps its own copy of its mesh; each sound export copies its bytes.
   Prop lookup also rebuilds every export's path for every prop, and gives
@@ -26716,7 +26719,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ubake.
 
-- 🚧 [UTA-0694] **ubake: a huge floor must not make the shadow mask or light probe bakes exhaust memory.**
+- ✅ [UTA-0694] **ubake: a huge floor must not make the shadow mask or light probe bakes exhaust memory.**
   L06-01, L06-02. A chart's texels are made before the atlas limit is
   tested; probe candidates are appended with no cap and repeats removed
   only at the end.
@@ -26727,7 +26730,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ubake.
 
-- 🚧 [UTA-0695] **umat: a tiny crafted PNG must not unpack to gigabytes.**
+- ✅ [UTA-0695] **umat: a tiny crafted PNG must not unpack to gigabytes.**
   L03-01, L03-03. Inflation is not capped by what the header's size
   needs, against UTA-0181 § 13's 256 MiB; running out of memory there
   fails the whole bake, against § 4.5.
@@ -26738,7 +26741,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: umat, ubake.
 
-- 🚧 [UTA-0696] **uinput: a click or key tapped within one frame must not be lost.**
+- ✅ [UTA-0696] **uinput: a click or key tapped within one frame must not be lost.**
   L04-03. Fire and jump are read as held bits, so a press and release
   between two frames leaves nothing.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26751,7 +26754,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: uinput.
 
-- 🚧 [UTA-0697] **ubake and ufire: cell loops, moved positions and undying sparks need limits.**
+- ✅ [UTA-0697] **ubake and ufire: cell loops, moved positions and undying sparks need limits.**
   L07-02, L07-03, L06-03, L07-07, L07-08. The grass and water cutting
   loops count cells without a limit, mover and prop positions pass
   MAX_COORDINATE unchecked, and a file's own spark limit is trusted.
@@ -26762,7 +26765,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake, ufire.
 
-- 🚧 [UTA-0698] **ubundle: grass cells that share clumps must be refused.**
+- ✅ [UTA-0698] **ubundle: grass cells that share clumps must be refused.**
   L02-02. validateGrass checks each cell's run alone; UTA-0293 § 4.3 has
   the clumps sorted into the grid, each in one cell.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26772,7 +26775,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubundle.
 
-- 🚧 [UTA-0699] **urecipe: section names holding a bracket, and lamp names differing only in case.**
+- ✅ [UTA-0699] **urecipe: section names holding a bracket, and lamp names differing only in case.**
   L03-02, L03-04. headingOf ends at the first ], against UTA-0113 § 4.2;
   the repeated-name check compares exact case where Lamps.cpp folds.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26793,7 +26796,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake, ubundle.
 
-- 🚧 [UTA-0701] **ubake: a texture's Format, a hidden brush's flame and a damaged cache file.**
+- ✅ [UTA-0701] **ubake: a texture's Format, a hidden brush's flame and a damaged cache file.**
   L05-02, L05-03, L05-04. SourceTexture and DetailTexture pictures skip
   the Format test (UTA-0011 § 4.6); [hide] leaves a hidden brush's flame
   (UTA-0109 § 4.6); a cached texture is taken after length checks alone.
@@ -26804,7 +26807,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubake.
 
-- 🚧 [UTA-0702] **Four small reading faults to settle by a test or on Windows.**
+- ✅ [UTA-0702] **Four small reading faults to settle by a test or on Windows.**
   L01-03: a 16-bit level URL string is refused. L04-01: _commit's error on
   a failing disk, on Windows. L04-02: a device name with a trailing space,
   on Windows. L08-05: whether ut-paths' floor scan can repeat for ever
@@ -26816,7 +26819,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 4.
   Lanes: core, upkg, ut-paths.
 
-- 🚧 [UTA-0703] **ugame: ammo below zero, a charge stuck at the last round, and a dead firer's shell.**
+- ✅ [UTA-0703] **ugame: ammo below zero, a charge stuck at the last round, and a dead firer's shell.**
   L10-04, L10-05, L10-06, L10-07, L10-08. A wind-up shot does not check
   ammo again, so the doubled Enforcer can go below zero (UTA-0019 INV-7);
   a count charge whose press spends the last round never fires; a steered
@@ -26829,7 +26832,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ugame.
 
-- 🚧 [UTA-0704] **ut-ants: the --weapons option UTA-0019 promises, and a broken weapon set at start.**
+- ✅ [UTA-0704] **ut-ants: the --weapons option UTA-0019 promises, and a broken weapon set at start.**
   L10-03, L10-09. Decided by this session, 2026-12-23: build --weapons,
   and refuse the walking mode when the set does not load, naming file and
   line, as UTA-0019 § 6 says.
@@ -26840,7 +26843,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-ants.
 
-- 🚧 [UTA-0705] **Does a second trigger pressed during the refire wind up, as a press at idle does?**
+- ✅ [UTA-0705] **Does a second trigger pressed during the refire wind up, as a press at idle does?**
   L10-01, src/ugame/Game.cpp. The refire branch fires at once with no
   wind-up and no press ammo; UTA-0019 § 4.9 speaks only of a press at
   idle. Read the original's scripts, then a paired recording if they do
@@ -26852,7 +26855,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ugame.
 
-- 🚧 [UTA-0706] **urender: explosion flashes count twice on movers and grass; frame records grow for ever.**
+- ✅ [UTA-0706] **urender: explosion flashes count twice on movers and grass; frame records grow for ever.**
   L14-01, L11-01, L12-02, L11-02, L11-03, L12-01. cluster.comp lists the
   flashes scene.frag adds again; finishedFrames is never drained by the
   game, about 25 MB an hour; a fire picture is uploaded with no wait for
@@ -26866,7 +26869,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: urender.
 
-- 🚧 [UTA-0707] **urender: a power of a number that can go just below zero.**
+- ✅ [UTA-0707] **urender: a power of a number that can go just below zero.**
   L14-02, L14-03. scene.frag and reaction.frag; undefined in GLSL. No
   driver was seen to show it. Cap the cosine; cheap and safe.
   Checked against the code 2026-12-23 (finding-checker).
@@ -26876,7 +26879,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: urender.
 
-- 🚧 [UTA-0708] **ubundle: refuse positions and scales in a baked map that are not finite or are out of range.**
+- ✅ [UTA-0708] **ubundle: refuse positions and scales in a baked map that are not finite or are out of range.**
   L09-05, L13-01. Mover places and scales and vertex positions are read
   unchecked; Reactions.cpp walks a triangle's whole box; a zero mover
   scale reaches Jolt.
@@ -26887,7 +26890,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ubundle, uworld, urender.
 
-- 🚧 [UTA-0709] **Map launcher: unsaved notes lost, a fitted bake not reopened, and a frozen window.**
+- ✅ [UTA-0709] **Map launcher: unsaved notes lost, a fitted bake not reopened, and a frozen window.**
   L15-01, L15-02, L15-03, L15-04. saveEdits() returns nothing, so a
   failed save still opens or leaves the map; reopening an over-budget map
   does not pass --fit-budget; open() waits for the sound bake on the
@@ -26899,7 +26902,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 2.
   Lanes: ut-ants.
 
-- 🚧 [UTA-0710] **ut-dump, ut-bound-scan, ut-bench, ut-paths and ut-ref: limits, honest failures and escaped names.**
+- ✅ [UTA-0710] **ut-dump, ut-bound-scan, ut-bench, ut-paths and ut-ref: limits, honest failures and escaped names.**
   L16-01, L16-02, L16-03, L16-04, L17-01, L17-02, L02-01, L08-01.
   --brushes repeats a shared model without limit; a full disk still exits
   0; NaN corners read as checked; a tag of None counts as set; names reach
@@ -26911,7 +26914,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-dump, ut-bound-scan, ut-bench, ut-paths, ut-ref.
 
-- 🚧 [UTA-0711] **Python tools: clean-up, stale work folders and unread errors.**
+- ✅ [UTA-0711] **Python tools: clean-up, stale work folders and unread errors.**
   L18-01, L18-02, L18-03, L18-04, L18-05. bwrap lacks --die-with-parent;
   a work folder keeps the first install's files; a reused folder's old log
   is read; map-analyser stops at one damaged map; ut-tour leaves its child
@@ -26923,7 +26926,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: ut-record, ut-tour, ut-compare, scripts.
 
-- 🚧 [UTA-0712] **Push gate and mutation probe: a failing git is not seen, and case differs.**
+- ✅ [UTA-0712] **Push gate and mutation probe: a failing git is not seen, and case differs.**
   L19-01, L19-02, L19-03, L19-04, L19-05. quarantine-guard reads lists
   from a git whose failure bash drops; docs-only matches case exactly
   where quarantine-guard does not; mutation-probe calls a timeout a kill
@@ -26936,7 +26939,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: scripts.
 
-- 🚧 [UTA-0713] **Bundle and package tests that pass without the check they name.**
+- ✅ [UTA-0713] **Bundle and package tests that pass without the check they name.**
   Partial review, 6 of 26 areas; every finding is in
   docs/reviews/local/review-tests-2026-12-23-findings.md (kept out of git).
   Worst first: BundleBakerTest's too-many-sections case is refused by
@@ -26952,7 +26955,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: tests.
 
-- 🚧 [UTA-0714] **Renderer tests that pass without the check they name.**
+- ✅ [UTA-0714] **Renderer tests that pass without the check they name.**
   Same review and record. Worst first: RenderFramesInFlightTest never has
   two frames in flight, as moving a light drains the renderer;
   RenderRefractionTest's filter may skip the leaked pixels it should
@@ -26983,21 +26986,21 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Priority: 3.
   Lanes: tests, docs.
 
-- 🚧 [UTA-0716] **The 2026-12-23 code review's small findings in the viewer, tools and scripts.**
+- ✅ [UTA-0716] **The 2026-12-23 code review's small findings in the viewer, tools and scripts.**
   The LOW rows of lanes L15 to L19 in docs/reviews/local/review-code-2026-12-23*.md, less those settled and those about documents. Each is checked against the code before it is fixed.
   **Layman:** Many small faults in the game window, the command-line tools and the scripts, each fixed or shown not to be one.
   Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 4.
 
-- 🚧 [UTA-0717] **The 2026-12-23 code review's findings that a document or comment is wrong.**
+- ✅ [UTA-0717] **The 2026-12-23 code review's findings that a document or comment is wrong.**
   The rows marked document side, and the stale comments L01-06, L02-07, L11-09, L14-07, L16-11 and L17-09, in docs/reviews/local/review-code-2026-12-23*.md.
   **Layman:** A handful of the project's own documents say something the code no longer does; put them right.
   Kind: doc.
   Source: review-code-2026-12-23.
   Priority: 4.
 
-- 🚧 [UTA-0718] **The 2026-12-23 code review's small findings in the libraries and the renderer.**
+- ✅ [UTA-0718] **The 2026-12-23 code review's small findings in the libraries and the renderer.**
   The LOW rows of lanes L01 to L14 in docs/reviews/local/review-code-2026-12-23*.md, less those settled and those about documents. Each is checked against the code before it is fixed. Left for the next change that already re-bakes every map, as each moves baked bytes: L05-05, L05-06, L06-04, L07-10.
   **Layman:** Small faults in rarely reached places of the game's core, each fixed or shown not to be one.
   Kind: fix.
