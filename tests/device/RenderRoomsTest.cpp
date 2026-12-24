@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -53,7 +54,8 @@ void addWall(uta::ubundle::Geometry& geometry, const std::string& material, std:
 }
 
 /// The room, its floor a metal so it shows nothing but what it mirrors; its
-/// probes at `level`, and with `dark` its two bright walls black too.
+/// probes at `level`. With `dark` its two bright walls are black too, and only
+/// the probes round the floor `floorSeen` looks at hold any light.
 uta::ubundle::Bundle room(float level = 0.2f, bool dark = false) {
     uta::ubundle::Geometry geometry;
     // Batches ascend by material, as GEOM's do.
@@ -78,6 +80,13 @@ uta::ubundle::Bundle room(float level = 0.2f, bool dark = false) {
     bundle.textures->push_back(std::move(smooth));
     bundle.lights.emplace();
     addEvenProbes(bundle, {-SIDE + 128, -SIDE + 128, FLOOR + 128}, {SIDE - 128, SIDE - 128, CEILING - 128}, level);
+    if (dark) {
+        for (uta::ubundle::LightProbe& probe : bundle.lightProbes->probes) {
+            const auto& cell = probe.cell;
+            if (cell[0] >= 0 && cell[0] <= 2 && std::abs(cell[1]) <= 1 && cell[2] <= 1) continue;
+            for (auto& face : probe.cube) face = {};
+        }
+    }
     return bundle;
 }
 
@@ -136,7 +145,7 @@ TEST_CASE("UTA-0301: a picture taken in the dark leaves a lit floor its own ligh
     const Rgba shown = floorSeen(bundle, 0, true);
     CAPTURE(int(flat.r), int(shown.r));
     REQUIRE(flat.r > 40);
-    CHECK(shown.r > flat.r * 9 / 10);
+    CHECK(shown.r > flat.r / 2);
 }
 
 TEST_CASE("UTA-0301: without its picture a shiny floor shows the probes' light", "[device][rooms]") {

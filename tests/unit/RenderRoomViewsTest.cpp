@@ -131,6 +131,19 @@ TEST_CASE("UTA-0301: a room's picture serves no probe through a wall", "[urender
     }
     CHECK(served > 230); // of 256
 
+    // One probe's word is enough that there is a wall, whichever side it is on.
+    for (const std::int32_t blind : {7, 8}) {
+        Bundle half = bundle;
+        for (std::size_t i = 0; i < half.lightProbes->probes.size(); ++i)
+            if (half.lightProbes->probes[i].cell[0] == blind) half.lightProbes->reach[i].fill(128);
+        const RoomViews seen = roomViewsOf(half, shiny);
+        for (std::size_t i = 0; i < seen.roomOf.size(); ++i) {
+            CAPTURE(blind, half.lightProbes->probes[i].cell[0]);
+            if (half.lightProbes->probes[i].cell[0] < 8 || seen.roomOf[i] < 0) continue;
+            CHECK(seen.rooms[static_cast<std::size_t>(seen.roomOf[i])].eye[0] >= 1024);
+        }
+    }
+
     // With its own shiny floor the far room has a picture of its own.
     bundle.geometry->batches[6].material = "chrome";
     const RoomViews both = roomViewsOf(bundle, shiny);
