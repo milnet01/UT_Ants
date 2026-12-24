@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=717 -->
+<!-- ants-roadmap-id-high-water: UTA=718 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -26994,6 +26994,13 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   The rows marked document side, and the stale comments L01-06, L02-07, L11-09, L14-07, L16-11 and L17-09, in docs/reviews/local/review-code-2026-12-23*.md.
   **Layman:** A handful of the project's own documents say something the code no longer does; put them right.
   Kind: doc.
+  Source: review-code-2026-12-23.
+  Priority: 4.
+
+- 🚧 [UTA-0718] **The 2026-12-23 code review's small findings in the libraries and the renderer.**
+  The LOW rows of lanes L01 to L14 in docs/reviews/local/review-code-2026-12-23*.md, less those settled and those about documents. Each is checked against the code before it is fixed. Left for the next change that already re-bakes every map, as each moves baked bytes: L05-05, L05-06, L06-04, L07-10.
+  **Layman:** Small faults in rarely reached places of the game's core, each fixed or shown not to be one.
+  Kind: fix.
   Source: review-code-2026-12-23.
   Priority: 4.
 
