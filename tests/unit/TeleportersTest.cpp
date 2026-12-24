@@ -398,10 +398,14 @@ TEST_CASE("UTA-0463: a jump pad launches nobody without a target - for bots only
 
 TEST_CASE("UTA-0718: a jump pad whose angle no turn holds launches nothing") {
     const BodyWorld world = floorWorld();
-    Teleporter wild = jumpPad({0, 0, 24}, {800, 0, 0}, 1e30);
-    wild.jumpPad->maxAngle = 1e30;
-    Teleporters teleporters({wild});
-    CHECK_FALSE(teleporters.touch(world, BodySize{}, {0, 0, 39}, {}, 0, {}, 0.1));
+    // 405 would launch as 45 does, were it let through to the sine.
+    for (const float angle : {1e30f, 405.0f}) {
+        CAPTURE(angle);
+        Teleporter wild = jumpPad({0, 0, 24}, {800, 0, 0}, angle);
+        wild.jumpPad->maxAngle = 1e30;
+        Teleporters teleporters({wild});
+        CHECK_FALSE(teleporters.touch(world, BodySize{}, {0, 0, 39}, {}, 0, {}, 0.1));
+    }
 }
 
 TEST_CASE("UTA-0463: AM_Extremes alternates JumpAngle + AngleRand with JumpAngle; AM_Owned takes the steep one") {

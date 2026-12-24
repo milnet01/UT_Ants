@@ -125,26 +125,17 @@ TEST_CASE("UTA-0470: a blast lights the level and its flash goes out", "[device]
 
 TEST_CASE("UTA-0706: a flash lights a wall with no shadow chart once", "[device][blasts]") {
     // A wall with no chart is lit from its cluster, which must leave the flash
-    // out: flashLight adds it to every surface. The same wall under a chart that
-    // names no light has no cluster to read, and so shows the flash alone.
+    // out: flashLight adds it to every surface. A PF_SpecialLit wall reads no
+    // cluster, and with no special light in the level shows the flash alone.
     removeDisplay();
     Renderer renderer = requireRenderer(frame());
     renderer.pinLightSeconds(0);
     const uta::ubundle::Bundle bare = wall(0);
-    uta::ubundle::Bundle charted = bare;
-    uta::ubundle::ShadowMask mask;
-    mask.texelSize = 8;
-    mask.width = mask.height = 4;
-    mask.charts.emplace_back();
-    mask.charts.back().width = mask.charts.back().height = 4;
-    mask.texels.assign(16, 255);
-    mask.vertexChart.assign(uta::ubundle::chartedVertexCount(charted), 0);
-    mask.vertexTexel.assign(mask.vertexChart.size(), {2.0f, 2.0f});
-    charted.shadowMask = std::move(mask);
+    const uta::ubundle::Bundle special = wall(PF_SPECIAL_LIT);
 
     const std::vector<Blast> behind = {blastAt(-150, 0, 220)};
-    const Rgba once = centre(drawn(renderer, charted, behind));
-    const Rgba dark = centre(drawn(renderer, charted, {}));
+    const Rgba once = centre(drawn(renderer, special, behind));
+    const Rgba dark = centre(drawn(renderer, special, {}));
     const Rgba shown = centre(drawn(renderer, bare, behind));
     INFO("dark " << dark << " once " << once << " shown " << shown);
     REQUIRE(once.r > dark.r + 10);

@@ -403,6 +403,16 @@ TEST_CASE("UTA-0691: a walker made beside a wall is moved off it - never through
         CHECK(clear[1] > 0);
         CHECK(std::hypot(clear[0] - eye[0], clear[1] - eye[1]) < 30);
     }
+
+    // In a slot too narrow to stand in, the one near place is past the thin
+    // wall, so the walker stays where it is.
+    uta::ubundle::Collision slot;
+    slot.level = solidBlocks({box({-1000, -1000, -64}, {1000, 1000, 0}), box({-8, -1000, 0}, {-2, 1000, 600}),
+                              box({-60, -1000, 0}, {-20, 1000, 600})});
+    const auto narrow = uta::uworld::BodyWorld::build(slot, {}).value();
+    const std::array<double, 3> stuck{-10, 500, 60};
+    REQUIRE(narrow.fits(uta::uworld::BodySize{}, {17, 500, 60}));
+    CHECK(uta::client::clearOf(narrow, stuck) == stuck);
 }
 
 TEST_CASE("UTA-0465: steering a Redeemer's shell views from the shell and then puts the aim back",
