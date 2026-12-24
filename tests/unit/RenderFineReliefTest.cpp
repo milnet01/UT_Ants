@@ -54,15 +54,15 @@ TEST_CASE("UTA-0054: the fine relief holds every mip and leans no way on the who
 
 TEST_CASE("UTA-0054: the fine relief repeats with no seam", "[urender][relief]") {
     const std::vector<std::byte> bytes = fineRelief();
-    // How far neighbours differ across the picture's edge, against inside it.
+    // How steep it is at the picture's edge, against inside it: a seam is a step.
     double edge = 0, inside = 0;
     for (std::uint32_t y = 0; y < FINE_RELIEF_SIZE; ++y) {
-        const auto difference = [&](std::uint32_t a, std::uint32_t b) {
-            return std::abs(tiltAt(bytes, a, y)[0] - tiltAt(bytes, b, y)[0]);
+        const auto steepness = [&](std::uint32_t a, std::uint32_t b) {
+            return std::abs(tiltAt(bytes, a, y)[0]) + std::abs(tiltAt(bytes, b, y)[0]);
         };
-        edge += difference(FINE_RELIEF_SIZE - 1, 0);
+        edge += steepness(FINE_RELIEF_SIZE - 1, 0);
         // The same place in the pattern: an edge of the largest bumps.
-        inside += difference(FINE_RELIEF_SIZE / 2 - 1, FINE_RELIEF_SIZE / 2);
+        inside += steepness(FINE_RELIEF_SIZE / 2 - 1, FINE_RELIEF_SIZE / 2);
     }
     CHECK(edge < 1.5 * inside);
 }
