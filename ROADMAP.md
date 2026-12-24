@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=721 -->
+<!-- ants-roadmap-id-high-water: UTA=722 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -19984,6 +19984,18 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   close to walls on four maps, RX 6600, 3840x2160 at render scale
   0.6667, High. Masked shimmer, contact shadows and window interiors are
   not started.
+  Soft cut-outs are built (24 Dec 2026, branch uta-0054): a masked
+  surface's edges are drawn a second time and blended, from Medium up. Flicker
+  fell or held on six maps but for two views up by under 0.3. Cost 0 to 0.65 ms
+  a frame at High (DM-Eagles the most), before the tile-edge read was added.
+  Contact shadows, what they are for: AOCC covers GEOM and still movers only,
+  and props join as a mover at load, so a prop, a moving mover or grass takes no
+  background light off the floor it stands on. Lamps already shadow props.
+  Design: after the depth pre-pass, a half-size compute pass reads the depths
+  and writes how much of the near hemisphere is hidden, within about 48 units;
+  scene.frag multiplies the probes' light by it, never the lamps'. Measure the
+  floor under props first, on a prop-heavy map such as MH-Vale_Evelyn, and time
+  every pass. Window interiors are not started.
   **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
   Kind: implement.
   Source: user-request-2026-09-04.
@@ -27045,6 +27057,20 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: enhancement.
   Source: user-request-2026-12-24.
   Lanes: urecipe, ubake, urender.
+
+- 📋 [UTA-0722] **tests: the device tier takes 18 of the 25 minutes of a GitHub Linux run.**
+  The tests are spread, not one culprit:
+  the slowest take 50 to 107 s each on lavapipe, two at a time, and most make
+  several renderers at Ultra. Each renderer compiles every pipeline of its tier.
+  Measure first how much of a test is making renderers. Then try, in order: one
+  pipeline cache shared by a test's renderers, or on disk across tests; a
+  smaller tier where Ultra is not what is tested; fewer renderers a test.
+  The Clang leg passed its 30 minute limit on 0e319381 (2026-12-24), so the
+  limit is 45 now.
+  **Layman:** The automatic checks on GitHub take nearly half an hour, mostly drawing test pictures without a graphics card. Making them quicker means changes reach players sooner.
+  Kind: chore.
+  Source: in-session-2026-12-24.
+  Lanes: tests, ci.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
