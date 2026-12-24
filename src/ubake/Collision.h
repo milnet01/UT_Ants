@@ -17,6 +17,9 @@
 #include "ubundle/Bundle.h"
 #include "upkg/Geometry.h"
 
+#include <cstdint>
+#include <span>
+
 namespace uta::ubake {
 
 /// A Model's collision tree, by SS 4.3.
@@ -25,6 +28,17 @@ namespace uta::ubake {
 /// the Model for a rootOutside other than 0 or 1. Every refusal reaches the
 /// nodes buildGeometry skips too: an invisible node can still be solid.
 [[nodiscard]] Result<ubundle::CollisionTree> buildCollision(const upkg::Model& model);
+
+/// UTA-0721: empties the space of one brush the recipe hides with no cover,
+/// so nothing stops on what is no longer drawn. `brushNodes` are the nodes its
+/// surfaces own. Every solid leaf the brush reaches is split by the brush's own
+/// planes, in nodes added at the tree's end, and what lies inside them all is
+/// made empty; solid outside them stays, and no node already there moves. The
+/// hulls still describe the Model.
+///
+/// False, the tree untouched, where the brush is not a convex solid: fewer
+/// than four planes, or a corner past one.
+bool openSpace(ubundle::CollisionTree& tree, std::span<const std::uint32_t> brushNodes);
 
 /// One mover's tree, by SS 4.4, from its Model already read, in the pivot
 /// space of its MOVR shape.

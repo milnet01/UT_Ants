@@ -32,7 +32,7 @@ namespace {
 /// UTA-0331: the keys a [build] gives once a copy, a change of texture and a
 /// beam. A name here must be no other section's key, since the reader does not
 /// know which section it is in.
-constexpr std::array<std::string_view, 3> REPEATABLE{"place", "texture", "beam"};
+constexpr std::array<std::string_view, 4> REPEATABLE{"place", "texture", "beam", "sail"};
 constexpr ini::Format FORMAT{
     .noun = "recipe", .header = "ut-ants recipe ", .version = RECIPE_VERSION, .repeatable = REPEATABLE};
 constexpr std::string_view HEADER = FORMAT.header;
@@ -310,15 +310,53 @@ std::optional<std::vector<float>> numbersOf(std::string_view value) {
     return numbers;
 }
 
+bool inReach(std::span<const float> coordinates) {
+    return std::ranges::all_of(coordinates, [](float c) { return std::abs(c) <= BUILD_REACH; });
+}
+
+/// UTA-0721: a sail's four corners, its three bellies, and optionally its scale.
+Result<Sail> sailOf(const std::string& value, std::size_t line) {
+    const auto numbers = numbersOf(value);
+    if (!numbers || numbers->size() < 15 || numbers->size() > 16 || !inReach(std::span(*numbers).first(12)))
+        return refuse(line, std::format("'{}' is not a sail: x y z for each end of its head, then of its foot, how "
+                                        "far its head, middle and foot belly out, and optionally its scale",
+                                        value));
+    const std::vector<float>& n = *numbers;
+    Sail sail;
+    for (std::size_t k = 0; k < 12; ++k) sail.corners[k / 3][k % 3] = n[k];
+    for (std::size_t k = 0; k < 3; ++k) sail.belly[k] = n[12 + k];
+    if (n.size() == 16) sail.scale = n[15];
+    if (!(sail.scale > 0) || sail.scale > SAIL_SCALE_MAX)
+        return refuse(line, std::format("a sail's scale is above 0 and at most {}", SAIL_SCALE_MAX));
+    if (std::ranges::any_of(sail.belly, [](float belly) { return std::abs(belly) > SAIL_SPAN_MAX; }))
+        return refuse(line, std::format("a sail bellies out at most {}", SAIL_SPAN_MAX));
+
+    using Vec = std::array<double, 3>;
+    const auto from = [&sail](std::size_t a, std::size_t b) {
+        Vec span{};
+        for (std::size_t k = 0; k < 3; ++k) span[k] = double{sail.corners[b][k]} - double{sail.corners[a][k]};
+        return span;
+    };
+    const auto dot = [](const Vec& a, const Vec& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    const Vec head = from(0, 1), foot = from(2, 3), left = from(0, 2), right = from(1, 3);
+    for (const Vec& edge : {head, foot, left, right})
+        if (dot(edge, edge) < 1 || dot(edge, edge) > double{SAIL_SPAN_MAX} * double{SAIL_SPAN_MAX})
+            return refuse(line, std::format("each edge of a sail is 1 to {} units long", SAIL_SPAN_MAX));
+    if (dot(head, foot) <= 0) return refuse(line, "a sail's foot runs the same way as its head");
+    // The way it bellies is across the head and the drop, so they may not line up.
+    const Vec drop{left[0] + right[0], left[1] + right[1], left[2] + right[2]};
+    const double across = dot(head, drop);
+    if (dot(head, head) * dot(drop, drop) - across * across < 1e-4 * dot(head, head) * dot(drop, drop))
+        return refuse(line, "a sail's foot lies in line with its head");
+    return sail;
+}
+
 /// UTA-0331: `place`, where a copy stands and an optional yaw; `texture`, what
 /// the beams after it wear; `beam`, its two ends, its width, and optionally its
-/// sides and its width at the far end.
-Result<void> setBuildKey(Recipe& recipe, std::string_view key, const std::string& value, std::uint32_t /*version*/,
+/// sides and its width at the far end; `sail` as sailOf reads it.
+Result<void> setBuildKey(Recipe& recipe, std::string_view key, const std::string& value, std::uint32_t version,
                          std::size_t line) {
     Build& build = recipe.builds.back();
-    const auto inReach = [](std::span<const float> coordinates) {
-        return std::ranges::all_of(coordinates, [](float c) { return std::abs(c) <= BUILD_REACH; });
-    };
     const std::vector<std::string_view> words = wordsOf(value);
     if (key == "texture") {
         UTA_TRY(std::string texture, textureOf(value, line));
@@ -363,6 +401,11 @@ Result<void> setBuildKey(Recipe& recipe, std::string_view key, const std::string
         if (beams == BUILD_KEY_LIMIT)
             return refuse(line, std::format("a [build] holds at most {} beams", BUILD_KEY_LIMIT));
         build.parts.back().beams.push_back(beam);
+    } else if (key == "sail") {
+        if (version < 13) return refuse(line, "`sail` needs `ut-ants recipe 13`");
+        UTA_TRY(const Sail sail, sailOf(value, line));
+        if (build.parts.empty()) return refuse(line, "a `texture` must come before the first `sail`");
+        build.parts.back().sails.push_back(sail);
     } else {
         return refuse(line, std::format("[build] has no key '{}'", key));
     }
@@ -377,7 +420,16 @@ std::size_t builtBeams(const Recipe& recipe) {
     return total;
 }
 
-/// The lowest version that holds `recipe`: 12 with a build (UTA-0331), 11 with mist (UTA-0313), 10 with a
+/// The sails `recipe` draws, each copy counted.
+std::size_t builtSails(const Recipe& recipe) {
+    std::size_t total = 0;
+    for (const Build& build : recipe.builds)
+        for (const BuildPart& part : build.parts) total += part.sails.size() * build.places.size();
+    return total;
+}
+
+/// The lowest version that holds `recipe`: 13 with a sail or a hidden brush
+/// with no cover (UTA-0721), 12 with a build (UTA-0331), 11 with mist (UTA-0313), 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade (UTA-0053), 8 with
 /// a hidden brush (UTA-0109
 /// SS 4.6), 7 with a sky's haze other than the
@@ -386,6 +438,12 @@ std::size_t builtBeams(const Recipe& recipe) {
 /// 4 with a switched-off light or a lamp with no fitting (UTA-0256 SS 4.6),
 /// 3 with a sun, 2 with a lamp, else 1.
 std::uint32_t versionOf(const Recipe& recipe) {
+    const auto hasSail = [](const Build& build) {
+        return std::ranges::any_of(build.parts, [](const BuildPart& part) { return !part.sails.empty(); });
+    };
+    if (std::ranges::any_of(recipe.builds, hasSail)
+        || std::ranges::any_of(recipe.hidden, [](const HiddenBrush& hide) { return hide.coverBrush.empty(); }))
+        return 13;
     if (!recipe.builds.empty()) return 12;
     if (recipe.mist) return 11;
     if (std::ranges::any_of(recipe.materials,
@@ -548,8 +606,10 @@ constexpr RequiredKey LAMP_KEYS[] = {{"light"}, {"fitting", 4}, {"at"}};
 constexpr RequiredKey SUN_KEYS[] = {{"yaw"}, {"pitch"}, {"hue"}, {"saturation"}, {"brightness"}};
 constexpr RequiredKey SWITCH_OFF_KEYS[] = {{"lights"}};
 constexpr RequiredKey SKY_KEYS[] = {{"textures"}};
-constexpr RequiredKey HIDE_KEYS[] = {{"brush"}, {"cover"}};
-constexpr RequiredKey BUILD_KEYS[] = {{"place"}, {"texture"}, {"beam"}};
+// UTA-0721: from version 13 a hidden brush may leave no opening to cover, and
+// a build may be sails alone; parse refuses one that draws nothing.
+constexpr RequiredKey HIDE_KEYS[] = {{"brush"}, {"cover", 13}};
+constexpr RequiredKey BUILD_KEYS[] = {{"place"}, {"texture"}, {"beam", 13}};
 
 // A new kind of section is a row here, its member in Recipe.h, and its
 // lines in versionOf, write and bakeDigest, and in Recipe.h's version lists
@@ -623,6 +683,8 @@ Result<Recipe> parse(std::string_view text) {
                                                      : std::format("[{}]", kind.keyword);
                 return refuse(opened[*in].back(), std::format("{} has no `{}`", label, required.key));
             }
+        if (*in == BUILD && !reader.keysSeen().contains("beam") && !reader.keysSeen().contains("sail"))
+            return refuse(opened[*in].back(), std::format("[build {}] has no `beam` and no `sail`", inName));
         return {};
     };
 
@@ -670,6 +732,9 @@ Result<Recipe> parse(std::string_view text) {
     if (builtBeams(recipe) > BUILT_BEAM_LIMIT)
         return refuse(opened[BUILD].front(), std::format("the recipe's [build]s draw over {} beams, every copy counted",
                                                          BUILT_BEAM_LIMIT));
+    if (builtSails(recipe) > BUILT_SAIL_LIMIT)
+        return refuse(opened[BUILD].front(), std::format("the recipe's [build]s draw over {} sails, every copy counted",
+                                                         BUILT_SAIL_LIMIT));
     std::ranges::sort(recipe.materials, {}, &MaterialAssignment::texture);
     return recipe;
 }
@@ -727,9 +792,10 @@ std::string write(const Recipe& recipe) {
                            hex(recipe.sky->horizon), recipe.sky->clouds);
         if (recipe.sky->haze != SKY_HAZE_DEFAULT) out += std::format("haze = {}\n", recipe.sky->haze);
     }
-    for (const HiddenBrush& hide : recipe.hidden)
-        out += std::format("\n[hide {}]\nbrush = {}\ncover = {} {}\n", hide.name, hide.brush, hide.coverBrush,
-                           hide.coverPolygon);
+    for (const HiddenBrush& hide : recipe.hidden) {
+        out += std::format("\n[hide {}]\nbrush = {}\n", hide.name, hide.brush);
+        if (!hide.coverBrush.empty()) out += std::format("cover = {} {}\n", hide.coverBrush, hide.coverPolygon);
+    }
     if (recipe.grade)
         out += std::format("\n[grade]\ncontrast = {}\nsaturation = {}\nwarmth = {}\n", recipe.grade->contrast,
                            recipe.grade->saturation, recipe.grade->warmth);
@@ -749,6 +815,13 @@ std::string write(const Recipe& recipe) {
                 if (beam.sides != BEAM_SIDES_DEFAULT || beam.endWidth != beam.width)
                     out += std::format(" {}", beam.sides);
                 if (beam.endWidth != beam.width) out += std::format(" {}", beam.endWidth);
+                out += '\n';
+            }
+            for (const Sail& sail : part.sails) {
+                out += "sail =";
+                for (const std::array<float, 3>& corner : sail.corners) out += ' ' + point(corner);
+                out += ' ' + point(sail.belly);
+                if (sail.scale != 1) out += std::format(" {}", sail.scale);
                 out += '\n';
             }
         }
@@ -889,6 +962,16 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
                 addNumber(beam.width);
                 addWord(beam.sides);
                 addNumber(beam.endWidth);
+            }
+            // UTA-0721: only when there are some, so a build of beams keeps its digest.
+            if (part.sails.empty()) continue;
+            addText("sails\n");
+            addWord(static_cast<std::uint32_t>(part.sails.size()));
+            for (const Sail& sail : part.sails) {
+                for (const std::array<float, 3>& corner : sail.corners)
+                    for (const float coordinate : corner) addNumber(coordinate);
+                for (const float belly : sail.belly) addNumber(belly);
+                addNumber(sail.scale);
             }
         }
     }

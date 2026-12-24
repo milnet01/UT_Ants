@@ -118,6 +118,19 @@ TEST_CASE("UTA-0181: a replacement draws its own picture", "[ubake][replacement]
     CHECK(albedoOf(off, FLOOR)->b == original->b);
 }
 
+TEST_CASE("UTA-0721: a map's own folder names a texture whole and that wins", "[ubake][replacement]") {
+    const TempDir dir;
+    const fs::path folder = dir.path() / "replacements";
+    put(folder / "dm-fixture" / "floor.png", solidPng(4, 4, {0, 0, 255, 255}));
+    REQUIRE_FALSE(isRed(*albedoOf(baked(dir.path(), folder), FLOOR)));
+    put(folder / "DM-Fixture" / "dm-fixture.Floor.png", solidPng(4, 4, {255, 0, 0, 255}));
+    CHECK(isRed(*albedoOf(baked(dir.path(), folder), FLOOR)));
+    // Another map's folder is not this one's.
+    const fs::path other = dir.path() / "other";
+    put(other / "dm-other" / "dm-fixture.floor.png", solidPng(4, 4, {255, 0, 0, 255}));
+    CHECK_FALSE(isRed(*albedoOf(baked(dir.path(), other), FLOOR)));
+}
+
 TEST_CASE("UTA-0181: a replacement is stored as an upscale of the original", "[ubake][replacement]") {
     // INV-3. The spec's figures, on the pure function the bake calls.
     using uta::umat::replacementFactor;

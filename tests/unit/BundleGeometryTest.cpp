@@ -119,7 +119,10 @@ Geometry golden() {
     geometry.vertices = {vertexAt(-0.0F, 0.0F, 0.0F, 0.0F), vertexAt(64.0F, 0.0F, 0.5F, 0.0F),
                          vertexAt(64.0F, 64.0F, SIGNALLING_NAN, 1.0F),
                          vertexAt(0.0F, 64.0F, 0.0F, 1.0F)};
-    // UTA-0055 SS 4.4: one cloth and one water vertex, each with a weight.
+    // UTA-0055 SS 4.4: a sail's, a cloth and a water vertex, each with a weight.
+    geometry.vertices[3].sway = SwayKind::Sail;
+    geometry.vertices[3].swayWeight = 7;
+    geometry.vertices[3].swayCell = 16;
     geometry.vertices[1].sway = SwayKind::Cloth;
     geometry.vertices[1].swayWeight = 200;
     geometry.vertices[1].swayCell = 2;
@@ -464,10 +467,10 @@ TEST_CASE("UTA-0055 INV-5: a swaying GEOM vertex's cell is a power of two to 16"
     }
 }
 
-TEST_CASE("UTA-0055 INV-5: a GEOM sway kind past Water is refused", "[ubundle][geom][sway]") {
+TEST_CASE("UTA-0055 INV-5: a GEOM sway kind past Sail is refused", "[ubundle][geom][sway]") {
     Geometry geometry = golden();
-    geometry.vertices[0].sway = static_cast<SwayKind>(3);
-    refusedBothWays(geometry, "is not 0 to 2");
+    geometry.vertices[0].sway = static_cast<SwayKind>(4);
+    refusedBothWays(geometry, "is not 0 to 3");
 }
 
 TEST_CASE("UTA-0055 INV-5: a GEOM vertex that sways none has no weight", "[ubundle][geom][sway]") {
