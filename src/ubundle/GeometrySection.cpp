@@ -29,10 +29,10 @@ constexpr std::uint64_t MIN_GEOMETRY_BATCH = 24;
     UTA_TRY(vertex.u, cursor.readF32());
     UTA_TRY(vertex.v, cursor.readF32());
     UTA_TRY(vertex.zone, cursor.readU8());
-    // UTA-0055 SS 4.4: refused past Water, as MATS refuses a liquid byte past Wave.
+    // UTA-0055 SS 4.4: refused past Sail, as MATS refuses a liquid byte past Wave.
     UTA_TRY(const std::uint8_t sway, cursor.readU8());
-    if (sway > static_cast<std::uint8_t>(SwayKind::Water))
-        return fail(ErrorCode::MalformedData, "GEOM: sway byte " + std::to_string(sway) + " is not 0 to 2");
+    if (sway > static_cast<std::uint8_t>(SwayKind::Sail))
+        return fail(ErrorCode::MalformedData, "GEOM: sway byte " + std::to_string(sway) + " is not 0 to 3");
     vertex.sway = static_cast<SwayKind>(sway);
     UTA_TRY(vertex.swayWeight, cursor.readU8());
     UTA_TRY(vertex.swayCell, cursor.readU8());
@@ -93,8 +93,8 @@ Result<void> validateGeometry(const Geometry& geometry, ErrorCode code) {
                 return fail(code, "GEOM: vertex " + std::to_string(i) + "'s position is not finite or out of range");
         // UTA-0055 SS 4.4: a caller's kind may be any byte; a still vertex has
         // no weight and no cell, and a swaying one's cell is a power of two.
-        if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Water))
-            return fail(code, "GEOM: vertex " + std::to_string(i) + "'s sway kind is not 0 to 2");
+        if (static_cast<std::uint8_t>(vertex.sway) > static_cast<std::uint8_t>(SwayKind::Sail))
+            return fail(code, "GEOM: vertex " + std::to_string(i) + "'s sway kind is not 0 to 3");
         if (vertex.sway == SwayKind::None && (vertex.swayWeight != 0 || vertex.swayCell != 0))
             return fail(code, "GEOM: vertex " + std::to_string(i) + " sways none but has a weight or cell");
         if (vertex.sway != SwayKind::None

@@ -18,6 +18,7 @@
 #include "ubake/Bake.h"
 #include "ubake/Collision.h"
 #include "ubake/Movers.h"
+#include "ubake/CollisionQuery.h"
 #include "ubundle/Bundle.h"
 #include "umat/Library.h"
 #include "umat/Material.h"
@@ -595,4 +596,61 @@ TEST_CASE("UTA-0693: hull runs that overlap past four planes an entry are refuse
             CHECK(tree->hulls.size() == 1);
         }
     }
+}
+
+TEST_CASE("UTA-0721: a brush opened in the tree stops nothing and what is round it stays solid", "[ubake][collision]") {
+    // Solid ground below z = 0, and a box from -10 to 10 on every axis half
+    // sunk in it. Node 0 is the ground; 1 to 6 are the box, asked in front of
+    // the ground only, so its sunk half is part of the ground's own leaf.
+    CollisionTree tree;
+    tree.outside = true;
+    const auto face = [&tree](std::array<float, 3> normal, float distance, std::array<std::array<float, 3>, 4> ring) {
+        CollisionNode node;
+        node.normal = normal;
+        node.distance = distance;
+        node.firstOutline = static_cast<std::uint32_t>(tree.outline.size());
+        node.outlineCount = 4;
+        for (const auto& p : ring) {
+            tree.outline.push_back(static_cast<std::uint32_t>(tree.points.size()));
+            tree.points.push_back(p);
+        }
+        tree.nodes.push_back(node);
+    };
+    face({0, 0, 1}, 0, {{{-99, -99, 0}, {99, -99, 0}, {99, 99, 0}, {-99, 99, 0}}});
+    const float s = 10;
+    face({1, 0, 0}, s, {{{s, -s, -s}, {s, s, -s}, {s, s, s}, {s, -s, s}}});
+    face({-1, 0, 0}, s, {{{-s, -s, -s}, {-s, s, -s}, {-s, s, s}, {-s, -s, s}}});
+    face({0, 1, 0}, s, {{{-s, s, -s}, {s, s, -s}, {s, s, s}, {-s, s, s}}});
+    face({0, -1, 0}, s, {{{-s, -s, -s}, {s, -s, -s}, {s, -s, s}, {-s, -s, s}}});
+    face({0, 0, 1}, s, {{{-s, -s, s}, {s, -s, s}, {s, s, s}, {-s, s, s}}});
+    face({0, 0, -1}, s, {{{-s, -s, -s}, {s, -s, -s}, {s, s, -s}, {-s, s, -s}}});
+    tree.nodes[0].front = 1;
+    for (std::int32_t n = 1; n < 6; ++n) tree.nodes[static_cast<std::size_t>(n)].back = n + 1;
+
+    using uta::ubake::isEmpty;
+    using uta::ubake::Vec3;
+    REQUIRE_FALSE(isEmpty(tree, Vec3{0, 0, 5}));
+    REQUIRE(uta::ubake::trace(tree, Vec3{50, 0, 5}, Vec3{-50, 0, 5}).fraction < 1);
+    const CollisionTree before = tree;
+
+    const std::vector<std::uint32_t> box{1, 2, 3, 4, 5, 6};
+    REQUIRE(uta::ubake::openSpace(tree, box));
+    CHECK(isEmpty(tree, Vec3{0, 0, 5}));
+    CHECK(isEmpty(tree, Vec3{0, 0, -5}));
+    CHECK_FALSE(isEmpty(tree, Vec3{0, 0, -15}));
+    CHECK_FALSE(isEmpty(tree, Vec3{20, 0, -5}));
+    CHECK(isEmpty(tree, Vec3{20, 0, 5}));
+    const auto across = uta::ubake::trace(tree, Vec3{50, 0, 5}, Vec3{-50, 0, 5});
+    CHECK(across.fraction >= 1);
+    const auto down = uta::ubake::trace(tree, Vec3{0, 0, 30}, Vec3{0, 0, -30});
+    CHECK(std::abs(down.fraction - 40.0 / 60.0) < 1e-6); // the hole's floor, at -10
+    REQUIRE(tree.nodes.size() > before.nodes.size());
+    for (std::size_t n = 0; n < before.nodes.size(); ++n) CHECK(tree.nodes[n].distance == before.nodes[n].distance);
+
+    // Three faces bound nothing, and neither does a face with a corner past it.
+    CollisionTree kept = before;
+    CHECK_FALSE(uta::ubake::openSpace(kept, std::vector<std::uint32_t>{1, 2, 3}));
+    kept.nodes[1].distance = 5;
+    CHECK_FALSE(uta::ubake::openSpace(kept, box));
+    CHECK(kept.nodes.size() == before.nodes.size());
 }

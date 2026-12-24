@@ -204,6 +204,8 @@ texture's group and name — on Linux
 `~/.local/share/ut-ants/replacements/GenFluid/Water.BlueWater.png`, on
 Windows under `%APPDATA%\UT_Ants\data\replacements\`. Case does not matter.
 Every map using that texture shows your picture the next time it is baked.
+To change one map only, use a folder named after the map, and put the
+package in the file's name too: `<map>/GenFluid.Water.BlueWater.png`.
 The bake report's `skippedReplacements` lists any picture it could not use,
 and why. A recipe line
 `replacement = false` under a texture's `[material]` keeps the original on

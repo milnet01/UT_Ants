@@ -221,3 +221,54 @@ TEST_CASE("UTA-0688: a built post stops a body and a shot and leaves the way rou
     CHECK(world->trace({0, 210, 300}, {200, 210, 300}).fraction == 1);
     CHECK(world->trace({100, 200, 300}, {200, 200, 300}).startsInside);
 }
+
+TEST_CASE("UTA-0721: a sail is one two-sided sheet held at its head and clews", "[ubake][build][sail]") {
+    using uta::urecipe::Sail;
+    // Head along +y at z = 1000, a wider foot at z = 0. Out is -x: the right
+    // of that walk in UT99's left-handed world.
+    const Sail sail{.corners = {{{0, -1000, 1000}, {0, 1000, 1000}, {0, -1500, 0}, {0, 1500, 0}}},
+                    .belly = {50, 300, 200}, .scale = 4};
+    Build build = one({});
+    build.parts[0].beams.clear();
+    build.parts[0].sails = {sail};
+    const ubundle::Geometry geometry = shapesOf({build});
+
+    REQUIRE(geometry.batches.size() == 1);
+    CHECK(geometry.batches[0].polyFlags == uta::ubake::PF_TWO_SIDED);
+    // 3000 across and just over 1000 down, at most 256 to a cell.
+    CHECK(geometry.vertices.size() == 12 * 5 * 4);
+    CHECK(geometry.indices.size() == 12 * 5 * 6);
+    // The place adds 100 200 300.
+    double headOut = 0, mostOut = 0, footOut = 0;
+    for (const auto& vertex : geometry.vertices) {
+        const Vec p{vertex.position[0] - 100.0, vertex.position[1] - 200.0, vertex.position[2] - 300.0};
+        CHECK(vertex.sway == ubundle::SwayKind::Sail);
+        CHECK(int(vertex.swayCell) == 16);
+        CHECK(vertex.normal[0] < 0);
+        mostOut = std::max(mostOut, -p[0]);
+        if (p[2] == Approx(1000)) {
+            CHECK(int(vertex.swayWeight) == 0);
+            headOut = std::max(headOut, -p[0]);
+        }
+        if (p[2] == Approx(0).margin(1e-3)) {
+            footOut = std::max(footOut, -p[0]);
+            if (std::abs(p[1]) == Approx(1500)) CHECK(int(vertex.swayWeight) == 0);
+            if (p[1] == Approx(0).margin(1e-3)) CHECK(int(vertex.swayWeight) == 255);
+        }
+        // An edge down its side is straight.
+        if (std::abs(p[1]) == Approx(1500 - p[2] / 2)) CHECK(p[0] == Approx(0).margin(1e-3));
+    }
+    CHECK(headOut == Approx(50));
+    CHECK(footOut == Approx(200));
+    // The curve through 50, 300 and 200 is fullest a little below half way.
+    CHECK(mostOut > 300);
+    CHECK(mostOut < 315);
+    // Every triangle is wound the way its corners' normals face.
+    (void)closedOf(geometry);
+    // Four units a texel over a picture 64 wide: 3000 across is 11.7 repeats.
+    float across = 0;
+    for (const auto& vertex : geometry.vertices) across = std::max(across, vertex.u);
+    CHECK(across == Approx(3000.0 / 4 / 64));
+    // Cloth stops nothing.
+    CHECK(solidShapes({build}).empty());
+}

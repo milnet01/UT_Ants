@@ -1214,3 +1214,61 @@ TEST_CASE("UTA-0331: every [build] refusal names its line", "[urecipe][format][b
         CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
     }
 }
+
+TEST_CASE("UTA-0721: sails and a hide with no cover round-trip as version 13", "[urecipe][format][build][sail]") {
+    const std::string head = "ut-ants recipe 13\n[map]\nfile = dm-x\nsha256 = " + std::string(64, 'a') + "\n\n";
+    const std::string sail = "sail = 0 -9 9 0 9 9 0 -8 0 0 8 0 1 2 3 4\n";
+    const std::string body = "[hide sail]\nbrush = Brush7\n\n[build sail]\nplace = 1 2 3\ntexture = pkg.cloth\n" + sail;
+    const Recipe recipe = parsed(head + body);
+    REQUIRE(recipe.builds.size() == 1);
+    REQUIRE(recipe.builds[0].parts[0].sails.size() == 1);
+    CHECK(recipe.builds[0].parts[0].sails[0]
+          == uta::urecipe::Sail{.corners = {{{0, -9, 9}, {0, 9, 9}, {0, -8, 0}, {0, 8, 0}}}, .belly = {1, 2, 3}, .scale = 4});
+    REQUIRE(recipe.hidden.size() == 1);
+    CHECK(recipe.hidden[0].coverBrush.empty());
+    const std::string text = urecipe::write(recipe);
+    CHECK(text.starts_with("ut-ants recipe 13\n"));
+    CHECK(text.ends_with("\n" + body));
+    CHECK(parsed(text) == recipe);
+    // Either alone needs version 13.
+    CHECK(urecipe::write(parsed(head + "[hide a]\nbrush = Brush7\n")).starts_with("ut-ants recipe 13\n"));
+    CHECK(urecipe::write(parsed(head + "[build a]\nplace = 1 2 3\ntexture = p.t\n" + sail)).starts_with("ut-ants recipe 13\n"));
+
+    const auto digest = urecipe::bakeDigest(recipe);
+    for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+             {"sail = 0 -9", "sail = 0 -7"}, {"8 0 1 2", "7 0 1 2"}, {"1 2 3 4", "1 2 5 4"}, {"1 2 3 4", "1 2 3 5"},
+             {sail, sail + sail}}) {
+        CAPTURE(from, to);
+        std::string changed = body;
+        REQUIRE(changed.rfind(from) != std::string::npos);
+        changed.replace(changed.rfind(from), from.size(), to);
+        CHECK(urecipe::bakeDigest(parsed(head + changed)) != digest);
+    }
+
+    std::string many = head + "[build a]\ntexture = p.t\n" + sail;
+    for (std::size_t p = 0; p <= uta::urecipe::BUILT_SAIL_LIMIT; ++p) many += "place = 0 0 0\n";
+    std::string old = head;
+    old.replace(old.find("13"), 2, "12");
+    const std::string open = head + "[build a]\nplace = 0 0 0\ntexture = p.t\n"; // its sail is line 9
+    const std::vector<std::pair<std::string, std::size_t>> refusals = {
+        {old + "[build a]\nplace = 0 0 0\ntexture = p.t\n" + sail, 9},
+        {old + "[hide a]\nbrush = Brush7\n", 6},
+        {open, 6}, // draws nothing
+        {head + "[build a]\n" + sail, 7}, // no texture yet
+        {open + "sail = 0 -9 9 0 9 9 0 -8 0 0 8 0 1 2\n", 9},           // two bellies
+        {open + "sail = 0 -9 9 0 9 9 0 -8 0 0 8 0 1 2 3 0\n", 9},       // no scale
+        {open + "sail = 0 -9 9 0 9 9 0 -8 0 0 8 0 1 2 3 4 5\n", 9},     // a number too many
+        {open + "sail = 0 -9 9 0 9 9 0 8 0 0 -8 0 1 2 3\n", 9},         // its foot crossed
+        {open + "sail = 0 -9 9 0 -9 9 0 -8 0 0 8 0 1 2 3\n", 9},        // no head
+        {open + "sail = 0 -9 0 0 9 0 0 11 0 0 29 0 1 2 3\n", 9},        // foot in line with head
+        {open + "sail = 0 -9000 9 0 9000 9 0 -8 0 0 8 0 1 2 3\n", 9},   // over SAIL_SPAN_MAX
+        {open + "sail = 0 -9 9 0 9 9 0 -8 0 0 8 0 1 20000 3\n", 9},     // so is its belly
+        {many, 6},
+    };
+    for (const auto& [refused, line] : refusals) {
+        CAPTURE(refused);
+        const auto result = urecipe::parse(refused);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
+    }
+}

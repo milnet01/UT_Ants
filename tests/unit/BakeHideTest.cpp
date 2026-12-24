@@ -110,6 +110,15 @@ TEST_CASE("UTA-0396: a hidden brush leaves GEOM and its opening is covered", "[u
     CHECK(after->bundle.geometry->indices.size() == 3 * (2 + 2 + 2));
 }
 
+TEST_CASE("UTA-0721: a hidden brush with no cover leaves GEOM and nothing is drawn for it", "[ubake][hide]") {
+    const auto after = baked({HiddenBrush{.name = "wall", .brush = "Wall2"}});
+    if (!after.has_value()) FAIL("the bake was refused: " << after.error().message());
+    const std::set<Point> now = pointsOf(*after);
+    CHECK_FALSE(now.contains(Point{0, 0, 40}));
+    CHECK(now.contains(Point{16, 32, -32}));
+    CHECK(after->bundle.geometry->indices.size() == 3 * (2 + 2 + 2)); // the floor and the pit's two sides
+}
+
 TEST_CASE("UTA-0396: every [hide] the map cannot honour is refused by name", "[ubake][hide]") {
     struct Refusal {
         const char* what;

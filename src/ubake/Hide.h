@@ -4,7 +4,9 @@
 // A hidden brush's surfaces are not drawn. Where it cut through another
 // surface, the plane of that surface keeps a hole the shape of the brush's
 // cross-section; a cover fills it, drawn as that surface. Only drawing
-// changes: collision, zones and the bakes' rays read the Model as it is.
+// changes: zones and the bakes' rays read the Model as it is, and so does
+// collision but for a brush with no cover, whose space the baker opens
+// (UTA-0721, openSpace in Collision.h).
 
 #pragma once
 
@@ -21,7 +23,10 @@ namespace uta::ubake {
 
 struct Hiding {
     std::vector<std::uint32_t> surfaces; ///< not drawn; ascending, each once
-    std::vector<Cover> covers;           ///< one per hidden brush, in recipe order
+    std::vector<Cover> covers;           ///< one per hidden brush with a cover, in recipe order
+    /// UTA-0721: for each hidden brush with no cover, in recipe order, the
+    /// nodes its surfaces own.
+    std::vector<std::vector<std::uint32_t>> freed;
 };
 
 /// SS 4.6, every brush of `hidden` in order. Refuses MalformedData naming the

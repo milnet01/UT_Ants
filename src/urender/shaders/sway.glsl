@@ -16,6 +16,7 @@
 const uint SWAY_NONE = 0u;
 const uint SWAY_CLOTH = 1u;
 const uint SWAY_WATER = 2u;
+const uint SWAY_SAIL = 3u; // UTA-0721
 
 const float SWAY_TWO_PI = 6.28318530718;
 const float SWAY_WRAP = 4096.0;
@@ -52,6 +53,19 @@ float swayKept(float wavelength, float cell) {
     return smoothstep(2.0, 3.0, wavelength / max(cell, 1.0));
 }
 
+// UTA-0721, a ship's sail in a mild wind: the whole sheet fills and slackens,
+// and three long waves run across and down it. As CLOTH_WAVES; the cycles are
+// 0.1, 0.16, 0.27 and 0.45 a second.
+const float SAIL_AMPLITUDE = 110.0; // units, at weight 1
+const float SAIL_FILL_CYCLES = 410.0;
+const float SAIL_FILL_SHARE = 0.35;
+const vec4 SAIL_WAVES[3] = vec4[3](
+    vec4(normalize(vec3(0.3, 0.8, -0.5)), 2600.0),
+    vec4(normalize(vec3(-0.2, -0.6, -0.8)), 1500.0),
+    vec4(normalize(vec3(0.1, 0.9, 0.4)), 900.0));
+const float SAIL_CYCLES[3] = float[3](655.0, 1106.0, 1843.0);
+const float SAIL_SHARES[3] = float[3](0.35, 0.2, 0.1);
+
 struct Sway {
     vec3 offset; // added to the vertex's position
     vec3 normal; // the moved surface's normal, unit
@@ -64,17 +78,20 @@ Sway swayAt(vec3 p, vec3 n, uint kind, float weight, float cell, float seconds) 
     Sway result;
     result.offset = vec3(0.0);
     result.normal = n;
-    if (kind == SWAY_CLOTH) {
-        float height = 0.0;
+    if (kind == SWAY_CLOTH || kind == SWAY_SAIL) {
+        bool sail = kind == SWAY_SAIL;
+        float height = sail ? SAIL_FILL_SHARE * sin(SWAY_TWO_PI * SAIL_FILL_CYCLES / SWAY_WRAP * seconds) : 0.0;
         vec3 slope = vec3(0.0);
         for (int i = 0; i < 3; ++i) {
-            vec3 k = CLOTH_WAVES[i].xyz * (SWAY_TWO_PI / CLOTH_WAVES[i].w);
-            float share = CLOTH_SHARES[i] * swayKept(CLOTH_WAVES[i].w, cell);
-            float phase = dot(k, p) - SWAY_TWO_PI * CLOTH_CYCLES[i] / SWAY_WRAP * seconds;
+            vec4 wave = sail ? SAIL_WAVES[i] : CLOTH_WAVES[i];
+            float cycles = sail ? SAIL_CYCLES[i] : CLOTH_CYCLES[i];
+            vec3 k = wave.xyz * (SWAY_TWO_PI / wave.w);
+            float share = (sail ? SAIL_SHARES[i] : CLOTH_SHARES[i]) * swayKept(wave.w, cell);
+            float phase = dot(k, p) - SWAY_TWO_PI * cycles / SWAY_WRAP * seconds;
             height += share * sin(phase);
             slope += share * cos(phase) * k;
         }
-        float amplitude = CLOTH_AMPLITUDE * weight;
+        float amplitude = (sail ? SAIL_AMPLITUDE : CLOTH_AMPLITUDE) * weight;
         result.offset = n * (amplitude * height);
         result.normal = normalize(n - amplitude * (slope - n * dot(slope, n)));
     } else if (kind == SWAY_WATER) {
