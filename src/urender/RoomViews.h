@@ -34,10 +34,11 @@
 
 namespace uta::urender {
 
-/// A picture's face, in texels a side, and how many times it halves: the last
-/// is 4 texels a side, about what a wholly rough surface gathers.
+/// A picture's face, in texels a side, and its mips: down to one texel, which
+/// is the face's mean. rooms.glsl reads the sixth, 4 texels a side, for a wholly
+/// rough surface.
 inline constexpr std::uint32_t ROOM_FACE_SIZE = 128;
-inline constexpr std::uint32_t ROOM_MIPS = 6;
+inline constexpr std::uint32_t ROOM_MIPS = 8;
 
 /// One place the room is drawn from, and the box round it.
 struct RoomView {
