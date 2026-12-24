@@ -51,6 +51,14 @@ struct SkyLayer {
     uint pad;
 };
 
+// UTA-0301: a room a picture was taken of, as ShaderTypes.h states it.
+const uint ROOM_CAPACITY = 24u;
+struct RoomView {
+    vec4 eye;
+    vec4 boxLow;
+    vec4 boxHigh;
+};
+
 struct FrameData {
     mat4 viewProj;
     mat4 viewProjUnjittered;
@@ -115,7 +123,8 @@ struct FrameData {
     float edgeMist;             // UTA-0313: how much its mist hides, or 0
     uint sunFirstFace;          // UTA-0339: the movers' faces, in shadowFaces
     uint sunFaceCount;
-    float pad0;
+    uint roomCount;             // UTA-0301: how many rooms hold a picture
+    RoomView rooms[ROOM_CAPACITY];
 };
 
 struct Object {
@@ -205,7 +214,7 @@ struct ClusterBounds {
 
 struct Probe {
     vec4 faces[6];
-    vec4 reach[2]; // UTA-0112 SS 4.13: +X -X +Y -Y, then +Z -Z and two unused
+    vec4 reach[2]; // UTA-0112 SS 4.13: +X -X +Y -Y, then +Z -Z, UTA-0301's place in frame.rooms or -1, and one unused
 };
 
 struct ProbeCell {

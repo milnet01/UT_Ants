@@ -41,6 +41,7 @@ ProbeTable probeTable(const std::optional<ubundle::LightProbes>& lightProbes) {
         for (std::size_t axis = 0; axis < 6; ++axis)
             record.reach[axis] = i < lightProbes->reach.size() ? lightProbes->reach[i][axis]
                                                                : static_cast<float>(lightProbes->spacing);
+        record.reach[6] = -1; // UTA-0301: no room's picture, until Frame.cpp says which
         table.probes.push_back(record);
 
         // Linear probing, as probes.glsl's probeAt searches. LPRB's cells are

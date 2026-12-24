@@ -49,6 +49,7 @@
 #include "urender/OpenSea.h"
 #include "urender/Reactions.h"
 #include "urender/Refraction.h"
+#include "urender/RoomViews.h"
 #include "urender/Shadows.h"
 #include "urender/SunShadows.h"
 #include "urender/Sky.h"
@@ -704,7 +705,7 @@ struct Renderer::Impl {
     /// Whether this frame's exposure follows the eye, and so is metered.
     [[nodiscard]] bool adapts() const noexcept {
         return config.eyeAdaptation && enabled(Feature::EyeAdaptation, tier) && !config.linearOutput &&
-               !config.lightTerms && !pinnedLightSeconds && !skyCapturing;
+               !config.lightTerms && !pinnedLightSeconds && !skyCapturing && !roomCapturing;
     }
     void forgetScene() noexcept {
         eye.reset();
@@ -756,6 +757,12 @@ struct Renderer::Impl {
     /// where the level has none to draw or the tier draws none.
     SunShadowPlanner sunShadowPlanner;
     Image sunShadowAtlas;
+    /// UTA-0301: the pictures shiny surfaces show, as cube maps -- one texel
+    /// where the level has none -- and where each was taken. Drawn before the
+    /// level's first frame, while `roomsPending`; read once `roomsReady`.
+    Image roomPictures;
+    std::vector<RoomView> roomViews;
+    bool roomsPending = false, roomsReady = false, roomCapturing = false;
     /// UTA-0322: per directLights light, whether a surface reads its tiles up
     /// close -- one of its SMSK pairs is moverReach. Empty with no SMSK, which
     /// marks every light near.
@@ -909,6 +916,11 @@ struct Renderer::Impl {
     Result<void> createShadowAtlas();
     /// UTA-0339: sunShadowAtlas, for the level sunShadowPlanner was reset for.
     Result<void> createSunShadowAtlas();
+    /// UTA-0301: chooses `bundle`'s rooms, marks `table`'s probes with theirs,
+    /// and makes the image their pictures go in.
+    Result<void> createRoomPictures(const ubundle::Bundle& bundle, ProbeTable& table);
+    /// UTA-0301: draws every room's picture.
+    Result<void> captureRooms(const ubundle::Bundle& bundle);
     /// A depth image for shadow tiles, cleared to the far plane.
     [[nodiscard]] Result<Image> depthAtlas(std::uint32_t width, std::uint32_t height);
 
@@ -965,7 +977,8 @@ struct Renderer::Impl {
     /// With `mirror`, UTA-0299's: the room reflected in that mirror, copied to
     /// mirrorImage.
     Result<void> drawView(const ubundle::Bundle& bundle, const Camera& camera, std::optional<std::uint32_t> image,
-                          std::optional<std::uint32_t> skyFace, std::optional<std::uint32_t> mirror = std::nullopt);
+                          std::optional<std::uint32_t> skyFace, std::optional<std::uint32_t> mirror = std::nullopt,
+                          std::optional<std::uint32_t> roomFace = std::nullopt);
 
     // drawView's steps, in the order it takes them.
     [[nodiscard]] double scaleFor(bool skyFace, const TierSettings& settings) const;
@@ -990,6 +1003,7 @@ struct Renderer::Impl {
     Result<void> placeBlasts(const ubundle::Bundle& bundle, const Camera& camera, bool skyFace);
     void recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t skyFace);
     void recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region);
+    void recordRoomFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t roomFace);
     void readStats(const ShadowPlan& plan, const SunShadowPlan& sunShadows, std::uint32_t droppedVolumeLights,
                    double scale, const FrameTimes& times, bool skyFace);
 
@@ -1097,6 +1111,77 @@ Result<void> Renderer::Impl::createSunShadowAtlas() {
     const bool on = sunShadowPlanner.any() && enabled(Feature::MoverSunShadows, tier);
     UTA_TRY(sunShadowAtlas, on ? depthAtlas(SUN_SHADOW_GRID[0] * SUN_SHADOW_TILE, SUN_SHADOW_GRID[1] * SUN_SHADOW_TILE)
                                : depthAtlas(1, 1));
+    return {};
+}
+
+Result<void> Renderer::Impl::createRoomPictures(const ubundle::Bundle& bundle, ProbeTable& table) {
+    RoomViews views;
+    if (config.roomReflections && config.specular && !config.lightTerms && enabled(Feature::RoomReflections, tier))
+        views = roomViewsOf(bundle, [this](const std::string& id) { return materials->isGlossy(materials->indexOf(id)); });
+    for (std::size_t i = 0; i < views.roomOf.size(); ++i) table.probes[i].reach[6] = static_cast<float>(views.roomOf[i]);
+    roomViews = std::move(views.rooms);
+    roomsReady = false;
+    roomsPending = !roomViews.empty();
+    ImageDesc desc{HDR_FORMAT, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0, 1};
+    if (roomsPending) {
+        desc.width = desc.height = ROOM_FACE_SIZE;
+        desc.mipLevels = ROOM_MIPS;
+        desc.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT; // each level is halved from the one before
+        desc.cubes = static_cast<std::uint32_t>(roomViews.size());
+    }
+    UTA_TRY(roomPictures, Image::create(*gpu, desc));
+    return gpu->run([&](VkCommandBuffer commands) {
+        roomPictures.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    });
+}
+
+Result<void> Renderer::Impl::captureRooms(const ubundle::Bundle& bundle) {
+    const auto started = std::chrono::steady_clock::now();
+    // The light clock stands at 0, so a level's pictures are the same however
+    // long it took to load.
+    const std::optional<double> pinned = std::exchange(pinnedLightSeconds, 0.0);
+    roomCapturing = true;
+    mirrorShown.reset();
+    Result<void> drawnAll;
+    for (std::uint32_t face = 0; drawnAll && face < 6 * roomViews.size(); ++face) {
+        const SkyView from{.location = roomViews[face / 6].eye};
+        const Camera camera = skyFaceCamera(from, face % 6, config.width, config.height);
+        drawnAll = beginSlot();
+        if (drawnAll) drawnAll = drawView(bundle, camera, std::nullopt, std::nullopt, std::nullopt, face);
+    }
+    roomCapturing = false;
+    pinnedLightSeconds = pinned;
+    previousViewProj.reset(); // the faces' views are not the player's last
+    previousFlameSeconds.reset();
+    fogFrames = 0;
+    UTA_CHECK(drawnAll);
+    UTA_CHECK(finishAll());
+    // Each level halves the one before it. Its four texels' plain mean is a
+    // rough stand-in for the lobe a rough surface gathers.
+    const auto layers = static_cast<std::uint32_t>(6 * roomViews.size());
+    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) {
+        roomPictures.transition(commands, VK_IMAGE_LAYOUT_GENERAL);
+        memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                      VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        for (std::uint32_t level = 1; level < ROOM_MIPS; ++level) {
+            const auto from = static_cast<std::int32_t>(ROOM_FACE_SIZE >> (level - 1));
+            VkImageBlit blit{};
+            blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, layers};
+            blit.srcOffsets[1] = {from, from, 1};
+            blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
+            blit.dstOffsets[1] = {from / 2, from / 2, 1};
+            vkCmdBlitImage(commands, roomPictures.handle(), VK_IMAGE_LAYOUT_GENERAL, roomPictures.handle(),
+                           VK_IMAGE_LAYOUT_GENERAL, 1, &blit, VK_FILTER_LINEAR);
+            memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+        }
+        roomPictures.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }));
+    // Cleared once every face is in, so a failed face is drawn again.
+    roomsPending = false;
+    roomsReady = true;
+    UTA_LOG(logRender, LogLevel::Info, "pictures of {} rooms for shiny surfaces, in {:.0f} ms", roomViews.size(),
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
     return {};
 }
 
@@ -1576,7 +1661,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
 
     // SS 4.7: no LPRB, or an empty one, is a table with no probes, which gives
     // zero indirect everywhere (SS 6).
-    const ProbeTable table = probeTable(bundle.lightProbes);
+    ProbeTable table = probeTable(bundle.lightProbes);
+    UTA_CHECK(createRoomPictures(bundle, table));
     UTA_TRY(probeCells, Buffer::upload(*gpu, std::as_bytes(std::span(table.cells)), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
     UTA_TRY(probes, Buffer::upload(*gpu, std::as_bytes(std::span(table.probes)), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
     probeSpacing = table.spacing;
@@ -1692,10 +1778,10 @@ Result<void> Renderer::Impl::writeDescriptors() {
         // each post set, and one source per bloom step; then UTA-0015's fog
         // volume and UTA-0356's fog history.
         // UTA-0273: the refract set's two. UTA-0053: the FXAA set's two.
-        // The textures, atlas, its depths, UTA-0339's atlas, fog volume and fog
-        // history are each slot's.
+        // The textures, atlas, its depths, UTA-0339's atlas, UTA-0301's
+        // pictures, fog volume and fog history are each slot's.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                             (textureCount + 6) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
+                             (textureCount + 7) * perSlot + 3 + 1 + static_cast<std::uint32_t>(BLOOM_LEVELS) + 1 +
                                  (1 + 1) * perSlot + 2 + 2},
         // UTA-0015: the fog set's two images; UTA-0333's haze shadow.
         VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 3 * perSlot},
@@ -1778,6 +1864,7 @@ Result<void> Renderer::Impl::writeDescriptors() {
     // UTA-0296: the same image without the compare.
     const VkDescriptorImageInfo depthsInfo{nearestSampler, shadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
     const VkDescriptorImageInfo sunAtlasInfo{shadowSampler, sunShadowAtlas.view(), VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
+    const VkDescriptorImageInfo roomInfo{materialSampler, roomPictures.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     // UTA-0015 SS 4.3: the forward pass samples the integrated image, filtered
     // and clamped as the bloom chain is; the fog stages write both images.
     const VkDescriptorImageInfo fogVolumeInfo{bloomSampler, fogIntegrated.view(), VK_IMAGE_LAYOUT_GENERAL};
@@ -1840,6 +1927,11 @@ Result<void> Renderer::Impl::writeDescriptors() {
     sunAtlasWrite.dstBinding = gpu::SUN_SHADOW_ATLAS;
     sunAtlasWrite.pImageInfo = &sunAtlasInfo;
     writes.push_back(sunAtlasWrite);
+
+    VkWriteDescriptorSet roomWrite = atlasWrite;
+    roomWrite.dstBinding = gpu::ROOM_PICTURES;
+    roomWrite.pImageInfo = &roomInfo;
+    writes.push_back(roomWrite);
 
     VkWriteDescriptorSet fogVolumeWrite = atlasWrite;
     fogVolumeWrite.dstBinding = gpu::FOG_VOLUME;
@@ -2916,6 +3008,8 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
         impl.fogFrames = 0;            // UTA-0356: nor is their fog the history
     }
 
+    if (impl.roomsPending) UTA_CHECK(impl.captureRooms(bundle));
+
     // UTA-0299: the room as the mirror in view shows it, before the frame that
     // samples it. It leaves what the next frame takes from this one alone, so a
     // skip below still changes nothing.
@@ -2948,7 +3042,7 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
 
 Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camera& camera,
                                       std::optional<std::uint32_t> image, std::optional<std::uint32_t> skyFace,
-                                      std::optional<std::uint32_t> mirror) {
+                                      std::optional<std::uint32_t> mirror, std::optional<std::uint32_t> roomFace) {
     // UTA-0653 INV-2: every write below goes to this slot, so its last frame
     // must be finished (beginSlot).
     if (slot().pending) return fail(ErrorCode::InvalidArgument, "a frame slot was written while its frame was pending");
@@ -2957,7 +3051,11 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     // UTA-0051 SS 4.4: the scale this frame draws at, and the top-left region of
     // the targets it covers.
     const TierSettings settings = settingsOf(tier);
-    const double scale = scaleFor(skyFace.has_value(), settings) * (mirror ? mirrorScaleOf(tier) : 1.0);
+    // UTA-0301: a room's face is drawn at twice its picture's side, so the copy
+    // halves it, and never past the target's.
+    const double scale =
+        roomFace ? std::min(2.0 * ROOM_FACE_SIZE / std::min(config.width, config.height), 1.0)
+                 : scaleFor(skyFace.has_value(), settings) * (mirror ? mirrorScaleOf(tier) : 1.0);
     if (enabled(Feature::ColourGrading, tier) && !config.linearOutput && !config.lightTerms) {
         const ubundle::Grade look = bundle.grade.value_or(SHARED_GRADE);
         grade = {look.contrast, look.saturation, look.warmth, 1.0f};
@@ -2978,13 +3076,13 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     const MirrorPlane* const plane = mirror ? &geometry->mirrors[*mirror] : nullptr;
     Camera seenFrom = camera;
     if (plane != nullptr) seenFrom.location = reflected(*plane, camera.location);
-    const bool aside = skyFace || mirror; // not the player's own view
+    const bool aside = skyFace || mirror || roomFace; // not the player's own view
     const gpu::Mat4 view = plane != nullptr ? multiply(viewOf(camera), reflectionOf(*plane)) : viewOf(camera);
     const gpu::Mat4 straight = projectionOf(camera, region.width, region.height);
     const gpu::Mat4 projection = plane != nullptr ? clippedAt(straight, view, *plane) : straight;
     const ViewMatrices matrices{
         view, multiply(projection, view),
-        jitter && !mirror ? jittered(projection, haltonJitter(frameIndex), region.width, region.height) : projection};
+        jitter && !mirror && !roomFace ? jittered(projection, haltonJitter(frameIndex), region.width, region.height) : projection};
 
     const double seconds = pinnedLightSeconds
                                ? *pinnedLightSeconds
@@ -3018,7 +3116,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     const std::uint8_t cameraZone = placeViewZone(frame, bundle, camera);
     placeSkyLayers(frame, bundle, camera, region, skyFace.has_value());
     placeOpenSea(frame, bundle, skyFace.has_value(), mirrorView);
-    const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace.has_value());
+    const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace || roomFace);
     UTA_CHECK(uploadFrame(frame, frameLights, plan, sunShadows));
     UTA_CHECK(placeShapes(frame, camera, region, aside));
     UTA_CHECK(placeCoronas(bundle, camera, seconds, aside));
@@ -3059,6 +3157,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         if (image) swapchain->recordBlit(commands, output, *image, overlay, slot().overlayPixels.handle());
         if (skyFace) recordSkyFaceCopy(commands, region, *skyFace);
         if (mirror) recordMirrorCopy(commands, region);
+        if (roomFace) recordRoomFaceCopy(commands, region, *roomFace);
         times.recording = std::chrono::steady_clock::now() - recordStarted;
         },
         image ? frameSlot.acquired : VK_NULL_HANDLE, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
@@ -3085,14 +3184,14 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         ++frameIndex;
         return {};
     }
-    readStats(plan, sunShadows, fog.droppedVolumeLights, scale, times, skyFace.has_value());
+    readStats(plan, sunShadows, fog.droppedVolumeLights, scale, times, skyFace || roomFace);
     drawnScale = scale;
 
     previousViewProj = matrices.viewProj;
     previousFlameSeconds = frame.flameSeconds;
     previousModels = std::move(models);
     ++frameIndex;
-    if (!skyFace) ++fogFrames;
+    if (!skyFace && !roomFace) ++fogFrames;
     drawn = true;
     return presented;
 }
@@ -3163,6 +3262,12 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     // UTA-0391: a painted sky's recipe may start it further out.
     const OutdoorHaze haze = outdoorHazeOf(
         outdoorExtent, bundle.paintedSky && !skyView ? bundle.paintedSky->hazeStart : OUTDOOR_HAZE_START_SHARE);
+    // UTA-0301: a room's picture is drawn before there is one to show in it.
+    frame.roomCount = roomsReady ? static_cast<std::uint32_t>(roomViews.size()) : 0;
+    for (std::size_t i = 0; i < roomViews.size(); ++i) {
+        const auto padded = [](const std::array<float, 3>& v) { return std::array{v[0], v[1], v[2], 0.0f}; };
+        frame.rooms[i] = {padded(roomViews[i].eye), padded(roomViews[i].box[0]), padded(roomViews[i].box[1])};
+    }
     frame.edgeMist = bundle.mist ? bundle.mist->strength : 0.0f; // UTA-0313
     frame.outdoorHazeStart = haze.start;
     frame.outdoorHazeDepth = haze.depth;
@@ -3238,7 +3343,8 @@ void Renderer::Impl::placeLights(gpu::FrameData& frame, std::vector<gpu::Light>&
     }
     // UTA-0470: none while the sky is captured, which is kept for the map's life.
     frame.flashFirst = static_cast<std::uint32_t>(frameLights.size());
-    if (frame.skyCapture == 0) std::ranges::copy(flashesOf(blasts), std::back_inserter(frameLights));
+    // Nor while a room is (UTA-0301).
+    if (frame.skyCapture == 0 && !roomCapturing) std::ranges::copy(flashesOf(blasts), std::back_inserter(frameLights));
     frame.flashCount = static_cast<std::uint32_t>(frameLights.size()) - frame.flashFirst;
     frame.lightCount = static_cast<std::uint32_t>(frameLights.size());
     frame.flashlight = flashlight; // UTA-0326 SS 4.5
@@ -3436,6 +3542,26 @@ void Renderer::Impl::recordMirrorCopy(VkCommandBuffer commands, VkExtent2D regio
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
     mirrorImage.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     mirrorRegion = region;
+}
+
+/// UTA-0301: the target's central square, which the face camera made span 90
+/// degrees, into its layer of its room's cube map.
+void Renderer::Impl::recordRoomFaceCopy(VkCommandBuffer commands, VkExtent2D region, std::uint32_t roomFace) {
+    const auto side = static_cast<std::int32_t>(std::min(region.width, region.height));
+    const auto x0 = (static_cast<std::int32_t>(region.width) - side) / 2;
+    const auto y0 = (static_cast<std::int32_t>(region.height) - side) / 2;
+    const auto size = static_cast<std::int32_t>(ROOM_FACE_SIZE);
+    VkImageBlit blit{};
+    blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.srcOffsets[0] = {x0, y0, 0};
+    blit.srcOffsets[1] = {x0 + side, y0 + side, 1};
+    blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, roomFace / 6 * 6 + roomCubeLayer(roomFace % 6), 1};
+    blit.dstOffsets[1] = {size, size, 1};
+    hdr.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    roomPictures.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vkCmdBlitImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, roomPictures.handle(),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+    roomPictures.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
 /// SS 6's stats of the frame just finished, and UTA-0351's GPU step times.

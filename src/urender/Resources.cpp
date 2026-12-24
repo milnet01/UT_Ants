@@ -180,7 +180,8 @@ Result<Image> Image::createUnbound(const Gpu& gpu, const ImageDesc& desc) {
     info.format = desc.format;
     info.extent = {desc.width, desc.height, std::max<std::uint32_t>(1, desc.depth)};
     info.mipLevels = desc.mipLevels;
-    info.arrayLayers = 1;
+    info.arrayLayers = desc.cubes == 0 ? 1 : 6 * desc.cubes;
+    if (desc.cubes != 0) info.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     info.samples = VK_SAMPLE_COUNT_1_BIT;
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
     info.usage = desc.usage;
@@ -195,9 +196,11 @@ Result<void> Image::bind(VkDeviceMemory memory, VkDeviceSize offset) {
     VkImageViewCreateInfo view{};
     view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     view.image = handle_;
-    view.viewType = desc_.depth == 0 ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_3D;
+    view.viewType = desc_.cubes != 0   ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY
+                    : desc_.depth == 0 ? VK_IMAGE_VIEW_TYPE_2D
+                                       : VK_IMAGE_VIEW_TYPE_3D;
     view.format = desc_.format;
-    view.subresourceRange = {aspectOf(desc_.format), 0, desc_.mipLevels, 0, 1};
+    view.subresourceRange = {aspectOf(desc_.format), 0, desc_.mipLevels, 0, desc_.cubes == 0 ? 1 : 6 * desc_.cubes};
     return created(vkCreateImageView(device_, &view, nullptr, &view_), view_, "vkCreateImageView");
 }
 
@@ -232,7 +235,7 @@ void transitionImage(VkCommandBuffer commands, VkImage image, VkImageAspectFlags
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = image;
-    barrier.subresourceRange = {aspect, 0, mipLevels, 0, 1};
+    barrier.subresourceRange = {aspect, 0, mipLevels, 0, VK_REMAINING_ARRAY_LAYERS};
     VkDependencyInfo dependency{};
     dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
     dependency.imageMemoryBarrierCount = 1;

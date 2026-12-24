@@ -102,6 +102,9 @@ struct Config {
     /// UTA-0298, UTA-0297: specular highlights' own switch. Set, they are
     /// drawn from the tier that has them (Feature::Specular); unset, at none.
     bool specular = true;
+    /// UTA-0301, UTA-0297: shiny surfaces show the room they are in, from the
+    /// tier that has it (Feature::RoomReflections). Nothing without `specular`.
+    bool roomReflections = true;
     /// UTA-0014 SS 4.11 provision 2: the opaque pass writes motion vectors. Off
     /// until a consumer reads them (UTA-0076's temporal upscaler or a TAA
     /// pass); a test turns it on to grade them. Off, the shaders skip the work

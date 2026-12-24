@@ -71,7 +71,8 @@ enum Binding : std::uint32_t {
     FOG_VOLUME = 18, ///< UTA-0015 SS 4.4: the integrated fog image, as a sampler3D
     SHADOW_DEPTHS = 19, ///< UTA-0296: the shadow atlas read as depths, uncompared
     SUN_SHADOW_ATLAS = 20, ///< UTA-0339: the movers' tiles, seen from the sun
-    TEXTURES = 21,   ///< last: it is the variable-count binding
+    ROOM_PICTURES = 21, ///< UTA-0301: a cube map for each FrameData::rooms entry
+    TEXTURES = 22,   ///< last: it is the variable-count binding
 };
 
 /// UTA-0015 SS 4.4: the fog set's (set 1) bindings. fog_scatter.comp,
@@ -84,9 +85,26 @@ enum FogBinding : std::uint32_t {
     FOG_HISTORY = 4,       ///< sampler: UTA-0356's previous frame's scattering
 };
 
+/// UTA-0054: the shared fine relief's texture, which MaterialSet uploads after
+/// its four built-in maps. scene.frag states the same.
+inline constexpr std::uint32_t FINE_RELIEF_TEXTURE = 4;
+
 /// UTA-0337: at most this many of the sky zone's panned sheets are replayed.
 /// types.glsl states the same.
 inline constexpr std::uint32_t SKY_LAYER_CAPACITY = 4;
+
+/// UTA-0301: the most rooms a level has a picture of for its shiny surfaces.
+/// types.glsl states the same.
+inline constexpr std::uint32_t ROOM_CAPACITY = 24;
+
+/// UTA-0301: where a room's picture was taken, and the box round the room.
+/// Each vector's fourth float is unused.
+struct RoomView {
+    std::array<float, 4> eye;
+    std::array<float, 4> boxLow;
+    std::array<float, 4> boxHigh;
+};
+static_assert(sizeof(RoomView) == 48);
 
 /// UTA-0337: how a sky layer lays its sheet over the sky behind it.
 enum : std::uint32_t { SKY_LAYER_TRANSLUCENT = 0, SKY_LAYER_OPAQUE = 1, SKY_LAYER_MASKED = 2 };
@@ -198,9 +216,12 @@ struct FrameData {
     /// SUN_SHADOW_ATLAS, which every sunlit fragment asks; none at Low.
     std::uint32_t sunFirstFace;
     std::uint32_t sunFaceCount;
-    float pad; ///< to the struct's 16-byte alignment
+    std::uint32_t roomCount; ///< UTA-0301: how many `rooms` hold a picture; 0 for none
+    std::array<RoomView, ROOM_CAPACITY> rooms;
 };
-static_assert(sizeof(FrameData) == 880);
+static_assert(sizeof(FrameData) == 880 + 48 * ROOM_CAPACITY);
+static_assert(offsetof(FrameData, roomCount) == 876); // UTA-0301
+static_assert(offsetof(FrameData, rooms) == 880);
 static_assert(offsetof(FrameData, sunFirstFace) == 868); // UTA-0339
 static_assert(offsetof(FrameData, sunFaceCount) == 872);
 static_assert(offsetof(FrameData, edgeMist) == 864); // UTA-0313

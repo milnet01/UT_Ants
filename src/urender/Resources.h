@@ -73,6 +73,9 @@ struct ImageDesc {
     VkImageUsageFlags usage = 0;
     /// 0 for a 2D image; otherwise a 3D image this many texels deep (UTA-0015).
     std::uint32_t depth = 0;
+    /// 0 for one layer; otherwise a 2D image of this many cube maps, six layers
+    /// each, viewed as a cube array (UTA-0301).
+    std::uint32_t cubes = 0;
 };
 
 class Image {
