@@ -428,6 +428,25 @@ vec3 detailOver(vec3 colour, Material material, vec2 uv, vec2 duv1, vec2 duv2, f
     return displayedToLinear(displayed);
 }
 
+// UTA-0054: contact.frag's open share here, from the four half-size texels
+// around the pixel, each counted by how near its surface lies to this one along
+// the view. Four alike average contact.frag's 2x2 pattern away; where none lies
+// near, as on glass, nothing is hidden.
+float contactOpen() {
+    float z = 1.0 / gl_FragCoord.w;
+    ivec2 last = (ivec2(frame.viewportSize) + 1) / 2 - 1;
+    ivec2 corner = ivec2(floor(gl_FragCoord.xy * 0.5 - 0.5));
+    float hidden = 0.0, weights = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        ivec2 at = clamp(corner + ivec2(k & 1, k >> 1), ivec2(0), last);
+        vec2 seen = texelFetch(textures[nonuniformEXT(frame.contactTexture)], at, 0).rg;
+        float off = (seen.g - z) / (2.0 + 0.03 * z);
+        float weight = max(0.0, 1.0 - off * off);
+        hidden += weight * (1.0 - seen.r);
+        weights += weight;
+    }
+    return 1.0 - hidden / max(weights, 1.0);
+}
 // UTA-0185: the probe point half a spacing off the surface, on the side
 // `side` faces. UT99 builds on the grid, so walls and floors often lie on a
 // lattice plane, where the blend gives the probes inside the room no weight and
@@ -797,6 +816,9 @@ void main() {
         float open = frame.occlusionTexture != NONE && !skyFlat
             ? textureLod(textures[nonuniformEXT(frame.occlusionTexture)], occlusionUv, 0.0).r
             : 1.0;
+        // UTA-0054: the smaller of the two, not both: where a wall meets a
+        // floor each has found the same wall.
+        if (frame.contactTexture != NONE && !skyFlat) open = min(open, contactOpen());
         // UTA-0187: UT99 combines light and texture on display values, so the
         // light is taken to DISPLAY_LIGHT_POWER before it meets reflectance rho.
         // It replaced UTA-0112 SS 4.9's rho * (direct + indirect).

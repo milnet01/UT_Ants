@@ -194,6 +194,10 @@ vertex has no `AOCC`. The texel size and atlas size are in the section itself.
   `AOCC`. A mover's vertices all get the white block's centre, and so does
   the level when `AOCC` is absent. A mover the map can never move takes its
   own uvs after GEOM's (UTA-0439 § 4.2).
+- From Medium, UTA-0054's `contact.frag` also works out how open each pixel
+  is within 48 units, from the depth pre-pass at half the frame's size, so a
+  prop, a door or a lift darkens what it stands on. `scene.frag` takes the
+  smaller of the two: where a wall meets a floor, both have found that wall.
 - `scene.vert` passes it through. `scene.frag` reads the red channel at
   level 0 through the material sampler, and multiplies `indirect + ambient`
   by it. `direct` and `emitted` are untouched. The one-texel border keeps
@@ -316,8 +320,8 @@ All carry the `unit` label but INV-8, which carries `device`.
 ## 8. Alternatives considered (and rejected)
 
 - **Screen-space occlusion.** Lost: it costs frame time every frame, is
-  usually off on the lowest tier, and halos at depth edges. It stays open
-  for movers and actors later.
+  usually off on the lowest tier, and halos at depth edges. UTA-0054 adds
+  it beside this one, for what the bake cannot see (§ 4.5).
 - **Occlusion per vertex.** Lost: a BSP polygon is large and has few
   corners, so a corner's darkening would smear across the whole wall.
 - **Occlusion in the probes.** Lost: § 2 consequence 2.

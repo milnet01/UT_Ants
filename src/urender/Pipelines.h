@@ -41,6 +41,7 @@ struct TargetFormats {
     VkFormat output = VK_FORMAT_UNDEFINED;
     VkFormat emission = VK_FORMAT_UNDEFINED; ///< UTA-0053: the forward pass's third target and the bloom chain
     VkFormat display = VK_FORMAT_UNDEFINED; ///< UTA-0053: the output stage's gamma 2.0 images, FSR 1's and FXAA's
+    VkFormat contact = VK_FORMAT_UNDEFINED; ///< UTA-0054: contact.frag's open share and distance
 };
 
 /// A shader module over embedded SPIR-V words.
@@ -94,6 +95,9 @@ public:
     [[nodiscard]] VkPipeline corona() const noexcept { return corona_; }
     /// UTA-0470: explosions, from BlastInstance records at instance rate.
     [[nodiscard]] VkPipeline blast() const noexcept { return blast_; }
+    /// UTA-0054: contact.frag over a half-size target of contact's format, with
+    /// sceneLayout(); VK_NULL_HANDLE below Medium.
+    [[nodiscard]] VkPipeline contact() const noexcept { return contact_; }
     /// UTA-0293 SS 4.4: the blades of grass, instanced over GRASS. Made only
     /// at a tier that draws grass; VK_NULL_HANDLE below it.
     [[nodiscard]] VkPipeline grass() const noexcept { return grass_; }
@@ -191,6 +195,7 @@ private:
     VkPipeline mote_ = VK_NULL_HANDLE;
     VkPipeline corona_ = VK_NULL_HANDLE;
     VkPipeline blast_ = VK_NULL_HANDLE; ///< UTA-0470
+    VkPipeline contact_ = VK_NULL_HANDLE; ///< UTA-0054
     VkPipeline grass_ = VK_NULL_HANDLE;
     VkPipelineLayout shapeLayout_ = VK_NULL_HANDLE;
     VkPipeline shapeOpaque_ = VK_NULL_HANDLE, shapeBlended_ = VK_NULL_HANDLE;

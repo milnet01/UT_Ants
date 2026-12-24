@@ -21,6 +21,7 @@
 #include "reaction.vert.spv.h"
 #include "blast.frag.spv.h"
 #include "blast.vert.spv.h"
+#include "contact.frag.spv.h"
 #include "corona.frag.spv.h"
 #include "corona.vert.spv.h"
 #include "mote.frag.spv.h"
@@ -611,6 +612,12 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     UTA_TRY(postVertex.handle, shaderModule(p->device_, post_vert_spv));
     UTA_CHECK(p->createOutputPipelines(formats, postVertex.handle));
     UTA_CHECK(p->createBloomChain(formats, postVertex.handle));
+    if (enabled(Feature::ContactShade, tier)) { // UTA-0054
+        Module contactFragment{p->device_};
+        UTA_TRY(contactFragment.handle, shaderModule(p->device_, contact_frag_spv));
+        UTA_TRY(p->contact_, postPipeline({p->device_, p->createFlags()}, p->sceneLayout_, formats.contact,
+                                          postVertex.handle, contactFragment.handle));
+    }
     UTA_CHECK(p->createClusters());
     UTA_CHECK(p->createFog());
     UTA_CHECK(p->createShadow(formats));
@@ -1023,6 +1030,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
     if (ember_ != VK_NULL_HANDLE) out.emplace_back("ember", ember_); // UTA-0291: Medium and up
     if (reaction_ != VK_NULL_HANDLE) out.emplace_back("reaction", reaction_); // UTA-0280: Medium and up
+    if (contact_ != VK_NULL_HANDLE) out.emplace_back("contact", contact_); // UTA-0054: Medium and up
     for (const auto& [name, pipeline] :
          std::initializer_list<std::pair<std::string_view, VkPipeline>>{
              {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"blast", blast_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},
