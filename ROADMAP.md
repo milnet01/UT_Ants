@@ -27088,7 +27088,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-24.
   Lanes: urecipe, ubake, urender.
 
-- 📋 [UTA-0722] **tests: the device tier takes 18 of the 25 minutes of a GitHub Linux run.**
+- 🚧 [UTA-0722] **tests: the device tier takes 18 of the 25 minutes of a GitHub Linux run.**
   The tests are spread, not one culprit:
   the slowest take 50 to 107 s each on lavapipe, two at a time, and most make
   several renderers at Ultra. Each renderer compiles every pipeline of its tier.
@@ -27097,6 +27097,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   smaller tier where Ultra is not what is tested; fewer renderers a test.
   The Clang leg passed its 30 minute limit on 0e319381 (2026-12-24), so the
   limit is 45 now.
+  2026-12-25, measured: with the driver's shader cache full, 94% of a slow
+  test is vkCreateGraphicsPipelines, and nearly all of that is the pipelines
+  sharing scene.frag: 16 at Ultra, 0.6 to 1.6 s each. A frame binds one or two.
+  The validation layer costs almost nothing. So tests make those pipelines
+  when a frame first binds one; the game still makes them all up front.
   **Layman:** The automatic checks on GitHub take nearly half an hour, mostly drawing test pictures without a graphics card. Making them quicker means changes reach players sooner.
   Kind: chore.
   Source: in-session-2026-12-24.
