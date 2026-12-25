@@ -26638,6 +26638,17 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   faded out where the liquid is in sunlight.
   Decided by the user (2026-12-24): our glow only where the map has no
   light of its own near the pool, so no room is lit twice.
+  2026-12-25, groundwork, nothing built. Part of the glow exists: an unlit
+  liquid already sends its picture into the baked bounce light (UTA-0161,
+  sentWith in src/ubake/LightProbes.cpp). Proposed: send it several times
+  stronger where the liquid hurts, fading to today's strength as map light
+  or sun reaches the pool. It costs a frame nothing. Judge "map light near"
+  from both sides of the sheet and without its angle, since a mapper may put
+  the light under the lava. Which materials lie over a liquid that hurts is
+  known only in src/urender/LiquidPlaces; the bake needs it too. Take the
+  strength from maps whose mappers did light their pools. tools/ut-ref shares
+  sentFrom, so the material light file needs the new fact as well. It needs
+  a baker revision and a line in UTA-0112's spec.
   **Layman:** Lava and acid pools glow onto the walls and floor beside them, except where the sun is shining on them.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -27088,7 +27099,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-12-24.
   Lanes: urecipe, ubake, urender.
 
-- 🚧 [UTA-0722] **tests: the device tier takes 18 of the 25 minutes of a GitHub Linux run.**
+- ✅ [UTA-0722] **tests: the device tier takes 18 of the 25 minutes of a GitHub Linux run.**
   The tests are spread, not one culprit:
   the slowest take 50 to 107 s each on lavapipe, two at a time, and most make
   several renderers at Ultra. Each renderer compiles every pipeline of its tier.
@@ -27102,6 +27113,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   sharing scene.frag: 16 at Ultra, 0.6 to 1.6 s each. A frame binds one or two.
   The validation layer costs almost nothing. So tests make those pipelines
   when a frame first binds one; the game still makes them all up front.
+  Shipped 2026-12-25 in 9c70e515, GitHub run 51775369703 green. GitHub's GCC
+  leg: tests 1186 s to 277 s, the whole leg 26 to 8 minutes. The Clang leg
+  30 to 18 minutes. Not done, on purpose: keeping the driver's shader cache
+  between runs, which a full cache showed would save only a sixth of the
+  suite here.
   **Layman:** The automatic checks on GitHub take nearly half an hour, mostly drawing test pictures without a graphics card. Making them quicker means changes reach players sooner.
   Kind: chore.
   Source: in-session-2026-12-24.
