@@ -120,6 +120,11 @@ struct Config {
     /// VK_KHR_pipeline_executable_properties. For ut-bench; unset in normal
     /// play, which enables no extension for it.
     bool shaderStatistics = false;
+    /// UTA-0722: make each pipeline that draws a map's surfaces when a frame
+    /// first needs it, not all at `create`; ignored with `shaderStatistics`.
+    /// The device tests set it, as a CPU driver takes seconds over them all.
+    /// Unset in normal play, where making one mid-frame would stutter.
+    bool pipelinesOnDemand = false;
     /// UTA-0586: let EASU take FSR 1's 16-bit path where the device offers
     /// 16-bit floats and integers. Unset, it keeps the 32-bit path and neither
     /// feature is enabled: every driver the device tier runs on offers both,

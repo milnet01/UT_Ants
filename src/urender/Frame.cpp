@@ -2472,7 +2472,7 @@ void Renderer::Impl::recordTranslucent(VkCommandBuffer commands, SceneTargets& t
 /// A sky window is left out: it draws the sky, not what lies behind it.
 bool Renderer::Impl::refracts(const DrawItem& item) const {
     // UTA-0299: refraction turns depth into distance, which a mirrored view's is not.
-    return !mirrorView && pipelines->refractFor(item.polyFlags) != VK_NULL_HANDLE
+    return !mirrorView && pipelines->refracts()
            && (item.polyFlags & (gpu::PF_TRANSLUCENT | gpu::PF_MODULATED | gpu::PF_FAKE_BACKDROP)) == gpu::PF_TRANSLUCENT
            && materials->isWater(item.materialIndex);
 }
@@ -2739,13 +2739,14 @@ void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkE
         // A masked surface's holes are its shader's to cut, so its depth is
         // not drawn ahead; it is tested and written in the forward pass.
         if (pass == ScenePass::Depth && (item.polyFlags & gpu::PF_MASKED) != 0) continue;
-        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                          pass == ScenePass::Depth     ? pipelines->depthFor(drawnFlags)
-                          : pass == ScenePass::Refract ? pipelines->refractFor(item.polyFlags)
-                          : pass == ScenePass::CutoutEdge
-                              ? pipelines->cutoutEdgeFor(drawnFlags, materials->isGlossy(item.materialIndex))
-                                                       : pipelines->sceneFor(drawnFlags,
-                                                                             materials->isGlossy(item.materialIndex)));
+        const bool glossy = materials->isGlossy(item.materialIndex);
+        const VkPipeline pipeline = pass == ScenePass::Depth        ? pipelines->depthFor(drawnFlags)
+                                    : pass == ScenePass::Refract    ? pipelines->refractFor(item.polyFlags)
+                                    : pass == ScenePass::CutoutEdge ? pipelines->cutoutEdgeFor(drawnFlags, glossy)
+                                                                    : pipelines->sceneFor(drawnFlags, glossy);
+        // UTA-0722: one that could not be made on demand; drawView reports it.
+        if (pipeline == VK_NULL_HANDLE) continue;
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
         // A mirrored mover winds the other way on screen, so its front face is the other one.
         // So does everything in UTA-0299's mirrored view.
         const VkFrontFace front = mirrored[item.objectIndex] != mirrorView ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
@@ -2986,7 +2987,8 @@ Result<Renderer> Renderer::create(const Config& config) {
     }
     UTA_TRY(impl->pipelines,
             Pipelines::create(*impl->gpu, {HDR_FORMAT, VELOCITY_FORMAT, DEPTH_FORMAT, OUTPUT_FORMAT, HDR_FORMAT, DISPLAY_FORMAT, CONTACT_FORMAT},
-                              impl->tier, config.lightTerms, config.specular, config.writesVelocity));
+                              impl->tier, config.lightTerms, config.specular, config.writesVelocity,
+                              config.pipelinesOnDemand));
     if (presenting) {
         UTA_TRY(impl->swapchain, Swapchain::create(*impl->gpu, config.width, config.height));
         impl->adoptSwapchainExtent();
@@ -3245,6 +3247,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     if (image) presented = swapchain->present(gpu->queue(), *image);
     // UTA-0653 SS 4.4: one frame in flight waits for it here, as before.
     if (framesInFlight == 1) UTA_CHECK(finishSlot(slotIndex));
+    UTA_CHECK(pipelines->sceneFailure());
 
     // UTA-0299: the frame this view is part of is still to come, and keeps the
     // last frame's cameras, movers and fog.

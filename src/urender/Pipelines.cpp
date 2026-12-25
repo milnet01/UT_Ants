@@ -261,7 +261,6 @@ std::optional<std::string> formatted(const VkPipelineExecutableStatisticKHR& val
 /// UTA-0273 SS 4.4: Refract is refract_'s, past scene_'s three, and
 /// UTA-0054's Edge is cutoutEdge_'s.
 enum class Blending : std::uint8_t { Opaque, Translucent, Modulated, Refract, Edge };
-constexpr std::array BLENDINGS = {Blending::Opaque, Blending::Translucent, Blending::Modulated};
 
 struct SceneVariant {
     /// Opaque writes depth; Translucent and Modulated draw in the blended
@@ -597,8 +596,46 @@ Result<VkShaderModule> shaderModule(VkDevice device, std::span<const std::uint32
     return module;
 }
 
+/// What making a pipeline that shares scene.frag takes. Those are nearly all
+/// the time a renderer takes to make on a CPU driver, so a test makes only the
+/// ones it draws with (UTA-0722).
+struct Pipelines::SceneMaker {
+    Making making;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    TargetFormats formats;
+    SceneConstants constants{}; ///< the plain ones; `make` sets a variant's own
+    Module vertex, fragment;
+    Module refractFragment; ///< UTA-0273: null below Ultra
+    Result<void> failure;   ///< the first `filled` met
+
+    /// The pipeline `variant` describes, with highlights where `glossy`.
+    [[nodiscard]] Result<VkPipeline> make(SceneVariant variant, bool glossy) const {
+        SceneConstants own = constants;
+        // UTA-0451: highlights cost every fragment of a pipeline that compiles
+        // them, in registers, whether or not it shows one; so only glossy
+        // materials draw with them.
+        own.specular = glossy ? VK_TRUE : VK_FALSE;
+        own.cutoutEdge = variant.blending == Blending::Edge ? VK_TRUE : VK_FALSE;
+        const VkShaderModule shader =
+            variant.blending == Blending::Refract ? refractFragment.handle : fragment.handle;
+        return scenePipeline(making, layout, formats, vertex.handle, shader, variant, own);
+    }
+
+    /// `slot`, made now if it is empty; null once any has failed.
+    [[nodiscard]] VkPipeline filled(VkPipeline& slot, SceneVariant variant, bool glossy) {
+        if (slot != VK_NULL_HANDLE || !failure) return slot;
+        const Result<VkPipeline> made = make(variant, glossy);
+        if (made) slot = *made;
+        else failure = std::unexpected(made.error());
+        return slot;
+    }
+};
+
+Pipelines::Pipelines() = default;
+
 Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const TargetFormats& formats, Tier tier,
-                                                     bool lightTerms, bool specular, bool writesVelocity) {
+                                                     bool lightTerms, bool specular, bool writesVelocity,
+                                                     bool onDemand) {
     std::unique_ptr<Pipelines> p(new Pipelines());
     p->device_ = gpu.device();
     p->captured_ = gpu.capturesShaderStatistics();
@@ -606,7 +643,8 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     p->textureCapacity_ = textureCapacityOf(gpu.physical());
     UTA_CHECK(p->createSceneSet());
     UTA_CHECK(p->createPostSet());
-    UTA_CHECK(p->createScenePipelines(formats, tier, lightTerms, specular, writesVelocity));
+    UTA_CHECK(p->createScenePipelines(formats, tier, lightTerms, specular, writesVelocity,
+                                      onDemand && !p->captured_));
     // The output stage and the bloom chain share post.vert.
     Module postVertex{p->device_};
     UTA_TRY(postVertex.handle, shaderModule(p->device_, post_vert_spv));
@@ -696,13 +734,11 @@ Result<void> Pipelines::createPostSet() {
 /// UTA-0451's six glossy ones; UTA-0054's cut-out edges from Medium;
 /// UTA-0273's two refracting ones at Ultra; two depth pipelines (UTA-0260); UTA-0263's flames, UTA-0215's water specks and
 /// UTA-0321's coronas; UTA-0291's embers and UTA-0280's reactions from Medium;
-/// and UTA-0293's grass from High.
+/// and UTA-0293's grass from High. UTA-0722: `onDemand` leaves the ones that
+/// share scene.frag -- scene, glossy, edge and refracting -- to their first use.
 Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
-                                             bool specular, bool writesVelocity) {
+                                             bool specular, bool writesVelocity, bool onDemand) {
     const Making making{device_, createFlags()};
-    Module sceneVertex{device_}, sceneFragment{device_};
-    UTA_TRY(sceneVertex.handle, shaderModule(device_, scene_vert_spv));
-    UTA_TRY(sceneFragment.handle, shaderModule(device_, scene_frag_spv));
     const SceneConstants sceneConstants{parallaxStepsOf(tier),
                                         enabled(Feature::WaterLook, tier) ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::TileVariation, tier) ? VK_TRUE : VK_FALSE,
@@ -714,53 +750,33 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         enabled(Feature::SoftShadows, tier) ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::FineRelief, tier) ? VK_TRUE : VK_FALSE,
                                         VK_FALSE};
-    // UTA-0451: highlights cost every fragment of a pipeline that compiles
-    // them, in registers, whether or not it shows one; so only glossy
-    // materials draw with them.
-    const bool highlights = specular && enabled(Feature::Specular, tier);
-    SceneConstants glossyConstants = sceneConstants;
-    glossyConstants.specular = VK_TRUE;
-    for (const Blending blending : BLENDINGS) {
-        for (int twoSided = 0; twoSided < 2; ++twoSided) {
-            const SceneVariant shape{.blending = blending, .twoSided = twoSided == 1, .depthOnly = false};
-            UTA_TRY(scene_[std::to_underlying(blending)][twoSided],
-                    scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle, shape,
-                                  sceneConstants));
-            if (!highlights) continue;
-            UTA_TRY(glossy_[std::to_underlying(blending)][twoSided],
-                    scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle, shape,
-                                  glossyConstants));
-        }
+    highlights_ = specular && enabled(Feature::Specular, tier);
+    softCutouts_ = enabled(Feature::SoftCutouts, tier); // UTA-0054
+    refracts_ = enabled(Feature::WaterRefraction, tier); // UTA-0273 SS 4.5
+    sceneMaker_ = std::unique_ptr<SceneMaker>(
+        new SceneMaker{making, sceneLayout_, formats, sceneConstants, {device_}, {device_}, {device_}, {}});
+    SceneMaker& maker = *sceneMaker_;
+    UTA_TRY(maker.vertex.handle, shaderModule(device_, scene_vert_spv));
+    UTA_TRY(maker.fragment.handle, shaderModule(device_, scene_frag_spv));
+    if (refracts_) {
+        UTA_TRY(maker.refractFragment.handle, shaderModule(device_, scene_refract_frag_spv));
     }
-    // UTA-0054: the plain one, then the glossy one where highlights are on.
-    if (enabled(Feature::SoftCutouts, tier)) {
-        for (int glossy = 0; glossy < (highlights ? 2 : 1); ++glossy) {
-            SceneConstants edgeConstants = glossy == 1 ? glossyConstants : sceneConstants;
-            edgeConstants.cutoutEdge = VK_TRUE;
-            for (int twoSided = 0; twoSided < 2; ++twoSided) {
-                UTA_TRY(cutoutEdge_[glossy][twoSided],
-                        scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle,
-                                      {.blending = Blending::Edge, .twoSided = twoSided == 1, .depthOnly = false},
-                                      edgeConstants));
-            }
-        }
-    }
-    // UTA-0273 SS 4.5: below Ultra nothing refracts, so nothing is made.
-    if (enabled(Feature::WaterRefraction, tier)) {
-        Module refractFragment{device_};
-        UTA_TRY(refractFragment.handle, shaderModule(device_, scene_refract_frag_spv));
-        for (int twoSided = 0; twoSided < 2; ++twoSided) {
-            UTA_TRY(refract_[twoSided],
-                    scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, refractFragment.handle,
-                                  {.blending = Blending::Refract, .twoSided = twoSided == 1, .depthOnly = false},
-                                  sceneConstants));
-        }
-    }
-    for (int twoSided = 0; twoSided < 2; ++twoSided) {
+    for (const bool twoSided : {false, true}) {
         UTA_TRY(depth_[twoSided],
-                scenePipeline(making, sceneLayout_, formats, sceneVertex.handle, sceneFragment.handle,
-                              {.blending = Blending::Opaque, .twoSided = twoSided == 1, .depthOnly = true},
-                              sceneConstants));
+                maker.make({.blending = Blending::Opaque, .twoSided = twoSided, .depthOnly = true}, false));
+    }
+    if (!onDemand) {
+        for (const std::uint32_t sides : {0u, gpu::PF_TWO_SIDED}) {
+            for (const bool glossy : {false, true}) {
+                if (glossy && !highlights_) continue;
+                for (const std::uint32_t blending : {0u, gpu::PF_TRANSLUCENT, gpu::PF_MODULATED})
+                    (void)sceneFor(blending | sides, glossy);
+                (void)cutoutEdgeFor(sides, glossy);
+            }
+            (void)refractFor(sides);
+        }
+        UTA_CHECK(sceneFailure());
+        sceneMaker_.reset();
     }
     // UTA-0263 SS 4.4.
     Module flameVertex{device_}, flameFragment{device_};
@@ -976,26 +992,33 @@ Pipelines::~Pipelines() {
     if (postSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, postSetLayout_, nullptr);
 }
 
-VkPipeline Pipelines::sceneFor(std::uint32_t polyFlags, bool glossy) const noexcept {
+VkPipeline Pipelines::sceneFor(std::uint32_t polyFlags, bool glossy) {
     // UTA-0271: PF_Translucent wins over PF_Modulated, as in UT99's renderers.
     const Blending blending = (polyFlags & gpu::PF_TRANSLUCENT) != 0  ? Blending::Translucent
                               : (polyFlags & gpu::PF_MODULATED) != 0 ? Blending::Modulated
                                                                       : Blending::Opaque;
     const bool twoSided = (polyFlags & gpu::PF_TWO_SIDED) != 0;
-    const VkPipeline withHighlights = glossy_[std::to_underlying(blending)][twoSided ? 1 : 0];
-    return glossy && withHighlights != VK_NULL_HANDLE ? withHighlights
-                                                      : scene_[std::to_underlying(blending)][twoSided ? 1 : 0];
+    const bool highlit = glossy && highlights_;
+    VkPipeline& slot = (highlit ? glossy_ : scene_)[std::to_underlying(blending)][twoSided ? 1 : 0];
+    return sceneMaker_ ? sceneMaker_->filled(slot, {blending, twoSided, false}, highlit) : slot;
 }
 
-VkPipeline Pipelines::cutoutEdgeFor(std::uint32_t polyFlags, bool glossy) const noexcept {
-    const std::size_t twoSided = (polyFlags & gpu::PF_TWO_SIDED) != 0 ? 1 : 0;
-    const VkPipeline withHighlights = cutoutEdge_[1][twoSided];
-    return glossy && withHighlights != VK_NULL_HANDLE ? withHighlights : cutoutEdge_[0][twoSided];
+VkPipeline Pipelines::cutoutEdgeFor(std::uint32_t polyFlags, bool glossy) {
+    if (!softCutouts_) return VK_NULL_HANDLE;
+    const bool twoSided = (polyFlags & gpu::PF_TWO_SIDED) != 0;
+    const bool highlit = glossy && highlights_;
+    VkPipeline& slot = cutoutEdge_[highlit ? 1 : 0][twoSided ? 1 : 0];
+    return sceneMaker_ ? sceneMaker_->filled(slot, {Blending::Edge, twoSided, false}, highlit) : slot;
 }
 
-VkPipeline Pipelines::refractFor(std::uint32_t polyFlags) const noexcept {
-    return refract_[(polyFlags & gpu::PF_TWO_SIDED) != 0 ? 1 : 0];
+VkPipeline Pipelines::refractFor(std::uint32_t polyFlags) {
+    if (!refracts_) return VK_NULL_HANDLE;
+    const bool twoSided = (polyFlags & gpu::PF_TWO_SIDED) != 0;
+    VkPipeline& slot = refract_[twoSided ? 1 : 0];
+    return sceneMaker_ ? sceneMaker_->filled(slot, {Blending::Refract, twoSided, false}, false) : slot;
 }
+
+Result<void> Pipelines::sceneFailure() const { return sceneMaker_ ? sceneMaker_->failure : Result<void>{}; }
 
 VkPipeline Pipelines::depthFor(std::uint32_t polyFlags) const noexcept {
     return depth_[(polyFlags & gpu::PF_TWO_SIDED) != 0 ? 1 : 0];
@@ -1021,10 +1044,9 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
                 out.emplace_back(std::format("scene cut-out edge{}{}", twoSided == 1 ? " two-sided" : "",
                                              glossy == 1 ? " glossy" : ""),
                                  cutoutEdge_[glossy][twoSided]);
-    if (refract_[0] != VK_NULL_HANDLE) {
-        out.emplace_back("scene refract", refract_[0]);
-        out.emplace_back("scene refract two-sided", refract_[1]);
-    }
+    for (std::size_t twoSided = 0; twoSided < 2; ++twoSided)
+        if (refract_[twoSided] != VK_NULL_HANDLE)
+            out.emplace_back(twoSided == 1 ? "scene refract two-sided" : "scene refract", refract_[twoSided]);
     out.emplace_back("depth", depth_[0]);
     out.emplace_back("depth two-sided", depth_[1]);
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
