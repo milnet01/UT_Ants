@@ -53,10 +53,13 @@ public:
     /// (UTA-0040 SS 4.4), water look, tile variation, tile shuffle and caustics,
     /// and whether the refracting, grass and glossy pipelines are made.
     /// `lightTerms` is Config::lightTerms (UTA-0292); `specular`,
-    /// Config::specular (UTA-0298); `writesVelocity`, Config::writesVelocity.
+    /// Config::specular (UTA-0298); `writesVelocity`, Config::writesVelocity;
+    /// `onDemand`, Config::pipelinesOnDemand, ignored where statistics are
+    /// captured, since those report every pipeline.
     [[nodiscard]] static Result<std::unique_ptr<Pipelines>> create(const Gpu& gpu, const TargetFormats& formats,
                                                                     Tier tier, bool lightTerms = false,
-                                                                    bool specular = true, bool writesVelocity = false);
+                                                                    bool specular = true, bool writesVelocity = false,
+                                                                    bool onDemand = false);
 
     Pipelines(const Pipelines&) = delete;
     Pipelines& operator=(const Pipelines&) = delete;
@@ -72,13 +75,20 @@ public:
     /// The forward pipeline a batch carrying `polyFlags` is drawn with.
     /// UTA-0451: `glossy` (MaterialSet::isGlossy) picks the one with
     /// highlights, where they are on; the rest draw without and pay nothing.
-    [[nodiscard]] VkPipeline sceneFor(std::uint32_t polyFlags, bool glossy) const noexcept;
+    /// UTA-0722: made on demand, this one, cutoutEdgeFor and refractFor make
+    /// what they return the first time, or return null and leave the reason in
+    /// `sceneFailure`.
+    [[nodiscard]] VkPipeline sceneFor(std::uint32_t polyFlags, bool glossy);
     /// UTA-0054: the pipeline that draws the edges of a masked batch's holes
     /// over what sceneFor's drew; null below Medium.
-    [[nodiscard]] VkPipeline cutoutEdgeFor(std::uint32_t polyFlags, bool glossy) const noexcept;
+    [[nodiscard]] VkPipeline cutoutEdgeFor(std::uint32_t polyFlags, bool glossy);
     /// UTA-0273 SS 4.4: the pipeline a refracting batch carrying `polyFlags`
     /// is drawn with, reading set 1; null below Ultra, where none refracts.
-    [[nodiscard]] VkPipeline refractFor(std::uint32_t polyFlags) const noexcept;
+    [[nodiscard]] VkPipeline refractFor(std::uint32_t polyFlags);
+    /// Whether this tier refracts, so whether refractFor has pipelines.
+    [[nodiscard]] bool refracts() const noexcept { return refracts_; }
+    /// UTA-0722: the first failure to make a pipeline on demand, or success.
+    [[nodiscard]] Result<void> sceneFailure() const;
     /// UTA-0260: the pipeline that draws such a batch's depth alone, ahead of
     /// the forward pass. The scene's own vertex stage and no fragment stage.
     [[nodiscard]] VkPipeline depthFor(std::uint32_t polyFlags) const noexcept;
@@ -148,14 +158,17 @@ public:
     [[nodiscard]] std::vector<ShaderStatistics> statistics() const;
 
 private:
-    Pipelines() = default;
+    /// UTA-0722: makes the pipelines that share scene.frag (Pipelines.cpp).
+    struct SceneMaker;
+
+    Pipelines();
 
     // create's steps, in its order. Each fills the members its section names.
     [[nodiscard]] VkPipelineCreateFlags createFlags() const noexcept;
     [[nodiscard]] Result<void> createSceneSet();
     [[nodiscard]] Result<void> createPostSet();
     [[nodiscard]] Result<void> createScenePipelines(const TargetFormats& formats, Tier tier, bool lightTerms,
-                                                    bool specular, bool writesVelocity);
+                                                    bool specular, bool writesVelocity, bool onDemand);
     [[nodiscard]] Result<void> createOutputPipelines(const TargetFormats& formats, VkShaderModule postVertex);
     [[nodiscard]] Result<void> createBloomChain(const TargetFormats& formats, VkShaderModule postVertex);
     [[nodiscard]] Result<void> createClusters();
@@ -187,6 +200,12 @@ private:
     std::array<std::array<VkPipeline, 2>, 2> cutoutEdge_{};
     /// UTA-0273: indexed [twoSided]; null below Ultra.
     std::array<VkPipeline, 2> refract_{};
+    bool highlights_ = false; ///< glossy materials draw with glossy_
+    bool softCutouts_ = false; ///< masked batches draw cutoutEdge_
+    bool refracts_ = false; ///< refracting water draws with refract_
+    /// UTA-0722: kept only while pipelines are made on demand; null once every
+    /// one is made up front.
+    std::unique_ptr<SceneMaker> sceneMaker_;
     /// UTA-0260: indexed [twoSided].
     std::array<VkPipeline, 2> depth_{};
     VkPipeline flame_ = VK_NULL_HANDLE;

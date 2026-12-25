@@ -22,12 +22,13 @@ void removeDisplay() {
 #endif
 }
 
-urender::Renderer requireRenderer(const urender::Config& config) {
+urender::Renderer requireRenderer(const urender::Config& config, bool upFront) {
     // UTA-0138: the whole tier runs validated, and any layer error fails the
     // test at the next GPU submission (user decision, 2026-09-13).
     urender::Config validated = config;
     validated.validation = true;
     validated.failOnValidationError = true;
+    validated.pipelinesOnDemand = !upFront;
     auto renderer = urender::Renderer::create(validated);
     if (!renderer.has_value()) FAIL("no renderer, so this device test cannot pass: " << renderer.error().message());
     // Never a silent pass: a missing layer would let every error through.

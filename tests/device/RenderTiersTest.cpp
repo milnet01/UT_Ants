@@ -8,6 +8,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -85,6 +86,38 @@ TEST_CASE("UTA-0051 INV-4: a given tier is the tier in use", "[device]") {
         requireOk(renderer.draw(bundle, Camera{}));
         CHECK(renderer.lastFrameStats().tier == tier);
     }
+}
+
+TEST_CASE("UTA-0722: a renderer with every pipeline made up front draws as one that makes them on demand", "[device]") {
+    // The other device tests make the surfaces' pipelines on demand, so this is
+    // where a CPU driver makes every one, as the game does, at the tier that
+    // has them all. It draws with a few alone, as each one drawn with costs
+    // that driver many seconds more.
+    removeDisplay();
+    uta::ubundle::Geometry geometry;
+    addSquare(geometry, 90, 0, 0, 30, "pool", PF_UNLIT | PF_TRANSLUCENT | PF_TWO_SIDED);
+    addSquare(geometry, 100, 0, 0, 120, "wall", PF_UNLIT);
+    uta::ubundle::Bundle bundle = bundleOf(std::move(geometry));
+    addSolidMaterial(bundle, "pool", BLUE);
+    addSolidMaterial(bundle, "wall", RED);
+    (*bundle.materials)[0].liquid = uta::ubundle::LiquidLook{};
+    (*bundle.materials)[0].liquid->kind = uta::ubundle::LiquidKind::Wet;
+
+    Config config = squareConfig();
+    config.tier = Tier::Ultra;
+    const auto frameOf = [&](bool upFront) {
+        Renderer renderer = requireRenderer(config, upFront);
+        renderer.pinLightSeconds(1);
+        requireOk(renderer.draw(bundle, Camera{}));
+        auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        return std::move(*pixels);
+    };
+    const std::vector<std::byte> upFront = frameOf(true);
+    CHECK(upFront == frameOf(false));
+    // Both are seen, so neither is missing from both frames.
+    CHECK(pixelAt(upFront, 64, 4, 4) == RED);
+    CHECK(pixelAt(upFront, 64, 32, 32) != RED);
 }
 
 TEST_CASE("UTA-0051 INV-7: a half-scale frame is the whole scene upscaled to the output by FSR 1", "[device]") {
