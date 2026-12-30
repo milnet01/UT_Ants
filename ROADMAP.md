@@ -19947,7 +19947,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender.
 
-- 🚧 [UTA-0054] **urender: cheap surface detail -- detail normals, dithered alpha, contact shadows and interior windows.**
+- ✅ [UTA-0054] **urender: cheap surface detail -- detail normals, dithered alpha, contact shadows and interior windows.**
   Four more sub-millisecond effects, each aimed at one way 1999 content
   reads as old.
 
@@ -20008,7 +20008,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   are a handful, two of them (redbrickwindows, js_cinderblock_3_wndw) on two or
   three maps each, and each picture's panes would need marking by hand. Put to
   the user, recommending the part be left out. No answer yet.
-  **Layman:** Walls look detailed close up, fences stop shimmering, objects stop looking like they float, and windows gain depth.
+  Closed with its three built parts (user, 2026-12-30): rooms behind windows
+  are left out, because hardly any window picture is clear glass. Last code
+  fb21bc99, GitHub run 51775369703 green.
+  **Layman:** Walls look detailed close up, fences shimmer less, and objects stop looking like they float.
   Kind: implement.
   Source: user-request-2026-09-04.
   Lanes: urender, umat.
@@ -21214,6 +21217,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   with glass (UTA-0272) and vegetation (UTA-0293). What a volumetric
   sky means here, and how it meets the map's painted sky, is still to
   be decided.
+  Decided by the user (2026-12-30): the map keeps its painted sky, with its
+  colours, moons, stars and planets. Moving clouds with depth are added only
+  where the painted sky is a cloudy one.
   **Layman:** Skies with real depth, clouds you could fly through, once the cheaper sky fixes are in.
   Kind: feature.
   Source: user-request-2026-10-11.
@@ -22055,6 +22061,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   downloads free 3D models, rigged human meshes and motion captures
   from many sources, to tweak in Blender if needed. Check each asset's
   licence; prefer CC0.
+  Decided by the user (2026-12-30): free, openly licensed gun models,
+  reshaped so each weapon is easy to tell apart; our own only where
+  nothing fits.
   **Layman:** Real guns on screen and a flash when they fire, in place of the simple stand-in shapes.
   Kind: implement.
   Source: user-request-2026-11-11.
@@ -22116,7 +22125,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-11-20.
   Lanes: ut-bench.
 
-- 📋 [UTA-0492] **The game stutters while the desktop magnifier is on; find which KWin effect costs it and what the game can do.**
+- 🚫 [UTA-0492] **The game stutters while the desktop magnifier is on; find which KWin effect costs it and what the game can do.**
   UTA-0490 found the cause is KWin on the GPU, not the renderer, and left
   open which effect costs most. On 2026-11-20 the user switched the
   magnifier off for over an hour for this test; that session took one run
@@ -22166,6 +22175,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   redrawn (pointer moving, windows updating), which is what the 18:02
   readings had and this run lacked.
   Run script and outputs: u492/run-mag.sh, u492/mag-*.json.
+  Closed (user, 2026-12-30): no stutter seen in play since it was parked.
+  No cause was found; reopen if the stutter comes back.
   **Layman:** The game hitches when the screen magnifier is switched on; find out exactly why and whether the game can avoid it.
   Kind: investigate.
   Source: user-request-2026-11-20.
@@ -26632,7 +26643,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: uworld, ubundle, ubake.
 
-- 📋 [UTA-0685] **urender: a dangerous liquid lights what is around it, except in sunlight.**
+- 🚧 [UTA-0685] **urender: a dangerous liquid lights what is around it, except in sunlight.**
   Split from UTA-0280, which holds the user's words (2026-10-03):
   dangerous liquids and lava cast light on their surroundings, skipped or
   faded out where the liquid is in sunlight.
