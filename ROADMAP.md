@@ -26660,6 +26660,16 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   strength from maps whose mappers did light their pools. tools/ut-ref shares
   sentFrom, so the material light file needs the new fact as well. It needs
   a baker revision and a line in UTA-0112's spec.
+  Built on branch uta-0054 (2026-12-30), not on main and not finished; the
+  rules are in docs/specs/UTA-0112-baked-light-probes.md SS 4.14 there. The
+  25 December note was wrong that part of the glow exists: a pool's surface is
+  nearly always a sheet the bake's rays pass through, so pools sent nothing.
+  Census of 1378 maps (ut-dump, 2026-12-30): 510 have pools that hurt; about a
+  sixth of their area has no map light on it, and the median light mappers put
+  on a pool is 0.57. Left: bake dark and lit test maps old against new, judge
+  POOL_GLOW_SCALE (16 is a first guess) by them, prove the tests red, device
+  tests, CHANGELOG, CLAUDE.md's baker revision, then push. Tools:
+  Scratchpad/UT_Ants/u90/glow/.
   **Layman:** Lava and acid pools glow onto the walls and floor beside them, except where the sun is shining on them.
   Kind: feature.
   Source: user-request-2026-10-03.
