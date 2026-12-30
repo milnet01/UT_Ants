@@ -10,6 +10,7 @@
 #include "core/FileSystem.h"
 #include "ubake/LightProbes.h"
 #include "ubake/MaterialLight.h"
+#include "ubake/PoolGlow.h"
 #include "ubundle/Bundle.h"
 #include "ubundle/Sky.h"
 
@@ -133,7 +134,12 @@ int trace(std::vector<std::string_view> args) {
     std::vector<ubundle::Light> lights = ubake::bakedLights(*bundle->lights, *bundle->placements);
     for (const ubundle::Light& light : *bundle->lights)
         if (light.effect == ubundle::SUN_EFFECT) lights.push_back(light);
-    const ref::Reference reference(*bundle->geometry, std::move(lights), sky, *materials, bundle->paintedSky);
+    // UTA-0685: an added lamp beside a pool dims its glow here and not in the
+    // bake, whose lamps are a layer apart; --no-added-lamps compares alike.
+    std::optional<ubake::PoolGlow> pools;
+    if (bundle->rooms && bundle->zones) pools.emplace(*bundle->geometry, *bundle->rooms, *bundle->zones);
+    const ref::Reference reference(*bundle->geometry, std::move(lights), sky, *materials, bundle->paintedSky,
+                                   pools ? &*pools : nullptr);
     // Two cores stay free so the machine stays usable during a long trace.
     // hardware_concurrency is 0 where it cannot tell; unsigned, so subtracting
     // first would wrap to billions of threads (UTA-0372).

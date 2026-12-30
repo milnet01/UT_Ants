@@ -225,9 +225,11 @@ namespace {
 // 98: UTA-0720 marks steel and polished stone in the curated library, and
 // UTA-0719 fixes six small readings. The fixture has none of either, so only
 // BAKR, which names the revision and the library's digest, moved.
-constexpr std::uint32_t RECORDED_UNDER = 98;
+// 99: UTA-0685 lets a dark pool that hurts glow. The fixture has no such
+// pool, so only BAKR moved.
+constexpr std::uint32_t RECORDED_UNDER = 99;
 constexpr std::string_view GOLDEN =
-    "8382765a625670967ae4a5b586bdcf1e285cd2a881058a261e18911106266df0";
+    "9b70c22ae231c1d622f35740cf2bcda722ec060d4aead4d7134c7946849f1269";
 
 } // namespace
 

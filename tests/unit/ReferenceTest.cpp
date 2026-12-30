@@ -9,6 +9,7 @@
 #include "LightFixture.h"
 
 #include "ubake/LightModel.h"
+#include "ubake/PoolGlow.h"
 #include "ut-ref/Reference.h"
 
 #include <catch2/catch_approx.hpp>
@@ -79,6 +80,38 @@ TEST_CASE("UTA-0292 INV-8: the reference's direct light is exact", "[ref]") {
         CHECK(pixel[ref::LIT] == 1.0F);
         CHECK(pixel[ref::DIRECT] == 0.0F);
     }
+}
+
+TEST_CASE("UTA-0685: the reference sees the pools the bake is given", "[ref]") {
+    // A ceiling over a pool, and no lamp.
+    auto triangles = ceilingAt(0, 300, 1000, "ceiling");
+    const auto lava = quad({-900, -900, -100}, {900, -900, -100}, {900, 900, -100}, {-900, 900, -100}, {0, 0, 1}, "lava",
+                           uta::ubake::PF_NOT_SOLID | uta::ubake::PF_TWO_SIDED);
+    triangles.insert(triangles.end(), lava.begin(), lava.end());
+    const auto geometry = geometryOf(triangles);
+    uta::umap::RoomMap rooms;
+    uta::umap::RoomMap::Node node;
+    node.normal = uta::umap::Point3{0, 0, 1};
+    node.w = -100;
+    node.iZone[1] = 1;
+    node.iZone[0] = 2;
+    rooms.nodes.push_back(node);
+    rooms.roomForZone = {uta::umap::NO_ROOM, 0, 1};
+    rooms.rooms.resize(2);
+    std::vector<uta::ubundle::Zone> zones(3);
+    zones[2].water = zones[2].pain = 1;
+    zones[2].damagePerSec = 40;
+    const uta::ubake::PoolGlow pools(geometry, rooms, zones);
+    REQUIRE_FALSE(pools.empty());
+    // An eye looking up at the ceiling, which only the pool lights.
+    const Vec3 up{0, 0, 1};
+    const Reference with(geometry, {}, std::nullopt, {}, std::nullopt, &pools);
+    const auto lit = with.pixel({0, 0, 0}, up, 64, 1, 1);
+    CHECK(lit[ref::LIT] == 1.0F);
+    CHECK(lit[ref::FIRST] > 0.25F);
+    CHECK(lit[ref::FIRST] <= static_cast<float>(uta::ubake::POOL_GLOW_LIMIT) * 1.001F);
+    const Reference without(geometry, {}, std::nullopt, {});
+    CHECK(without.pixel({0, 0, 0}, up, 64, 1, 1)[ref::FIRST] == 0.0F);
 }
 
 TEST_CASE("UTA-0292 INV-9: light through the sky view counts as sky", "[ref]") {

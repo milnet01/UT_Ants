@@ -13,6 +13,7 @@
 
 #include "ubake/LightProbes.h"
 #include "ubake/MaterialLight.h"
+#include "ubake/PoolGlow.h"
 #include "ubake/SurfaceRays.h"
 #include "ubundle/Bundle.h"
 #include "urender/Renderer.h"
@@ -42,10 +43,11 @@ public:
     /// sky view stands, or none; `painted` the bundle's painted sky, which
     /// stands in where there is no sky view (UTA-0350 SS 4.2). A material
     /// `materials` does not name takes DEFAULT_ALBEDO and sends nothing of its
-    /// own, as the bake's lookups do.
+    /// own, as the bake's lookups do. `pools`, where given, outlives this and
+    /// adds the light of the level's pools (UTA-0112 SS 4.14).
     Reference(const ubundle::Geometry& geometry, std::vector<ubundle::Light> lights, std::optional<ubake::Vec3> sky,
               std::span<const ubake::MaterialLight> materials,
-              std::optional<ubundle::PaintedSky> painted = std::nullopt);
+              std::optional<ubundle::PaintedSky> painted = std::nullopt, const ubake::PoolGlow* pools = nullptr);
     // Its lookups hold `this`, so a copy would read the original's materials.
     Reference(const Reference&) = delete;
     Reference& operator=(const Reference&) = delete;
@@ -63,6 +65,7 @@ public:
 private:
     [[nodiscard]] ubake::Rgb radiance(const ubake::Vec3& p, const ubake::Vec3& w, int depth,
                                       std::uint64_t& random) const;
+    [[nodiscard]] ubake::Rgb pooled(const ubake::Vec3& p, const ubake::Vec3& w) const;
     [[nodiscard]] bool reflects(const ubake::SurfaceHit& hit) const;
 
     const ubundle::Geometry& geometry_;
@@ -71,6 +74,7 @@ private:
     std::vector<ubundle::Light> lights_;
     std::optional<ubake::Vec3> sky_;
     std::optional<ubundle::PaintedSky> painted_;
+    const ubake::PoolGlow* pools_;
     std::unordered_map<std::string, ubake::MaterialLight> materials_;
     ubake::AlbedoLookup albedo_;
     ubake::OwnLightLookup own_;

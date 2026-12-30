@@ -1,7 +1,7 @@
 #include "urender/Reactions.h"
 
+#include "ubundle/LiquidZones.h"
 #include "urender/Culling.h"
-#include "urender/LiquidPlaces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,9 +20,10 @@ using Point = std::array<float, 3>;
 constexpr double INSET = 0.37;
 
 /// Whether `at`, a point of a level surface, is a harmful liquid's top.
+/// `bundle` has rooms and zones: reactionsOf looks first.
 bool reactsAt(const ubundle::Bundle& bundle, const Point& at) {
-    const ubundle::Zone* liquid = liquidUnder(bundle, at);
-    return liquid != nullptr && harmfulLiquid(*liquid);
+    const ubundle::Zone* liquid = ubundle::liquidUnder(*bundle.rooms, *bundle.zones, at);
+    return liquid != nullptr && ubundle::harmfulLiquid(*liquid);
 }
 
 /// Lays points `spacing` apart over `bundle`'s harmful liquids; nothing when
@@ -47,7 +48,7 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
             const double ux = double(b[0]) - a[0], uy = double(b[1]) - a[1], uz = double(b[2]) - a[2];
             const double vx = double(c[0]) - a[0], vy = double(c[1]) - a[1], vz = double(c[2]) - a[2];
             const double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-            if (!(std::abs(nz) > LEVEL_LIQUID * std::sqrt(nx * nx + ny * ny + nz * nz))) continue; // and no area
+            if (!(std::abs(nz) > ubundle::LEVEL_LIQUID * std::sqrt(nx * nx + ny * ny + nz * nz))) continue; // and no area
             const auto first = [&](int axis) {
                 return static_cast<std::int64_t>(std::ceil(double(std::min({a[axis], b[axis], c[axis]})) / spacing - INSET));
             };
@@ -83,7 +84,7 @@ laid(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std:
 Reactions reactionsOf(const ubundle::Bundle& bundle, const std::function<std::uint32_t(const std::string&)>& materialOf,
                       std::size_t tryLimit) {
     Reactions out;
-    if (!bundle.geometry || !bundle.rooms || !bundle.zones || std::ranges::none_of(*bundle.zones, harmfulLiquid))
+    if (!bundle.geometry || !bundle.rooms || !bundle.zones || std::ranges::none_of(*bundle.zones, ubundle::harmfulLiquid))
         return out;
     std::optional<std::vector<gpu::ReactionPoint>> points;
     for (double spacing = REACTION_SPACING; !points; spacing *= 2) points = laid(bundle, materialOf, spacing, tryLimit);

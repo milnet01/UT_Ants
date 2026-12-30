@@ -208,15 +208,19 @@ private:
 /// order. Face k is sum(L * max(0, w . a_k)) / sum(max(0, w . a_k)).
 [[nodiscard]] std::array<Rgb, 6> cubeOf(std::span<const Rgb> radiance);
 
+class PoolGlow; // PoolGlow.h
+
 /// SS 4.7: the six faces of one probe at `p`. `sky` is where the level's sky is
 /// seen from (SS 4.12 item 2); with none, a ray meeting the sky brings the
 /// `painted` sky's light where there is one (UTA-0350 SS 4.2), else nothing.
+/// `pools`, where given, adds the light of the level's pools (SS 4.14).
 [[nodiscard]] std::array<Rgb, 6> gatherProbe(const Vec3& p, const SurfaceRays& rays,
                                              const ubundle::Geometry& geometry,
                                              const std::vector<ubundle::Light>& lights,
                                              const AlbedoLookup& albedo, const OwnLightLookup& own = {},
                                              const std::optional<Vec3>& sky = std::nullopt,
-                                             const std::optional<ubundle::PaintedSky>& painted = std::nullopt);
+                                             const std::optional<ubundle::PaintedSky>& painted = std::nullopt,
+                                             const PoolGlow* pools = nullptr);
 
 /// SS 4.7 step 7 (UTA-0254): the bounces a probe holds. The first is
 /// gatherProbe's; each further one is a bounceProbe pass over the last.
@@ -238,12 +242,13 @@ inline constexpr std::size_t PROBE_BOUNCES = 3;
 /// (UTA-0338 SS 4.4); and where the level has sky, its `skySeen` (UTA-0387).
 /// A job that throws refuses it. MalformedData where step 2 finds more than
 /// `cellLimit` different cells. UTA-0721: no probe stands inside one of
-/// `filled`, solids beside the level's tree.
+/// `filled`, solids beside the level's tree. `pools` is gatherProbe's.
 [[nodiscard]] Result<ubundle::LightProbes> bakeLightProbes(
     const ubundle::Geometry& geometry, const ubundle::CollisionTree& level,
     const std::vector<ubundle::Light>& lights, const AlbedoLookup& albedo, JobSystem& jobs,
     const std::optional<ProbeReach>& reach = std::nullopt, const OwnLightLookup& own = {},
     const std::optional<Vec3>& sky = std::nullopt, const std::optional<ubundle::PaintedSky>& painted = std::nullopt,
-    std::size_t cellLimit = PROBE_CELL_LIMIT, std::span<const ubundle::CollisionTree> filled = {});
+    std::size_t cellLimit = PROBE_CELL_LIMIT, std::span<const ubundle::CollisionTree> filled = {},
+    const PoolGlow* pools = nullptr);
 
 } // namespace uta::ubake

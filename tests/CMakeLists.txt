@@ -37,6 +37,7 @@ add_executable(uta_unit_tests
     unit/BakeSunTest.cpp
     unit/BakeSkyTest.cpp
     unit/BakeLightProbesTest.cpp
+    unit/BakePoolGlowTest.cpp
     unit/BakeOcclusionTest.cpp
     unit/BakeShadowMaskTest.cpp
     unit/BakePhasesTest.cpp

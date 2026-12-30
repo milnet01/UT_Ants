@@ -18,3 +18,4 @@ never edited.
 | amend-design-rt | 2026-11-17 | none — no reviewer was dispatched; the gate is cancelled for this project | – | – | – | – | Not a review loop: § 1 item 1's quote of design.md now says ray tracing is never required, after the user allowed a traced setting on top where 60 fps on High holds (2026-11-17). Nothing in the spec's method changes. |
 | impl | 2026-12-23 | none | – | – | – | – | UTA-0694 amended § 4.6: more than PROBE_CELL_LIMIT different candidates refuse the bake. No reviewer dispatched: the gate is cancelled here. |
 | impl | 2026-12-24 | none | – | – | – | – | UTA-0717, corrected to the code: §§ 3, 10 and 15 agree with § 4.3 on where the light model comes from. No reviewer dispatched: the gate is cancelled here. |
+| impl | 2026-12-30 | none | – | – | – | – | UTA-0685 added § 4.14 and INV-19, dark pools that hurt give light. No reviewer dispatched: the gate is cancelled here. |

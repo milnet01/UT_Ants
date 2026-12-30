@@ -590,6 +590,35 @@ dropped.
 
 The format becomes `32`, and `BAKER_REVISION` `67`.
 
+### 4.14 Pools that hurt give light (UTA-0685)
+
+The user asked that lava and dangerous liquids light their surroundings, and
+decided (2026-12-24) that ours glow only where the map has no light of its own
+near the pool. A pool's surface is nearly always `PF_NotSolid` or translucent,
+which § 4.7's rays pass through, so § 4.7 step 4's unlit liquid almost never
+applies to one (`ut-dump` census of 1378 maps, 2026-12-30: 510 have such
+pools, and in 3 of them some pool stops a ray).
+
+1. **The pools** are the level faces of `GEOM` whose middle has a liquid that
+   hurts under it, by `ubundle::liquidUnder` and `ubundle::harmfulLiquid`.
+   Left out: `PF_FakeBackdrop`, `PF_Modulated` without `PF_Translucent`, and
+   a material `ubundle::namedForWater` names, since water that hurts is cold
+   or deep and gives no light.
+2. **The ray.** § 4.7's ray also looks for the first pool along it, on either
+   side, that no occluder stands before. What the pool sends is added to `L`;
+   what is behind the sheet still counts.
+3. **The light on the pool**, `e`, is the luma of the baked lights at the hit,
+   the sun included, each at full incidence. One counts when it reaches the
+   sheet from above or from below.
+4. **What it sends** is its material's mean colour times
+   `min(POOL_GLOW_SCALE, POOL_GLOW_LIMIT / luma) × max(0, 1 − e / POOL_LIT)`.
+   `POOL_GLOW_LIMIT` is `shownLight` of the median light mappers put on their
+   own pools, by the same census.
+5. The added-lamp layer holds no glow, as it holds no sky. `ut-ref` adds the
+   same glow, from the bundle's rooms and zones.
+
+`BAKER_REVISION` becomes `99`; the format does not change.
+
 ## 5. Invariants
 
 - **INV-1** — `LPRB` round-trips, and `read` and `write` each refuse every
@@ -761,6 +790,17 @@ The format becomes `32`, and `BAKER_REVISION` `67`.
   fallback is lost, the renderer uploads no reach, or the bake writes a
   full reach everywhere.
 
+- **INV-19** — § 4.14. A pool that hurts, with no baked light on it, sends a
+  probe above it its own colour, scaled and limited. With light of
+  `POOL_LIT` or more on it from either side, or in sunlight, it sends `0`.
+  A liquid that does not hurt, one named for water, a wall of liquid and a
+  floor under one send `0`, and so does a pool behind an occluder.
+  *Added by UTA-0685.*
+  *Test:* `tests/unit/BakePoolGlowTest.cpp`; `tests/unit/ReferenceTest.cpp`,
+  "UTA-0685: the reference sees the pools the bake is given".
+  *Breaks when:* the glow ignores the map's lights, reads them on one side
+  only, or shines through a floor.
+
 ## 6. Failure modes
 
 - **A light inside solid.** The surfaces around it block its shadow rays, so it
@@ -855,6 +895,7 @@ the matching `COLL` tree from `PathFixture.h`'s `worldOf`, one region per box.
 | INV-10 | `tests/unit/BakeLightProbesTest.cpp`; **Partial:** `tests/unit/BakeGoldenTest.cpp` grades only the probes its fixture places |
 | INV-11 | `tests/unit/PathTraceTest.cpp` |
 | INV-18 | `tests/unit/BakeLightProbesTest.cpp`, `tests/unit/BundleLightProbesTest.cpp` and `tests/device/RenderProbeTest.cpp`. Whether it lowers the error on real maps: **nothing** in CI — `ut-ref`, run by hand |
+| INV-19 | `tests/unit/BakePoolGlowTest.cpp`. That a bake passes its pools on, and the constants' look on real maps: **nothing** in CI |
 | § 4.3's model looking like UT99's | **nothing**; § 15 |
 | § 4.9, and UTA-0014's copy of § 4.3 | **nothing** until the renderer draws; tracked by UTA-0014, whose test compares its lights with `ubake`'s |
 | The bake's cost on real maps | **Partial:** `tests/real/RealLightProbesTest.cpp` prints it; no CI leg runs it |

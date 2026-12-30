@@ -23,6 +23,7 @@ add_library(uta_ubundle STATIC
     CollisionSection.cpp
     LightProbeSection.cpp
     ZoneSection.cpp
+    LiquidZones.cpp
     FlameSection.cpp
     OcclusionSection.cpp
     ShadowMaskSection.cpp

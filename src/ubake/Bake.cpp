@@ -23,6 +23,7 @@
 #include "ubake/Movers.h"
 #include "ubake/Name.h"
 #include "ubake/Panes.h"
+#include "ubake/PoolGlow.h"
 #include "ubake/Props.h"
 #include "ubake/Sounds.h"
 #include "ubake/Strips.h"
@@ -1325,6 +1326,7 @@ struct ProbeScene {
     const std::optional<Vec3>& sky;
     const std::optional<ubundle::PaintedSky>& painted;
     std::span<const ubundle::CollisionTree> filled{}; ///< bakeLightProbes'
+    const PoolGlow* pools = nullptr;                  ///< bakeLightProbes'
 };
 
 /// LPRB: the map's light probes, and the two layers the recipe's lamps may
@@ -1349,7 +1351,8 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
     if (sun) probeLights.push_back(ubundle::lightOfSun(*sun)); // SS 4.4: the base layer, never `added`
     UTA_TRY(ubundle::LightProbes probes,
             withMapContext(bakeLightProbes(scene.geometry, scene.level, probeLights, scene.albedo, jobs, scene.reach,
-                                   scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled),
+                                   scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled,
+                                   scene.pools),
                    mapName));
     // Each further layer stands at the probes' own lattice, or the baker is at
     // fault.
@@ -1376,7 +1379,8 @@ Result<ubundle::LightProbes> mapLightProbes(const ProbeScene& scene, const Actor
         if (sun) onLights.push_back(ubundle::lightOfSun(*sun));
         UTA_TRY(const ubundle::LightProbes layer,
                 withMapContext(bakeLightProbes(scene.geometry, scene.level, onLights, scene.albedo, jobs, scene.reach,
-                                       scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled),
+                                       scene.own, scene.sky, scene.painted, PROBE_CELL_LIMIT, scene.filled,
+                                       scene.pools),
                        mapName));
         UTA_TRY(probes.switched, cubesOf(layer, "switched-off"));
     }
@@ -1804,6 +1808,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     // must miss it. Elsewhere builds stay unasked, as every map was baked.
     const std::span<const ubundle::CollisionTree> filled =
         opened ? std::span<const ubundle::CollisionTree>(collision.builds) : std::span<const ubundle::CollisionTree>{};
+    const PoolGlow pools(geometry, rooms.map, zones); // SS 4.14
     UTA_TRY(ubundle::LightProbes probes,
             mapLightProbes(ProbeScene{.geometry = geometry,
                                       .level = collision.level,
@@ -1812,7 +1817,8 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                       .reach = reach,
                                       .sky = sky,
                                       .painted = painted,
-                                      .filled = filled},
+                                      .filled = filled,
+                                      .pools = &pools},
                            actors, lamps, sun, jobs, mapName));
 
     // 11b. AOCC -- UTA-0164 SS 4.4: how enclosed each texel of each lit

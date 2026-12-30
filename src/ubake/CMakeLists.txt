@@ -17,6 +17,7 @@ add_library(uta_ubake STATIC
     LightModel.cpp
     SurfaceRays.cpp
     LightProbes.cpp
+    PoolGlow.cpp
     MaterialLight.cpp
     Charts.cpp
     Occlusion.cpp

@@ -116,7 +116,7 @@ const float ACID_BODY = 0.35; // the share of its colour a thinned liquid keeps
 const float WATER_BLUE = 0.7; // the least share of its brightest of red and green that its blue is
 const float WATER_BODY = 0.3;
 const float WATER_DEEP = 0.5;  // where the map draws it opaque, so nothing shows through
-const float WATER_LEVEL = 0.9; // LiquidPlaces.h's LEVEL_LIQUID
+const float WATER_LEVEL = 0.9; // ubundle/LiquidZones.h's LEVEL_LIQUID
 // The share of the ripple's tilt water keeps. UTA-0105 fitted the tilt under a
 // painted picture; on clear water the whole of it draws contours, like oil.
 const float WATER_CALM = 0.2;

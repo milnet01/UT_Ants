@@ -7,6 +7,7 @@
 #include "ubake/Actors.h"
 #include "ubake/Charts.h"
 #include "ubake/Geometry.h"
+#include "ubake/PoolGlow.h"
 #include "ubundle/Sky.h"
 
 #include <algorithm>
@@ -389,13 +390,18 @@ Rgb sentWith(const SurfaceHit& hit, const SurfaceRays& rays, const std::vector<u
 std::array<Rgb, 6> gatherWith(const Vec3& p, const SurfaceRays& rays, const ubundle::Geometry& geometry,
                               const std::vector<ubundle::Light>& lights, const LightCells* cells,
                               const AlbedoLookup& albedo, const OwnLightLookup& own, const std::optional<Vec3>& sky,
-                              const std::optional<ubundle::PaintedSky>& painted) {
+                              const std::optional<ubundle::PaintedSky>& painted, const PoolGlow* pools) {
     const std::vector<Vec3>& all = directions();
     std::vector<Rgb> radiance;
     radiance.reserve(all.size());
     for (const Vec3& w : all) {
         const std::optional<SurfaceHit> hit = surfaceAlong(p, w, rays, geometry, sky, painted);
-        radiance.push_back(hit ? sentWith(*hit, rays, lights, cells, albedo, own) : Rgb{});
+        Rgb sent = hit ? sentWith(*hit, rays, lights, cells, albedo, own) : Rgb{};
+        if (pools != nullptr) { // SS 4.14: a pool's sheet stops no ray, so it adds to what is behind
+            const Rgb glow = pools->along(p, w, rays, lights, cells, albedo);
+            sent = {sent.r + glow.r, sent.g + glow.g, sent.b + glow.b};
+        }
+        radiance.push_back(sent);
     }
     return cubeOf(radiance);
 }
@@ -513,8 +519,9 @@ std::array<Rgb, 6> gatherProbe(const Vec3& p, const SurfaceRays& rays,
                                const ubundle::Geometry& geometry,
                                const std::vector<ubundle::Light>& lights,
                                const AlbedoLookup& albedo, const OwnLightLookup& own,
-                               const std::optional<Vec3>& sky, const std::optional<ubundle::PaintedSky>& painted) {
-    return gatherWith(p, rays, geometry, lights, nullptr, albedo, own, sky, painted);
+                               const std::optional<Vec3>& sky, const std::optional<ubundle::PaintedSky>& painted,
+                               const PoolGlow* pools) {
+    return gatherWith(p, rays, geometry, lights, nullptr, albedo, own, sky, painted, pools);
 }
 
 namespace {
@@ -701,7 +708,7 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
                                              const OwnLightLookup& own, const std::optional<Vec3>& sky,
                                              const std::optional<ubundle::PaintedSky>& painted,
                                              std::size_t cellLimit,
-                                             std::span<const ubundle::CollisionTree> filled) {
+                                             std::span<const ubundle::CollisionTree> filled, const PoolGlow* pools) {
     const auto spacing = static_cast<double>(PROBE_SPACING);
     const auto pointOf = [spacing](const Cell& cell) {
         return Vec3{cell[0] * spacing, cell[1] * spacing, cell[2] * spacing};
@@ -776,7 +783,8 @@ Result<ubundle::LightProbes> bakeLightProbes(const ubundle::Geometry& geometry,
         const std::size_t end = std::min(out.probes.size(), (job + 1) * PROBES_PER_JOB);
         for (std::size_t p = job * PROBES_PER_JOB; p < end; ++p) {
             ubundle::LightProbe& probe = out.probes[p];
-            const std::array<Rgb, 6> cube = gatherWith(pointOf(probe.cell), rays, geometry, lights, &cells, albedo, own, sky, painted);
+            const std::array<Rgb, 6> cube = gatherWith(pointOf(probe.cell), rays, geometry, lights, &cells,
+                                                       albedo, own, sky, painted, pools);
             for (std::size_t face = 0; face < 6; ++face)
                 probe.cube[face] = {static_cast<float>(cube[face].r), static_cast<float>(cube[face].g),
                                     static_cast<float>(cube[face].b)};
