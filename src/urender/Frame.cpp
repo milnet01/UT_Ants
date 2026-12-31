@@ -95,8 +95,8 @@ constexpr VkFormat DISPLAY_FORMAT = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
 constexpr VkFormat CONTACT_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat VELOCITY_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT;
-/// UTA-0045: down to a 16-pixel footprint for the widest reflected lobe.
-constexpr std::uint32_t SCREEN_MIPS = 5;
+/// UTA-0045: down to a 64-pixel footprint for the widest reflected lobe.
+constexpr std::uint32_t SCREEN_MIPS = 7; // screen_reflections.glsl's SCREEN_WIDEST is its last
 /// UTA-0333: atlas texels per texel of the haze's copy, on each axis --
 /// shadow_reduce.comp's HAZE_SHADOW_STEP, which every tile side is a multiple of.
 constexpr std::uint32_t HAZE_SHADOW_STEP = 4;
