@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: UTA=722 -->
+<!-- ants-roadmap-id-high-water: UTA=723 -->
 # UT_Ants — Roadmap
 
 > What is planned, in progress and shipped. [CHANGELOG.md](CHANGELOG.md)
@@ -19125,7 +19125,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: umat, urecipe.
 
-- 🚧 [UTA-0107] **Optional AI enlarging tool that produces replacement images.**
+- ✅ [UTA-0107] **Optional AI enlarging tool that produces replacement images.**
   Decided by the user 2026-09-10: the baker keeps its built-in
   classic enlarger, and AI enlarging is an optional separate tool
   whose output is a replacement image. It runs after the replacement
@@ -19134,6 +19134,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Started 2026-12-31 with a ChatGPT helper: tool ut-enlarge, which runs
   an enlarger the player installs and writes into the replacements
   folder.
+  Shipped 2026-12-31 (d6b20c63, GitHub green). A real run on DM-Deck16][
+  made 31 pictures in 50 seconds, all taken up by the bake.
   **Layman:** An optional tool uses AI to make sharper versions of the original textures, saved as replacement pictures the importer can use.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -19296,7 +19298,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-25.
   Lanes: uworld, app.
 
-- 📋 [UTA-0248] **Investigate texture compression that decompresses on the fly, fast enough to draw from.**
+- ✅ [UTA-0248] **Investigate texture compression that decompresses on the fly, fast enough to draw from.**
   The user, 2026-09-29, after UTA-0245: a scheme that shrinks textures
   further and still decompresses fast enough to render from would be a
   significant win against the 1 GB budget (UTA-0052), which today forces
@@ -19313,6 +19315,14 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
 
   Placed in 0.2.0 by the session: close enough to the budget work that
   created it, and not a blocker for 0.1.0.
+  Researched 2026-12-31. No decoder that unpacks while drawing suits this
+  game's lowest card, a GTX 1050. NVIDIA RTXNTC calls itself functional
+  but very slow below its recommended cards, and is proprietary. Intel
+  TSNC (MIT) costs about 1.4 ms at 1080p on an Arc B390 by its slower
+  path, and is not ready for Vulkan on Linux. AMD NTBC has no released
+  code. JPEG on demand was measured only on an RTX 4090. What fits is
+  what we have: the card's own BC formats, smaller pictures, or loading
+  picture sizes as they are needed. Nothing to build.
   **Layman:** Pack map pictures much smaller in memory and unpack them while drawing, so big maps fit the budget without looking worse.
   Kind: research.
   Source: user-request-2026-09-29.
@@ -19824,7 +19834,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender, umat.
 
-- 🚧 [UTA-0045] **urender: screen-space reflections, weighted by material roughness.**
+- ✅ [UTA-0045] **urender: screen-space reflections, weighted by material roughness.**
   Screen-space, per the user's direction: reflections are traced against
   the depth and colour buffers already on hand, not against the world.
   That is deliberate and its limits are known -- anything off-screen or
@@ -19863,6 +19873,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   before the renderer exists.
   Started 2026-12-31 with a ChatGPT helper. Traced in the last frame, at
   Ultra only; the room pictures of UTA-0301 stay as the fallback.
+  Shipped 2026-12-31 (d6b20c63, GitHub green). Ultra only; 3 to 6 ms on
+  polished floors, about 3 ms on DM-Stalwart's steel (RX 6600, 2560x1440
+  to 4K). Rough rays stop early; without that steel cost 13 ms.
   **Layman:** Wet floors, polished metal and glass pick up the room around them -- sharply where the surface is smooth, blurred where it is rough -- instead of being flatly lit.
   Kind: feature.
   Source: user-request-2026-09-04.
@@ -20476,7 +20489,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-17.
   Lanes: ut-ants.
 
-- 🚧 [UTA-0157] **Light fixtures gain real depth instead of reading as flat glowing textures.**
+- ✅ [UTA-0157] **Light fixtures gain real depth instead of reading as flat glowing textures.**
   The user flew DM-Deck16][ on 2026-09-14: "The lights look like flat
   textures (I know this is how the base game did it), is it possible to
   add some geometry there to make it look like actual lights on the
@@ -20529,6 +20542,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Started 2026-12-31 with a ChatGPT helper. Low frames standing out
   round each painted lamp, in the surface's own picture; drawing only,
   no format change, housing = false in a recipe switches it off.
+  Shipped 2026-12-31 (d6b20c63, GitHub green), baker revision 100. Raised
+  rims round painted lamps; a recipe's housing = false leaves one flat.
+  About 0.1 ms on MH-Station_X126_V2, the worst map measured.
   **Layman:** Ceiling lights are flat pictures, as in the 1999 game; give them a real recessed housing so they look like actual lights.
   Kind: feature.
   Source: user-request-2026-09-14.
@@ -21217,7 +21233,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Lanes: ut-ants, uworld, ubake.
   Evidence: ~/.local/state/ut-ants/map-captures/AS-Frigate-20261010-163531/frame.png
 
-- 🚧 [UTA-0348] **urender: volumetric skies, after the cheap sky fixes.**
+- ✅ [UTA-0348] **urender: volumetric skies, after the cheap sky fixes.**
   The user, 2026-10-11, while UTA-0345 was being built: "I would like
   us to work towards volumetric skies as well but first use the cheaper
   tricks." So UTA-0345 (the sky room drawn evenly) and UTA-0346 (a sun
@@ -21230,6 +21246,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   where the painted sky is a cloudy one.
   Started 2026-12-31. ChatGPT wrote the first version from a settled
   design; being tested on real maps on branch uta-0054.
+  Shipped 2026-12-31 (d6b20c63, GitHub green). From High; costs 1.3 to
+  1.8 ms where cloudy sky fills the view (RX 6600).
   **Layman:** Skies with real depth, clouds you could fly through, once the cheaper sky fixes are in.
   Kind: feature.
   Source: user-request-2026-10-11.
@@ -26657,7 +26675,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-12-23.
   Lanes: uworld, ubundle, ubake.
 
-- 🚧 [UTA-0685] **urender: a dangerous liquid lights what is around it, except in sunlight.**
+- ✅ [UTA-0685] **urender: a dangerous liquid lights what is around it, except in sunlight.**
   Split from UTA-0280, which holds the user's words (2026-10-03):
   dangerous liquids and lava cast light on their surroundings, skipped or
   faded out where the liquid is in sunlight.
@@ -26684,6 +26702,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   POOL_GLOW_SCALE (16 is a first guess) by them, prove the tests red, device
   tests, CHANGELOG, CLAUDE.md's baker revision, then push. Tools:
   Scratchpad/UT_Ants/u90/glow/.
+  Shipped 2026-12-31 (d6b20c63, GitHub green), baker revision 99.
+  POOL_GLOW_SCALE was set from baked maps.
   **Layman:** Lava and acid pools glow onto the walls and floor beside them, except where the sun is shining on them.
   Kind: feature.
   Source: user-request-2026-10-03.
@@ -27157,6 +27177,21 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Kind: chore.
   Source: in-session-2026-12-24.
   Lanes: tests, ci.
+
+- 📋 [UTA-0723] **ut-ants: the capture command hangs on a hidden screen.**
+  Seen 2026-12-31 with --commands "wait 100, capture" under headless
+  Weston and under Xvfb, flying or walking, with or without weapon
+  models. The build of 24 December hangs the same way, so this batch did
+  not bring it. Under Weston, gdb shows vkAcquireNextImage waiting for the
+  compositor to give an image back. Cause not proven; Mesa was updated on
+  28 December. Not tried: a run without capture, a desktop window,
+  ut-tour, weston-screenshooter. Repeat with
+  Scratchpad/UT_Ants/u90/guns/hang2.sh.
+  **Layman:** Taking a picture of the running game by script freezes it when it runs on a hidden screen, so the new guns cannot be checked that way.
+  Kind: investigate.
+  Source: in-session-2026-12-31 UTA-0489.
+  Priority: 2 — It stops every unattended picture of the running game, and may be a real fault.
+  Lanes: ut-ants, urender.
 
 ## 0.3.0 — Monsters, bots and Deathmatch
 
