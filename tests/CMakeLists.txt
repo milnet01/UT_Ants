@@ -71,6 +71,7 @@ add_executable(uta_unit_tests
     unit/GrassSectionTest.cpp
     unit/GrassBakeTest.cpp
     unit/LodMeshTest.cpp
+    unit/ModelTest.cpp
     unit/BakePropsTest.cpp
     unit/BakeSoundsTest.cpp
     unit/PropSectionTest.cpp
@@ -401,6 +402,7 @@ add_executable(uta_device_tests
     device/RenderShadowTest.cpp
     device/RenderBlastsTest.cpp
     device/RenderShapesTest.cpp
+    device/RenderModelsTest.cpp
     device/RenderSurfaceFlagsTest.cpp
     device/RenderTiersTest.cpp
     device/RenderWaterTest.cpp

@@ -13,74 +13,7 @@
 // UTA-0273: compiled a second time, with UTA_REFRACT defined, for refracting
 // water, which draws unblended over a copy of the scene (water.glsl).
 
-#include "scene_bindings.glsl"
-#include "clusters.glsl"
-#include "fire.glsl"
-#include "flame.glsl"
-#include "fog.glsl"
-#include "light.glsl"
-#include "liquid.glsl"
-#include "probes.glsl"
-#include "rooms.glsl"
-#include "shadows.glsl"
-#include "sky.glsl"
-#include "surface_light.glsl"
-#include "variation.glsl"
-#include "clouds.glsl"
-#include "mist.glsl"
-#include "water.glsl"
-#include "screen_reflections.glsl"
-
-layout(location = 0) in vec3 worldPosition;
-layout(location = 1) in vec3 worldNormal;
-layout(location = 2) in vec2 uv;
-layout(location = 3) in vec4 currentClip;
-layout(location = 4) in vec4 previousClip;
-layout(location = 5) flat in uint zone; // UTA-0156 SS 4.4
-layout(location = 6) in vec2 occlusionUv; // UTA-0164 SS 4.5
-layout(location = 7) flat in uint maskChart; // UTA-0326 SS 4.5
-layout(location = 8) in vec2 maskTexel;
-
-layout(location = 0) out vec4 outColour;
-layout(location = 1) out vec2 outVelocity;
-// UTA-0053: this surface's emission alone, which feeds the bloom chain. The
-// translucent pass binds colour only, so its emission does not bloom.
-layout(location = 2) out vec4 outEmission;
-
-// UTA-0040 SS 4.4: the tier's step counts, set by Pipelines.cpp. A tier with
-// no steps compiles the march out.
-layout(constant_id = 0) const uint PARALLAX_MIN_STEPS = 0u;
-layout(constant_id = 1) const uint PARALLAX_MAX_STEPS = 0u;
-// UTA-0089 SS 4.5: the water look, set by Pipelines.cpp from the tier. Off, a
-// liquid draws as UTA-0105 left it.
-layout(constant_id = 2) const bool WATER_LOOK = false;
-// UTA-0180: large-scale variation, set by Pipelines.cpp from the tier.
-layout(constant_id = 3) const bool TILE_VARIATION = false;
-// UTA-0215: Feature::Caustics, from Medium.
-layout(constant_id = 4) const bool CAUSTICS = false;
-// UTA-0277 SS 4.4: Feature::TileShuffle. Off, a Shuffle material draws as Fixed.
-layout(constant_id = 5) const bool SHUFFLE_TILES = false;
-// UTA-0292 SS 4.3: Config::lightTerms. On, a lit surface writes its two light
-// terms to outEmission for ut-ref to score; off in normal play.
-layout(constant_id = 6) const bool LIGHT_TERMS = false;
-// UTA-0298: Feature::Specular. Off, a lit surface is shaded as before it.
-// UTA-0451: on only in the pipelines glossy materials draw with
-// (Pipelines::sceneFor), as compiling it in costs every fragment registers.
-layout(constant_id = 7) const bool SPECULAR = false;
-// UTA-0014 SS 4.11 provision 2: Config::writesVelocity. Off, the velocity
-// written is zero, the target's clear.
-layout(constant_id = 8) const bool WRITES_VELOCITY = false;
-// UTA-0296: Feature::SoftShadows, from Medium.
-layout(constant_id = 9) const bool SOFT_SHADOWS = false;
-// UTA-0054: Feature::FineRelief, from Medium.
-layout(constant_id = 10) const bool FINE_RELIEF = false;
-// UTA-0054: Feature::SoftCutouts' own pipelines, from Medium. On, a masked
-// surface draws only the edges of its holes, by how much of the pixel they cover.
-layout(constant_id = 11) const bool CUTOUT_EDGE = false;
-// UTA-0045: only Ultra's glossy pipelines need the depth march.
-layout(constant_id = 12) const bool SCREEN_REFLECTIONS = false;
-// UTA-0298: a non-metal's reflectance face-on.
-const float DIELECTRIC_F0 = 0.04;
+#include "surface.glsl"
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
 const float PARALLAX_FADE_MIP = 4.0;
 
@@ -251,24 +184,7 @@ vec3 paintedSkyAt(vec3 d) {
 // still be its sheet: room for the float error of a plane far from the origin.
 const float SKY_LAYER_PLANE_SLACK = 2.0;
 
-// UTA-0163: the six faces urender drew from the SkyZoneInfo (Sky.h) into
-// `texture` -- the sky, or a layer's light -- in direction `d`. The face is the
-// axis `d` is longest on, in shadows.glsl's order, and a sample stays half a
-// texel inside its cell.
-vec4 skyFacesAt(uint texture, vec3 d) {
-    vec3 a = abs(d);
-    uint face;
-    if (a.x >= a.y && a.x >= a.z) face = d.x >= 0.0 ? 0u : 1u;
-    else if (a.y >= a.z) face = d.y >= 0.0 ? 2u : 3u;
-    else face = d.z >= 0.0 ? 4u : 5u;
-    ShadowFace sky = shadowFaces[frame.skyFirstFace + face];
-    vec4 clip = sky.viewProj * vec4(d * 100.0, 1.0);
-    vec2 cell = clip.xy / clip.w * 0.5 + 0.5;
-    vec2 size = vec2(textureSize(textures[nonuniformEXT(texture)], 0));
-    vec2 halfTexel = 0.5 / (size * sky.atlasRect.zw);
-    cell = clamp(cell, halfTexel, 1.0 - halfTexel);
-    return textureLod(textures[nonuniformEXT(texture)], sky.atlasRect.xy + cell * sky.atlasRect.zw, 0.0);
-}
+#include "sky_faces.glsl"
 
 vec3 farSeaSkyAt(vec3 d); // below, with the outdoor haze
 
@@ -331,45 +247,8 @@ vec3 skyAt(vec3 d) {
     return skyLayersOver(skyFacesAt(frame.skyTexture, d).rgb, d) + sunInSky(d);
 }
 
-// UTA-0337 part 3: the outdoor haze. Nothing nearer than outdoorHazeStart UT
-// units; past it a surface keeps exp(-(d - start) / outdoorHazeDepth) of its
-// light and the rest is the sky's. Both scale to the level (Frame.cpp).
-//
-// The sky's colour is read without its moving sheets, so the haze does not
-// flicker, and only on a coarse ring: HAZE_RING_STEPS directions round the
-// horizon at two heights, blended by the surface's bearing. A sky box paints
-// hills and cliffs low down; read at a surface's own direction, they showed
-// through the haze as a ghost picture.
-const int HAZE_RING_STEPS = 8;
-const float HAZE_RING_HEIGHTS[2] = float[2](0.14, 0.34); // sines of 8 and 20 degrees
-// UTA-0387 SS 4.3: the share of the sky a probe on open flat ground sees.
-const float OPEN_SKY_SHARE = 0.5;
 
-float outdoorHaze(float d) {
-    return 1.0 - exp(-max(d - frame.outdoorHazeStart, 0.0) / frame.outdoorHazeDepth);
-}
-
-vec3 hazeRingAt(int step, float height) {
-    float bearing = float(step) * (TWO_PI / float(HAZE_RING_STEPS));
-    vec3 h = vec3(vec2(cos(bearing), sin(bearing)) * sqrt(1.0 - height * height), height);
-    if (frame.skyTexture == NONE) {
-        vec3 top = vec3(frame.paintedSkyTopR, frame.paintedSkyTopG, frame.paintedSkyTopB);
-        vec3 horizon = vec3(frame.paintedSkyHorizonR, frame.paintedSkyHorizonG, frame.paintedSkyHorizonB);
-        return paintedSkyMean(top, horizon, frame.paintedSkyClouds, h);
-    }
-    return skyFacesAt(frame.skyTexture, h).rgb;
-}
-
-vec3 horizonSkyAt(vec3 d) {
-    float turns = atan(d.y, d.x) * (float(HAZE_RING_STEPS) / TWO_PI);
-    float below = floor(turns);
-    int a = (int(below) % HAZE_RING_STEPS + HAZE_RING_STEPS) % HAZE_RING_STEPS;
-    int b = (a + 1) % HAZE_RING_STEPS;
-    vec3 sky = vec3(0.0);
-    for (int i = 0; i < 2; ++i)
-        sky += mix(hazeRingAt(a, HAZE_RING_HEIGHTS[i]), hazeRingAt(b, HAZE_RING_HEIGHTS[i]), turns - below);
-    return sky * 0.5;
-}
+#include "outdoor_haze.glsl"
 
 // UTA-0330: horizonSkyAt for a sea in the sky zone, held to SEA_SKY_LIMIT times
 // the ring's geometric mean: a bright thing standing in that sea -- one of
@@ -451,14 +330,7 @@ float contactOpen() {
     }
     return 1.0 - hidden / max(weights, 1.0);
 }
-// UTA-0185: the probe point half a spacing off the surface, on the side
-// `side` faces. UT99 builds on the grid, so walls and floors often lie on a
-// lattice plane, where the blend gives the probes inside the room no weight and
-// only the probes on the plane count -- which sit on the surface itself and are
-// often not probes at all. Such a wall got no indirect light in stepped patches.
-vec3 probePointOn(vec3 side) {
-    return worldPosition + side * (0.5 * float(frame.probeSpacing));
-}
+#include "surface_view.glsl"
 
 // UTA-0330: how far short of the sky's wall a view may meet the sea's level and
 // still be past the sheet: room for float error a long way off.
@@ -512,20 +384,8 @@ vec3 overOpenSea(vec3 sky, vec3 d) {
     return mix(colour, farOff, haze);
 }
 
-// UTA-0438 SS 4.4: the direct light at a PF_SpecialLit fragment no chart
-// lights -- a mover's -- from the special-lit lights alone, unshadowed, as they
-// have no shadow map; then the flashlight. No cluster lists them. UTA-0546:
-// each gathers its highlight, as chartedLight's and clusterLight's do.
-vec3 specialLight(vec3 n, vec3 surface, bool skyFlat) {
-    vec3 direct = vec3(0.0);
-    for (uint k = 0u; k < frame.specialCount; ++k) {
-        Light light = lights[frame.specialFirst + k];
-        vec3 lit = (skyFlat ? lightThrough(light, worldPosition) : lightAt(light, worldPosition, n)) * light.flicker;
-        direct += lit;
-        if (specularOn) gatherSpecular(light, worldPosition, lit);
-    }
-    return direct + flashlightLight(n, surface, worldPosition);
-}
+
+#include "special_light.glsl"
 
 // UTA-0054: how much of a pixel past the edge of a masked surface is covered,
 // `alpha` there falling by `step` a pixel. The opaque pass drew all at the
@@ -676,8 +536,7 @@ void main() {
     // positions, the emission map's coordinates and the reflection's texture
     // axes. Live across the loop, they held the shader at 128 VGPRs and 8
     // waves.
-    // Current minus previous, in the target's UV units: +x right, +y down.
-    vec2 velocity = WRITES_VELOCITY ? (currentClip.xy / currentClip.w - previousClip.xy / previousClip.w) * 0.5 : vec2(0.0);
+#include "velocity.glsl"
 
     // Emission is added to a lit surface only, as before UTA-0040, and at the
     // displaced coordinate like every other map.
@@ -776,42 +635,7 @@ void main() {
         // were held through their loops instead, which cost more registers.
         // Never NONE: a material with no map of its own has the built-in one.
         float roughness = tiled(material.rough, shadingUv, duv1, duv2, shuffled, tile, tileMix).r;
-        // UTA-0298: the highlight, gathered beside the direct light. A liquid
-        // keeps its own look (water.glsl); the sky room has no view to catch.
-        specularOn = SPECULAR && !liquid && !skyFlat;
-        specularDirection = vec3(0.0);
-        softLamps = SOFT_SHADOWS;
-        if (SOFT_SHADOWS) {
-            // Jimenez's interleaved gradient noise: neighbours far apart.
-            float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-            softLampTurn = vec2(cos(turn), sin(turn));
-        }
-        vec3 direct = charted  ? chartedLight(n, surface, worldPosition, maskChart, maskTexel)
-                      : special ? specialLight(n, surface, skyFlat)
-                                : clusterLight(n, surface, skyFlat, worldPosition);
-        if (!skyFlat) direct += flashLight(n, worldPosition); // UTA-0470
-        // SS 4.7: the probes, through the same normal the lights use, on the
-        // lit side (UTA-0215).
-        ProbeLattice lattice = frameProbeLattice();
-        vec3 probePoint = skyFlat ? worldPosition : probePointOn(litSurface);
-        vec3 indirect = skyFlat ? indirectAround(lattice, probePoint) : indirectAt(lattice, probePoint, n);
-        // UTA-0338 SS 4.5: a fragment the mask does not light -- a mover, an
-        // actor -- takes the sun through the probes' view of it, read where the
-        // probes are. It has no cluster, and a shadow map of the movers alone.
-        // UTA-0382: the sky room takes it whole, as UTA-0345 takes its lights
-        // without shadow. A closed room hid the sun from its probes, and a
-        // night map's moon left its scenery black.
-        // UTA-0438 SS 3 decision 1: the sun lights no PF_SpecialLit surface.
-        if (!charted && !special && frame.sun != NONE) {
-            if (skyFlat) {
-                direct += lightThrough(lights[frame.sun], worldPosition);
-            } else {
-                vec3 sunLit = lightAt(lights[frame.sun], worldPosition, n) * sunSeenAt(lattice, probePoint);
-                if (any(greaterThan(sunLit, vec3(0.0)))) sunLit *= moverSunShadow(worldPosition, litSurface); // UTA-0339
-                direct += sunLit;
-                if (specularOn) gatherSpecular(lights[frame.sun], worldPosition, sunLit);
-            }
-        }
+#include "surface_illumination.glsl"
         // UTA-0292 withdrew UTA-0156 SS 4.4's zone ambient: against exact light
         // it added up to 1.6 times the true light. Bounce and sky light, in the
         // probes, take its place (UTA-0112 SS 4.12).
@@ -823,67 +647,7 @@ void main() {
         // UTA-0054: the smaller of the two, not both: where a wall meets a
         // floor each has found the same wall.
         if (frame.contactTexture != NONE && !skyFlat) open = min(open, contactOpen());
-        // UTA-0187: UT99 combines light and texture on display values, so the
-        // light is taken to DISPLAY_LIGHT_POWER before it meets reflectance rho.
-        // It replaced UTA-0112 SS 4.9's rho * (direct + indirect).
-        // UTA-0253: a probe holds bounced light as a surface shows it, already
-        // through the power, so it is added after it. Inside it, a share and an
-        // albedo well under 1 were raised to the power as well, and a dark room
-        // beside a lit floor got a tenth of the bounce.
-        vec3 shownDirect = directAsShown(direct);
-        vec3 shownIndirect = indirectAsShown(indirect, open);
-        if (specularOn) {
-            // UTA-0298: energy kept. The texture's colour is all the light a
-            // surface returns, so a highlight moves light toward the glint and
-            // adds none. `lobe` is the share of the light as shown that the
-            // highlight takes: the lobe toward the lights' gathered direction
-            // (specularShare), through the Fresnel term. A non-metal gives
-            // that Fresnel share up and takes the lobe's, both through its
-            // reflectance, so its glint wears the texture's colour. A metal
-            // has no diffuse; its F0 is its colour already, and the probes'
-            // light, through the same Fresnel, stands in for the room's glossy
-            // reflection, so it is not black away from its highlights.
-            // Measured on DM-ArchNemesis, 2026-11-06: a white glint raised to
-            // the display power on its own lit a dark stone wall 6% brighter;
-            // a white glint taken from the diffuse whole halved it.
-            // UTA-0720: how far a grazing view turns the surface to a mirror is
-            // Karis's fit of the GGX lobe summed over all directions
-            // ("Physically Based Shading on Mobile", 2014). Schlick's term
-            // scaled by smoothness gave a dull metal floor four times that
-            // share, and washed its colour out.
-            // UTA-0451: the lobe's Fresnel is this one, taken at the view once
-            // rather than at each light's half vector. The view is taken here,
-            // after the lights, so it is not held through their loops.
-            vec3 view = normalize(frame.eye - worldPosition);
-            vec3 f0 = metal ? reflectance : vec3(DIELECTRIC_F0);
-            float nv = max(dot(n, view), 0.0);
-            float smoothness = 1.0 - roughness;
-            float glance = min(smoothness * smoothness, exp2(-9.28 * nv)) * smoothness + 0.0425 - 0.0275 * roughness;
-            vec3 fresnel = mix(f0, vec3(1.0), clamp(1.04 * glance - 0.04 + 0.022 * roughness, 0.0, 1.0));
-            vec3 lobe = fresnel * specularShare(n, view, roughness, direct);
-            // UTA-0301: what the surface mirrors of the room, where a picture of
-            // it was taken. A non-metal shows it in the room's own colours, over
-            // a bounce that gives the same share up.
-            // Where none was, a metal keeps the probes' light and a non-metal
-            // its whole bounce.
-            vec3 ray = reflect(-view, n);
-            RoomMirror mirrored = roomReflection(lattice, probePoint, worldPosition, ray, roughness);
-            if (SCREEN_REFLECTIONS && roughness < SCREEN_ROUGHEST && frame.screenDepth != NONE)
-                mirrored = screenReflection(mirrored, worldPosition, ray, view, roughness);
-            vec3 mirroredLight = mirrored.light * open;
-            colour = metal ? shownDirect * lobe + fresnel * (mirroredLight + shownIndirect * (1.0 - mirrored.share))
-                           : reflectance * (shownDirect * (1.0 - fresnel + lobe) + shownIndirect * (1.0 - fresnel * mirrored.share))
-                                 + fresnel * mirroredLight;
-        } else {
-            colour = reflectance * (shownDirect + shownIndirect);
-        }
-        if (LIGHT_TERMS) {
-            lightTerms = vec2(dot(shownDirect, LUMA), dot(shownIndirect, LUMA));
-        }
-        // UTA-0215: under a rippling surface, the light reaching a lit surface
-        // in a water zone gathers into moving lines. The water itself is not.
-        if (CAUSTICS && !liquid && zones[zone].water != 0u)
-            colour += reflectance * causticLight(worldPosition, surface, frame.flameSeconds);
+#include "surface_colour.glsl"
     }
     // A translucent pass blends ONE, ONE_MINUS_SRC_COLOR, so the added light
     // also hides more of what is behind, as a reflection does.
@@ -902,42 +666,7 @@ void main() {
     // UTA-0290: lightning glows past its own edges. The surface is drawn
     // already, so only the glow is fed.
     if ((material.fireBits & FIRE_ELECTRIC) != 0u) emitted += base.rgb * ELECTRIC_GLOW;
-    outEmission = LIGHT_TERMS ? vec4(lightTerms, 0.0, 1.0) : vec4(emitted, 1.0);
-
-    // UTA-0015 SS 4.3: the fog between the eye and this surface.
-    // A translucent surface takes the transmittance only: what is behind it
-    // already carries the in-scattering. Below the fog's tier the volume is one
-    // texel of no fog.
-    float viewDepth = (frame.view * vec4(worldPosition, 1.0)).z;
-    // UTA-0299: a mirrored view has no fog volume of its own, so it reads the
-    // main view's nearest slice, which holds next to none.
-    vec4 fogged = textureLod(fogVolume, fogVolumeAt(gl_FragCoord.xy / frame.viewportSize, frame.mirrorView != 0u ? FOG_NEAR : viewDepth), 0.0);
-    // UTA-0215 SS 4.3: under water, far things in the water fade out, and the
-    // output stage's mix then shows them as the water's colour; what is seen
-    // through its surface does not fade. This comes before the fog adds its
-    // light, which the fog pass has faded itself.
-    colour *= zones[zone].water != 0u ? waterKept(viewDepth, frame.cameraUnderwater) : 1.0;
-    colour = translucent ? colour * fogged.a : colour * fogged.a + fogged.rgb;
-
-    // UTA-0337 part 3: in a zone open to the sky, a far surface gives way to
-    // the sky's colour near the horizon, so a map's outer walls fade into the
-    // sky rather than standing as a box. A sky window is the sky already.
-    // UTA-0352: a surface nearer than outdoorHazeStart takes none, so it reads
-    // neither the probes nor the sky ring. Read for every such pixel, they
-    // cost up to 3 ms a view at 4K High (DM-Siberia][ 1.4 to 3.1, 2026-10-24).
-    float haze = 0.0;
-    if (zones[zone].sky != 0u && frame.outdoorHazeDepth > 0.0 && frame.cameraUnderwater == 0u && (draw.polyFlags & PF_FAKE_BACKDROP) == 0u
-        && (frame.skyTexture != NONE || frame.paintedSky != 0u))
-        haze = outdoorHaze(distance(frame.eye, worldPosition));
-    if (haze > 0.0) {
-        // UTA-0387 SS 4.3: only as far as the sky is seen here, so a room
-        // sealed from it draws none. Open ground sees half its directions.
-        // Read on the side the eye is on, as the reflection is.
-        float skyOpen = skyOpenAt(frameProbeLattice(), probePointOn(surface));
-        float hazed = haze * min(1.0, skyOpen / OPEN_SKY_SHARE);
-        vec3 behind = translucent ? vec3(0.0) : horizonSkyAt(normalize(worldPosition - frame.eye));
-        colour = mix(colour, behind, hazed);
-    }
+#include "surface_fog.glsl"
 
 #ifdef UTA_REFRACT
     // UTA-0273 SS 4.4: refracting water draws unblended, over the scene copy.

@@ -104,6 +104,8 @@ public:
     /// `alsoReads` names stages beside the fragment and compute ones that sample
     /// the image while it is SHADER_READ_ONLY_OPTIMAL, on either side.
     void transition(VkCommandBuffer commands, VkImageLayout target, VkPipelineStageFlags2 alsoReads = 0);
+    /// Halve level zero down the chain, leaving all levels readable by shaders.
+    void generateMips(VkCommandBuffer commands);
 
     void reset() noexcept;
 
@@ -144,5 +146,9 @@ private:
 /// is this with the layout tracked.
 void transitionImage(VkCommandBuffer commands, VkImage image, VkImageAspectFlags aspect, std::uint32_t mipLevels,
                      VkImageLayout from, VkImageLayout to, VkPipelineStageFlags2 alsoReads = 0);
+
+/// A global memory dependency between commands sharing a buffer or image.
+void memoryBarrier(VkCommandBuffer commands, VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
+                   VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess);
 
 } // namespace uta::urender

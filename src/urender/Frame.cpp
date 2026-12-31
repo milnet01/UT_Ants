@@ -42,6 +42,7 @@
 #include "urender/Lights.h"
 #include "urender/Overlay.h"
 #include "urender/Materials.h"
+#include "urender/Models.h"
 #include "urender/Pipelines.h"
 #include "urender/Placement.h"
 #include "urender/Probes.h"
@@ -462,25 +463,6 @@ using Box = Bounds;
 /// does not exist yet, so the pass is empty; its position is the provision.
 void compositeUi(VkCommandBuffer /*commands*/) {}
 
-/// A global memory dependency: `srcAccess` at `srcStage` made visible to
-/// `dstAccess` at `dstStage`. An image transition orders only its own image,
-/// so a buffer or a GENERAL image written by one pass and read by the next
-/// needs this (review, 2026-09-26).
-void memoryBarrier(VkCommandBuffer commands, VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
-                   VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess) {
-    VkMemoryBarrier2 barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
-    barrier.srcStageMask = srcStage;
-    barrier.srcAccessMask = srcAccess;
-    barrier.dstStageMask = dstStage;
-    barrier.dstAccessMask = dstAccess;
-    VkDependencyInfo dependency{};
-    dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dependency.memoryBarrierCount = 1;
-    dependency.pMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(commands, &dependency);
-}
-
 void copySceneTarget(VkCommandBuffer commands, Image& source, Image& target, VkExtent2D region) {
     VkImageCopy copy{};
     copy.srcSubresource = {aspectOf(source.desc().format), 0, 0, 1};
@@ -492,30 +474,9 @@ void copySceneTarget(VkCommandBuffer commands, Image& source, Image& target, VkE
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
 }
 
-/// UTA-0301, UTA-0045: each level halves the last, a box filter for the reflected lobe.
-void blurMips(VkCommandBuffer commands, Image& image) {
-    const ImageDesc& desc = image.desc();
-    const std::uint32_t layers = desc.cubes == 0 ? 1 : 6 * desc.cubes;
-    VkOffset3D size{static_cast<std::int32_t>(desc.width), static_cast<std::int32_t>(desc.height), 1};
-    image.transition(commands, VK_IMAGE_LAYOUT_GENERAL);
-    for (std::uint32_t level = 1; level < desc.mipLevels; ++level) {
-        VkImageBlit blit{};
-        blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, layers};
-        blit.srcOffsets[1] = size;
-        size = {std::max(1, size.x / 2), std::max(1, size.y / 2), 1};
-        blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
-        blit.dstOffsets[1] = size;
-        vkCmdBlitImage(commands, image.handle(), VK_IMAGE_LAYOUT_GENERAL, image.handle(),
-                       VK_IMAGE_LAYOUT_GENERAL, 1, &blit, VK_FILTER_LINEAR);
-        memoryBarrier(commands, VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                      VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-    }
-    image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-}
-
 /// The viewport and scissor over `extent` from the top-left corner.
-void setViewportTo(VkCommandBuffer commands, VkExtent2D extent) {
-    const VkViewport viewport{0, 0, static_cast<float>(extent.width), static_cast<float>(extent.height), 0, 1};
+void setViewportTo(VkCommandBuffer commands, VkExtent2D extent, float nearDepth = 0) {
+    const VkViewport viewport{0, 0, static_cast<float>(extent.width), static_cast<float>(extent.height), nearDepth, 1};
     const VkRect2D scissor{{0, 0}, extent};
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &scissor);
@@ -687,6 +648,9 @@ struct Renderer::Impl {
     // Declared first, so destroyed last: everything below is made from it.
     std::unique_ptr<Gpu> gpu;
     std::unique_ptr<Pipelines> pipelines;
+    Models rigidModels;
+    bool drawModels = false;
+    float worldDepth = 0;
     /// SS 4.3's presenting path; null on the surfaceless one. After the Gpu, so
     /// destroyed before it and before its surface.
     std::unique_ptr<Swapchain> swapchain;
@@ -1242,7 +1206,9 @@ Result<void> Renderer::Impl::captureRooms(const ubundle::Bundle& bundle) {
     fogFrames = 0;
     UTA_CHECK(drawnAll);
     UTA_CHECK(finishAll());
-    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) { blurMips(commands, roomPictures); }));
+    // Each level halves the one before it. Its four texels' plain mean is a
+    // rough stand-in for the lobe a rough surface gathers.
+    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) { roomPictures.generateMips(commands); }));
     // Cleared once every face is in, so a failed face is drawn again.
     roomsPending = false;
     roomsReady = true;
@@ -2187,7 +2153,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
         copySceneTarget(commands, depth, previousDepth, region);
         previousDepth.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         copySceneTarget(commands, hdr, previousColour, region);
-        blurMips(commands, previousColour);
+        previousColour.generateMips(commands);
     }
     if (!mirrorView) recordBloom(commands, region); // 3.
     stampPassEnd(commands, GpuPass::Bloom);
@@ -2485,6 +2451,7 @@ void Renderer::Impl::recordOpaque(VkCommandBuffer commands, const SceneTargets& 
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
     recordBatches(commands, ScenePass::Opaque, region);
+    if (drawModels) rigidModels.record(commands, *pipelines, slot().sceneSet, region, slotIndex);
     vkCmdEndRendering(commands);
 }
 
@@ -2508,7 +2475,7 @@ void Renderer::Impl::recordGrass(VkCommandBuffer commands, SceneTargets& targets
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
-    setViewportTo(commands, region);
+    setViewportTo(commands, region, worldDepth);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->grass());
@@ -2653,7 +2620,7 @@ void Renderer::Impl::recordFlames(VkCommandBuffer commands, SceneTargets& target
     }
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
-    setViewportTo(commands, region);
+    setViewportTo(commands, region, worldDepth);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0, 1, &slot().sceneSet, 0,
                             nullptr);
     if (flameCount != 0) {
@@ -2721,7 +2688,7 @@ void Renderer::Impl::recordShapes(VkCommandBuffer commands, SceneTargets& target
 }
 
 void Renderer::Impl::drawShapes(VkCommandBuffer commands, VkExtent2D region, bool depthOnly) {
-    setViewportTo(commands, region);
+    setViewportTo(commands, region, worldDepth);
     vkCmdPushConstants(commands, pipelines->shapeLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(shapeConstants),
                        &shapeConstants);
     const VkBuffer instances = slot().shapeInstances.handle();
@@ -2755,7 +2722,7 @@ void Renderer::Impl::recordBlasts(VkCommandBuffer commands, SceneTargets& target
     targets.depth.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
     const VkRenderingInfo rendering = targets.rendering(3);
     vkCmdBeginRendering(commands, &rendering);
-    setViewportTo(commands, region);
+    setViewportTo(commands, region, worldDepth);
     vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->blast());
     const std::array sets = {slot().sceneSet, refractSet};
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->sceneLayout(), 0,
@@ -2787,7 +2754,7 @@ bool Renderer::Impl::skyCaptureLeavesOut(const DrawItem& item, ScenePass pass) c
 
 /// The batches `pass` draws, inside a rendering instance the caller began.
 void Renderer::Impl::recordBatches(VkCommandBuffer commands, ScenePass pass, VkExtent2D region) {
-    setViewportTo(commands, region);
+    setViewportTo(commands, region, worldDepth);
     if (geometry->draws.empty()) return;
     // The vertices, then their SurfaceVertex stream.
     const std::array<VkBuffer, 2> vertexBuffers = {geometry->vertices.handle(), geometry->surfaceVertices.handle()};
@@ -3278,6 +3245,14 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     const FogSetup fog = fogSetupOf(bundle, camera, region, frameLights, cameraZone, skyFace || roomFace);
     UTA_CHECK(uploadFrame(frame, frameLights, plan, sunShadows));
     UTA_CHECK(placeShapes(frame, camera, region, aside));
+    // UTA-0489: main opaque view only. Models cast no shadows and stay out
+    // of sky captures, room pictures and mirrors.
+    drawModels = !aside && !rigidModels.empty();
+    if (drawModels) {
+        const std::array offset{matrices.drawnProjection[8] - projection[8], matrices.drawnProjection[9] - projection[9]};
+        UTA_CHECK(rigidModels.prepare(*gpu, bundle, camera, region, offset, slotIndex));
+    }
+    worldDepth = drawModels ? rigidModels.worldDepth() : 0;
     UTA_CHECK(placeCoronas(bundle, camera, seconds, aside));
     UTA_CHECK(placeBlasts(bundle, camera, aside));
     // UTA-0293 SS 4.4: the cells this view sees. A face of the sky draws none,
@@ -3323,6 +3298,7 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
         image ? swapchain->renderedSemaphore(*image) : VK_NULL_HANDLE);
     if (!ran) return ran;
     unsent.impl = nullptr;
+    if (drawModels) rigidModels.submitted();
     // UTA-0163: a sky face is not the player's frame, so its time steers nothing.
     const bool steers = !aside && config.dynamicResolution && !config.fixedRenderScale && !pinnedRenderScale;
     stats.exposureScale = adapts() ? eye.exposureScale() : 1;
@@ -3818,6 +3794,7 @@ void Renderer::setJitter(bool enabled) noexcept { impl_->jitter = enabled; }
 
 void Renderer::cut() noexcept {
     impl_->previousProjection.reset();
+    impl_->rigidModels.cut();
     impl_->previousViewProj.reset();
     impl_->previousFlameSeconds.reset();
     impl_->fogFrames = 0;
@@ -3837,6 +3814,19 @@ void Renderer::setCrosshair(bool shown, double up) {
 void Renderer::setOverlayLabels(std::vector<OverlayLabel> labels) { impl_->overlayLabels = std::move(labels); }
 
 void Renderer::setShapes(std::span<const Shape> shapes) { impl_->shapes.assign(shapes.begin(), shapes.end()); }
+
+Result<ModelId> Renderer::addModel(const umodel::Model& model) {
+    UTA_CHECK(impl_->pipelines->prepareModels(impl_->tier, impl_->config));
+    return impl_->rigidModels.add(*impl_->gpu, *impl_->pipelines, impl_->materialSampler, model);
+}
+
+void Renderer::removeModel(ModelId id) {
+    // A previous frame can still be reading the pictures and vertices.
+    vkDeviceWaitIdle(impl_->gpu->device());
+    impl_->rigidModels.remove(id);
+}
+
+void Renderer::setModels(std::span<const ModelInstance> instances) { impl_->rigidModels.set(instances); }
 
 void Renderer::setBlasts(std::span<const Blast> blasts) { impl_->blasts.assign(blasts.begin(), blasts.end()); }
 

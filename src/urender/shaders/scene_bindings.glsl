@@ -59,6 +59,18 @@ layout(push_constant) uniform FogBlock {
     float reserved[2];
     vec4 jitter;         // UTA-0356; w: UTA-0352's half to light
 } fog;
+#elif defined(UTA_MODEL)
+layout(push_constant) uniform ModelBlock {
+    vec4 base;
+    vec3 emissive;
+    float cutoff;
+    float metallic;
+    float roughness;
+    uint zoneIndex;
+    uint polyFlags;
+    vec2 jitter;
+    uint held;
+} draw;
 #elif defined(UTA_GRASS_PASS)
 // ShaderTypes.h's GrassConstants -- UTA-0293 SS 4.4.
 layout(push_constant) uniform GrassBlock {

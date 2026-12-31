@@ -42,6 +42,7 @@ enforced, not merely described — see *What may depend on what*.
 | `core` | Types, math, memory, error type, logging, filesystem, job system. Depends on nothing |
 | `uinput` | Devices to actions. Keyboard, mouse and gamepad are three sources of one action set, with per-device bindings, dead zones and response curves |
 | `uworld` | The simulation. Entities, collision, movement, physics, the fixed tick, and which room of the level map each body currently occupies. Knows how a body moves; knows nothing about scoring |
+| `umodel` | Reads self-contained binary glTF models into rigid parts, triangles, materials and pictures for the renderer |
 | `urender` | Vulkan. Draws a bundle: dynamic lights and shadows, PBR materials, volumetrics, light shafts, ambient occlusion, faked reflections on water and shiny surfaces, post-processing |
 | `uaudio` | Sound playback, positional mixing, music |
 | `unet` | Transport, replication, server discovery and query, and content transfer against a fingerprint manifest |

@@ -56,6 +56,46 @@ Use useOf(VkImageLayout layout) noexcept {
 
 } // namespace
 
+/// A global memory dependency: `srcAccess` at `srcStage` made visible to
+/// `dstAccess` at `dstStage`. An image transition orders only its own image,
+/// so a buffer or a GENERAL image written by one pass and read by the next
+/// needs this (review, 2026-09-26).
+void memoryBarrier(VkCommandBuffer commands, VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
+                   VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess) {
+    VkMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = srcStage;
+    barrier.srcAccessMask = srcAccess;
+    barrier.dstStageMask = dstStage;
+    barrier.dstAccessMask = dstAccess;
+    VkDependencyInfo dependency{};
+    dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    dependency.memoryBarrierCount = 1;
+    dependency.pMemoryBarriers = &barrier;
+    vkCmdPipelineBarrier2(commands, &dependency);
+}
+
+void Image::generateMips(VkCommandBuffer commands) {
+    const std::uint32_t layers = desc_.cubes ? 6 * desc_.cubes : 1;
+    transition(commands, VK_IMAGE_LAYOUT_GENERAL);
+    memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                  VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkOffset3D from{static_cast<std::int32_t>(desc_.width), static_cast<std::int32_t>(desc_.height), 1};
+    for (std::uint32_t level = 1; level < desc_.mipLevels; ++level) {
+        VkImageBlit blit{};
+        blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, layers};
+        blit.srcOffsets[1] = from;
+        blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
+        blit.dstOffsets[1] = {std::max(1, from.x / 2), std::max(1, from.y / 2), 1};
+        vkCmdBlitImage(commands, handle_, VK_IMAGE_LAYOUT_GENERAL, handle_, VK_IMAGE_LAYOUT_GENERAL,
+                       1, &blit, VK_FILTER_LINEAR);
+        memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                      VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        from = blit.dstOffsets[1];
+    }
+    transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
 VkImageAspectFlags aspectOf(VkFormat format) noexcept {
     switch (format) {
     case VK_FORMAT_D16_UNORM:

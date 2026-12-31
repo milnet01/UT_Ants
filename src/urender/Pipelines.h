@@ -70,6 +70,11 @@ public:
     /// UTA-0273 SS 4.3: set 1 of sceneLayout, the scene copy then the depth.
     [[nodiscard]] VkDescriptorSetLayout refractSetLayout() const noexcept { return refractSetLayout_; }
     [[nodiscard]] VkPipelineLayout sceneLayout() const noexcept { return sceneLayout_; }
+    /// UTA-0489: made on the first upload. Set 0 is the level's, set 1 the material's pictures.
+    [[nodiscard]] Result<void> prepareModels(Tier tier, const Config& config);
+    [[nodiscard]] VkDescriptorSetLayout modelSetLayout() const noexcept { return modelSetLayout_; }
+    [[nodiscard]] VkPipelineLayout modelLayout() const noexcept { return modelLayout_; }
+    [[nodiscard]] VkPipeline model() const noexcept { return model_; }
     [[nodiscard]] VkPipelineLayout postLayout() const noexcept { return postLayout_; }
 
     /// The forward pipeline a batch carrying `polyFlags` is drawn with.
@@ -190,6 +195,10 @@ private:
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout refractSetLayout_ = VK_NULL_HANDLE; ///< UTA-0273
     VkPipelineLayout sceneLayout_ = VK_NULL_HANDLE;
+    TargetFormats formats_{};
+    VkDescriptorSetLayout modelSetLayout_ = VK_NULL_HANDLE;
+    VkPipelineLayout modelLayout_ = VK_NULL_HANDLE;
+    VkPipeline model_ = VK_NULL_HANDLE;
     VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
     /// Indexed [Blending][twoSided]: Blending is Pipelines.cpp's, opaque, translucent, modulated.
     /// Drawn without highlights.

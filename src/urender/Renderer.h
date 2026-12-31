@@ -14,13 +14,14 @@
 // needs no display, which is what lets the draw path be graded on a machine
 // with no graphics card.
 //
-// It reads a ubundle::Bundle and a Camera and nothing else -- never uworld
+// It reads a ubundle::Bundle, a Camera and optional model instances -- never uworld
 // (SS 3 decision 3), never a window (SS 3 decision 4).
 
 #pragma once
 
 #include "core/Error.h"
 #include "ubundle/Bundle.h"
+#include "umodel/Model.h"
 #include "urender/Overlay.h"
 #include "urender/Blasts.h"
 #include "urender/Shapes.h"
@@ -231,6 +232,25 @@ struct FinishedFrame {
     bool passesTimed = false;
 };
 
+using ModelId = std::uint32_t;
+
+struct PartPose {
+    std::uint32_t part = 0; ///< index in Model::parts
+    umodel::Transform transform; ///< replaces the whole local transform
+};
+
+struct ModelInstance {
+    ModelId model = 0;
+    std::uint64_t instanceId = 0; ///< unique across instances and stable across frames for velocity
+    /// Row-major affine matrix. For held models the origin is the eye,
+    /// +X ahead, +Y right and +Z up.
+    std::array<float, 12> worldFromModel{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    std::vector<PartPose> parts;
+    float emissiveBrightness = 1;
+    bool held = false;
+    float verticalFovDegrees = 90; ///< held models only
+};
+
 class Renderer {
 public:
     [[nodiscard]] static Result<Renderer> create(const Config& config);
@@ -328,6 +348,12 @@ public:
     /// Empty draws nothing. Flat and unlit, depth-tested against the level,
     /// on both paths, so readback sees them.
     void setShapes(std::span<const Shape> shapes);
+
+    /// UTA-0489: upload once, independent of the level. Removal hides every use of the id.
+    [[nodiscard]] Result<ModelId> addModel(const umodel::Model& model);
+    void removeModel(ModelId id);
+    /// Draw these instances in every later frame until set again. Empty draws none.
+    void setModels(std::span<const ModelInstance> instances);
 
     /// UTA-0470: draw `blasts` in every later frame, until set again, each as
     /// it stands at its age; the caller ages them. The four brightest also

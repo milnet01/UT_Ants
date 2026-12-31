@@ -4,6 +4,7 @@
 
 #include "ubundle/Bundle.h"
 #include "urender/Geometry.h"
+#include "urender/Models.h"
 #include "urender/ShaderTypes.h"
 #include "urender/Tiers.h"
 
@@ -26,6 +27,8 @@
 #include "corona.vert.spv.h"
 #include "mote.frag.spv.h"
 #include "mote.vert.spv.h"
+#include "model.vert.spv.h"
+#include "model.frag.spv.h"
 #include "grass.frag.spv.h"
 #include "grass.vert.spv.h"
 #include "fsr_rcas.frag.spv.h"
@@ -109,9 +112,9 @@ std::uint32_t textureCapacityOf(VkPhysicalDevice physical) {
     const VkPhysicalDeviceLimits& limits = properties.limits;
     // A combined image sampler counts against both the sampled-image and the
     // sampler limits; some of each are kept back: the scene set's fixed ones,
-    // bound between its buffers and the textures, and UTA-0273's scene copy and
-    // depth, which the fragment stage reads beside the textures.
-    constexpr std::uint32_t RESERVED = (gpu::TEXTURES - gpu::GRASS - 1) + 2;
+    // bound between its buffers and the textures, and the larger of set 1's
+    // uses: UTA-0489's three pictures or UTA-0273's scene copy and depth.
+    constexpr std::uint32_t RESERVED = (gpu::TEXTURES - gpu::GRASS - 1) + 3;
     // maxPerStageResources counts every resource the fragment stage sees
     // together: the scene set's storage buffers, the ones kept back, the
     // textures and the colour outputs, here bounded by maxColorAttachments
@@ -273,6 +276,7 @@ struct SceneVariant {
     bool twoSided;
     /// UTA-0260: the vertex stage alone, writing depth and no colour.
     bool depthOnly;
+    bool model = false;
 };
 
 /// scene.frag's specialization constants, in constant_id order.
@@ -346,6 +350,20 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     states.vertexInput.pVertexBindingDescriptions = bindings.data();
     states.vertexInput.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attributes.size());
     states.vertexInput.pVertexAttributeDescriptions = attributes.data();
+    const std::array modelBindings = {
+        VkVertexInputBindingDescription{0, sizeof(umodel::Vertex), VK_VERTEX_INPUT_RATE_VERTEX},
+        VkVertexInputBindingDescription{1, sizeof(ModelMatrices), VK_VERTEX_INPUT_RATE_INSTANCE}};
+    std::array<VkVertexInputAttributeDescription, 15> modelAttributes{};
+    if (variant.model) {
+        modelAttributes[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(umodel::Vertex, position)};
+        modelAttributes[1] = {1, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(umodel::Vertex, normal)};
+        modelAttributes[2] = {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(umodel::Vertex, uv)};
+        for (std::uint32_t i = 0; i < 12; ++i)
+            modelAttributes[i + 3] = {i + 3, 1, VK_FORMAT_R32G32B32A32_SFLOAT, 16 * i};
+        states.vertexInput.pVertexBindingDescriptions = modelBindings.data();
+        states.vertexInput.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(modelAttributes.size());
+        states.vertexInput.pVertexAttributeDescriptions = modelAttributes.data();
+    }
     const bool translucent = variant.blending != Blending::Opaque;
 
     states.raster.cullMode = variant.twoSided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
@@ -403,6 +421,12 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
     static constexpr std::array dynamics = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
                                             VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS};
     states.dynamics = dynamics;
+    static constexpr std::array modelDynamics = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
+                                                 VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_CULL_MODE};
+    if (variant.model) {
+        states.raster.depthBiasEnable = VK_FALSE;
+        states.dynamics = modelDynamics;
+    }
 
     // UTA-0053: the opaque pass also writes emission, for the bloom chain.
     const std::array colourFormats = forwardFormats(formats);
@@ -646,6 +670,7 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     p->captured_ = gpu.capturesShaderStatistics();
     p->halfPrecision_ = gpu.halfPrecision();
     p->textureCapacity_ = textureCapacityOf(gpu.physical());
+    p->formats_ = formats;
     UTA_CHECK(p->createSceneSet());
     UTA_CHECK(p->createPostSet());
     UTA_CHECK(p->createScenePipelines(formats, tier, lightTerms, specular, writesVelocity,
@@ -985,6 +1010,30 @@ Result<void> Pipelines::createShapes(const TargetFormats& formats, bool screenRe
     return {};
 }
 
+Result<void> Pipelines::prepareModels(Tier tier, const Config& config) {
+    if (model_ != VK_NULL_HANDLE) return {};
+    const VkDescriptorSetLayoutBinding pictures{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3,
+                                                 VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    if (!modelSetLayout_)
+        UTA_CHECK(createSetLayout(device_, std::span(&pictures, 1), modelSetLayout_, "vkCreateDescriptorSetLayout (model)"));
+    const std::array sets{sceneSetLayout_, modelSetLayout_};
+    if (!modelLayout_)
+        UTA_CHECK(createLayout(device_, sets, {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                                               0, sizeof(ModelConstants)}, modelLayout_, "vkCreatePipelineLayout (model)"));
+    Module vertex{device_}, fragment{device_};
+    UTA_TRY(vertex.handle, shaderModule(device_, model_vert_spv));
+    UTA_TRY(fragment.handle, shaderModule(device_, model_frag_spv));
+    SceneConstants constants{};
+    constants.caustics = enabled(Feature::Caustics, tier);
+    constants.lightTerms = config.lightTerms;
+    constants.specular = highlights_;
+    constants.writesVelocity = config.writesVelocity;
+    constants.softShadows = enabled(Feature::SoftShadows, tier);
+    UTA_TRY(model_, scenePipeline({device_, createFlags()}, modelLayout_, formats_, vertex.handle, fragment.handle,
+                                  {Blending::Opaque, false, false, true}, constants));
+    return {};
+}
+
 Pipelines::~Pipelines() {
     for (const auto& [name, pipeline] : named())
         if (pipeline != VK_NULL_HANDLE) vkDestroyPipeline(device_, pipeline, nullptr);
@@ -995,6 +1044,8 @@ Pipelines::~Pipelines() {
     if (shapeLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, shapeLayout_, nullptr);
     if (shadowLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, shadowLayout_, nullptr);
     if (sceneLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, sceneLayout_, nullptr);
+    if (modelLayout_) vkDestroyPipelineLayout(device_, modelLayout_, nullptr);
+    if (modelSetLayout_) vkDestroyDescriptorSetLayout(device_, modelSetLayout_, nullptr);
     if (postLayout_ != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, postLayout_, nullptr);
     if (sceneSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, sceneSetLayout_, nullptr);
     if (refractSetLayout_ != VK_NULL_HANDLE) vkDestroyDescriptorSetLayout(device_, refractSetLayout_, nullptr);
@@ -1057,6 +1108,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
         if (refract_[twoSided] != VK_NULL_HANDLE)
             out.emplace_back(twoSided == 1 ? "scene refract two-sided" : "scene refract", refract_[twoSided]);
     out.emplace_back("depth", depth_[0]);
+    if (model_) out.emplace_back("model", model_);
     out.emplace_back("depth two-sided", depth_[1]);
     if (grass_ != VK_NULL_HANDLE) out.emplace_back("grass", grass_); // UTA-0293: High and up
     if (ember_ != VK_NULL_HANDLE) out.emplace_back("ember", ember_); // UTA-0291: Medium and up

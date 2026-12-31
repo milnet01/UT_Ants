@@ -162,7 +162,14 @@ vec3 chartedLight(vec3 n, vec3 surface, vec3 position, uint maskChart, vec2 mask
 // distance alone, with no incidence or shadow.
 vec3 clusterLight(vec3 n, vec3 surface, bool skyFlat, vec3 position) {
     vec3 direct = vec3(0.0);
+#ifdef UTA_MODEL
+    // UTA-0489: the held lens changes the pixel, but the clusters use the level lens.
+    vec4 clip = frame.viewProj * vec4(position, 1.0);
+    vec2 pixel = draw.held != 0u ? clamp(clip.xy / clip.w * 0.5 + 0.5, 0.0, 1.0) * frame.viewportSize : gl_FragCoord.xy;
+    uint cluster = clusterOf(pixel, clip.w);
+#else
     uint cluster = clusterOf(gl_FragCoord.xy, (frame.view * vec4(position, 1.0)).z);
+#endif
     uint count = clusterCounts[cluster] & ~CLUSTER_OVERFLOW;
     for (uint k = 0u; k < count; ++k) {
         Light light = lights[clusterIndices[cluster * CLUSTER_CAPACITY + k]];
