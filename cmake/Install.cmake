@@ -1,11 +1,11 @@
-# What a release archive holds (UTA-0454): the game, the baker it runs, their
-# recipes and weapon sets, and the licences of everything compiled in.
+# What a release archive holds (UTA-0454): the game, its tools, recipes and
+# weapon sets, and the licences of everything compiled in.
 # scripts/package.sh installs this component and packs it.
 #
 # Everything sits in one folder: ut-ants looks for ut-bake beside itself, and
 # both look there for recipes/ and weapons/ (fs::shippedDirectory).
 
-install(TARGETS ut-ants ut-bake RUNTIME DESTINATION . COMPONENT game)
+install(TARGETS ut-ants ut-bake ut-enlarge RUNTIME DESTINATION . COMPONENT game)
 install(DIRECTORY recipes DESTINATION . COMPONENT game FILES_MATCHING PATTERN "*.recipe")
 install(DIRECTORY weapons DESTINATION . COMPONENT game FILES_MATCHING PATTERN "*.weapons")
 install(FILES packaging/README.txt LICENSE DESTINATION . COMPONENT game)

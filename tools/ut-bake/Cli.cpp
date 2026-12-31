@@ -4,6 +4,7 @@
 
 #include "common/Json.h"
 #include "common/Options.h"
+#include "common/Replacements.h"
 #include "core/FileSystem.h"
 #include "core/Log.h"
 #include "core/Jobs.h"
@@ -467,8 +468,9 @@ int runBake(const Arguments& args, std::ostream& out, std::ostream& err,
         args.recipe ? std::optional(uta::fs::pathFromUtf8(*args.recipe)) : std::nullopt);
     // UTA-0181 SS 4.1: the player's folder unless told otherwise.
     if (args.replacements) request.replacements = uta::fs::pathFromUtf8(*args.replacements);
-    else if (const auto data = uta::fs::dataDirectory(); data.has_value() && !args.noReplacements)
-        request.replacements = *data / "replacements";
+    else if (!args.noReplacements) {
+        if (const auto folder = tools::defaultReplacementDirectory()) request.replacements = *folder;
+    }
     request.budgetBytes = budgetBytes;
     const auto outcome = bakeToDirectory(request, jobs);
 

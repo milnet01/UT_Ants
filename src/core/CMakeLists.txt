@@ -11,6 +11,7 @@ add_library(uta_core STATIC
     FileSystem.cpp
     Jobs.cpp
     Md5.cpp
+    Process.cpp
     Sha256.cpp
     Timing.cpp)
 

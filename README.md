@@ -211,6 +211,21 @@ and why. A recipe line
 `replacement = false` under a texture's `[material]` keeps the original on
 that map; `ut-bake --no-replacements` keeps every original.
 
+**Make sharper replacements with `ut-enlarge`.** Install an enlarger yourself,
+such as Real-ESRGAN's ncnn-vulkan build, and pass its executable to the tool.
+
+```sh
+ut-enlarge --install "/path/to/Unreal Tournament" --enlarger "/path/to/realesrgan-ncnn-vulkan" "/path/to/DM-Deck16][.unr"
+```
+
+You can give it several maps or texture packages. It saves PNGs in the
+replacements folder above, or in the folder you give with `--out`.
+The default scale is 4×. Use `--scale 2` or `--scale 3` for smaller pictures,
+`--model` to choose a model your enlarger has, and `--dry-run` to list the
+pictures it would make. It keeps existing replacements unless you give
+`--force`. Bake the map again to use the new pictures. If you used `--out`,
+give the same folder to `ut-bake --replacements`.
+
 The game itself, `ut-ants`, opens a baked map and lets you fly through it. It
 is built into `build/apps/ut-ants/`, with a copy of `ut-bake` beside it, which
 it uses to check the install before it starts.

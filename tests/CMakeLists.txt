@@ -260,6 +260,27 @@ target_include_directories(uta_unit_tests PRIVATE "${PROJECT_SOURCE_DIR}/third_p
 # pairs, so "unit;fast" made LABELS unit, fast=TIMEOUT and no TIMEOUT
 # (UTA-0515).
 catch_discover_tests(uta_unit_tests PROPERTIES LABELS unit TIMEOUT 30)
+# UTA-0107 uses a real child process with no model or graphics device.
+add_executable(uta_nearest_enlarger support/NearestEnlarger.cpp
+    "${PROJECT_SOURCE_DIR}/tools/ut-enlarge/main.cpp" "${PROJECT_SOURCE_DIR}/apps/ut-ants/Png.cpp")
+target_include_directories(uta_nearest_enlarger PRIVATE "${PROJECT_SOURCE_DIR}/tools"
+    "${PROJECT_SOURCE_DIR}/apps" "${PROJECT_SOURCE_DIR}/third_party/stb")
+target_link_libraries(uta_nearest_enlarger PRIVATE uta_umat)
+if(MINGW)
+    target_link_options(uta_nearest_enlarger PRIVATE -municode)
+endif()
+add_executable(uta_enlarge_tests unit/EnlargeCliTest.cpp unit/BakeFixture.cpp
+    "${PROJECT_SOURCE_DIR}/tools/ut-enlarge/Cli.cpp" "${PROJECT_SOURCE_DIR}/tools/ut-enlarge/Pictures.cpp"
+    "${PROJECT_SOURCE_DIR}/tools/ut-enlarge/Textures.cpp" "${PROJECT_SOURCE_DIR}/apps/ut-ants/Png.cpp")
+target_include_directories(uta_enlarge_tests PRIVATE "${PROJECT_SOURCE_DIR}/tools"
+    "${PROJECT_SOURCE_DIR}/apps" "${PROJECT_SOURCE_DIR}/third_party/stb")
+target_link_libraries(uta_enlarge_tests PRIVATE uta_test_support uta_ubake Catch2::Catch2WithMain)
+if(WIN32)
+    target_link_libraries(uta_enlarge_tests PRIVATE advapi32)
+endif()
+target_compile_definitions(uta_enlarge_tests PRIVATE UTA_TEST_ENLARGER="$<TARGET_FILE:uta_nearest_enlarger>")
+add_dependencies(uta_enlarge_tests uta_nearest_enlarger)
+catch_discover_tests(uta_enlarge_tests PROPERTIES LABELS unit TIMEOUT 30)
 
 # UTA-0013's third quarantine check, run for real: guard/ builds a throwaway
 # repository and runs scripts/quarantine-guard.sh with ut-origin over its index.

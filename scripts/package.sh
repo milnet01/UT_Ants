@@ -51,7 +51,7 @@ unpacked=$out/check/$name
 # player, and an extra one is something nobody decided to publish.
 wanted=$(
     {
-        printf '%s\n' "ut-ants$exe" "ut-bake$exe" README.txt LICENSE
+        printf '%s\n' "ut-ants$exe" "ut-bake$exe" "ut-enlarge$exe" README.txt LICENSE
         for licence in SDL3 SDL3-hidapi SDL3-yuv2rgb JoltPhysics glm LZ4 bc7enc FSR1 stb AtkinsonHyperlegible SurrealEngine; do
             printf 'licenses/%s.txt\n' "$licence"
         done
@@ -75,7 +75,7 @@ if [[ $found != "$wanted" ]]; then
 fi
 
 # Each program starts, so every library it needs was found.
-for program in ut-ants ut-bake; do
+for program in ut-ants ut-bake ut-enlarge; do
     said=$("$unpacked/$program$exe" --help 2>&1) || fail "$program from $archive did not start: $said"
 done
 
