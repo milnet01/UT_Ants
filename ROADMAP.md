@@ -19125,12 +19125,15 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-10.
   Lanes: umat, urecipe.
 
-- 📋 [UTA-0107] **Optional AI enlarging tool that produces replacement images.**
+- 🚧 [UTA-0107] **Optional AI enlarging tool that produces replacement images.**
   Decided by the user 2026-09-10: the baker keeps its built-in
   classic enlarger, and AI enlarging is an optional separate tool
   whose output is a replacement image. It runs after the replacement
   image item, which it depends on. It is a tool, not part of the
   baker, so bake determinism is unaffected.
+  Started 2026-12-31 with a ChatGPT helper: tool ut-enlarge, which runs
+  an enlarger the player installs and writes into the replacements
+  folder.
   **Layman:** An optional tool uses AI to make sharper versions of the original textures, saved as replacement pictures the importer can use.
   Kind: feature.
   Source: user-request-2026-09-10.
@@ -19821,7 +19824,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-04.
   Lanes: urender, umat.
 
-- 📋 [UTA-0045] **urender: screen-space reflections, weighted by material roughness.**
+- 🚧 [UTA-0045] **urender: screen-space reflections, weighted by material roughness.**
   Screen-space, per the user's direction: reflections are traced against
   the depth and colour buffers already on hand, not against the world.
   That is deliberate and its limits are known -- anything off-screen or
@@ -19858,6 +19861,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   ROADMAP.md; a re-section op is requested in the Ants MCP feedback
   file. Blocked behind UTA-0014 regardless, so it is not selectable
   before the renderer exists.
+  Started 2026-12-31 with a ChatGPT helper. Traced in the last frame, at
+  Ultra only; the room pictures of UTA-0301 stay as the fallback.
   **Layman:** Wet floors, polished metal and glass pick up the room around them -- sharply where the surface is smooth, blurred where it is rough -- instead of being flatly lit.
   Kind: feature.
   Source: user-request-2026-09-04.
@@ -21209,7 +21214,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Lanes: ut-ants, uworld, ubake.
   Evidence: ~/.local/state/ut-ants/map-captures/AS-Frigate-20261010-163531/frame.png
 
-- 📋 [UTA-0348] **urender: volumetric skies, after the cheap sky fixes.**
+- 🚧 [UTA-0348] **urender: volumetric skies, after the cheap sky fixes.**
   The user, 2026-10-11, while UTA-0345 was being built: "I would like
   us to work towards volumetric skies as well but first use the cheaper
   tricks." So UTA-0345 (the sky room drawn evenly) and UTA-0346 (a sun
@@ -21220,6 +21225,8 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Decided by the user (2026-12-30): the map keeps its painted sky, with its
   colours, moons, stars and planets. Moving clouds with depth are added only
   where the painted sky is a cloudy one.
+  Started 2026-12-31. ChatGPT wrote the first version from a settled
+  design; being tested on real maps on branch uta-0054.
   **Layman:** Skies with real depth, clouds you could fly through, once the cheaper sky fixes are in.
   Kind: feature.
   Source: user-request-2026-10-11.
@@ -22053,7 +22060,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: in-session-2026-11-20 real-asset tier run.
   Lanes: tests.
 
-- 📋 [UTA-0489] **Weapon models in hand and muzzle flashes.**
+- 🚧 [UTA-0489] **Weapon models in hand and muzzle flashes.**
   Split from UTA-0467 on 2026-11-20 (user), so its sounds could close.
   UTA-0019 ships stand-in shapes (docs/specs/UTA-0019-weapon-set.md § 9).
   Needs animated meshes first, which no item builds yet.
@@ -22064,6 +22071,10 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Decided by the user (2026-12-30): free, openly licensed gun models,
   reshaped so each weapon is easy to tell apart; our own only where
   nothing fits.
+  Started 2026-12-31 with a ChatGPT helper. First slice: read .glb files
+  and draw them lit. Only CC0 or CC-BY models: BlenderKit Royalty Free
+  files may not be put in a public repository without checking its
+  licence.
   **Layman:** Real guns on screen and a flash when they fire, in place of the simple stand-in shapes.
   Kind: implement.
   Source: user-request-2026-11-11.
