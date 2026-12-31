@@ -22096,6 +22096,11 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   and draw them lit. Only CC0 or CC-BY models: BlenderKit Royalty Free
   files may not be put in a public repository without checking its
   licence.
+  2026-12-31, on branch uta-0054, not merged: the viewer holds, kicks and
+  flashes a weapon's model (spec UTA-0019 SS 4.12), and all thirteen
+  models are in weapons/models/. Left: a test that each file reads, seeing
+  them in the running game (UTA-0723 blocks scripted pictures), tuning
+  hold, kick and flash, README, --help and CHANGELOG, then merge.
   **Layman:** Real guns on screen and a flash when they fire, in place of the simple stand-in shapes.
   Kind: implement.
   Source: user-request-2026-11-11.
