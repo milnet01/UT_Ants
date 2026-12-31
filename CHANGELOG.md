@@ -14,6 +14,30 @@ The `[Unreleased]` block stays at the top, always, even when empty.
 
 ### Added
 
+- **Painted lamps have real frames** (UTA-0157)
+  A lamp that was only a picture on the wall or ceiling now has a raised metal
+  rim round its glass, which catches the light. `housing = false` under the
+  picture in a map's settings file leaves one flat. Baker revision 100: re-bake
+  every map.
+
+- **Lava and acid light up the dark round them** (UTA-0685)
+  A pool that burns or poisons now glows on the walls near it, where the map
+  has no light of its own there. Water never glows.
+
+- **Shiny floors reflect what stands on them** (UTA-0045)
+  Steel, marble and polished stone mirror the walls, doors and lamps near them,
+  sharper the smoother the floor. On Ultra only: it costs 3 to 6 ms a frame on
+  an RX 6600.
+
+- **Cloudy skies have depth** (UTA-0348)
+  A map's moving clouds have a bright and a dark side, so they look thick
+  instead of flat. The painted sky keeps its colours, moon and stars. On High
+  and above.
+
+- **`ut-enlarge` makes sharper pictures for a map** (UTA-0107)
+  It runs an AI upscaler you have installed over a map's old pictures and
+  writes the results where the baker looks for replacements.
+
 - **Steel, marble and polished stone shine on many more maps** (UTA-0720)
   Over sixty of the most used floor and wall pictures, on some 800 maps, now
   catch the lights and reflect their room. A dull metal floor also keeps its
