@@ -41,7 +41,8 @@ inline constexpr std::uint32_t OCCLUSION_WHITE_BLOCK = 4;
 
 /// As above, starting from `texelSize` rather than OCCLUSION_TEXEL_SIZE, so a
 /// test can reach the coarsening rule with a small level (INV-5).
+/// UTA-0157: when given, rays see only `blockers` (including still movers).
 [[nodiscard]] Result<ubundle::Occlusion> bakeOcclusion(const ubundle::Geometry& geometry, JobSystem& jobs,
-                                                       float texelSize);
+                                                       float texelSize, const ubundle::Geometry* blockers = nullptr);
 
 } // namespace uta::ubake

@@ -683,3 +683,22 @@ TEST_CASE("UTA-0478 SS 4.4: --weapon-sounds bakes a weapon file's classes and re
     CHECK(missing.code == 1);
     CHECK(missing.out.find("\"verdict\": \"refused\"") != std::string::npos);
 }
+
+TEST_CASE("UTA-0157: the report counts the housings drawn in a bake", "[ubake][cli][housing]") {
+    uta::test::bake::Fixture map;
+    uta::test::bake::Picture panel{32, 32, std::vector<std::uint8_t>(32 * 32), {{0, 0, 0, 255}, {255, 255, 255, 255}}};
+    for (unsigned y = 8; y < 24; ++y)
+        for (unsigned x = 8; x < 24; ++x) panel.indices[32 * y + x] = 1;
+    map.map.addSurface(map.map.addTexture(TextureSpec{"Panel", "", panel}));
+    const Install fixture(map);
+    const fs::path recipe = fixture.dir.path() / "panel.recipe";
+    std::ofstream(recipe) << "ut-ants recipe 1\n[map]\nfile = dm-fixture\n[material dm-fixture.panel]\nemissive = true\n";
+    auto args = fixture.bake();
+    args.insert(args.end() - 1, {"--recipe", recipe.string()});
+    const Run written = run(args);
+    INFO(written.err);
+    REQUIRE(written.code == 0);
+    CHECK(isOneObject(written.out));
+    INFO(written.out);
+    CHECK(says(written.out, "\"housings\": 4,"));
+}

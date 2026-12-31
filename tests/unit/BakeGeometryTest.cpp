@@ -12,15 +12,20 @@
 // NO TEST NAME CONTAINS A COMMA. Catch2 treats one as a filter separator.
 
 #include "ubake/Geometry.h"
+#include "ubake/CollisionQuery.h"
+#include "ubake/Housings.h"
 #include "ubake/TileKind.h"
+#include "umat/Material.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
-#include <cmath>
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <string>
@@ -797,4 +802,298 @@ TEST_CASE("a cover on a node whose surface leaves the Model's surfs is refused",
     REQUIRE_FALSE(geometry.has_value());
     CHECK(geometry.error().code() == ErrorCode::MalformedData);
     CHECK(geometry.error().message().find("node 1 names iSurf 99") != std::string_view::npos);
+}
+
+namespace {
+
+SurfaceMaterial panel(double u = 64, double v = 32) {
+    uta::umat::Image image{64, 32, 4, std::vector<std::byte>(64 * 32 * 4)};
+    for (unsigned y = 8; y < 24; ++y)
+        for (unsigned x = 16; x < 48; ++x) image.pixels[4 * (64 * y + x)] = std::byte{255};
+    return {"panel", u, v, false, false, uta::ubake::lampRectangles(image)};
+}
+
+Geometry frames(const Scene& scene, const SurfaceMaterial& material) {
+    Geometry out;
+    const auto level = buildGeometry(scene.model, [&](ObjectReference, bool) { return &material; },
+                                     ZONES, {}, nullptr, nullptr, {}, &out);
+    if (!level) FAIL(level.error().message());
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("UTA-0157: all twelve faces follow the picture and wind along their own normals", "[ubake][housing]") {
+    using uta::ubake::Vec3;
+    const auto vectorOf = [](const std::array<float, 3>& p) { return Vec3{p[0], p[1], p[2]}; };
+    Scene scene;
+    Vec3 u{1, 0, 0}, v{0, 1, 0}, n{0, 0, 1};
+    SurfaceMaterial material = panel();
+    double pan = 0;
+    SECTION("floor") {}
+    SECTION("ceiling") {
+        n.z = -1;
+        scene.model.vectors[0] = at(0, 0, -1);
+    }
+    SECTION("slanted wall with turned and scaled axes and a pan") {
+        u = {0, 0.6, 0.8};
+        v = {-1, 0, 0};
+        n = {0, -0.8, 0.6};
+        scene.model.vectors = {at(0, -4, 3), at(0, 3, 4), at(-2, 0, 0)};
+        material = panel(320, 64);
+        pan = 4;
+    }
+    const auto point = [&](double x, double y) {
+        const auto p = u * x + v * y;
+        return at(static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z));
+    };
+    scene.add({point(0, 0), point(64, 0), point(64, 32), point(0, 32)}, uta::ubake::PF_SPECIAL_LIT);
+    scene.surfOf(0).panU = static_cast<std::int16_t>(pan * 5);
+    scene.model.nodes[0].iZone[1] = 2;
+    const Geometry shape = frames(scene, material);
+    REQUIRE(shape.vertices.size() == 48);
+    REQUIRE(shape.indices.size() == 72);
+    REQUIRE(shape.batches.size() == 1);
+    CHECK(shape.batches.front().material == "panel");
+    CHECK(shape.batches.front().polyFlags == uta::ubake::PF_SPECIAL_LIT);
+
+    std::array<unsigned, 16> corners{};
+    for (std::size_t i = 0; i < shape.vertices.size(); ++i) {
+        CAPTURE(i);
+        const auto& vertex = shape.vertices[i];
+        const Vec3 p = vectorOf(vertex.position);
+        const double x = dot(p, u) + pan, y = dot(p, v), z = dot(p, n);
+        const bool outer = x < 15 || x > 49;
+        const bool right = x > 32, back = y > 16, high = z > 0.5;
+        CHECK(x == Catch::Approx(32 + (right ? 1 : -1) * (outer ? 17.6 : 16)).margin(0.00001));
+        CHECK(y == Catch::Approx(16 + (back ? 1 : -1) * (outer ? 9.6 : 8)).margin(0.00001));
+        CHECK(z == Catch::Approx(high ? 1.2 : 0).margin(0.00001));
+        const double du = std::abs(vertex.u * 64 - 32) - 16;
+        const double dv = std::abs(vertex.v * 32 - 16) - 8;
+        CHECK(std::max(du, dv) == Catch::Approx(high && !outer ? 2.0 : (outer && !high ? 4.8 : 3.6)));
+        if (du > dv) CHECK(vertex.v == Catch::Approx(y / 32).margin(0.00001));
+        else CHECK(vertex.u == Catch::Approx(x / 64).margin(0.00001));
+        CHECK(vertex.zone == 2);
+        ++corners[8 * high + 4 * outer + 2 * back + right];
+        const auto normal = vectorOf(vertex.normal);
+        CHECK(length(normal) == Catch::Approx(1));
+        if (dot(normal, n) > 0.99) CHECK(high);
+        else {
+            const Vec3 away = u * (x - 32) + v * (y - 16);
+            CHECK((dot(normal, away) > 0) == outer);
+        }
+    }
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        CAPTURE(i);
+        CHECK(corners[i] == (i < 8 ? 2 : 4));
+    }
+    for (std::size_t i = 0; i < shape.indices.size(); i += 3) {
+        CAPTURE(i);
+        const auto& a = shape.vertices.at(shape.indices[i]);
+        const auto& b = shape.vertices.at(shape.indices[i + 1]);
+        const auto& c = shape.vertices.at(shape.indices[i + 2]);
+        CHECK(a.normal == b.normal);
+        CHECK(a.normal == c.normal);
+        const Vec3 s = vectorOf(b.position) - vectorOf(a.position);
+        const Vec3 t = vectorOf(c.position) - vectorOf(a.position);
+        const Vec3 cross{s.y * t.z - s.z * t.y, s.z * t.x - s.x * t.z, s.x * t.y - s.y * t.x};
+        CHECK(dot(cross, vectorOf(a.normal)) > 0);
+        CHECK(dot(cross, vectorOf(a.normal)) == Catch::Approx(length(cross)));
+    }
+}
+
+TEST_CASE("UTA-0157: a whole frame across two nodes and none at a cut edge", "[ubake][housing]") {
+    Scene scene;
+    scene.add({at(0, 0, 0), at(64, 0, 0), at(64, 64, 0)});
+    scene.add({at(0, 0, 0), at(64, 64, 0), at(0, 64, 0)});
+    const auto material = panel(64, 64);
+    CHECK(frames(scene, material).indices.size() == 72);
+    scene.surfOf(1).panU = 1;
+    CHECK(frames(scene, material).indices.empty());
+    scene.surfOf(1).panU = 0;
+    scene.surfOf(1).polyFlags = uta::ubake::PF_SPECIAL_LIT;
+    CHECK(frames(scene, material).indices.empty());
+    scene.model.nodes[1].iSurf = 0;
+    CHECK(frames(scene, material).indices.size() == 72);
+    scene.model.points[1].x = 32;
+    CHECK(frames(scene, material).indices.empty());
+}
+
+TEST_CASE("UTA-0157: static opaque level surfaces alone take housings", "[ubake][housing]") {
+    Scene scene;
+    scene.add(square(0));
+    auto material = panel(64, 64);
+    CHECK(frames(scene, material).indices.size() == 72);
+    for (const auto flag : {PF_MASKED, PF_INVISIBLE, PF_AUTO_U_PAN, PF_AUTO_V_PAN, PF_PORTAL,
+                            PF_FAKE_BACKDROP, uta::ubake::PF_TRANSLUCENT, uta::ubake::PF_MODULATED}) {
+        CAPTURE(flag);
+        scene.surfOf(0).polyFlags = flag;
+        CHECK(frames(scene, material).indices.empty());
+    }
+    scene.surfOf(0).polyFlags = PF_TWO_SIDED;
+    material.cloth = true;
+    CHECK(frames(scene, material).indices.empty());
+    material.cloth = false;
+    material.water = true;
+    CHECK(frames(scene, material).indices.empty());
+    material.water = false;
+    material.lamps.clear();
+    CHECK(frames(scene, material).indices.empty());
+}
+
+TEST_CASE("UTA-0157: outer span and half the available gap limit the ring", "[ubake][housing]") {
+    for (const float size : {11.0f, 12.0f, 1004.0f, 1006.0f}) {
+        CAPTURE(size);
+        Scene scene;
+        scene.add({at(0, 0, 0), at(size, 0, 0), at(size, size, 0), at(0, size, 0)});
+        const auto shape = frames(scene, panel(size, size));
+        CHECK(shape.indices.size() == (size == 12 || size == 1004 ? 72 : 0));
+    }
+    Scene scene;
+    scene.add(square(0));
+    auto material = panel(64, 64);
+    material.lamps.front().gaps.push_back({2.0 / 64, 0});
+    const auto narrow = frames(scene, material);
+    REQUIRE(narrow.indices.size() == 72);
+    CHECK(std::ranges::max(narrow.vertices, {}, [](const auto& v) { return v.position[2]; }).position[2] == 0.75f);
+    material.uSize = 48; // two texels are now 1.5 world units
+    const auto scaled = frames(scene, material);
+    REQUIRE(scaled.indices.size() == 72);
+    CHECK(std::ranges::max(scaled.vertices, {}, [](const auto& v) { return v.position[2]; }).position[2] == 0.5625f);
+}
+
+TEST_CASE("UTA-0157: the triangle limit keeps whole lamps with the largest first", "[ubake][housing]") {
+    Scene scene;
+    scene.add({at(0, 0, 0), at(32000, 0, 0), at(32000, 16, 0), at(0, 16, 0)});
+    scene.add(square(8));
+    scene.model.vectors.push_back(at(0.25f, 0, 0));
+    scene.model.vectors.push_back(at(0, 0.25f, 0));
+    scene.surfOf(1).vTextureU = 3;
+    scene.surfOf(1).vTextureV = 4;
+    const auto shape = frames(scene, panel(16, 16));
+    REQUIRE(shape.indices.size() == (40000 / 24) * 72);
+    CHECK(std::ranges::count_if(shape.vertices, [](const auto& p) { return p.position[2] >= 8; }) == 48);
+    const auto last = std::ranges::max(shape.vertices, {}, [](const auto& p) { return p.position[0]; });
+    CHECK(last.position[0] == (40000 / 24 - 1) * 16 - 3);
+}
+
+TEST_CASE("UTA-0157: a seam lamp spans two repeats within the half percent allowance", "[ubake][housing]") {
+    Scene scene;
+    scene.add({at(16, 0, 0), at(82, 0, 0), at(82, 64, 0), at(16, 64, 0)});
+    scene.surfOf(0).panU = 16;
+    auto material = panel(64, 64);
+    material.lamps.front().u0 = 0.75;
+    material.lamps.front().u1 = 1.25;
+    // Full width is 3.2. A strip missing more than 0.5% halves its width.
+    scene.model.points[1].x = scene.model.points[2].x = 83.19f;
+    const auto full = frames(scene, material);
+    REQUIRE(full.indices.size() == 72);
+    const auto right = [](const auto& p) { return p.position[0]; };
+    CHECK(right(std::ranges::max(full.vertices, {}, right)) == Catch::Approx(83.2));
+    scene.model.points[1].x = scene.model.points[2].x = 83.18f;
+    const auto half = frames(scene, material);
+    REQUIRE_FALSE(half.vertices.empty());
+    CHECK(right(std::ranges::max(half.vertices, {}, right)) == Catch::Approx(81.6));
+    scene.model.points[1].x = scene.model.points[2].x = 81;
+    const auto quarter = frames(scene, material);
+    REQUIRE_FALSE(quarter.vertices.empty());
+    CHECK(right(std::ranges::max(quarter.vertices, {}, right)) == Catch::Approx(80.8));
+}
+
+TEST_CASE("UTA-0157: aligned coplanar surfaces share one row across a repeat offset", "[ubake][housing]") {
+    Scene scene;
+    scene.add({at(0, 0, 0), at(96, 0, 0), at(96, 32, 0), at(0, 32, 0)});
+    scene.add({at(96, 0, 0), at(192, 0, 0), at(192, 32, 0), at(96, 32, 0)});
+    scene.surfOf(1).panU = 32;
+    const auto row = frames(scene, panel());
+    REQUIRE(row.batches.size() == 3);
+    CHECK(row.indices.size() == 3 * 72);
+    for (int i = 0; i < 3; ++i) {
+        CAPTURE(i);
+        CHECK(std::ranges::count_if(row.vertices, [i](const auto& p) {
+            return std::abs(p.position[0] - (32 + 64 * i)) < 20;
+        }) == 48);
+    }
+}
+
+TEST_CASE("UTA-0157: flush and half cut panels lose only the uncovered side", "[ubake][housing]") {
+    for (const float edge : {48.0f, 32.0f, 31.0f}) {
+        CAPTURE(edge);
+        Scene scene;
+        scene.add({at(0, 0, 0), at(edge, 0, 0), at(edge, 32, 0), at(0, 32, 0)});
+        const auto shape = frames(scene, panel());
+        if (edge < 32) {
+            CHECK(shape.indices.empty());
+            continue;
+        }
+        REQUIRE(shape.batches.size() == 1);
+        CHECK(shape.indices.size() == 3 * (3 * 6 + 4)); // three sides and two square ends
+        for (const auto& vertex : shape.vertices) {
+            CHECK(vertex.position[0] <= edge);
+            CHECK(std::max(std::abs(vertex.u * 64 - 32) - 16, std::abs(vertex.v * 32 - 16) - 8) >= 2);
+        }
+        CHECK(std::ranges::count_if(shape.vertices, [edge](const auto& p) {
+            return p.position[0] == edge && p.normal[0] == 1;
+        }) == 8);
+    }
+}
+
+TEST_CASE("UTA-0157: crossing bars leave one closed outward wound round housing", "[ubake][housing]") {
+    uta::umat::Image image{64, 64, 4, std::vector<std::byte>(64 * 64 * 4)};
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const double dx = x - 31.5, dy = y - 31.5;
+            if (dx * dx + dy * dy <= 256 && std::abs(dx) > 1 && y != 31)
+                image.pixels[4 * (64 * y + x)] = std::byte{255};
+        }
+    auto material = panel(64, 64);
+    material.lamps = uta::ubake::lampRectangles(image);
+    REQUIRE(material.lamps.size() == 1);
+    Scene scene;
+    scene.add(square(0));
+    const auto shape = frames(scene, material);
+    REQUIRE(shape.indices.size() == 16 * 6 * 3);
+    std::map<std::array<float, 3>, int> occurrences;
+    for (const auto& vertex : shape.vertices) {
+        const auto& p = vertex.position;
+        ++occurrences[p];
+        const double x = p[0] - 32, y = p[1] - 32, radius = std::sqrt(x * x + y * y);
+        const double u = vertex.u * 64 - 32, v = vertex.v * 64 - 32;
+        CHECK(std::sqrt(u * u + v * v) >= 17.99999);
+        CHECK(radius == Catch::Approx(radius < 18 ? 16 : 19.2));
+        if (vertex.normal[2] == 1) CHECK(p[2] == Catch::Approx(2.4));
+        else CHECK((vertex.normal[0] * x + vertex.normal[1] * y > 0) == (radius > 18));
+    }
+    CHECK(occurrences.size() == 4 * 16);
+    for (const auto& [point, count] : occurrences) {
+        CAPTURE(point);
+        CHECK(count == (point[2] > 0 ? 4 : 2));
+    }
+    for (std::size_t i = 0; i < shape.indices.size(); i += 3) {
+        CAPTURE(i);
+        const auto& vertex = shape.vertices.at(shape.indices[i]);
+        for (std::size_t j = 1; j <= 2; ++j) {
+            const auto& next = shape.vertices.at(shape.indices[i + j]);
+            const double u = (vertex.u + next.u) * 32 - 32, v = (vertex.v + next.v) * 32 - 32;
+            CHECK(std::sqrt(u * u + v * v) >= 17.99999);
+        }
+        const auto edge = [&](std::size_t j) {
+            const auto& p = shape.vertices.at(shape.indices[i + j]).position;
+            return uta::ubake::Vec3{p[0] - vertex.position[0], p[1] - vertex.position[1], p[2] - vertex.position[2]};
+        };
+        const auto a = edge(1), b = edge(2);
+        CHECK((a.y * b.z - a.z * b.y) * vertex.normal[0] + (a.z * b.x - a.x * b.z) * vertex.normal[1]
+              + (a.x * b.y - a.y * b.x) * vertex.normal[2] > 0);
+    }
+    scene.model.points[1].x = scene.model.points[2].x = 50;
+    const auto reduced = frames(scene, material);
+    REQUIRE(reduced.indices.size() == 16 * 6 * 3);
+    for (const auto& vertex : reduced.vertices)
+        if (vertex.position[2] > 0) CHECK(vertex.position[2] == Catch::Approx(1.2));
+    scene.model.points[1].x = scene.model.points[2].x = 48;
+    CHECK(frames(scene, material).indices.empty());
+    scene.model.points[1].x = scene.model.points[2].x = 32;
+    CHECK(frames(scene, material).indices.empty());
+    scene.model.points[1].x = scene.model.points[2].x = 64 * 500;
+    CHECK(frames(scene, material).indices.size() == (40000 / 96) * 96 * 3);
 }

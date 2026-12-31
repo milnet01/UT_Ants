@@ -12,6 +12,7 @@
 #include "ubake/Geometry.h"
 #include "ubake/Grass.h"
 #include "ubake/Hide.h"
+#include "ubake/Housings.h"
 #include "ubake/LightModel.h"
 #include "ubake/Liquids.h"
 #include "ubake/LightProbes.h"
@@ -520,6 +521,7 @@ struct MadeVariant {
     /// surface's own light. Empty for a material that does not glow, and for a
     /// flame, which scene.frag draws without its emit map.
     std::optional<Rgb> emission;
+    std::vector<LampRectangle> lamps; ///< UTA-0157: at the emit map's own size
     /// UTA-0270: an Ice texture's GlassTexture, `<id>:glass`; empty otherwise.
     std::optional<ubundle::CompressedTexture> glass;
     /// UTA-0275: the texture's DetailTexture, `<id>:detail`; empty otherwise.
@@ -949,8 +951,15 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
     // threshold (umat's emissiveOf); its mean is taken at the picture's own
     // size, before generate's upscale, as the albedo is.
     std::optional<Rgb> emission;
-    if (settings.emissive && !flame.has_value())
-        emission = meanAlbedo(umat::emissiveOf(drawn, umat::heightOf(drawn), settings.emissiveThreshold));
+    std::vector<LampRectangle> lamps;
+    if (settings.emissive && !flame.has_value()) {
+        const auto emit = umat::emissiveOf(drawn, umat::heightOf(drawn), settings.emissiveThreshold);
+        emission = meanAlbedo(emit);
+        // UTA-0157: even a fire or liquid showing only its still stays flat.
+        if (!masked && foldedClass != "firetexture" && !liquidKindOf(foldedClass) && !liquid
+            && (assignment == nullptr || assignment->housing.value_or(true)))
+            lamps = lampRectangles(emit);
+    }
     std::optional<ubundle::CompressedTexture> glass;
     if (liquid.has_value() && liquid->kind == ubundle::LiquidKind::Ice)
         glass = glassOf(holder, *properties, resolver, id, base.width, base.height, jobs);
@@ -975,6 +984,7 @@ std::expected<MadeVariant, std::string> makeVariant(const TextureSite& site,
         .fire = std::move(fire),
         .fireSkipped = std::move(fireSkipped),
         .emission = emission,
+        .lamps = std::move(lamps),
         .glass = std::move(glass),
         .detail = std::move(detail),
         .tileScores = tileScores,
@@ -1279,7 +1289,7 @@ Result<Materials> bakeMaterials(const upkg::Package& map, std::string_view mapNa
             out.bySurface.emplace(
                 std::pair{raw, variant.masked},
                 SurfaceMaterial{id, made->uSize, made->vSize, made->cloth,
-                                made->liquid.has_value() && made->liquid->kind != ubundle::LiquidKind::Ice});
+                                made->liquid.has_value() && made->liquid->kind != ubundle::LiquidKind::Ice, made->lamps});
     }
     return out;
 }
@@ -1637,8 +1647,9 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     std::vector<std::uint32_t> omitted;
     std::ranges::set_union(flames.surfaces, hiding.surfaces, std::back_inserter(omitted));
     SwayReport sway; // UTA-0055 SS 4.2
+    ubundle::Geometry housings;
     UTA_TRY(ubundle::Geometry geometry, withMapContext(buildGeometry(model, lookup, zones.size(), omitted, &sway,
-                                                             &rooms.map, hiding.covers),
+                                                             &rooms.map, hiding.covers, &housings),
                                                mapName));
     // UTA-0331: the shapes the recipe builds join GEOM here, so every later
     // step sees them as the level's own surfaces.
@@ -1821,6 +1832,17 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                                       .pools = &pools},
                            actors, lamps, sun, jobs, mapName));
 
+    // UTA-0157: the frames receive both atlases but intercept no light.
+    // Keep the original ray targets, including each still mover, for both.
+    std::optional<ubundle::Geometry> blockers;
+    if (!housings.indices.empty()) {
+        auto drawn = mergeGeometry({&geometry, &housings});
+        blockers = chartedGeometry(geometry, shapes);
+        if (!blockers) blockers = std::move(geometry);
+        geometry = std::move(drawn);
+    }
+    const auto* targets = blockers ? &*blockers : nullptr;
+
     // 11b. AOCC -- UTA-0164 SS 4.4: how enclosed each texel of each lit
     // surface is. A level with no GEOM has no AOCC.
     phase.reset();
@@ -1829,7 +1851,9 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
         phase.emplace(&times, "occlusion");
         // UTA-0439 SS 4.3: over GEOM and each still mover after it, placed.
         const std::optional<ubundle::Geometry> charted = chartedGeometry(geometry, shapes);
-        UTA_TRY(ubundle::Occlusion baked, withMapContext(bakeOcclusion(charted ? *charted : geometry, jobs), mapName));
+        UTA_TRY(ubundle::Occlusion baked,
+                withMapContext(bakeOcclusion(charted ? *charted : geometry, jobs, OCCLUSION_TEXEL_SIZE, targets),
+                               mapName));
         occlusion = std::move(baked);
     }
 
@@ -1847,6 +1871,7 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
     result.skippedReplacements = std::move(materials.skippedReplacements);
     std::ranges::sort(result.skippedReplacements, {}, &SkippedReplacement::file); // by path, as Bake.h says
     result.sway = sway;
+    result.housings = static_cast<std::uint32_t>(housings.batches.size());
     result.recipeUnused = std::move(materials.recipeUnused);
     result.tileQuestions = std::move(tileQuestions);
 
@@ -1896,7 +1921,8 @@ Result<BakeResult> bake(const upkg::Package& map, std::string_view mapName,
                return ubundle::litDirectly(light);
            }))) {
         phase.emplace(&times, "shadow-mask");
-        UTA_TRY(ubundle::ShadowMask mask, withMapContext(bakeShadowMask(result.bundle, jobs, materials.cutouts), mapName));
+        UTA_TRY(ubundle::ShadowMask mask,
+                withMapContext(bakeShadowMask(result.bundle, jobs, materials.cutouts, targets), mapName));
         result.bundle.shadowMask = std::move(mask);
     }
 

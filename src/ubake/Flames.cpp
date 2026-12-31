@@ -164,7 +164,7 @@ FlameSheets findFlameSheets(const upkg::Model& model, const FlameMaterialLookup&
         sheet->material = recordOf[surface];
         sheet->surface = surface;
         sheet->members = {surface};
-        sheets.push_back(*sheet);
+        sheets.push_back(std::move(*sheet));
         out.surfaces.push_back(surface);
     }
 

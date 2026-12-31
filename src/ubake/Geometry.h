@@ -15,6 +15,7 @@
 #pragma once
 
 #include "core/Error.h"
+#include "ubake/Housings.h"
 #include "ubundle/Bundle.h"
 #include "upkg/Geometry.h"
 #include "upkg/Package.h"
@@ -113,6 +114,7 @@ struct SurfaceMaterial {
     double vSize = 0;
     bool cloth = false; ///< UTA-0055 SS 4.6: its picture is on umat's cloth list
     bool water = false; ///< UTA-0055 SS 4.1: it carries a Wet or Wave liquid look
+    std::vector<LampRectangle> lamps = {}; ///< UTA-0157: before the surface scales the picture
 };
 
 /// The material a surface naming `texture` wears, masked or not, or nullptr
@@ -166,13 +168,27 @@ struct Cover {
 ///
 /// UTA-0109 SS 4.6: each of `covers` is drawn after the nodes, by the same
 /// steps 5 to 7a, so a cover on water sways with it.
+///
+/// UTA-0157: only the level asks for `housings`, returned separately so
+/// they can receive light without intercepting it.
 [[nodiscard]] Result<ubundle::Geometry> buildGeometry(const upkg::Model& model,
                                                       const MaterialLookup& materials,
                                                       std::size_t zoneCount,
                                                       std::span<const std::uint32_t> omitted = {},
                                                       SwayReport* sway = nullptr,
                                                       const umap::RoomMap* rooms = nullptr,
-                                                      std::span<const Cover> covers = {});
+                                                      std::span<const Cover> covers = {},
+                                                      ubundle::Geometry* housings = nullptr);
+
+namespace detail {
+
+/// UTA-0157: clip a node to a row of frames, then measure the part in one column.
+using FlatPolygon = std::vector<std::array<double, 2>>;
+[[nodiscard]] FlatPolygon clipRow(const FlatPolygon& node, double top, double bottom);
+[[nodiscard]] double areaInColumn(const FlatPolygon& row, double left, double right,
+                                  FlatPolygon* corners = nullptr);
+
+} // namespace detail
 
 /// UTA-0310 SS 4.3 step 3a: per node, whether UT99 leaves it undrawn because
 /// invisible zone portals in its coplanar chain cover it, with an open zone on

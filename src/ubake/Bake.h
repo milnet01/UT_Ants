@@ -105,6 +105,8 @@ struct BakeResult {
     /// UTA-0055 SS 4.2: how the swaying surfaces were cut, and whether the
     /// budget left water or cloth still.
     SwayReport sway;
+    /// UTA-0157: whole lamp frames added to GEOM.
+    std::uint32_t housings = 0;
     /// UTA-0148: materials the texture cache served, and ones it had to make.
     /// Both 0 when the bake ran without one.
     std::uint32_t textureCacheHits = 0;

@@ -76,7 +76,8 @@ Result<ubundle::Occlusion> bakeOcclusion(const ubundle::Geometry& geometry, JobS
     return bakeOcclusion(geometry, jobs, OCCLUSION_TEXEL_SIZE);
 }
 
-Result<ubundle::Occlusion> bakeOcclusion(const ubundle::Geometry& geometry, JobSystem& jobs, float texelSize) {
+Result<ubundle::Occlusion> bakeOcclusion(const ubundle::Geometry& geometry, JobSystem& jobs, float texelSize,
+                                           const ubundle::Geometry* blockers) {
     // Coarsening doubles the texel until the level fits, which never ends on
     // a size that doubling cannot grow (UTA-0218).
     if (!(texelSize > 0.0f) || !std::isfinite(texelSize))
@@ -140,7 +141,7 @@ Result<ubundle::Occlusion> bakeOcclusion(const ubundle::Geometry& geometry, JobS
     }
 
     // SS 4.3: each chart's texels on their own, into their own rectangle.
-    const SurfaceRays rays(geometry);
+    const SurfaceRays rays(blockers != nullptr ? *blockers : geometry);
     const std::size_t jobCount = (order.size() + CHARTS_PER_JOB - 1) / CHARTS_PER_JOB;
     const double size = texelSize;
     const std::size_t threw = jobs.parallelFor(jobCount, [&](std::size_t job) {

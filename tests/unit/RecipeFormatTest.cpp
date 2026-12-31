@@ -1290,3 +1290,21 @@ TEST_CASE("UTA-0721: sails and a hide with no cover round-trip as version 13", "
         CHECK(result.error().message().starts_with("recipe line " + std::to_string(line) + ": "));
     }
 }
+
+TEST_CASE("UTA-0157: housing follows acid in version 15 and the bake digest", "[urecipe][format][housing]") {
+    const std::string body = "\n\n[map]\nfile = dm-x\n\n[material a.b]\nacid = true\n";
+    const Recipe old = parsed("ut-ants recipe 14" + body);
+    CHECK_FALSE(old.materials.front().housing.has_value());
+    Recipe off = old, on = old;
+    off.materials.front().housing = false;
+    on.materials.front().housing = true;
+    const std::string head = "ut-ants recipe 15" + body;
+    CHECK(urecipe::write(off) == head + "housing = false\n");
+    CHECK(parsed(urecipe::write(off)) == off);
+    CHECK(parsed(urecipe::write(on)) == on);
+    CHECK(urecipe::bakeDigest(off) != urecipe::bakeDigest(on));
+    CHECK(urecipe::bakeDigest(off) != urecipe::bakeDigest(old));
+    CHECK_FALSE(urecipe::parse("ut-ants recipe 14" + body + "housing = false\n").has_value());
+    CHECK_FALSE(urecipe::parse(head + "housing = off\n").has_value());
+    CHECK_FALSE(urecipe::parse(head + "housing = false\nhousing = true\n").has_value());
+}

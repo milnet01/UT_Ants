@@ -428,7 +428,8 @@ std::size_t builtSails(const Recipe& recipe) {
     return total;
 }
 
-/// The lowest version that holds `recipe`: 13 with a sail or a hidden brush
+/// The lowest version that holds `recipe`: 15 with housing (UTA-0157),
+/// 14 with acid (UTA-0686), 13 with a sail or a hidden brush
 /// with no cover (UTA-0721), 12 with a build (UTA-0331), 11 with mist (UTA-0313), 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade (UTA-0053), 8 with
 /// a hidden brush (UTA-0109
@@ -441,6 +442,9 @@ std::uint32_t versionOf(const Recipe& recipe) {
     const auto hasSail = [](const Build& build) {
         return std::ranges::any_of(build.parts, [](const BuildPart& part) { return !part.sails.empty(); });
     };
+    if (std::ranges::any_of(recipe.materials,
+                            [](const MaterialAssignment& material) { return material.housing.has_value(); }))
+        return 15;
     if (std::ranges::any_of(recipe.materials,
                             [](const MaterialAssignment& material) { return material.acid.has_value(); }))
         return 14;
@@ -502,6 +506,9 @@ Result<void> setMaterialKey(Recipe& recipe, std::string_view key, const std::str
     } else if (key == "acid") {
         if (version < 14) return refuse(line, "`acid` needs `ut-ants recipe 14`");
         UTA_TRY(material.acid, boolOf(value, line));
+    } else if (key == "housing") {
+        if (version < 15) return refuse(line, "`housing` needs `ut-ants recipe 15`");
+        UTA_TRY(material.housing, boolOf(value, line));
     } else {
         return refuse(line, std::format("[material] has no key '{}'", key));
     }
@@ -768,6 +775,7 @@ std::string write(const Recipe& recipe) {
         if (material.upscale) out += std::format("upscale = {}\n", *material.upscale);
         if (material.replacement) out += std::format("replacement = {}\n", boolean(*material.replacement));
         if (material.acid) out += std::format("acid = {}\n", boolean(*material.acid));
+        if (material.housing) out += std::format("housing = {}\n", boolean(*material.housing));
     }
     for (const AddedLamp& lamp : recipe.lamps) {
         out += std::format("\n[lamp {}]\nlight = {}\n", lamp.name, lamp.light);
@@ -867,6 +875,7 @@ std::array<std::byte, 32> bakeDigest(const Recipe& recipe) {
         // digest, and there in every material, so each stays one length.
         if (version >= 10) addField(material.replacement);
         if (version >= 14) addField(material.acid); // UTA-0686, the same
+        if (version >= 15) addField(material.housing); // UTA-0157
     }
     // UTA-0256 SS 4.1: each lamp in file order, every text ended by a line
     // break and every number as four little-endian bytes.

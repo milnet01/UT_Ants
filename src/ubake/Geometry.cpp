@@ -3,6 +3,7 @@
 
 #include "ubake/Geometry.h"
 
+#include "ubake/Housings.h"
 #include "ubake/Sway.h"
 
 #include <algorithm>
@@ -64,7 +65,7 @@ std::vector<Vec> polygonOf(const upkg::Model& model, const upkg::BspNode& node) 
     return points.has_value() ? std::move(*points) : std::vector<Vec>{};
 }
 
-using Flat = std::vector<std::array<double, 2>>;
+using Flat = detail::FlatPolygon;
 
 /// A polygon seen along `axis`, which is dropped.
 Flat flatten(const std::vector<Vec>& points, std::size_t axis) {
@@ -131,6 +132,23 @@ double uncoveredArea(const Flat& subject, std::vector<Flat> covers) {
 }
 
 } // namespace
+
+Flat detail::clipRow(const Flat& node, double top, double bottom) {
+    return halfOf(halfOf(node, {0, top}, {1, top}, true), {0, bottom}, {1, bottom}, false);
+}
+
+double detail::areaInColumn(const Flat& row, double left, double right, Flat* corners) {
+    Flat piece = halfOf(halfOf(row, {left, 0}, {left, 1}, false), {right, 0}, {right, 1}, true);
+    if (piece.size() < 3) return 0;
+    if (corners != nullptr) *corners = piece;
+    // Measure near the origin even many repeats from the surface base.
+    const double top = piece.front()[1];
+    for (auto& p : piece) {
+        p[0] -= left;
+        p[1] -= top;
+    }
+    return std::abs(signedArea(piece));
+}
 
 std::expected<std::vector<std::uint32_t>, CornerFault> cornerIndicesOf(const upkg::Model& model,
                                                                        const upkg::BspNode& node) {
@@ -304,6 +322,9 @@ public:
     /// material, vertices and sway.
     Result<void> draw(std::size_t n, std::vector<Vec> points);
 
+    std::map<std::size_t, HousingSurface> lamps;
+    bool collectLamps = false;
+
     std::vector<Drawn> drawn;
     std::vector<SwayPolygon> swaying;
     FanTotals totals;
@@ -420,6 +441,15 @@ Result<void> Drawing::draw(std::size_t n, std::vector<Vec> points) {
         swaying.push_back(SwayPolygon{kind, made->id, points,
                                       {along[0] / alongLength, along[1] / alongLength, along[2] / alongLength}});
     }
+    // UTA-0157: group only checked, drawn, stationary nodes on the same surface.
+    constexpr auto excluded = PF_MASKED | PF_TRANSLUCENT | PF_MODULATED | PF_FAKE_BACKDROP
+                              | PF_AUTO_U_PAN | PF_AUTO_V_PAN | PF_PORTAL;
+    if (collectLamps && made != nullptr && !made->lamps.empty() && !made->water
+        && kind == ubundle::SwayKind::None && (surf.polyFlags & excluded) == 0) {
+        auto& surface = lamps[static_cast<std::size_t>(node.iSurf)];
+        surface.material = made;
+        surface.nodes.push_back({std::move(points), zone});
+    }
     drawn.push_back(std::move(out));
     return {};
 }
@@ -429,8 +459,9 @@ Result<void> Drawing::draw(std::size_t n, std::vector<Vec> points) {
 Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const MaterialLookup& materials,
                                         std::size_t zoneCount, std::span<const std::uint32_t> omitted,
                                         SwayReport* sway, const umap::RoomMap* rooms,
-                                        std::span<const Cover> covers) {
+                                        std::span<const Cover> covers, ubundle::Geometry* housings) {
     Drawing drawing(model, materials, zoneCount, rooms);
+    drawing.collectLamps = housings != nullptr;
     const std::vector<bool> hidden = hiddenBehindPortals(model);
 
     for (std::size_t n = 0; n < model.nodes.size(); ++n) {
@@ -466,6 +497,8 @@ Result<ubundle::Geometry> buildGeometry(const upkg::Model& model, const Material
         }
         UTA_CHECK(drawing.draw(n, std::move(*points)));
     }
+    drawing.collectLamps = false;
+    if (housings != nullptr) *housings = buildHousings(model, drawing.lamps);
     // UTA-0109 SS 4.6: a recipe's covers, each drawn as its node's surface.
     // Hide.cpp gives only nodes it checked; another caller may not.
     for (const Cover& cover : covers) {

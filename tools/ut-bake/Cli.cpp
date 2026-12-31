@@ -347,6 +347,7 @@ void writeResult(std::ostream& out, const BakeResult& result, std::size_t listed
         writeJsonString(out, skipped.reason);
         out << '}';
     });
+    out << ", \"housings\": " << result.housings;
     // UTA-0341 SS 4.1 and SS 4.5: the props drawn, as PROP's triangles, and
     // each left out with why.
     out << ", \"props\": {\"triangles\": "

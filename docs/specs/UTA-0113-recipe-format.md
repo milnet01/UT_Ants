@@ -145,6 +145,12 @@ upscale = 2
   255) and `upscale` (`1`, `2` or `4`), each at most once. From version 14,
   `acid` (`true` or `false`) says whether a `WetTexture` is drawn as acid,
   where the game guesses wrongly; no other texture heeds it (UTA-0686).
+  From version 15, `housing` (`true` or `false`, default `true`) follows
+  `acid`. Set `housing = false` to leave the texture's painted lamps flat
+  (UTA-0157, UTA-0109 § 4.7). Giving either value selects version 15.
+  Its presence byte and any value follow `acid` in each material's bake
+  digest from that version. Omitting the key everywhere preserves older
+  versions and their digests.
 - **A heading** ends at the last `]` before any `#`, so a texture name may
   hold brackets (UTA-0699).
 - **Strict.** An unknown section, an unknown key, a repeated key, a repeated

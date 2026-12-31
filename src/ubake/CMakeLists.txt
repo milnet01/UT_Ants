@@ -32,6 +32,7 @@ add_library(uta_ubake STATIC
     Sounds.cpp
     Hide.cpp
     Lamps.cpp
+    Housings.cpp
     Builds.cpp
     Liquids.cpp
     GameTypes.cpp

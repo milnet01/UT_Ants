@@ -391,7 +391,9 @@ ubundle::Geometry placeProp(const PropSite& prop, const PropMaterialLookup& mate
     // corner's position and texture coordinate, so faces sharing one share
     // the vertex. Measured 2026-11-05: MH-Vale_Evelyn's props are some 333,000
     // stock-mesh triangles, so a vertex per corner would triple PROP.
-    std::vector<std::uint32_t> made(mesh.wedges.size(), NOT_MADE);
+    // Only the wedges a face's 16-bit index can name need a slot.
+    constexpr std::size_t addressable = std::size_t{1} << 16;
+    std::vector<std::uint32_t> made(std::min(mesh.wedges.size(), addressable), NOT_MADE);
     for (const Face& face : faces) {
         if (out.batches.empty() || out.batches.back().material != face.material
             || out.batches.back().polyFlags != face.polyFlags)

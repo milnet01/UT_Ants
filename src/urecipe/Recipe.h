@@ -16,12 +16,13 @@
 // turned off (docs/specs/UTA-0181-replacement-folder.md SS 4.6); version 11
 // mist at the map's open edge (UTA-0313); version 12 shapes the map lacks,
 // built of beams (UTA-0331); version 13 sails among them, and a brush hidden
-// with nothing drawn over it (UTA-0721).
+// with nothing drawn over it (UTA-0721); version 14 a Wet texture's acid
+// setting (UTA-0686); version 15 a lamp housing switched off (UTA-0157).
 //
 // CROSSES THE SEAM. docs/design.md rule 3 makes urecipe a vocabulary the
 // runtime reads too, so it links uta_core and nothing else: no package reader,
 // and no umat, whose CuratedOverride a MaterialAssignment's fields mirror,
-// `upscale` and `replacement` aside. ubake makes the one from the other.
+// `upscale`, `replacement`, `acid` and `housing` aside. ubake makes the one from the other.
 //
 // STRICT. An unknown section or key, a repeat, a value out of range or a
 // malformed line refuses the whole recipe, naming its line (SS 4.2): a
@@ -45,7 +46,7 @@
 
 namespace uta::urecipe {
 
-inline constexpr std::uint32_t RECIPE_VERSION = 14;
+inline constexpr std::uint32_t RECIPE_VERSION = 15;
 /// The most `[lamp]` sections one recipe holds -- UTA-0256 SS 4.1.
 inline constexpr std::size_t LAMP_LIMIT = 64;
 /// UTA-0699: the most brushes one lamp's `fitting` names, and the most lights
@@ -69,6 +70,8 @@ struct MaterialAssignment {
     std::optional<bool> replacement;
     /// UTA-0686: whether a WetTexture is drawn as acid; version 14.
     std::optional<bool> acid;
+    /// UTA-0157: false leaves lamps painted on this texture flat; version 15.
+    std::optional<bool> housing;
 
     friend bool operator==(const MaterialAssignment&, const MaterialAssignment&) = default;
 };
@@ -258,11 +261,13 @@ struct Recipe {
 /// version 5, a lamp's `mesh` version 6, a sky's `haze` version 7, a
 /// `[hide]` version 8, a `[grade]` version 9, a material's
 /// `replacement` version 10, a `[mist]` version 11, a `[build]`
-/// version 12, and a build's `sail` or a `[hide]` with no `cover` version 13.
+/// version 12, a build's `sail` or a `[hide]` with no `cover` version 13,
+/// a material's `acid` version 14 and its `housing` version 15.
 [[nodiscard]] Result<Recipe> parse(std::string_view text);
 
 /// SS 4.2's canonical form. `friendlyName` must hold no line break. The
-/// header is the lowest version that holds the recipe -- 13 with a sail or a
+/// header is the lowest version that holds the recipe -- 15 with
+/// housing, 14 with acid, 13 with a sail or a
 /// hidden brush with no cover, 12 with a build, 11
 /// with mist, 10 with a
 /// material's replacement key (UTA-0181), 9 with a grade, 8
@@ -284,7 +289,8 @@ struct Recipe {
 ///      A recipe using nothing a later version added keeps its older digest.
 ///   2. Each material, sorted: its texture as a line, then each override
 ///      field as a presence byte and, when present, its value as one byte;
-///      `replacement` only from version 10, and then in every material.
+///      `replacement` from version 10, `acid` from 14 and `housing` from 15,
+///      each then in every material.
 ///   3. Each lamp, in file order (UTA-0256 SS 4.1): the line `lamp`; its
 ///      name and light as lines; its fitting's count as a word, then each
 ///      fitting brush as a line; its place and yaw as words; and, only when

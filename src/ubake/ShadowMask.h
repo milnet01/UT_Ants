@@ -62,8 +62,10 @@ using Cutouts = std::map<std::string, Cutout, std::less<>>;
 /// SS 4.3 and SS 4.4: the level's shadow mask. InvalidArgument without GEOM
 /// or LITE; MalformedData when no texel size up to SHADOW_MASK_TEXEL_CEILING
 /// fits SHADOW_MASK_ATLAS_LIMIT.
+/// UTA-0157: when given, rays see only `blockers` (including still movers).
 [[nodiscard]] Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs,
-                                                         const Cutouts& cutouts = {});
+                                                         const Cutouts& cutouts = {},
+                                                         const ubundle::Geometry* blockers = nullptr);
 
 /// As above, starting from `texelSize` and fitting `atlasLimit`, so a test
 /// reaches the coarsening rule without baking a full-sized atlas.
@@ -74,6 +76,7 @@ using Cutouts = std::map<std::string, Cutout, std::less<>>;
 [[nodiscard]] Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs,
                                                          float texelSize, const Cutouts& cutouts = {},
                                                          std::uint32_t atlasLimit = ubundle::SHADOW_MASK_ATLAS_LIMIT,
-                                                         std::uint64_t* mostHeld = nullptr);
+                                                         std::uint64_t* mostHeld = nullptr,
+                                                         const ubundle::Geometry* blockers = nullptr);
 
 } // namespace uta::ubake

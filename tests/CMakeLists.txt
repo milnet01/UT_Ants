@@ -33,6 +33,7 @@ add_executable(uta_unit_tests
     unit/BakeLightModelTest.cpp
     unit/BakeBuildsTest.cpp
     unit/BakeLampsTest.cpp
+    unit/BakeHousingsTest.cpp
     unit/BakeHideTest.cpp
     unit/BakeSunTest.cpp
     unit/BakeSkyTest.cpp

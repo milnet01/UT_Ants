@@ -380,6 +380,59 @@ Only drawing changes: collision, zones and the bakes' rays read the
 space is opened (UTA-0111 § 4.3). A bake without a `[hide]` is unchanged, so
 `BAKER_REVISION` stays.
 
+### 4.7 Housings for painted lamps (UTA-0157)
+
+**The bake** (`src/ubake/Housings.cpp`) adds low frames to `GEOM`. A
+texture's `housing = false` in the recipe leaves it flat (UTA-0113 § 4.2).
+
+1. **Find the lamps.** Close the non-black mask of the base emit map
+   (dilate, then erode with a square of radius
+   `max(1, round(0.04 × min(width, height)))` texels). Wrap both axes,
+   including when grouping texels sharing an edge. If a group spans a
+   repeat on either axis, use the original mask for the whole picture.
+   Ignore groups below 0.5% of the picture or under 6 texels either way.
+   Test round lamps first. At least 95% of the group must lie in the
+   ellipse inscribed in its box and cover at least 85% of that ellipse,
+   counting texel centres. Otherwise accept a rectangle at 70% box fill.
+   Other shapes do not constrain the gap. Require two dark texels between
+   lamp boxes, repeats included, and at most 60% of the picture per lamp.
+   Reject pictures above 32 lamps or where the lamps hold under half the
+   texels in groups that passed the minimum size tests. Exclude flames,
+   fires, liquids, sky, masked, translucent, modulated, panning, swaying,
+   portal and invisible surfaces.
+2. **Fit each repeat once.** Join coplanar level surfaces facing the same
+   way with matching material, flags and mapping up to whole repeats.
+   Sum the areas clipped to their nodes in texture space. Require 99.5%
+   coverage of the lamp box. For rectangles also allow a cut retaining
+   at least half the area and filling 99.5% of its own axis-aligned box.
+   Frame that box. Take the zone of the largest piece.
+   Try the strip outside each side at full, half and quarter width, taking
+   the first with 99.5% coverage. Omit a missing side and end its neighbours
+   square. Round lamps take the narrowest width all round or none.
+3. **Draw the rim.** Full width is 10% of the shorter side in world units,
+   clamped to 1–5, then limited to half the clear gap, repeats included.
+   Raise each side by 75% of its width. Keep longer outer spans of 8–512
+   units. Use two walls and a flat top per side, mitring rectangle corners
+   and closing exposed ends and steps. Use 16 fixed directions for a round
+   lamp. Wind as in § 4.3 with each face's own normal, the surface material
+   and its flags. Follow the surface underneath along the edge. Across it,
+   sample a strip of dark paint starting two base texels outside the glow
+   and extending one rim width. The outer wall carries on outward by its own
+   height, so no glow shows in it. Clamp every end to half the gap.
+4. Keep at most 40,000 triangles in whole frames, largest glowing box
+   in world area first, then surface index, group in scan order, repeat
+   row and column. Report the frame count as `housings` in the bake result
+   and the `ut-bake` report. The frames receive both lighting atlases.
+   No collision, room, navigation or light ray test sees them.
+
+**Test contract.** `BakeHousingsTest.cpp` checks grids, notches, noise,
+seams, closing and its fallback, the picture limits and a complete bake
+against the same map with frames off, including the ray targets.
+`BakeGeometryTest.cpp` checks joined surfaces, partial coverage, widths,
+corners, dark texture samples, winding on three planes, a closed round
+rim over crossed bars and the triangle limit. `BakeCliTest.cpp` checks
+the frame count and `RecipeFormatTest.cpp` checks the key and digest.
+
 ## 5. Invariants
 
 - **INV-1** — `GEOM` round-trips through `ubundle::write` and

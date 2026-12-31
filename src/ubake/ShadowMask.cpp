@@ -572,13 +572,15 @@ Result<Packed> bakeAndPack(const std::vector<Chart*>& lit, const Scene& scene, d
 
 } // namespace
 
-Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs, const Cutouts& cutouts) {
-    return bakeShadowMask(bundle, jobs, SHADOW_MASK_TEXEL_SIZE, cutouts);
+Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs, const Cutouts& cutouts,
+                                           const ubundle::Geometry* blockers) {
+    return bakeShadowMask(bundle, jobs, SHADOW_MASK_TEXEL_SIZE, cutouts, ubundle::SHADOW_MASK_ATLAS_LIMIT,
+                          nullptr, blockers);
 }
 
 Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSystem& jobs, float texelSize,
                                            const Cutouts& cutouts, std::uint32_t atlasLimit,
-                                           std::uint64_t* mostHeld) {
+                                           std::uint64_t* mostHeld, const ubundle::Geometry* blockers) {
     if (!bundle.geometry || !bundle.lights)
         return fail(ErrorCode::InvalidArgument, "shadow mask: the bundle has no GEOM or no LITE");
     // Coarsening doubles the texel until the level fits, which never ends on
@@ -598,6 +600,7 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
     const std::optional<ubundle::Geometry> charted =
         bundle.movers ? chartedGeometry(*bundle.geometry, *bundle.movers) : std::nullopt;
     const ubundle::Geometry& geometry = charted ? *charted : *bundle.geometry;
+    const ubundle::Geometry& targets = blockers != nullptr ? *blockers : geometry;
 
     std::vector<Site> sites;
     for (std::uint32_t i = 0; i < bundle.lights->size(); ++i)
@@ -620,15 +623,15 @@ Result<ubundle::ShadowMask> bakeShadowMask(const ubundle::Bundle& bundle, JobSys
         // UTA-0296: SUN_RADIUS is an angle, small enough to be its own tangent.
         giveLamp(site, [&](const Vec3& offset) { return *site.sun + offset * SUN_RADIUS; });
         sites.push_back(site);
-        sunRays.emplace(geometry);
+        sunRays.emplace(targets);
     }
     const std::vector<Box> movers = moverReaches(bundle);
     // SS 4.3: the occluders are what the shadow pass draws, so PF_FakeBackdrop
     // lets light through as well as LIGHT_PASSES_FLAGS.
-    const SurfaceRays rays(geometry, LIGHT_PASSES_FLAGS | PF_FAKE_BACKDROP);
+    const SurfaceRays rays(targets, LIGHT_PASSES_FLAGS | PF_FAKE_BACKDROP);
     for (Site& site : sites)
-        if (!site.sun && dot(site.span, site.span) == 0) giveLamp(site, rays, geometry);
-    const Holes holes(geometry, cutouts);
+        if (!site.sun && dot(site.span, site.span) == 0) giveLamp(site, rays, targets);
+    const Holes holes(targets, cutouts);
 
     std::vector<Chart> all = charts::chartsOf(geometry);
     std::vector<Chart*> lit;
