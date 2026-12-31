@@ -348,6 +348,49 @@ TEST_CASE("UTA-0282: a moving sheet of clouds gains detail, and of stars does no
     CHECK(medium.second > 101);
 }
 
+TEST_CASE("UTA-0348: depth changes clouds at High while preserving sky brightness and stars", "[device]") {
+    using uta::urender::Tier;
+    removeDisplay();
+    const auto samples = [](Tier tier, const std::string& material) {
+        auto config = smallFrame();
+        config.width *= 4;
+        config.height *= 4;
+        config.tier = tier;
+        Renderer renderer = requireRenderer(config);
+        auto bundle = pannedSky(material, PF_UNLIT);
+        addSolidMaterial(bundle, material, Rgba{101, 101, 101, 255});
+        renderer.pinLightSeconds(0);
+        requireOk(renderer.draw(bundle, Camera{}));
+        const auto pixels = renderer.readback();
+        if (!pixels.has_value()) FAIL(pixels.error().message());
+        // UTA-0348: stay inside the window's edges, 0.3 times the focal length from centre.
+        const auto radius = config.height / 8;
+        std::vector<Rgba> result;
+        for (auto y = config.height / 2 - radius; y < config.height / 2 + radius; ++y)
+            for (auto x = config.width / 2 - radius; x < config.width / 2 + radius; ++x)
+                result.push_back(pixelAt(*pixels, config.width, x, y));
+        return result;
+    };
+    const auto medium = samples(Tier::Medium, "clouds"), high = samples(Tier::High, "clouds");
+    double flatMean = 0, depthMean = 0, difference = 0;
+    for (std::size_t i = 0; i < medium.size(); ++i) {
+        flatMean += medium[i].g;
+        depthMean += high[i].g;
+        difference += std::abs(int(high[i].g) - int(medium[i].g));
+    }
+    const double count = static_cast<double>(medium.size());
+    flatMean /= count;
+    depthMean /= count;
+    CAPTURE(flatMean, depthMean);
+    CHECK(difference / count > 3.0);
+    CHECK(std::abs(depthMean - flatMean) <= 0.15 * flatMean);
+    const auto stars = samples(Tier::Medium, "nghsky"), highStars = samples(Tier::High, "nghsky");
+    for (std::size_t i = 0; i < stars.size(); ++i) {
+        CAPTURE(i);
+        REQUIRE(highStars[i] == stars[i]);
+    }
+}
+
 TEST_CASE("UTA-0252: a sky surface hides what lies behind it", "[device]") {
     // AS-Frigate's sky room sits above the level's sky ceiling. With the sky's
     // depth written at the far plane the room passed the depth test and drew

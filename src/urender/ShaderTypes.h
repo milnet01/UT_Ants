@@ -121,7 +121,7 @@ struct SkyLayer {
     std::uint32_t kind;         ///< SKY_LAYER_*
     std::uint32_t clouds;       ///< UTA-0282: 1 to draw it as clouds (clouds.glsl)
     float reach;                ///< UTA-0330: SkyLayer::reach of Sky.h
-    std::uint32_t pad;
+    std::uint32_t cloudSteps;   ///< UTA-0348: samples through the cloud, or 0 for a flat sheet
 };
 static_assert(sizeof(SkyLayer) == 80);
 
@@ -291,7 +291,7 @@ static_assert(offsetof(SkyLayer, light) == 60);
 static_assert(offsetof(SkyLayer, kind) == 64);
 static_assert(offsetof(SkyLayer, clouds) == 68);
 static_assert(offsetof(SkyLayer, reach) == 72);
-static_assert(offsetof(SkyLayer, pad) == 76);
+static_assert(offsetof(SkyLayer, cloudSteps) == 76);
 
 /// Where one drawn thing is: the level (identity) or a mover.
 struct Object {

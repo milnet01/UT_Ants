@@ -139,6 +139,16 @@ TEST_CASE("UTA-0282: a sky's cloud sheets are drawn as clouds from Medium", "[re
     CHECK_FALSE(uta::urender::enabled(Feature::CloudSheets, Tier::Low));
 }
 
+TEST_CASE("UTA-0348: cloud depth starts at High and doubles its steps at Ultra", "[render]") {
+    using uta::urender::Feature;
+    using uta::urender::cloudStepsOf;
+    CHECK(uta::urender::minimumTier(Feature::CloudDepth) == Tier::High);
+    CHECK(cloudStepsOf(Tier::Low) == 0);
+    CHECK(cloudStepsOf(Tier::Medium) == 0);
+    CHECK(cloudStepsOf(Tier::High) == 6);
+    CHECK(cloudStepsOf(Tier::Ultra) == 12);
+}
+
 TEST_CASE("UTA-0296: live shadows soften with distance from Medium", "[render]") {
     using uta::urender::Feature;
     CHECK(uta::urender::minimumTier(Feature::SoftShadows) == Tier::Medium);

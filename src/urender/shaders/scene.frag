@@ -304,7 +304,8 @@ vec3 skyLayersOver(vec3 sky, vec3 d) {
         // patches are its clouds.
         if (TILE_VARIATION && materials[layer.material].detile != 0u && d.z < 0.0)
             picture.rgb *= patchFlattening(base, uv);
-        if (layer.clouds != 0u) picture.rgb = cloudSheet(base, uv, texels / max(size.x, size.y)); // UTA-0282
+        if (layer.clouds != 0u)
+            picture.rgb = cloudSheet(base, uv, texels / max(size.x, size.y), layer, d, t, abs(facing));
         vec3 lit = picture.rgb * light.rgb;
         if (layer.kind == SKY_LAYER_TRANSLUCENT) {
             sky = sky * (1.0 - lit) + lit;

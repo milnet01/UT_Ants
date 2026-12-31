@@ -56,6 +56,7 @@ enum class Feature : std::uint8_t {
     Coronas,           ///< UTA-0321's glow about bCorona lights
     Embers,            ///< UTA-0291's sparks and smoke above camera-facing flames
     CloudSheets,       ///< UTA-0282's detailed clouds on a sky's moving sheets
+    CloudDepth,        ///< UTA-0348's thickness and self-shadow on moving clouds
     LiquidReactions,   ///< UTA-0280's bubbles, splashes and steam on harmful liquids
     AntiAliasing,      ///< UTA-0053's FXAA on the tone-mapped frame
     ColourGrading,     ///< UTA-0053's per-map contrast, saturation and warmth
@@ -124,6 +125,9 @@ enum class Feature : std::uint8_t {
     case Feature::Embers: return Tier::Medium;
     // UTA-0282: about eighteen value noises a sky pixel, on each cloud sheet.
     case Feature::CloudSheets: return Tier::Medium;
+    // UTA-0348: up to forty value noises a sky pixel. Measured 2026-12-31 at High,
+    // 2560x1440, RX 6600: 1.3 to 1.8 ms where sky fills the view, nothing where none shows.
+    case Feature::CloudDepth: return Tier::High;
     // UTA-0280: five quads a point, thousands of points over a lava lake.
     case Feature::LiquidReactions: return Tier::Medium;
     // UTA-0053: one full-size pass of a few texel reads a pixel. Lower tiers
@@ -154,6 +158,17 @@ enum class Feature : std::uint8_t {
     case Feature::ContactShade: return Tier::Medium;
     }
     return Tier::Low; // unreachable
+}
+
+/// UTA-0348: samples along a ray through a moving cloud sheet.
+[[nodiscard]] constexpr std::uint32_t cloudStepsOf(Tier tier) noexcept {
+    switch (tier) {
+    case Tier::Low:
+    case Tier::Medium: return 0;
+    case Tier::High: return 6;
+    case Tier::Ultra: return 12;
+    }
+    return 0; // unreachable
 }
 
 /// UTA-0299: how much of the frame's width and height a mirrored view is drawn at.

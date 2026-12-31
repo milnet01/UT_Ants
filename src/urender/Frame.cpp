@@ -3507,6 +3507,7 @@ void Renderer::Impl::placeSkyLayers(gpu::FrameData& frame, const ubundle::Bundle
         out.kind = layer.kind;
         out.reach = layer.reach;
         out.clouds = layer.clouds && enabled(Feature::CloudSheets, tier) ? 1u : 0u;
+        out.cloudSteps = layer.clouds && enabled(Feature::CloudDepth, tier) ? cloudStepsOf(tier) : 0u;
     }
 }
 

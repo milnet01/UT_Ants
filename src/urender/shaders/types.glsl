@@ -48,7 +48,7 @@ struct SkyLayer {
     uint kind;     // SKY_LAYER_*
     uint clouds;   // UTA-0282: 1 to draw it as clouds
     float reach;   // UTA-0330: how far out a sheet below the eye runs, or 0
-    uint pad;
+    uint cloudSteps; // UTA-0348: samples through the cloud, or 0 for a flat sheet
 };
 
 // UTA-0301: a room a picture was taken of, as ShaderTypes.h states it.
