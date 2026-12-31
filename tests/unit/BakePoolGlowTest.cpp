@@ -153,9 +153,10 @@ TEST_CASE("UTA-0685: only the top of a liquid that hurts glows", "[ubake][pools]
     CHECK_FALSE(glows(poolOf("liquids.swater4a"), 40)); // cold water
     CHECK_FALSE(glows(poolOf("shade", SHEET | PF_MODULATED), 40));
     CHECK_FALSE(glows(geometryOf(flat(-200, 1000, "lava", SHEET)), 40)); // a floor within the liquid
-    CHECK_FALSE(glows(geometryOf(quad({0, -500, -500}, {0, 500, -500}, {0, 500, 500}, {0, -500, 500}, {1, 0, 0}, "lava",
+    // A wall of it, one triangle's middle level with the surface, as a pool's sheet may be.
+    CHECK_FALSE(glows(geometryOf(quad({0, -500, -500}, {0, 500, -500}, {0, 500, 250}, {0, -500, 250}, {1, 0, 0}, "lava",
                                       SHEET)),
-                      40)); // a wall of it
+                      40));
 }
 
 TEST_CASE("UTA-0685: a probe holds a pool's light unless a surface hides it", "[ubake][pools]") {

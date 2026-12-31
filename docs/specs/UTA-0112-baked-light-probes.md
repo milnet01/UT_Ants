@@ -612,6 +612,8 @@ pools, and in 3 of them some pool stops a ray).
    sheet from above or from below.
 4. **What it sends** is its material's mean colour times
    `min(POOL_GLOW_SCALE, POOL_GLOW_LIMIT / luma) × max(0, 1 − e / POOL_LIT)`.
+   `POOL_GLOW_SCALE` is where ordinary lava reaches the limit, so a dull acid
+   lights its room less than lava does.
    `POOL_GLOW_LIMIT` is `shownLight` of the median light mappers put on their
    own pools, by the same census.
 5. The added-lamp layer holds no glow, as it holds no sky. `ut-ref` adds the

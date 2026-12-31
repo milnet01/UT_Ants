@@ -19,8 +19,11 @@
 
 namespace uta::ubake {
 
-/// How many times its picture's mean colour a dark pool sends.
-inline constexpr double POOL_GLOW_SCALE = 16;
+/// How many times its picture's mean colour a dark pool sends: ordinary lava,
+/// of luma 0.2, reaches POOL_GLOW_LIMIT, and a dull acid sends less, as it
+/// looks. At 16 every pool sent the limit, and MH-MonsterArena_beta8's slime
+/// lit its whole hall like a lamp.
+inline constexpr double POOL_GLOW_SCALE = 2;
 
 /// The most light a pool sends, as luma. A light of 0.57 shows this much:
 /// the median, over 510 maps, of the light mappers put on their own pools
