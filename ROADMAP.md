@@ -20476,7 +20476,7 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   Source: user-request-2026-09-17.
   Lanes: ut-ants.
 
-- 📋 [UTA-0157] **Light fixtures gain real depth instead of reading as flat glowing textures.**
+- 🚧 [UTA-0157] **Light fixtures gain real depth instead of reading as flat glowing textures.**
   The user flew DM-Deck16][ on 2026-09-14: "The lights look like flat
   textures (I know this is how the base game did it), is it possible to
   add some geometry there to make it look like actual lights on the
@@ -20526,6 +20526,9 @@ the weapon wheel, and first-person platforming. Closes S2 and S11.
   too dark can be fixed by adding a light, which the map editor
   (UTA-0034) covers.
   Queued (2026-09-17) by the user: after UTA-0170, the map launcher.
+  Started 2026-12-31 with a ChatGPT helper. Low frames standing out
+  round each painted lamp, in the surface's own picture; drawing only,
+  no format change, housing = false in a recipe switches it off.
   **Layman:** Ceiling lights are flat pictures, as in the 1999 game; give them a real recessed housing so they look like actual lights.
   Kind: feature.
   Source: user-request-2026-09-14.
