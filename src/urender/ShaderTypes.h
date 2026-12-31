@@ -218,10 +218,15 @@ struct FrameData {
     std::uint32_t sunFaceCount;
     std::uint32_t roomCount; ///< UTA-0301: how many `rooms` hold a picture; 0 for none
     std::uint32_t contactTexture; ///< UTA-0054: contact.frag's picture in the texture array, or NONE
-    std::array<std::uint32_t, 3> reserved; ///< std430 starts `rooms` on 16 bytes
+    /// UTA-0045: texture indices for the player's view, or NONE without history.
+    std::uint32_t screenDepth;
+    std::uint32_t previousDepth;
+    std::uint32_t previousColour;
     std::array<RoomView, ROOM_CAPACITY> rooms;
+    /// UTA-0045: the previous projection's jitter in clip coordinates and its near and far planes.
+    std::array<float, 4> previousProjection;
 };
-static_assert(sizeof(FrameData) == 896 + 48 * ROOM_CAPACITY);
+static_assert(sizeof(FrameData) == 896 + 48 * ROOM_CAPACITY + 16);
 static_assert(offsetof(FrameData, roomCount) == 876); // UTA-0301
 static_assert(offsetof(FrameData, contactTexture) == 880); // UTA-0054
 static_assert(offsetof(FrameData, rooms) == 896);

@@ -34,6 +34,7 @@ add_library(uta_urender STATIC
     Reactions.cpp
     Refraction.cpp
     RoomViews.cpp
+    shaders/screen_reflections.glsl
     Shadows.cpp
     SunShadows.cpp
     Sky.cpp

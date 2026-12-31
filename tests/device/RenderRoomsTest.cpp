@@ -15,6 +15,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -156,4 +158,106 @@ TEST_CASE("UTA-0301: without its picture a shiny floor shows the probes' light",
         CHECK(grey.r == grey.g);
         CHECK(grey.r == grey.b);
     }
+}
+
+TEST_CASE("UTA-0045: a shiny floor reflects the visible block from the previous frame only at Ultra", "[device][rooms]") {
+    removeDisplay();
+    Config config;
+    config.width = SIZE;
+    config.height = SIZE;
+    config.linearOutput = true;
+    config.hazeScale = 0;
+    const auto level = room();
+    Camera camera;
+    camera.rotation = {-4096, 0, 0};
+
+    // A Line is a box. Its front is 192 ahead, so the floor 128 ahead
+    // mirrors the middle of its face, 64 above the floor.
+    uta::urender::Shape block;
+    block.kind = uta::urender::Shape::Kind::Line;
+    block.radius = 64;
+    block.colour = {0, 0, 1, 1};
+    for (const Tier tier : {Tier::High, Tier::Ultra}) {
+        CAPTURE(tier);
+        config.tier = tier;
+        Renderer renderer = requireRenderer(config);
+        renderer.pinLightSeconds(0);
+        const auto floorPixel = [&](const uta::ubundle::Bundle& bundle, float x, float y) {
+            block.a = {x, y - 16, FLOOR + block.radius};
+            block.b = {x, y + 16, FLOOR + block.radius};
+            renderer.setShapes(std::span(&block, 1));
+            requireOk(renderer.draw(bundle, camera));
+            const auto pixels = renderer.readback();
+            if (!pixels.has_value()) FAIL(pixels.error().message());
+            return pixelAt(*pixels, config.width, config.width / 2, SIZE / 2 + 20);
+        };
+        const Rgba first = floorPixel(level, 256, 0);
+        const Rgba second = floorPixel(level, 256, 0);
+        CAPTURE(first, second);
+        CHECK(first.b < 40);
+        if (tier == Tier::High) {
+            CHECK(second == first);
+            continue;
+        }
+        CHECK(second.b > 150);
+        CHECK(second.b > second.r);
+        for (int frame = 0; frame < 2; ++frame) {
+            CAPTURE(frame);
+            CHECK(floorPixel(level, -256, 0).b < 40);
+        }
+        for (int frame = 0; frame < 2; ++frame) {
+            CAPTURE(frame);
+            CHECK(floorPixel(level, 256, 512).b < 40);
+        }
+        CHECK(floorPixel(level, 256, 0).b < 40);
+        CHECK(floorPixel(level, 256, 0).b > 150);
+
+        const auto next = room(0.1f);
+        block.colour = {0, 1, 0, 1};
+        const Rgba uploaded = floorPixel(next, 256, 0);
+        CAPTURE(uploaded);
+        CHECK(uploaded.b < 40);
+        CHECK(uploaded.g < 40);
+        CHECK(floorPixel(next, 256, 0).g > 150);
+
+        config.width += 2;
+        requireOk(renderer.resize(config.width, SIZE));
+        CHECK(floorPixel(next, 256, 0).g < 40);
+        CHECK(floorPixel(next, 256, 0).g > 150);
+    }
+}
+
+TEST_CASE("UTA-0045: a floor finds a mover in the previous view after the camera steps sideways", "[device][rooms]") {
+    removeDisplay();
+    Config config;
+    config.width = SIZE;
+    config.height = SIZE;
+    config.linearOutput = true;
+    config.tier = Tier::Ultra;
+    config.hazeScale = 0;
+    Renderer renderer = requireRenderer(config);
+    renderer.pinLightSeconds(0);
+    auto level = room();
+    addSolidMaterial(level, "shutter", {1, 1, 255, 255});
+    auto& shutter = level.movers.emplace().emplace_back();
+    shutter.exportIndex = 7;
+    shutter.location = {192, SIDE, -64};
+    addSquare(shutter.geometry, 0, 0, 0, 64, "shutter", uta::test::render::PF_UNLIT);
+
+    Camera camera;
+    camera.rotation = {-4096, 0, 0};
+    camera.location[1] = -112;
+    requireOk(renderer.draw(level, camera)); // take the room pictures with the shutter open
+    shutter.location[1] = 0;
+    requireOk(renderer.draw(level, camera));
+    // The hit was right of centre, clear of the old centre ray. Let both
+    // frames run in flight, with no readback to wait for the first.
+    camera.location[1] = 0;
+    requireOk(renderer.draw(level, camera));
+    const auto pixels = renderer.readback();
+    if (!pixels.has_value()) FAIL(pixels.error().message());
+    const Rgba reflected = pixelAt(*pixels, SIZE, SIZE / 2, SIZE / 2 + 20);
+    CAPTURE(reflected);
+    CHECK(reflected.b > 150);
+    CHECK(reflected.b > reflected.r);
 }

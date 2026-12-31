@@ -42,6 +42,7 @@
 #include "shape.vert.spv.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -287,6 +288,7 @@ struct SceneConstants {
     VkBool32 softShadows;   ///< UTA-0296
     VkBool32 fineRelief;    ///< UTA-0054
     VkBool32 cutoutEdge;    ///< UTA-0054: Blending::Edge's shader
+    VkBool32 screenReflections; ///< UTA-0045
 };
 
 Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, const TargetFormats& formats,
@@ -310,6 +312,7 @@ Result<VkPipeline> scenePipeline(const Making& making, VkPipelineLayout layout, 
         VkSpecializationMapEntry{9, offsetof(SceneConstants, softShadows), sizeof(VkBool32)}, // UTA-0296
         VkSpecializationMapEntry{10, offsetof(SceneConstants, fineRelief), sizeof(VkBool32)}, // UTA-0054
         VkSpecializationMapEntry{11, offsetof(SceneConstants, cutoutEdge), sizeof(VkBool32)}, // UTA-0054
+        VkSpecializationMapEntry{12, offsetof(SceneConstants, screenReflections), sizeof(VkBool32)}, // UTA-0045
     };
     const VkSpecializationInfo specialization{static_cast<std::uint32_t>(entries.size()), entries.data(),
                                               sizeof(constants), &constants};
@@ -511,6 +514,9 @@ Result<VkPipeline> shapePipeline(const Making& making, VkPipelineLayout layout, 
     // through this renderer's view and projection, that is clockwise.
     states.raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
     states.depth.depthWriteEnable = blended ? VK_FALSE : VK_TRUE;
+    states.rendering.depthAttachmentFormat = formats.depth;
+    if (fragment == VK_NULL_HANDLE)
+        return graphicsPipeline(making, layout, std::span(stages).first(1), states, "shape depth");
 
     VkPipelineColorBlendAttachmentState over = keepingTargetAlpha();
     over.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
@@ -521,7 +527,6 @@ Result<VkPipeline> shapePipeline(const Making& making, VkPipelineLayout layout, 
 
     states.rendering.colorAttachmentCount = 1;
     states.rendering.pColorAttachmentFormats = &formats.hdr;
-    states.rendering.depthAttachmentFormat = formats.depth;
     return graphicsPipeline(making, layout, stages, states, blended ? "shape blended" : "shape");
 }
 
@@ -659,7 +664,7 @@ Result<std::unique_ptr<Pipelines>> Pipelines::create(const Gpu& gpu, const Targe
     UTA_CHECK(p->createClusters());
     UTA_CHECK(p->createFog());
     UTA_CHECK(p->createShadow(formats));
-    UTA_CHECK(p->createShapes(formats));
+    UTA_CHECK(p->createShapes(formats, p->highlights_ && !lightTerms && enabled(Feature::ScreenReflections, tier)));
     return p;
 }
 
@@ -749,7 +754,8 @@ Result<void> Pipelines::createScenePipelines(const TargetFormats& formats, Tier 
                                         writesVelocity ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::SoftShadows, tier) ? VK_TRUE : VK_FALSE,
                                         enabled(Feature::FineRelief, tier) ? VK_TRUE : VK_FALSE,
-                                        VK_FALSE};
+                                        VK_FALSE,
+                                        enabled(Feature::ScreenReflections, tier) ? VK_TRUE : VK_FALSE};
     highlights_ = specular && enabled(Feature::Specular, tier);
     softCutouts_ = enabled(Feature::SoftCutouts, tier); // UTA-0054
     refracts_ = enabled(Feature::WaterRefraction, tier); // UTA-0273 SS 4.5
@@ -962,7 +968,7 @@ Result<void> Pipelines::createShadow(const TargetFormats& formats) {
 
 /// UTA-0019 SS 4.8's stand-in shapes: a layout of their own, no set and
 /// ShapeConstants pushed, and the two pipelines over it.
-Result<void> Pipelines::createShapes(const TargetFormats& formats) {
+Result<void> Pipelines::createShapes(const TargetFormats& formats, bool screenReflections) {
     UTA_CHECK(createLayout(device_, {}, {VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(gpu::ShapeConstants)}, shapeLayout_,
                            "vkCreatePipelineLayout (shape)"));
     const Making making{device_, createFlags()};
@@ -973,6 +979,9 @@ Result<void> Pipelines::createShapes(const TargetFormats& formats) {
             shapePipeline(making, shapeLayout_, formats, shapeVertex.handle, shapeFragment.handle, false));
     UTA_TRY(shapeBlended_,
             shapePipeline(making, shapeLayout_, formats, shapeVertex.handle, shapeFragment.handle, true));
+    if (screenReflections) {
+        UTA_TRY(shapeDepth_, shapePipeline(making, shapeLayout_, formats, shapeVertex.handle, VK_NULL_HANDLE, false));
+    }
     return {};
 }
 
@@ -1053,6 +1062,7 @@ std::vector<std::pair<std::string, VkPipeline>> Pipelines::named() const {
     if (ember_ != VK_NULL_HANDLE) out.emplace_back("ember", ember_); // UTA-0291: Medium and up
     if (reaction_ != VK_NULL_HANDLE) out.emplace_back("reaction", reaction_); // UTA-0280: Medium and up
     if (contact_ != VK_NULL_HANDLE) out.emplace_back("contact", contact_); // UTA-0054: Medium and up
+    if (shapeDepth_ != VK_NULL_HANDLE) out.emplace_back("shape depth", shapeDepth_); // UTA-0045
     for (const auto& [name, pipeline] :
          std::initializer_list<std::pair<std::string_view, VkPipeline>>{
              {"flame", flame_}, {"mote", mote_}, {"corona", corona_}, {"blast", blast_}, {"post", post_}, {"upscale input", upscaleInput_}, {"easu", easu_},

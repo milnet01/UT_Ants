@@ -222,6 +222,15 @@ TEST_CASE("UTA-0273: see-through water is Ultra only", "[render]") {
     CHECK(uta::urender::enabled(Feature::WaterRefraction, Tier::Ultra));
 }
 
+TEST_CASE("UTA-0045: screen reflections are Ultra only", "[render]") {
+    using uta::urender::Feature;
+    CHECK(uta::urender::minimumTier(Feature::ScreenReflections) == Tier::Ultra);
+    for (const Tier tier : ALL) {
+        CAPTURE(tier);
+        CHECK(uta::urender::enabled(Feature::ScreenReflections, tier) == (tier == Tier::Ultra));
+    }
+}
+
 TEST_CASE("UTA-0040 INV-4: parallax occlusion starts at Medium with the spec's step counts", "[render]") {
     using uta::urender::Feature;
     using uta::urender::parallaxStepsOf;

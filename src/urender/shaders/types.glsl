@@ -125,8 +125,9 @@ struct FrameData {
     uint sunFaceCount;
     uint roomCount;             // UTA-0301: how many rooms hold a picture
     uint contactTexture;        // UTA-0054: contact.frag's picture, or NONE
-    uint frameReserved0, frameReserved1, frameReserved2;
+    uint screenDepth, previousDepth, previousColour; // UTA-0045: texture indices, or NONE
     RoomView rooms[ROOM_CAPACITY];
+    vec4 previousProjection;    // UTA-0045: jitter in NDC, near and far
 };
 
 struct Object {

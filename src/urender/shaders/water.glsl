@@ -174,6 +174,15 @@ float causticLight(vec3 p, vec3 normal, float t) {
     return CAUSTIC_LIGHT * facing * 9.0 * lines;
 }
 
+// Placement.cpp's projectionOf inverted, for water and UTA-0045's reflections.
+float viewDistanceOf(float d, vec2 planes) {
+    return planes.x * planes.y / (planes.y - d * (planes.y - planes.x));
+}
+
+float viewDistanceOf(float d) {
+    return viewDistanceOf(d, vec2(frame.nearPlane, frame.farPlane));
+}
+
 #ifdef UTA_REFRACT
 // UTA-0273 SS 4.4: see-through water. Only scene_refract.frag, the refracting
 // pipelines' shader, defines UTA_REFRACT, so only it declares set 1.
@@ -195,12 +204,6 @@ const vec3 ABSORPTION = vec3(0.0046, 0.0018, 0.0009);
 const vec3 ACID_ABSORPTION = vec3(0.0140, 0.0015, 0.0100);
 // The water's own picture fades in over this much depth from the shore.
 const float SHORE_UNITS = 24.0;
-
-// Depth `d`, 0 near and 1 far, as view-space distance along the view axis:
-// Placement.cpp's projectionOf, inverted.
-float viewDistanceOf(float d) {
-    return frame.nearPlane * frame.farPlane / (frame.farPlane - d * (frame.farPlane - frame.nearPlane));
-}
 
 // SS 4.4: what the water at this fragment shows, given `surface` -- the colour
 // the old blend added, its reflection included -- and `ripple`, how far the

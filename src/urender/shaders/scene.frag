@@ -29,6 +29,7 @@
 #include "clouds.glsl"
 #include "mist.glsl"
 #include "water.glsl"
+#include "screen_reflections.glsl"
 
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec3 worldNormal;
@@ -76,6 +77,8 @@ layout(constant_id = 10) const bool FINE_RELIEF = false;
 // UTA-0054: Feature::SoftCutouts' own pipelines, from Medium. On, a masked
 // surface draws only the edges of its holes, by how much of the pixel they cover.
 layout(constant_id = 11) const bool CUTOUT_EDGE = false;
+// UTA-0045: only Ultra's glossy pipelines need the depth march.
+layout(constant_id = 12) const bool SCREEN_REFLECTIONS = false;
 // UTA-0298: a non-metal's reflectance face-on.
 const float DIELECTRIC_F0 = 0.04;
 // UTA-0040 SS 4.5 step 4: parallax fades out over the mip level above this.
@@ -863,7 +866,10 @@ void main() {
             // a bounce that gives the same share up.
             // Where none was, a metal keeps the probes' light and a non-metal
             // its whole bounce.
-            RoomMirror mirrored = roomReflection(lattice, probePoint, worldPosition, reflect(-view, n), roughness);
+            vec3 ray = reflect(-view, n);
+            RoomMirror mirrored = roomReflection(lattice, probePoint, worldPosition, ray, roughness);
+            if (SCREEN_REFLECTIONS && roughness < SCREEN_ROUGHEST && frame.screenDepth != NONE)
+                mirrored = screenReflection(mirrored, worldPosition, ray, view, roughness);
             vec3 mirroredLight = mirrored.light * open;
             colour = metal ? shownDirect * lobe + fresnel * (mirroredLight + shownIndirect * (1.0 - mirrored.share))
                            : reflectance * (shownDirect * (1.0 - fresnel + lobe) + shownIndirect * (1.0 - fresnel * mirrored.share))

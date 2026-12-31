@@ -115,6 +115,8 @@ public:
     /// ShapeInstance records, ShapeConstants pushed, colour and depth only.
     /// `blended` tests depth without writing it, for a shape with alpha below 1.
     [[nodiscard]] VkPipeline shape(bool blended) const noexcept { return blended ? shapeBlended_ : shapeOpaque_; }
+    /// UTA-0045: opaque shapes in the depth copy used for the trace.
+    [[nodiscard]] VkPipeline shapeDepth() const noexcept { return shapeDepth_; }
     [[nodiscard]] VkPipelineLayout shapeLayout() const noexcept { return shapeLayout_; }
     [[nodiscard]] VkPipeline post() const noexcept { return post_; }
     /// UTA-0154's FSR 1 stages, over the post layout: post.frag into the
@@ -174,7 +176,7 @@ private:
     [[nodiscard]] Result<void> createClusters();
     [[nodiscard]] Result<void> createFog();
     [[nodiscard]] Result<void> createShadow(const TargetFormats& formats);
-    [[nodiscard]] Result<void> createShapes(const TargetFormats& formats);
+    [[nodiscard]] Result<void> createShapes(const TargetFormats& formats, bool screenReflections);
 
     /// Every pipeline, under a name a reader can find it by. The destructor
     /// destroys what this lists, so a pipeline left out of it leaks.
@@ -218,6 +220,7 @@ private:
     VkPipeline grass_ = VK_NULL_HANDLE;
     VkPipelineLayout shapeLayout_ = VK_NULL_HANDLE;
     VkPipeline shapeOpaque_ = VK_NULL_HANDLE, shapeBlended_ = VK_NULL_HANDLE;
+    VkPipeline shapeDepth_ = VK_NULL_HANDLE;
     VkPipeline post_ = VK_NULL_HANDLE;
     VkPipeline upscaleInput_ = VK_NULL_HANDLE, easu_ = VK_NULL_HANDLE, rcas_ = VK_NULL_HANDLE;
     VkPipeline fxaa_ = VK_NULL_HANDLE, fxaaToDisplay_ = VK_NULL_HANDLE;

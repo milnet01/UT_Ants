@@ -104,6 +104,7 @@ struct Config {
     bool specular = true;
     /// UTA-0301, UTA-0297: shiny surfaces show the room they are in, from the
     /// tier that has it (Feature::RoomReflections). Nothing without `specular`.
+    /// UTA-0045: also trace nearby reflections in the player's view at Ultra.
     bool roomReflections = true;
     /// UTA-0014 SS 4.11 provision 2: the opaque pass writes motion vectors. Off
     /// until a consumer reads them (UTA-0076's temporal upscaler or a TAA

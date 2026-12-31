@@ -63,8 +63,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <format>
 #include <iterator>
@@ -92,6 +94,8 @@ constexpr VkFormat DISPLAY_FORMAT = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
 constexpr VkFormat CONTACT_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat VELOCITY_FORMAT = VK_FORMAT_R16G16_SFLOAT;
 constexpr VkFormat DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT;
+/// UTA-0045: down to a 16-pixel footprint for the widest reflected lobe.
+constexpr std::uint32_t SCREEN_MIPS = 5;
 /// UTA-0333: atlas texels per texel of the haze's copy, on each axis --
 /// shadow_reduce.comp's HAZE_SHADOW_STEP, which every tile side is a multiple of.
 constexpr std::uint32_t HAZE_SHADOW_STEP = 4;
@@ -114,12 +118,13 @@ struct TextureSlots {
     std::uint32_t shadowMask = gpu::NONE;
     std::uint32_t mirror = gpu::NONE; ///< UTA-0299's mirrored view
     std::uint32_t contact = gpu::NONE; ///< UTA-0054's contact.frag picture
+    std::uint32_t screenDepth = gpu::NONE, previousDepth = gpu::NONE, previousColour = gpu::NONE; ///< UTA-0045
     std::uint32_t firstSkyLayerLight = 0; ///< the lights take [firstSkyLayerLight, count)
     std::uint32_t count = 0;
 };
 
 TextureSlots textureSlotsOf(std::size_t materialTextures, bool sky, bool occlusion, bool shadowMask, bool mirror,
-                            bool contact, std::size_t skyLayerLights) {
+                            bool contact, bool screenReflections, std::size_t skyLayerLights) {
     TextureSlots slots;
     auto next = static_cast<std::uint32_t>(materialTextures);
     if (sky) slots.sky = next++;
@@ -127,6 +132,11 @@ TextureSlots textureSlotsOf(std::size_t materialTextures, bool sky, bool occlusi
     if (shadowMask) slots.shadowMask = next++;
     if (mirror) slots.mirror = next++;
     if (contact) slots.contact = next++;
+    if (screenReflections) {
+        slots.screenDepth = next++;
+        slots.previousDepth = next++;
+        slots.previousColour = next++;
+    }
     slots.firstSkyLayerLight = next;
     slots.count = next + static_cast<std::uint32_t>(skyLayerLights);
     return slots;
@@ -471,6 +481,38 @@ void memoryBarrier(VkCommandBuffer commands, VkPipelineStageFlags2 srcStage, VkA
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
+void copySceneTarget(VkCommandBuffer commands, Image& source, Image& target, VkExtent2D region) {
+    VkImageCopy copy{};
+    copy.srcSubresource = {aspectOf(source.desc().format), 0, 0, 1};
+    copy.dstSubresource = copy.srcSubresource;
+    copy.extent = {region.width, region.height, 1};
+    source.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    target.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vkCmdCopyImage(commands, source.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target.handle(),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+}
+
+/// UTA-0301, UTA-0045: each level halves the last, a box filter for the reflected lobe.
+void blurMips(VkCommandBuffer commands, Image& image) {
+    const ImageDesc& desc = image.desc();
+    const std::uint32_t layers = desc.cubes == 0 ? 1 : 6 * desc.cubes;
+    VkOffset3D size{static_cast<std::int32_t>(desc.width), static_cast<std::int32_t>(desc.height), 1};
+    image.transition(commands, VK_IMAGE_LAYOUT_GENERAL);
+    for (std::uint32_t level = 1; level < desc.mipLevels; ++level) {
+        VkImageBlit blit{};
+        blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, layers};
+        blit.srcOffsets[1] = size;
+        size = {std::max(1, size.x / 2), std::max(1, size.y / 2), 1};
+        blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
+        blit.dstOffsets[1] = size;
+        vkCmdBlitImage(commands, image.handle(), VK_IMAGE_LAYOUT_GENERAL, image.handle(),
+                       VK_IMAGE_LAYOUT_GENERAL, 1, &blit, VK_FILTER_LINEAR);
+        memoryBarrier(commands, VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                      VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    }
+    image.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
 /// The viewport and scissor over `extent` from the top-left corner.
 void setViewportTo(VkCommandBuffer commands, VkExtent2D extent) {
     const VkViewport viewport{0, 0, static_cast<float>(extent.width), static_cast<float>(extent.height), 0, 1};
@@ -693,6 +735,17 @@ struct Renderer::Impl {
     /// UTA-0273 SS 4.2: hdr as it stood before the refracting water drew. Made
     /// only where the tier refracts.
     Image sceneCopy;
+    /// UTA-0045: the pre-pass plus opaque shapes, and the previous player view's depth and HDR.
+    /// UTA-0653 SS 4.2 orders these across frames, as it does the fog history.
+    Image screenDepth, previousDepth, previousColour;
+    VkSampler historySampler = VK_NULL_HANDLE;
+    std::optional<std::array<float, 4>> previousProjection;
+    [[nodiscard]] bool roomReflectionsEnabled() const noexcept {
+        return config.roomReflections && config.specular && !config.lightTerms && enabled(Feature::RoomReflections, tier);
+    }
+    [[nodiscard]] bool keepsReflections() const noexcept {
+        return previousColour.view() != VK_NULL_HANDLE && !skyCapturing && !roomCapturing && !mirrorView;
+    }
     /// UTA-0154: FSR 1's input and EASU's output. Only a renderer whose scale
     /// can drop below 1 makes them, but an anti-aliased one makes the input
     /// too, for FXAA to read (UTA-0053).
@@ -922,7 +975,7 @@ struct Renderer::Impl {
         if (pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, pool, nullptr);
         if (passTimes != VK_NULL_HANDLE) vkDestroyQueryPool(device, passTimes, nullptr);
         if (mirrorQueries != VK_NULL_HANDLE) vkDestroyQueryPool(device, mirrorQueries, nullptr);
-        for (VkSampler sampler : {materialSampler, nearestSampler, shadowSampler, bloomSampler})
+        for (VkSampler sampler : {materialSampler, nearestSampler, shadowSampler, bloomSampler, historySampler})
             if (sampler != VK_NULL_HANDLE) vkDestroySampler(device, sampler, nullptr);
     }
 
@@ -982,7 +1035,7 @@ struct Renderer::Impl {
         return textureSlotsOf(materials->textures().size(), sky.view() != VK_NULL_HANDLE,
                               occlusion.view() != VK_NULL_HANDLE, shadowMask.view() != VK_NULL_HANDLE,
                               mirrorImage.view() != VK_NULL_HANDLE, contact.view() != VK_NULL_HANDLE,
-                              skyLayerLights.size());
+                              previousColour.view() != VK_NULL_HANDLE, skyLayerLights.size());
     }
     /// UTA-0452: overlayPixels holds exactly `pixels` black texels, then `pixels` white.
     [[nodiscard]] Result<void> holdOverlayPixels(std::uint64_t pixels);
@@ -1036,6 +1089,7 @@ struct Renderer::Impl {
     [[nodiscard]] SceneTargets prepareSceneTargets(VkCommandBuffer commands, VkExtent2D region);
     void recordDepthPrePass(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordContact(VkCommandBuffer commands, VkExtent2D region);
+    void recordScreenDepth(VkCommandBuffer commands, SceneTargets targets);
     void recordOpaque(VkCommandBuffer commands, const SceneTargets& targets, VkExtent2D region);
     void recordGrass(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordTranslucent(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
@@ -1046,6 +1100,7 @@ struct Renderer::Impl {
     void recordRefraction(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordFlames(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     void recordShapes(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
+    void drawShapes(VkCommandBuffer commands, VkExtent2D region, bool depthOnly);
     void recordBlasts(VkCommandBuffer commands, SceneTargets& targets, VkExtent2D region);
     [[nodiscard]] bool skyCaptureLeavesOut(const DrawItem& item, ScenePass pass) const;
     void recordBatches(VkCommandBuffer commands, ScenePass pass, VkExtent2D region);
@@ -1075,9 +1130,20 @@ Result<void> Renderer::Impl::createTargets() {
     // every tier; UTA-0470's blasts and UTA-0291's embers rely on that.
     const bool refracting = enabled(Feature::WaterRefraction, tier);
     const bool depthSampled = refracting || enabled(Feature::Coronas, tier);
+    const bool tracing = roomReflectionsEnabled() && enabled(Feature::ScreenReflections, tier);
     UTA_TRY(depth, Image::create(*gpu, {DEPTH_FORMAT, w, h, 1,
                                         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
+                                            | (tracing ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : VkImageUsageFlags{0})
                                             | (depthSampled ? VK_IMAGE_USAGE_SAMPLED_BIT : VkImageUsageFlags{0})}));
+    previousProjection.reset();
+    if (tracing) {
+        constexpr VkImageUsageFlags copy = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        UTA_TRY(screenDepth, Image::create(*gpu, {DEPTH_FORMAT, w, h, 1,
+                                                  copy | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT}));
+        UTA_TRY(previousDepth, Image::create(*gpu, {DEPTH_FORMAT, w, h, 1, copy}));
+        const auto levels = std::min(SCREEN_MIPS, static_cast<std::uint32_t>(std::bit_width(std::max(w, h))));
+        UTA_TRY(previousColour, Image::create(*gpu, {HDR_FORMAT, w, h, levels, copy | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}));
+    }
     if (refracting) {
         UTA_TRY(sceneCopy, Image::create(*gpu, {HDR_FORMAT, w, h, 1,
                                                 VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}));
@@ -1136,7 +1202,7 @@ Result<void> Renderer::Impl::createSunShadowAtlas() {
 
 Result<void> Renderer::Impl::createRoomPictures(const ubundle::Bundle& bundle, ProbeTable& table) {
     RoomViews views;
-    if (config.roomReflections && config.specular && !config.lightTerms && enabled(Feature::RoomReflections, tier))
+    if (roomReflectionsEnabled())
         views = roomViewsOf(bundle, [this](const std::string& id) { return materials->isGlossy(materials->indexOf(id)); });
     for (std::size_t i = 0; i < views.roomOf.size(); ++i) table.probes[i].reach[6] = static_cast<float>(views.roomOf[i]);
     roomViews = std::move(views.rooms);
@@ -1176,27 +1242,7 @@ Result<void> Renderer::Impl::captureRooms(const ubundle::Bundle& bundle) {
     fogFrames = 0;
     UTA_CHECK(drawnAll);
     UTA_CHECK(finishAll());
-    // Each level halves the one before it. Its four texels' plain mean is a
-    // rough stand-in for the lobe a rough surface gathers.
-    const auto layers = static_cast<std::uint32_t>(6 * roomViews.size());
-    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) {
-        roomPictures.transition(commands, VK_IMAGE_LAYOUT_GENERAL);
-        memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
-                      VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        for (std::uint32_t level = 1; level < ROOM_MIPS; ++level) {
-            const auto from = static_cast<std::int32_t>(ROOM_FACE_SIZE >> (level - 1));
-            VkImageBlit blit{};
-            blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, layers};
-            blit.srcOffsets[1] = {from, from, 1};
-            blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
-            blit.dstOffsets[1] = {from / 2, from / 2, 1};
-            vkCmdBlitImage(commands, roomPictures.handle(), VK_IMAGE_LAYOUT_GENERAL, roomPictures.handle(),
-                           VK_IMAGE_LAYOUT_GENERAL, 1, &blit, VK_FILTER_LINEAR);
-            memoryBarrier(commands, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
-        }
-        roomPictures.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    }));
+    UTA_CHECK(gpu->run([&](VkCommandBuffer commands) { blurMips(commands, roomPictures); }));
     // Cleared once every face is in, so a failed face is drawn again.
     roomsPending = false;
     roomsReady = true;
@@ -1241,6 +1287,11 @@ Result<void> Renderer::Impl::createSamplers() {
     UTA_CHECK(created(vkCreateSampler(gpu->device(), &info, nullptr, &materialSampler), materialSampler, "vkCreateSampler"));
     info.anisotropyEnable = VK_FALSE; // the samplers below read screen-sized images
     info.maxAnisotropy = 1;
+    if (previousColour.view() != VK_NULL_HANDLE) {
+        info.addressModeU = info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        UTA_CHECK(created(vkCreateSampler(gpu->device(), &info, nullptr, &historySampler), historySampler,
+                          "vkCreateSampler (screen reflections)"));
+    }
 
     info.magFilter = VK_FILTER_NEAREST;
     info.minFilter = VK_FILTER_NEAREST;
@@ -1645,7 +1696,8 @@ Result<void> Renderer::Impl::upload(const ubundle::Bundle& bundle) {
     const std::uint32_t textureCount = textureSlotsOf(materials->textures().size(), skyView.has_value(), occluded,
                                                       bundle.shadowMask.has_value(),
                                                       mirrorImage.view() != VK_NULL_HANDLE,
-                                                      contact.view() != VK_NULL_HANDLE, skyLayers.layers.size())
+                                                      contact.view() != VK_NULL_HANDLE, previousColour.view() != VK_NULL_HANDLE,
+                                                      skyLayers.layers.size())
                                            .count;
     if (textureCount > pipelines->textureCapacity())
         return fail(ErrorCode::InvalidArgument,
@@ -1915,6 +1967,11 @@ Result<void> Renderer::Impl::writeDescriptors() {
     if (slots.shadowMask != gpu::NONE) textureInfos[slots.shadowMask] = sampled(shadowMask);
     if (slots.mirror != gpu::NONE) textureInfos[slots.mirror] = sampled(mirrorImage);
     if (slots.contact != gpu::NONE) textureInfos[slots.contact] = sampled(contact);
+    if (slots.screenDepth != gpu::NONE) {
+        textureInfos[slots.screenDepth] = {nearestSampler, screenDepth.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        textureInfos[slots.previousDepth] = {nearestSampler, previousDepth.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        textureInfos[slots.previousColour] = {historySampler, previousColour.view(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    }
     for (std::size_t i = 0; i < skyLayerLights.size(); ++i)
         textureInfos[slots.firstSkyLayerLight + i] = sampled(skyLayerLights[i]);
     for (std::size_t s = 0; s < FRAMES_IN_FLIGHT; ++s) {
@@ -2110,6 +2167,7 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     recordDepthPrePass(commands, targets, region);
     stampPassEnd(commands, GpuPass::Depth);
     recordContact(commands, region);
+    if (keepsReflections() && previousProjection) recordScreenDepth(commands, targets);
     stampPassEnd(commands, GpuPass::Contact);
     recordOpaque(commands, targets, region);
     stampPassEnd(commands, GpuPass::Opaque);
@@ -2125,6 +2183,12 @@ void Renderer::Impl::recordFrame(VkCommandBuffer commands, const ShadowPlan& sha
     recordBlasts(commands, targets, region);
     stampPassEnd(commands, GpuPass::Flames);
 
+    if (keepsReflections()) {
+        copySceneTarget(commands, depth, previousDepth, region);
+        previousDepth.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        copySceneTarget(commands, hdr, previousColour, region);
+        blurMips(commands, previousColour);
+    }
     if (!mirrorView) recordBloom(commands, region); // 3.
     stampPassEnd(commands, GpuPass::Bloom);
 
@@ -2399,6 +2463,22 @@ void Renderer::Impl::recordContact(VkCommandBuffer commands, VkExtent2D region) 
     depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
 }
 
+/// UTA-0045: opaque shading still writes depth. Take a separate copy to
+/// sample, adding the shapes here so they do not obscure the level's own passes.
+void Renderer::Impl::recordScreenDepth(VkCommandBuffer commands, SceneTargets targets) {
+    copySceneTarget(commands, depth, screenDepth, targets.area.extent);
+    depth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
+    if (!shapeRuns.empty() && !shapeRuns.front().blended) {
+        screenDepth.transition(commands, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
+        targets.depth.imageView = screenDepth.view();
+        const VkRenderingInfo rendering = targets.rendering(0);
+        vkCmdBeginRendering(commands, &rendering);
+        drawShapes(commands, targets.area.extent, true);
+        vkCmdEndRendering(commands);
+    }
+    screenDepth.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
 /// Every opaque, masked and sky batch, writing colour, velocity (zero while
 /// Config::writesVelocity is off), emission and depth.
 void Renderer::Impl::recordOpaque(VkCommandBuffer commands, const SceneTargets& targets, VkExtent2D region) {
@@ -2636,6 +2716,11 @@ void Renderer::Impl::recordShapes(VkCommandBuffer commands, SceneTargets& target
     targets.depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     const VkRenderingInfo rendering = targets.rendering(1);
     vkCmdBeginRendering(commands, &rendering);
+    drawShapes(commands, region, false);
+    vkCmdEndRendering(commands);
+}
+
+void Renderer::Impl::drawShapes(VkCommandBuffer commands, VkExtent2D region, bool depthOnly) {
     setViewportTo(commands, region);
     vkCmdPushConstants(commands, pipelines->shapeLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(shapeConstants),
                        &shapeConstants);
@@ -2644,13 +2729,14 @@ void Renderer::Impl::recordShapes(VkCommandBuffer commands, SceneTargets& target
     vkCmdBindVertexBuffers(commands, 0, 1, &instances, &start);
     std::optional<bool> bound;
     for (const ShapeRun& run : shapeRuns) {
+        if (depthOnly && run.blended) break;
         if (bound != run.blended) {
-            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines->shape(run.blended));
+            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              depthOnly ? pipelines->shapeDepth() : pipelines->shape(run.blended));
             bound = run.blended;
         }
         vkCmdDraw(commands, gpu::SHAPE_VERTICES[run.kind], run.count, 0, run.first);
     }
-    vkCmdEndRendering(commands);
 }
 
 /// 2.75. UTA-0470's explosions, after the shapes so one is not painted over by
@@ -3049,6 +3135,7 @@ Result<void> Renderer::draw(const ubundle::Bundle& bundle, const Camera& camera)
         UTA_CHECK(impl.upload(bundle));
         impl.shape = shape;
         impl.fogFrames = 0; // UTA-0356: another level's fog is no history for this one
+        impl.previousProjection.reset();
     }
     impl.bundleCheck = std::chrono::steady_clock::now() - checkStarted;
 
@@ -3261,6 +3348,11 @@ Result<void> Renderer::Impl::drawView(const ubundle::Bundle& bundle, const Camer
     drawnScale = scale;
 
     previousViewProj = matrices.viewProj;
+    if (keepsReflections()) {
+        // UTA-0045: jittered() offsets clip x and y by column 2 times view depth.
+        previousProjection = std::array{matrices.drawnProjection[8], matrices.drawnProjection[9],
+                                        camera.nearPlane, camera.farPlane};
+    }
     previousFlameSeconds = frame.flameSeconds;
     previousModels = std::move(models);
     ++frameIndex;
@@ -3349,6 +3441,11 @@ gpu::FrameData Renderer::Impl::frameDataOf(const ubundle::Bundle& bundle, const 
     frame.mirrorView = mirrorView ? 1u : 0u;    // UTA-0299
     frame.mirrorTexture = mirrorShown ? slots.mirror : gpu::NONE;
     frame.contactTexture = drawsContact() ? slots.contact : gpu::NONE; // UTA-0054
+    const bool trace = keepsReflections() && previousProjection.has_value();
+    frame.screenDepth = trace ? slots.screenDepth : gpu::NONE;
+    frame.previousDepth = trace ? slots.previousDepth : gpu::NONE;
+    frame.previousColour = trace ? slots.previousColour : gpu::NONE;
+    if (trace) frame.previousProjection = *previousProjection;
     if (mirrorShown) {
         const std::array<std::uint32_t, 2> drawnPart{mirrorRegion.width, mirrorRegion.height};
         const std::array<std::uint32_t, 2> whole{mirrorImage.desc().width, mirrorImage.desc().height};
@@ -3607,14 +3704,7 @@ void Renderer::Impl::recordSkyFaceCopy(VkCommandBuffer commands, VkExtent2D regi
 
 /// UTA-0299: the mirrored view just drawn, for the frame after it to sample.
 void Renderer::Impl::recordMirrorCopy(VkCommandBuffer commands, VkExtent2D region) {
-    VkImageCopy copy{};
-    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    copy.dstSubresource = copy.srcSubresource;
-    copy.extent = {region.width, region.height, 1};
-    hdr.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    mirrorImage.transition(commands, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    vkCmdCopyImage(commands, hdr.handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, mirrorImage.handle(),
-                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    copySceneTarget(commands, hdr, mirrorImage, region);
     mirrorImage.transition(commands, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     mirrorRegion = region;
 }
@@ -3727,6 +3817,7 @@ std::vector<FinishedFrame> Renderer::takeFinishedFrames() { return std::exchange
 void Renderer::setJitter(bool enabled) noexcept { impl_->jitter = enabled; }
 
 void Renderer::cut() noexcept {
+    impl_->previousProjection.reset();
     impl_->previousViewProj.reset();
     impl_->previousFlameSeconds.reset();
     impl_->fogFrames = 0;
